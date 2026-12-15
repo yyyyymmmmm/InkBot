@@ -1,0 +1,743 @@
+import UIKit
+
+/// Measured from the top of the safe area, just like the native navigation bar.
+/// The gap below a collapsed row keeps scrolling content clear of its glass.
+enum InkBotHeaderMetrics {
+    static let action: CGFloat = 44
+    static let avatar: CGFloat = 52
+    static let compactAvatar: CGFloat = 32
+    static let plate: CGFloat = 30
+    static let expandedIdentity = avatar - 2 + plate
+
+    static func height(compact: Bool) -> CGFloat { compact ? 52 : 84 }
+}
+
+/// A page scoped to a single agent. A locked destination keeps the same context
+/// without a chevron, an action or a misleading VoiceOver button trait.
+@MainActor enum AgentScopeTitle {
+    static func update(_ button: UIButton, title: String, name: String, menu: UIMenu?) {
+        let canSwitch = menu != nil
+        if button.configuration == nil {
+            button.registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self,
+                                            UITraitLegibilityWeight.self]) { (button: UIButton, _) in
+                button.setNeedsUpdateConfiguration()
+            }
+            button.addInteraction(UILargeContentViewerInteraction())
+        }
+        button.showsLargeContentViewer = true
+        button.largeContentTitle = title + " · " + name
+        let configure: UIButton.ConfigurationUpdateHandler = { button in
+            button.configuration = style(title: title, name: name, canSwitch: canSwitch,
+                                         category: button.traitCollection.preferredContentSizeCategory)
+        }
+        configure(button)
+        button.configurationUpdateHandler = configure
+        button.titleLabel?.numberOfLines = 1
+        button.subtitleLabel?.numberOfLines = 1
+        button.menu = menu
+        button.accessibilityLabel = title
+        button.isPointerInteractionEnabled = canSwitch
+        button.showsMenuAsPrimaryAction = canSwitch
+        button.isUserInteractionEnabled = canSwitch
+        button.accessibilityTraits = canSwitch ? [.button, .header] : [.header, .staticText]
+        button.accessibilityValue = name
+        button.accessibilityHint = canSwitch ? String(localized: "Switch Agent") : nil
+        button.sizeToFit()
+    }
+
+    private static func style(title: String, name: String, canSwitch: Bool, category: UIContentSizeCategory) -> UIButton.Configuration {
+        // Both lines share a fixed navigation bar. Spend padding on larger type first,
+        // including when the theme's scale is already larger than the standard size.
+        let heading = HQFont.scaled(17, weight: .semibold, like: .headline, category: category)
+        let detail = HQFont.scaled(12, weight: .medium, like: .caption1, category: category)
+        let titleFont = heading.pointSize > 19 ? heading.withSize(19) : heading
+        let nameFont = detail.pointSize > 14 ? detail.withSize(14) : detail
+        var style = UIButton.Configuration.plain()
+        style.titleAlignment = .center
+        style.titlePadding = 1
+        let room = InkBotHeaderMetrics.action - ceil(titleFont.lineHeight) - ceil(nameFont.lineHeight) - style.titlePadding
+        let inset = max(0, room / 2)
+        style.contentInsets = .init(top: inset, leading: 4, bottom: inset, trailing: 4)
+        style.attributedTitle = AttributedString(title, attributes: AttributeContainer()
+            .font(titleFont).foregroundColor(HQPalette.label))
+        style.titleLineBreakMode = .byTruncatingTail
+        let subtitle = NSMutableAttributedString(string: name, attributes: [
+            .font: nameFont, .foregroundColor: HQPalette.label2
+        ])
+        if canSwitch {
+            let mark = NSTextAttachment()
+            let symbol = UIImage.SymbolConfiguration(pointSize: nameFont.pointSize * 2 / 3, weight: .semibold)
+            mark.image = UIImage(systemName: "chevron.down", withConfiguration: symbol)?
+                .withTintColor(HQPalette.label2, renderingMode: .alwaysOriginal)
+            subtitle.append(NSAttributedString(string: " ", attributes: [.font: nameFont]))
+            subtitle.append(NSAttributedString(attachment: mark))
+        }
+        style.attributedSubtitle = AttributedString(subtitle)
+        // Keep a distinguishing suffix and the menu chevron visible on narrow screens.
+        style.subtitleLineBreakMode = .byTruncatingMiddle
+        return style
+    }
+}
+
+/// Offset the glyph inside the hit area without moving its menu anchor.
+@MainActor private final class InkBotToolButton: UIButton {
+    var symbolOffset: CGFloat = 0 {
+        didSet { if oldValue != symbolOffset { setNeedsLayout() } }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        imageView?.center.x = bounds.midX + symbolOffset
+    }
+}
+
+/// Shared by the four primary lists in a single-column window. Split panes keep their own toolbar.
+/// Only presentation lives here. BotFaces, the roster and each page's native actions remain authoritative.
+@MainActor final class InkBotHeader: UIView {
+    private static let attached = NSHashTable<InkBotHeader>.weakObjects()
+    private static var lastProfile: [String: String] = [:]
+
+    static func currentBot(in services: any AppServices) -> Bot? {
+        guard let account = services.account?.id else { return nil }
+        let roster = services.bots.filter { !$0.hidden }
+        if let id = lastProfile[account], let current = roster.first(where: { $0.id == id }) {
+            return current
+        }
+        return roster.first { $0.id == "default" } ?? roster.first
+    }
+
+    @discardableResult static func note(profile: String, in services: any AppServices) -> Bool {
+        guard let account = services.account?.id, lastProfile[account] != profile else { return false }
+        lastProfile[account] = profile
+        refresh(in: services)
+        return true
+    }
+
+    static func refresh(in services: any AppServices) {
+        for header in attached.allObjects where header.services === services && header.showing {
+            header.refreshIdentity()
+        }
+    }
+
+    static func searchChanged(on host: UIViewController) {
+        attached.allObjects.first { $0.host === host }?.layout()
+    }
+
+    /// During a push, the source has already received willDisappear and relinquished the navigation bar.
+    static func sourceCompact(in navigation: UINavigationController) -> Bool? {
+        guard !DeviceWord.isMac, let source = navigation.viewControllers.first,
+              let tabs = source.tabBarController as? MainTabController, tabs.split?.isDouble != true,
+              let header = attached.allObjects.first(where: { $0.host === source }) else { return nil }
+        return header.tight
+    }
+
+    var activeBotID: String? { Self.currentBot(in: services)?.id }
+    var usesNativeBar = false {
+        didSet { if oldValue != usesNativeBar { host?.viewIfLoaded?.setNeedsLayout() } }
+    }
+
+    private weak var host: UIViewController?
+    private weak var scroll: UIScrollView?
+    private let services: any AppServices
+    private let reservesInset: Bool
+    private var showing = false
+    private var collapsed = false
+    private var returningToTop = false
+    private var startTranslation: CGFloat = 0
+    private var layingOut = false
+    private var adjustingScroll = false
+    private var ownsBar = false
+    private var parkedBarActions: [UIBarButtonItem]?
+
+    static func showsAction(_ item: UIBarButtonItem, on host: UIViewController) -> Bool {
+        attached.allObjects.contains { header in
+            header.host === host && header.showing && header.parkedBarActions?.contains { $0 === item } == true
+        }
+    }
+    private var reserved: CGFloat = 0
+    private var addItem: UIBarButtonItem?
+    private var secondaryItem: UIBarButtonItem?
+    private let toolsGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+    private let menuButton = UIButton(configuration: .glass())
+    private let searchButton = InkBotToolButton(type: .system)
+    private let openSearch: () -> Void
+    private weak var sourceMenu: UIMenu?
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    private(set) var addButton = UIButton(type: .system)
+    private(set) var secondaryButton = UIButton(type: .system)
+    private let identity = InkBotIdentityButton()
+    private var gatewaySwitcher: GatewayTitleSwitcher?
+    private let titleText: String
+    init(host: UIViewController, services: any AppServices, scrollView: UIScrollView?,
+         title: String, search: @escaping () -> Void, add: UIBarButtonItem?, secondary: UIBarButtonItem?,
+         reservesInset: Bool = true) {
+        self.host = host
+        self.services = services
+        self.scroll = scrollView
+        self.openSearch = {
+            SpringRowPan.dismissAll()
+            search()
+        }
+        self.reservesInset = reservesInset
+        self.titleText = title
+        super.init(frame: .zero)
+        isHidden = true
+        backgroundColor = .clear
+        accessibilityIdentifier = "inkbot.header"
+        host.view.addSubview(self)
+        if let scrollView, !DeviceWord.isMac {
+            InkBotScrollEdges.prepare(scrollView)
+            host.setContentScrollView(scrollView, for: .bottom)
+            // Wrapped lists already own a top edge including their filter chips.
+            if !ListBarAppearance.useSystemEdges(around: scrollView) {
+                InkBotScrollEdges.attach(.top, to: self, scrolling: scrollView)
+            }
+        }
+        // Observe UIKit's own vertical pan. On short lists the content offset rubber-bands
+        // straight back to zero, but the finger still travels the full distance.
+        scrollView?.alwaysBounceVertical = true
+        scrollView?.panGestureRecognizer.addTarget(self, action: #selector(trackPan(_:)))
+        addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(trackPan(_:))))
+        Self.attached.add(self)
+        // UIVisualEffectView has no implicit outline. Supply the actual glass shape to UIKit
+        // so it draws curved highlights as well as clipping the material.
+        menuButton.configuration?.cornerStyle = .capsule
+        menuButton.configuration?.contentInsets = .zero
+        addSubview(menuButton)
+        toolsGlass.cornerConfiguration = .capsule()
+        addSubview(toolsGlass)
+        configure(menuButton, symbol: "line.3.horizontal", label: String(localized: "Show Sidebar"), id: "inkbot.navigation")
+        // Close before the window's outside-tap recognizer can start a spring during snapshot capture.
+        menuButton.addAction(UIAction { _ in SpringRowPan.dismissAll(animated: false) }, for: .touchDown)
+        menuButton.addAction(UIAction { [weak host] _ in
+            (host?.tabBarController as? MainTabController)?.openInkBotNavigation()
+        }, for: .primaryActionTriggered)
+        configure(searchButton, symbol: "magnifyingglass", label: String(localized: "Search"),
+                  id: PageBarCapsule.on(host)?.searchItem?.accessibilityIdentifier ?? "inkbot.search")
+        searchButton.addAction(UIAction { [weak self] _ in self?.openSearch() }, for: .primaryActionTriggered)
+        identity.addAction(UIAction { _ in SpringRowPan.dismissAll() }, for: .touchDown)
+
+        addSubview(identity)
+        update(add: add, secondary: secondary)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Keep the gateway menu reachable even when the native navigation bar is folded away.
+    func bindGateways(_ switcher: GatewayTitleSwitcher?) {
+        gatewaySwitcher = switcher
+        refreshGatewayMenu()
+    }
+
+    private func refreshGatewayMenu() {
+        let available = gatewaySwitcher?.isActive == true || !identity.faceHidden
+        identity.isEnabled = available
+        guard available != (identity.menu != nil) else { return }
+        identity.showsMenuAsPrimaryAction = available
+        identity.menu = available ? UIMenu(children: [
+            UIDeferredMenuElement.uncached { [weak self] done in
+                MainActor.assumeIsolated { done(self?.identityChoices() ?? []) }
+            }
+        ]) : nil
+        identity.accessibilityHint = String(localized: "Choose the agent for new chats")
+    }
+
+    private func identityChoices() -> [UIMenuElement] {
+        let account = services.account?.id
+        let current = activeBotID
+        let choices = services.bots.filter { !$0.hidden }.map { bot in
+            let action = UIAction(title: bot.name, state: bot.id == current ? .on : .off) { [weak self] _ in
+                guard let self, self.services.account?.id == account,
+                      self.services.bots.contains(where: { $0.id == bot.id && !$0.hidden }) else { return }
+                Self.note(profile: bot.id, in: self.services)
+                (self.host?.tabBarController as? MainTabController)?.botsViewController.setNeedsReload(animated: false)
+            }
+            action.subtitle = bot.role
+            action.accessibilityIdentifier = "inkbot.choose." + bot.id
+            return action
+        }
+        var rows: [UIMenuElement] = []
+        if !choices.isEmpty {
+            rows.append(UIMenu(title: String(localized: "Agent for New Chats"), options: [.singleSelection, .displayInline], children: choices))
+        }
+        if canShowBot {
+            let info = UIAction(title: String(localized: "Bot Info"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                guard let self, let host = self.host, let bot = Self.currentBot(in: self.services) else { return }
+                BotInfoSheet.present(bot: bot, from: host, services: self.services)
+            }
+            info.subtitle = identity.accessibilityValue
+            let new = UIAction(title: String(localized: "New Agent"), image: UIImage(systemName: "plus")) { [weak self] _ in
+                guard let self, let host = self.host, self.services.account?.id == account else { return }
+                NewBotFlow.present(from: host, services: self.services)
+            }
+            rows.append(UIMenu(options: .displayInline, children: [info, new]))
+        }
+        if let gatewaySwitcher, gatewaySwitcher.isActive { rows += gatewaySwitcher.menu([]).children }
+        return rows
+    }
+
+    private var canShowBot: Bool {
+        !identity.faceHidden && (services as? SettingsServices)?.botEditing != nil
+    }
+
+    private func configure(_ button: UIButton, symbol: String, label: String?, id: String?) {
+        button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.setPreferredSymbolConfiguration(.init(pointSize: 20, weight: .regular), forImageIn: .normal)
+        button.tintColor = HQPalette.label
+        button.accessibilityLabel = label
+        button.accessibilityIdentifier = id
+        button.isPointerInteractionEnabled = true
+    }
+
+    /// Mirror the existing bar action or deferred menu. Do not reimplement compose, sort, filtering or permissions.
+    private func button(for item: UIBarButtonItem?, adding: Bool) -> UIButton {
+        let button = InkBotToolButton(type: .system)
+        guard let item else { button.isHidden = true; return button }
+        // Menu-backed buttons do not always send primaryActionTriggered.
+        button.addAction(UIAction { _ in SpringRowPan.dismissAll() }, for: .touchDown)
+        let custom = item.customView as? UIButton
+        configure(button, symbol: adding ? "plus" : "ellipsis",
+                  label: item.accessibilityLabel ?? custom?.accessibilityLabel ?? item.title,
+                  id: item.accessibilityIdentifier ?? custom?.accessibilityIdentifier)
+        if let menu = item.menu ?? custom?.menu {
+            button.menu = menu
+            button.showsMenuAsPrimaryAction = true
+        } else if let action = item.primaryAction {
+            button.addAction(action, for: .primaryActionTriggered)
+        } else if let action = item.action {
+            button.addAction(UIAction { [weak item] _ in
+                guard let item else { return }
+                UIApplication.shared.sendAction(action, to: item.target, from: item, for: nil)
+            }, for: .primaryActionTriggered)
+        } else if let custom {
+            button.addAction(UIAction { [weak custom] _ in custom?.sendActions(for: .primaryActionTriggered) },
+                             for: .primaryActionTriggered)
+        }
+        return button
+    }
+
+    func update(add: UIBarButtonItem?, secondary: UIBarButtonItem?) {
+        if addItem !== add || addButton.superview == nil {
+            addButton.removeFromSuperview()
+            addItem = add
+            addButton = button(for: add, adding: true)
+            toolsGlass.contentView.addSubview(addButton)
+        }
+        if secondaryItem !== secondary || secondaryButton.superview == nil {
+            secondaryButton.removeFromSuperview()
+            sourceMenu = nil
+            secondaryItem = secondary
+            secondaryButton = button(for: secondary, adding: false)
+            toolsGlass.contentView.addSubview(secondaryButton)
+        }
+        syncActions()
+        setNeedsLayout()
+    }
+
+    private func syncActions() {
+        if let item = addItem {
+            addButton.accessibilityIdentifier = item.accessibilityIdentifier ?? (item.customView as? UIButton)?.accessibilityIdentifier
+            addButton.isEnabled = item.isEnabled
+            addButton.isHidden = item.isHidden
+            addButton.accessibilityLabel = item.accessibilityLabel ?? item.title
+            if host is SessionsViewController {
+                let profile = activeBotID
+                addButton.accessibilityValue = services.bots.first { $0.id == profile }?.name
+            }
+        }
+        if let item = secondaryItem {
+            let custom = item.customView as? UIButton
+            secondaryButton.tintColor = HQPalette.label
+            secondaryButton.accessibilityIdentifier = item.accessibilityIdentifier ?? custom?.accessibilityIdentifier
+            secondaryButton.isEnabled = item.isEnabled
+            secondaryButton.isHidden = item.isHidden
+            secondaryButton.accessibilityLabel = titleText + " · " + String(localized: "More")
+            secondaryButton.accessibilityHint = item.accessibilityLabel ?? custom?.accessibilityLabel ?? item.title
+            secondaryButton.accessibilityValue = custom?.accessibilityValue
+            if let menu = item.menu ?? custom?.menu, sourceMenu !== menu {
+                sourceMenu = menu
+                if phone {
+                    let search = UIAction(title: String(localized: "Search"), image: UIImage(systemName: "magnifyingglass"),
+                                          identifier: UIAction.Identifier("inkbot.search")) { [weak self] _ in
+                        self?.openSearch()
+                    }
+                    search.accessibilityIdentifier = "inkbot.search." + (secondaryButton.accessibilityIdentifier ?? "more")
+                    secondaryButton.menu = menu.replacingChildren([search] + menu.children)
+                } else {
+                    secondaryButton.menu = menu
+                }
+                secondaryButton.showsMenuAsPrimaryAction = true
+            }
+        }
+        // A page without an available menu (e.g. an unsupported library) keeps direct search.
+        searchButton.isHidden = phone && !secondaryButton.isHidden && secondaryButton.isEnabled && secondaryButton.menu != nil
+        if searchButton.isHidden {
+            if searchButton.superview != nil { searchButton.removeFromSuperview() }
+        } else if searchButton.superview == nil {
+            toolsGlass.contentView.addSubview(searchButton)
+        }
+        if phone && !searchButton.isHidden { secondaryButton.isHidden = true }
+    }
+
+    private func refreshIdentity() {
+        let wasTight = tight
+        let bot = Self.currentBot(in: services)
+        identity.configure(bot: bot, services: services)
+        syncActions()
+        refreshGatewayMenu()
+        if wasTight != tight { host?.viewIfLoaded?.setNeedsLayout() }
+        setNeedsLayout()
+    }
+
+    func willAppear(_ animated: Bool) {
+        showing = true
+        returningToTop = false
+        if let tabs = host?.tabBarController as? MainTabController {
+            collapsed = tabs.inkBotHeaderCollapsed
+        }
+        refreshIdentity()
+        layout(animated: animated)
+    }
+
+    func willDisappear(_ animated: Bool) {
+        showing = false
+        if let scroll {
+            (host?.tabBarController as? MainTabController)?.clearBottomEdge(for: scroll)
+        }
+        guard ownsBar, let navigation = host?.navigationController else { return }
+        ownsBar = false
+        navigation.setNavigationBarHidden(false, animated: animated)
+    }
+
+    private var tight: Bool { collapsed || identity.faceHidden || (host?.viewIfLoaded?.bounds.height ?? 0) < 520 }
+    var height: CGFloat { isHidden ? 0 : InkBotHeaderMetrics.height(compact: tight) }
+    func layout(animated: Bool = false) {
+        guard showing, !layingOut, let host, let navigation = host.navigationController,
+              navigation.topViewController === host else { return }
+        layingOut = true
+        defer { layingOut = false }
+        let tabs = host.tabBarController as? MainTabController
+        if let scroll, let tabs, !DeviceWord.isMac {
+            tabs.updateBottomEdge(for: scroll)
+        }
+        let enabled = !DeviceWord.isMac && tabs != nil && tabs?.split?.isDouble != true &&
+            navigation.viewControllers.first === host && host.navigationItem.searchController == nil && !usesNativeBar
+        // UIKit can animate the previous navigation item's buttons into the
+        // destination even when that bar is hidden. Only the custom header
+        // should appear during a push. Restore the original items for search and split view.
+        if host is BotsViewController || host is InkBotTasksController {
+            let item = host.navigationItem
+            if enabled, let actions = item.rightBarButtonItems, !actions.isEmpty {
+                parkedBarActions = actions
+                item.setRightBarButtonItems(nil, animated: false)
+            } else if !enabled, let actions = parkedBarActions {
+                parkedBarActions = nil
+                if item.rightBarButtonItems?.isEmpty != false {
+                    item.setRightBarButtonItems(actions, animated: false)
+                }
+            }
+        }
+        if ownsBar != enabled {
+            ownsBar = enabled
+            navigation.setNavigationBarHidden(enabled, animated: animated)
+        }
+        isHidden = !enabled
+        let insets = host.view.safeAreaInsets
+        let systemTop = max(0, insets.top - host.additionalSafeAreaInsets.top)
+        if reservesInset, abs(reserved - height) > 0.5 {
+            let delta = height - reserved
+            reserved = height
+            host.additionalSafeAreaInsets.top += delta
+        }
+        guard enabled else { return }
+        frame = CGRect(x: insets.left, y: systemTop,
+                       width: max(0, host.view.bounds.width - insets.left - insets.right), height: height)
+        syncActions()
+        refreshGatewayMenu()
+    }
+
+    // Only the expanded header owns this shortcut. The list keeps pull-to-refresh.
+    private var canPullForSearch = false
+    private var searchArmed = false
+
+    /// A pull on the header itself is also supported. Keep an upward flick latched
+    /// until a deliberate downward gesture, even if UIKit springs back after release.
+    @objc private func trackPan(_ pan: UIPanGestureRecognizer) {
+        guard showing, !isHidden, !layingOut, !adjustingScroll, let host else { return }
+        let delta = pan.translation(in: host.view)
+        if pan.view === self {
+            if pan.state == .began {
+                canPullForSearch = phone && !tight && searchButton.isHidden
+            }
+            let armed = canPullForSearch && !tight && delta.y >= 76 && delta.y > abs(delta.x)
+            if armed && !searchArmed && pan.state == .changed {
+                UISelectionFeedbackGenerator().selectionChanged()
+            }
+            searchArmed = armed
+            if pan.state == .cancelled || pan.state == .failed || pan.state == .ended {
+                canPullForSearch = false
+                searchArmed = false
+                if pan.state == .ended && armed {
+                    openSearch()
+                    return
+                }
+            }
+        }
+        if pan.state == .began {
+            returningToTop = false
+            startTranslation = 0
+        }
+        guard pan.state == .changed || pan.state == .ended,
+              abs(delta.y) > abs(delta.x) else { return }
+        let dy = delta.y - startTranslation
+        let onHeader = pan.view === self
+        let distance = scroll.map { $0.contentOffset.y + $0.adjustedContentInset.top } ?? 0
+        if dy <= -48 {
+            returningToTop = false
+            setCollapsed(true)
+            startTranslation = delta.y
+        } else if dy >= 16 {
+            returningToTop = true
+            if onHeader || distance <= 5 { setCollapsed(false) }
+            startTranslation = delta.y
+        }
+    }
+
+    func didScroll() {
+        guard !layingOut, !adjustingScroll, showing, !isHidden, let scroll, scroll.window != nil,
+              scroll.isDragging || scroll.isTracking || scroll.isDecelerating else { return }
+        let distance = scroll.contentOffset.y + scroll.adjustedContentInset.top
+        if !collapsed, !returningToTop, distance >= 48 {
+            setCollapsed(true)
+        } else if collapsed, returningToTop, distance <= 5 {
+            setCollapsed(false)
+        }
+    }
+
+    private func setCollapsed(_ next: Bool) {
+        guard collapsed != next, let host else { return }
+        let scroll = self.scroll
+        let distance = scroll.map { $0.contentOffset.y + $0.adjustedContentInset.top } ?? 0
+        adjustingScroll = true
+        defer { adjustingScroll = false }
+        collapsed = next
+        (host.tabBarController as? MainTabController)?.inkBotHeaderCollapsed = next
+        host.view.setNeedsLayout()
+        setNeedsLayout()
+        // Changing the safe area must not itself cross the opposite threshold while a finger is down.
+        let place = {
+            host.view.layoutIfNeeded()
+            guard let scroll else { return }
+            let offset = min(distance - scroll.adjustedContentInset.top,
+                             scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+            if distance > 0, abs(offset - scroll.contentOffset.y) > 0.5 {
+                scroll.contentOffset.y = max(-scroll.adjustedContentInset.top, offset)
+            }
+        }
+        if HQMotion.reduced { place() }
+        else {
+            UIView.animate(withDuration: 0.19, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction],
+                           animations: place)
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = bounds.width
+        let inset = InkBotSpacing.inset(width)
+        let side = InkBotHeaderMetrics.action
+        let addWidth = addButton.isHidden ? 0 : side
+        let moreWidth = secondaryButton.isHidden ? 0 : side
+        let searchWidth = searchButton.isHidden ? 0 : side
+        let toolsWidth = addWidth + searchWidth + moreWidth
+        menuButton.frame = CGRect(x: inset, y: 0, width: side, height: side)
+        toolsGlass.frame = CGRect(x: width - inset - toolsWidth, y: 0, width: toolsWidth, height: side)
+        addButton.frame = CGRect(x: 0, y: 0, width: addWidth, height: side)
+        searchButton.frame = CGRect(x: addWidth, y: 0, width: searchWidth, height: side)
+        secondaryButton.frame = CGRect(x: addWidth + searchWidth, y: 0, width: moreWidth, height: side)
+        // Move only the symbols inward, leaving each 44 pt button intact.
+        let paired = toolsWidth == 2 * side
+        for button in [addButton, searchButton, secondaryButton] where !button.isHidden {
+            let shift: CGFloat = paired ? (button.frame.minX == 0 ? 4 : -4) : 0
+            (button as? InkBotToolButton)?.symbolOffset = shift
+        }
+        // Reserve the same space even on read-only pages.
+        identity.place(in: width, compact: tight)
+
+    }
+}
+
+/// The same account-aware bot identity is used on the list and in its conversation.
+@MainActor final class InkBotIdentityButton: UIButton {
+    private let face = HeadView(frame: .zero)
+    private let namePlate: UIVisualEffectView = {
+        let glass = UIGlassEffect(style: .regular)
+        glass.isInteractive = true
+        return UIVisualEffectView(effect: glass)
+    }()
+    private let botName = UILabel()
+    private let dot = UIView()
+    private var faceStamp: FaceStamp?
+
+    private struct FaceStamp: Equatable {
+        let account: String?
+        let profile: String
+        let head: JSONValue?
+        let working: Bool
+    }
+
+    private let chevron = UIImageView(image: UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)))
+    fileprivate var faceHidden: Bool { face.isHidden }
+
+    init() {
+        super.init(frame: .zero)
+        accessibilityIdentifier = "inkbot.identity"
+        namePlate.cornerConfiguration = .uniformCorners(radius: .fixed(12))
+        face.isUserInteractionEnabled = false
+        face.accessibilityElementsHidden = true
+        namePlate.isUserInteractionEnabled = false
+        addSubview(namePlate)
+        addSubview(face)
+        namePlate.contentView.addSubview(botName)
+        namePlate.contentView.addSubview(dot)
+        chevron.tintColor = HQPalette.label2
+        namePlate.contentView.addSubview(chevron)
+        botName.textColor = HQPalette.label
+        botName.lineBreakMode = .byTruncatingTail
+        botName.adjustsFontForContentSizeCategory = true
+        botName.font = HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 24)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(bot: Bot?, services: any AppServices) {
+        let name = bot?.name ?? String(localized: "Bots")
+        botName.text = name
+        face.isHidden = bot == nil
+        if let bot {
+            let stamp = FaceStamp(account: services.account?.id, profile: bot.id, head: bot.head, working: bot.isWorking)
+            if stamp != faceStamp {
+                faceStamp = stamp
+                face.configure(raw: bot.head, profile: bot.id, accountId: stamp.account, working: bot.isWorking, follows: true)
+            }
+        } else {
+            faceStamp = nil
+        }
+        let state: String
+        switch services.connection {
+        case .ready: dot.backgroundColor = HQPalette.green; state = String(localized: "Connected")
+        case .connecting: dot.backgroundColor = HQPalette.orange; state = String(localized: "Connecting…")
+        case .reconnecting: dot.backgroundColor = HQPalette.orange; state = String(localized: "Reconnecting…")
+        case .offline, .signedOut: dot.backgroundColor = HQPalette.label3; state = String(localized: "Offline")
+        }
+        accessibilityLabel = name
+        accessibilityValue = String(localized: "Gateway") + " " + state
+    }
+
+    // Keep the transparent area beside the avatar clear for the toolbar.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard super.point(inside: point, with: event) else { return false }
+        return point.y >= namePlate.frame.minY - 4 || face.frame.contains(point)
+    }
+
+    func place(in width: CGFloat, compact: Bool) {
+        let inset = InkBotSpacing.inset(width)
+        let action = InkBotHeaderMetrics.action
+        let side = face.isHidden ? 0 : (compact ? InkBotHeaderMetrics.compactAvatar : InkBotHeaderMetrics.avatar)
+        // Keep the capsule centred even when the list has one more button than
+        // chat, including when a call is available.
+        let slots: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 2 : 3
+        let centered = width - 2 * (inset + action * slots + 4)
+        let available = compact ? max(action, min(220, centered)) : min(160, max(action, width - 2 * inset))
+        botName.font = HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 23,
+                                     category: traitCollection.preferredContentSizeCategory)
+        let textWidth = ceil(botName.intrinsicContentSize.width)
+        let leading = compact && side > 0 ? side + 12 : 12
+        let showIcon = available >= leading + 78
+        let trailing: CGFloat = showIcon ? 42 : 24
+        let pillWidth = min(available, max(action, textWidth + leading + trailing))
+        let identityWidth = max(pillWidth, side)
+        frame = CGRect(x: (width - identityWidth) / 2, y: 0, width: identityWidth,
+                       height: compact ? action : InkBotHeaderMetrics.expandedIdentity)
+        face.frame = CGRect(x: compact ? 6 : (identityWidth - side) / 2, y: compact ? (action - side) / 2 : 0,
+                            width: side, height: side)
+        namePlate.cornerConfiguration = compact ? .capsule() : .uniformCorners(radius: .fixed(12))
+        namePlate.frame = CGRect(x: (identityWidth - pillWidth) / 2, y: compact ? 0 : InkBotHeaderMetrics.expandedIdentity - InkBotHeaderMetrics.plate,
+                                 width: pillWidth, height: compact ? action : InkBotHeaderMetrics.plate)
+        let room = max(0, pillWidth - leading - trailing)
+        botName.frame = CGRect(x: leading, y: 0, width: room, height: namePlate.bounds.height)
+        chevron.isHidden = !showIcon
+        chevron.frame = CGRect(x: pillWidth - 21, y: namePlate.bounds.midY - 5, width: 11, height: 10)
+        dot.isHidden = room < 20
+        dot.frame = CGRect(x: botName.frame.maxX + 6, y: namePlate.bounds.midY - 3.5, width: 7, height: 7)
+        dot.layer.cornerRadius = dot.bounds.height / 2
+    }
+}
+
+/// Draw the list's identity at the same safe-area origin beneath the transparent
+/// navigation bar. UIKit keeps ownership of back gestures and trailing actions.
+@MainActor final class InkBotChatIdentity: UIView {
+    let identity = InkBotIdentityButton()
+    // Forward touches intercepted by the native bar to the same title action.
+    let barTarget = UIButton(type: .custom)
+    private var lastCompact: Bool?
+    private var lastWidth: CGFloat = 0
+    private var lastName: String?
+    private var lastType: UIContentSizeCategory?
+
+    init(onTap: @escaping () -> Void) {
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        accessibilityIdentifier = "inkbot.chat.header"
+        identity.accessibilityHint = String(localized: "Chat Info")
+        barTarget.isAccessibilityElement = false
+        barTarget.frame.size = CGSize(width: 80, height: 44)
+        for button in [identity, barTarget] {
+            button.addAction(UIAction { _ in onTap() }, for: .primaryActionTriggered)
+        }
+        addSubview(identity)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?) {
+        identity.configure(bot: bot, services: services)
+        for button in [identity, barTarget] where button.menu !== menu {
+            button.menu = menu
+            button.showsMenuAsPrimaryAction = menu != nil
+        }
+        let category = traitCollection.preferredContentSizeCategory
+        if lastWidth != bounds.width || lastCompact != compact || lastName != bot.name || lastType != category {
+            lastWidth = bounds.width
+            lastCompact = compact
+            lastName = bot.name
+            lastType = category
+            identity.place(in: bounds.width, compact: compact)
+            barTarget.frame.size = CGSize(width: compact ? identity.bounds.width : min(80, identity.bounds.width), height: 44)
+        }
+    }
+}
+
+// The bar stays transparent. Its bounds tell UIKit where to sample the scrolling
+// content, including the gaps between separate glass buttons.
+@MainActor enum InkBotScrollEdges {
+    static func prepare(_ scroll: UIScrollView) {
+        DesktopEdges.leaveAlone(scroll)
+        DesktopEdges.apply(scroll, desktop: false)
+        scroll.topEdgeEffect.style = .soft
+        scroll.bottomEdgeEffect.style = .soft
+        scroll.bottomEdgeEffect.isHidden = false
+    }
+
+    static func attach(_ edge: UIRectEdge, to container: UIView, scrolling scroll: UIScrollView) {
+        let extent = UIView(frame: container.bounds)
+        extent.isUserInteractionEnabled = false
+        extent.backgroundColor = .clear
+        extent.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.insertSubview(extent, at: 0)
+        let registration = UIScrollEdgeElementContainerInteraction()
+        registration.edge = edge
+        registration.scrollView = scroll
+        container.addInteraction(registration)
+    }
+}

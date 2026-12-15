@@ -1,0 +1,573 @@
+// More › Messaging's state (docs/spec/3x-morepages.md §12): one bot's platforms and the people who may message it,
+// shared by the list and a platform's page. Writes are sent at once; a switch is flipped first and rolled back with
+// an alert when the gateway refuses. A change the gateway does not serve hot raises the restart notice.
+// A key's value passes through `saveKey` to the PUT body and is kept nowhere.
+
+import Observation
+import SwiftUI
+import UIKit
+
+/// "Added" includes channels whose setup has started, even if switched off or missing a key.
+/// Reachability is a separate, live status.
+extension MessagingPlatform {
+    var isAdded: Bool { configured || enabled || envVars.contains(where: \.isSet) }
+}
+
+/// Short-lived, in-memory directory for one gateway session. No keys, previews, people,
+/// connection claims, or install commands are carried over from a previous read.
+@MainActor final class MessagingPreviewCache {
+    static let shared = MessagingPreviewCache()
+    struct Preview {
+        let platforms: [MessagingPlatform]
+        let added: Set<String>
+        let available: [MessagingCatalogPlatform]
+        let saved = ContinuousClock.now
+    }
+    private weak var owner: (any GatewayClient)?
+    private var previews: [String: Preview] = [:]
+
+    func preview(client: any GatewayClient, profile: String) -> Preview? {
+        guard owner === client, let preview = previews[profile],
+              preview.saved.duration(to: .now) < .seconds(300) else { return nil }
+        return preview
+    }
+
+    func seed(_ page: MessagingPlatformsPage, client: any GatewayClient, profile: String, onlyIfMissing: Bool = false) {
+        guard !onlyIfMissing || preview(client: client, profile: profile) == nil else { return }
+        if owner !== client { previews = [:]; owner = client }
+        previews = previews.filter { $0.value.saved.duration(to: .now) < .seconds(300) }
+        previews[profile] = Preview(
+            platforms: page.platforms.map { MessagingPlatform(id: $0.id, name: $0.name, description: $0.description) },
+            added: Set(page.platforms.filter(\.isAdded).map(\.id)),
+            available: page.available.map { MessagingCatalogPlatform(name: $0.name, title: $0.title, summary: $0.summary, badge: $0.badge) }
+        )
+    }
+}
+
+@MainActor @Observable
+final class MessagingModel {
+    enum Phase: Equatable {
+        case loading
+        case loaded
+        case failed(String)
+    }
+
+    enum TestState: Equatable {
+        case running
+        case done(MessagingTestResult)
+    }
+
+    @ObservationIgnored let context: MorePages.Context
+    @ObservationIgnored let api: MessagingAPI
+    @ObservationIgnored let actions: GatewayActionsAPI
+    @ObservationIgnored weak var host: UIViewController?
+    /// The page on top (a platform's page), for its alerts.
+    @ObservationIgnored weak var front: UIViewController?
+
+    private(set) var phase: Phase = .loading
+    /// [mac-audit] Owner 2026-11-02 (#21): this Hermes has no Messaging ("Not Available on This Hermes"). On the Mac
+    /// the page then shows the state alone: no Bot picker and no search over a page with nothing to pick or search.
+    var isUnavailable: Bool { if case .failed(let reason) = phase { return reason == MoreWire.olderHermes } else { return false } }
+    private(set) var platforms: [MessagingPlatform] = []
+    private(set) var available: [MessagingCatalogPlatform] = []
+    private(set) var previewAdded: Set<String>?
+    private(set) var refreshFailed = false
+    private(set) var pairingLoading = true
+    private(set) var pairingFailed = false
+    private(set) var pairing = MessagingPairing()
+    private(set) var online: Bool
+    /// Writes on their way: "platform:<id>", "person:<id>".
+    private(set) var busy: Set<String> = []
+    private(set) var installingCatalog: Set<String> = []
+    private(set) var tests: [String: TestState] = [:]
+    private(set) var restartPending: Set<String> = []
+    private(set) var restartNeeded = false
+    private(set) var restartReasons: [String: String] = [:]
+    private(set) var credentialsHints: [String: String] = [:]
+    let restart: GatewayActionRun
+    var query = ""
+    enum Tab: Hashable { case added, available }
+    private var pickedTab: Tab?
+    var profile: String {
+        didSet {
+            guard profile != oldValue else { return }
+            MoreBotChoice.save(profile, page: "messaging", context: context)
+            platforms = []
+            available = []
+            pickedTab = nil
+            previewAdded = nil
+            refreshFailed = false
+            pairingLoading = true
+            pairingFailed = false
+            pairing = MessagingPairing()
+            tests = [:]
+            // Audit 863 (08d-2): the last bot's writes still on their way drop their answer: their busy marks go too
+            // (the keys, "platform:telegram", are the same on every bot).
+            busy = []
+            installingCatalog = []
+            restartPending = []
+            restartNeeded = false
+            restartReasons = [:]
+            credentialsHints = [:]
+            restart.reset()
+            phase = .loading
+            showPreview()
+            reload()
+        }
+    }
+
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var linkTask: Task<Void, Never>?
+    @ObservationIgnored private var eventsTask: Task<Void, Never>?
+    @ObservationIgnored private var firstRead = true
+
+    init(context: MorePages.Context) {
+        self.context = context
+        api = MessagingAPI(client: context.client)
+        actions = GatewayActionsAPI(client: context.client)
+        restart = GatewayActionRun(api: actions)
+        online = context.isOnline
+        profile = MoreBotChoice.read("messaging", context: context)
+        showPreview()
+        restart.onFinish = { [weak self] ok in
+            guard let self else { return }
+            if ok {
+                PagesHaptics.success()
+                self.restartPending = []
+                self.restartNeeded = false
+                self.restartReasons = [:]
+            } else {
+                PagesHaptics.error()
+            }
+            self.reload()
+        }
+    }
+
+    private func showPreview() {
+        guard let preview = MessagingPreviewCache.shared.preview(client: context.client, profile: profile),
+              !preview.platforms.isEmpty || (!readOnly && !preview.available.isEmpty) else { return }
+        platforms = preview.platforms
+        available = preview.available
+        previewAdded = preview.added
+        phase = .loaded
+    }
+
+    var isPreview: Bool { previewAdded != nil }
+    var readOnly: Bool { context.readOnly || MessagingPages.debugReadOnly }
+    var canWrite: Bool { !readOnly && online && !isPreview }
+    var showsBotPicker: Bool { context.botChoices.count > 1 }
+    var botName: String { context.botName(profile) }
+    var searching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var hasAny: Bool { !platforms.isEmpty || (!readOnly && !available.isEmpty) }
+    func isAdded(_ platform: MessagingPlatform) -> Bool { previewAdded?.contains(platform.id) ?? platform.isAdded }
+    var tab: Tab {
+        get { pickedTab ?? (platforms.contains { isAdded($0) } ? .added : .available) }
+        set { pickedTab = newValue }
+    }
+
+    func status(_ platform: MessagingPlatform) -> MessagingStatus {
+        if isPreview {
+            return MessagingStatus(text: refreshFailed ? String(localized: "Status unknown") : String(localized: "Checking…"), tone: .muted)
+        }
+        if (!online || refreshFailed), platform.status.tone == .good {
+            return MessagingStatus(text: String(localized: "Status unknown"), tone: .muted)
+        }
+        return platform.status
+    }
+
+    func purpose(_ platform: MessagingPlatform) -> String {
+        if let purpose = MessagingChannelIdentity.purpose(platform.id) { return purpose }
+        let description = platform.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        return description.isEmpty ? String(localized: "View setup and messaging access") : description
+    }
+
+    func pendingCount(_ platform: MessagingPlatform) -> Int {
+        guard !isPreview, !pairingFailed, !pairingLoading, online else { return 0 }
+        return pairing.pending(for: platform.id).count
+    }
+
+    func needsAttention(_ platform: MessagingPlatform) -> Bool {
+        guard online, !isPreview, !refreshFailed else { return false }
+        if restartPending.contains(platform.id) || credentialsHint(for: platform.id) != nil { return true }
+        if status(platform).tone == .bad { return true }
+        guard status(platform).tone == .warn else { return false }
+        return !["connecting", "retrying", "status_unknown"].contains(platform.state?.lowercased() ?? "")
+    }
+
+    // Item 22: the app with a problem leads, since Status & Maintenance's "1 Issue" sends people here to fix it — error,
+    // then needs setup, then connected, then off; alphabetical within each group.
+    var shown: [MessagingPlatform] {
+        let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let added = tab == .added
+        return platforms.filter { platform in
+            if words.isEmpty { return isAdded(platform) == added }
+            return [platform.id, platform.name, platform.description, purpose(platform), status(platform).text]
+                .contains { $0.localizedStandardContains(words) }
+        }.sorted { a, b in
+            let ra = status(a).tone.sortRank, rb = status(b).tone.sortRank
+            if ra != rb { return ra < rb }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+    var shownAvailable: [MessagingCatalogPlatform] {
+        guard !readOnly, searching || tab == .available else { return [] }
+        return available.filter { $0.matches(query) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+    func platform(_ id: String) -> MessagingPlatform? { platforms.first { $0.id == id } }
+    func isBusy(_ key: String) -> Bool { busy.contains(key) }
+    var showsRestartNotice: Bool { !readOnly && (restartNeeded || restart.phase != .idle) }
+    var restartNoticeText: String { restartNoticeText(for: nil) }
+
+    func restartNoticeText(for platformId: String?) -> String {
+        let reason: String? = if let platformId {
+            restartReasons[platformId] ?? restartReasons.values.first
+        } else {
+            restartReasons.values.first
+        }
+        if let reason, !reason.isEmpty {
+            return String(localized: "Restart your gateway to use this change (\(reason)).")
+        }
+        return String(localized: "Restart your gateway to use this change.")
+    }
+
+    func credentialsHint(for platformId: String) -> String? { credentialsHints[platformId] }
+
+    private func recordLiveApply(_ platformId: String, _ result: MessagingUpdateResult) {
+        if result.needsCredentials {
+            restartPending.remove(platformId)
+            restartReasons[platformId] = nil
+            let detail = result.restartDetail?.trimmingCharacters(in: .whitespacesAndNewlines)
+            credentialsHints[platformId] = (detail?.isEmpty == false ? detail : nil) ?? String(localized: "Add the required credentials below to finish setup.")
+        } else if result.appliedLive {
+            restartPending.remove(platformId)
+            restartReasons[platformId] = nil
+            credentialsHints[platformId] = nil
+        } else {
+            restartPending.insert(platformId)
+            restartReasons[platformId] = result.restartDetail
+            credentialsHints[platformId] = nil
+        }
+        restartNeeded = !restartPending.isEmpty
+    }
+
+    // MARK: Reading
+
+    /// The page came on screen: read (again), and follow the link and `platforms.changed` events.
+    func appear() {
+        if linkTask == nil {
+            let client = context.client
+            linkTask = Task { [weak self] in
+                var wasReady: Bool?
+                for await state in client.connectionStates() {
+                    guard let self else { return }
+                    let ready = state == .ready
+                    self.online = ready
+                    if ready, wasReady == false { self.reload() }
+                    wasReady = ready
+                }
+            }
+        }
+        if eventsTask == nil {
+            let client = context.client
+            let stream: AsyncStream<GatewayEvent> = client.events(matching: ["platforms.changed"])
+            eventsTask = Task { [weak self] in
+                for await event in stream {
+                    guard let self else { return }
+                    if event.type == "platforms.changed" { self.reload() }
+                }
+            }
+        }
+        reload()
+    }
+
+    func disappear() {
+        loadTask?.cancel()
+        loadTask = nil
+        linkTask?.cancel()
+        linkTask = nil
+        eventsTask?.cancel()
+        eventsTask = nil
+    }
+
+    func reload() {
+        loadTask?.cancel()
+        loadTask = Task { [weak self] in await self?.read() }
+    }
+
+    /// Pull to refresh waits for the answer.
+    func refresh() async {
+        loadTask?.cancel()
+        let task = Task { [weak self] in await self?.read() ?? () }
+        loadTask = task
+        await task.value
+    }
+
+    private func read() async {
+        guard !Task.isCancelled else { return }
+        generation += 1
+        let mine = generation, profile = profile, api = api
+        if case .failed = phase { phase = .loading }
+        refreshFailed = false
+        if pairingFailed { pairingLoading = true }
+        async let people = try? api.pairing(profile: profile)
+        do {
+            let page = try await api.platformsPage(profile: profile)
+            guard mine == generation, profile == self.profile, !Task.isCancelled else { return }
+            if firstRead { firstRead = false; MorePages.noteRead("messaging", error: nil) }
+            platforms = page.platforms
+            available = page.available
+            previewAdded = nil
+            MessagingPreviewCache.shared.seed(page, client: context.client, profile: profile)
+            if profile == "default" { MorePages.noteMessaging(page.platforms, account: context.account) }   // More's row
+            // Pairing is used only by the detail page. Publish both tabs as soon as platforms arrive.
+            phase = .loaded
+        } catch {
+            guard mine == generation, profile == self.profile, !Task.isCancelled else { return }
+            if firstRead, MorePages.noteRead("messaging", error: error) {
+                refreshFailed = true
+                phase = .failed(MoreWire.olderHermes)
+                return
+            }
+            // A page that has shown data keeps showing it.
+            if !hasAny { phase = .failed(PagesREST.reason(error)); return }
+            refreshFailed = true
+        }
+        let pairs = await people
+        guard mine == generation, profile == self.profile, !Task.isCancelled else { return }
+        pairingLoading = false
+        pairingFailed = pairs == nil
+        if let pairs { pairing = pairs }
+    }
+
+    // MARK: Catalog install (v0.23.5)
+
+    func askInstallCatalog(_ item: MessagingCatalogPlatform) {
+        guard canWrite, !installingCatalog.contains(item.name) else { return }
+        if item.isBlocked {
+            let reason = item.blockedReason.isEmpty ? String(localized: "Install is blocked by gateway policy.") : item.blockedReason
+            let detail = item.installCommand.isEmpty ? nil : String(localized: "Run in a terminal:\n\(item.installCommand)")
+            FailureAlert.present(title: String(localized: "Can’t Install \(item.title) Here"), reason: reason, detail: detail, from: front ?? host)
+            return
+        }
+        let targetProfile = profile
+        var lines: [String] = []
+        if !item.summary.isEmpty { lines.append(item.summary) }
+        if !item.disclosure.isEmpty { lines.append(item.disclosure) }
+        lines.append(String(localized: "Hermes will install and enable this plugin for \(botName). This can take a minute."))
+        TextPrompt.confirmPlain(title: String(localized: "Install \(item.title)?"),
+                                message: lines.joined(separator: "\n\n"),
+                                action: String(localized: "Install"), from: front ?? host) { [weak self] in
+            guard let self, profile == targetProfile, available.contains(item) else { return }
+            runInstallCatalog(item)
+        }
+    }
+
+    private func runInstallCatalog(_ item: MessagingCatalogPlatform) {
+        guard canWrite, !installingCatalog.contains(item.name) else { return }
+        installingCatalog.insert(item.name)
+        let profile = profile, api = api
+        Task {
+            defer { if profile == self.profile { installingCatalog.remove(item.name) } }
+            do {
+                let result = try await api.installCatalog(item.name, profile: profile)
+                guard profile == self.profile else { return }
+                if result.ok {
+                    PagesHaptics.success()
+                    await refresh()
+                    guard profile == self.profile else { return }
+                    if let host = front ?? host {
+                        PagesHUD.show(String(localized: "\(item.title) Installed"),
+                                      detail: result.warnings.first,
+                                      symbol: "checkmark", from: host)
+                    }
+                    if let firstId = result.platforms.first, let installed = platform(firstId), front == nil {
+                        if installed.isAdded { tab = .added }
+                        MessagingPages.open(installed, model: self)
+                    }
+                } else {
+                    PagesHaptics.error()
+                    let reason = result.error ?? String(localized: "The gateway refused the install.")
+                    let cmd = result.installCommand ?? (item.installCommand.isEmpty ? nil : item.installCommand)
+                    let detail = cmd.map { "Run in a terminal:\n\($0)" }
+                    FailureAlert.present(title: String(localized: "Couldn’t Install \(item.title)"), reason: reason, detail: detail, from: front ?? host)
+                }
+            } catch {
+                guard profile == self.profile else { return }
+                PagesHaptics.error()
+                FailureAlert.present(title: String(localized: "Couldn’t Install \(item.title)"), reason: PagesREST.reason(error), from: front ?? host)
+            }
+        }
+    }
+
+    // MARK: On / off
+
+    func setEnabled(_ id: String, _ on: Bool) {
+        guard canWrite, let index = platforms.firstIndex(where: { $0.id == id }), platforms[index].enabled != on,
+              !busy.contains("platform:\(id)") else { return }
+        let name = platforms[index].name
+        platforms[index].enabled = on
+        busy.insert("platform:\(id)")
+        PagesHaptics.selection()
+        let profile = profile, api = api
+        Task {
+            do {
+                let result = try await api.updateWithLive(id, body: MessagingBodies.enabled(on), profile: profile)
+                guard profile == self.profile else { return }
+                busy.remove("platform:\(id)")
+                recordLiveApply(id, result)
+                reload()
+            } catch {
+                guard profile == self.profile else { return }
+                busy.remove("platform:\(id)")
+                if let index = platforms.firstIndex(where: { $0.id == id }) { platforms[index].enabled = !on }
+                FailureAlert.present(title: on ? String(localized: "Couldn’t Turn On \(name)") : String(localized: "Couldn’t Turn Off \(name)"),
+                                     reason: PagesREST.reason(error), from: front ?? host)
+            }
+        }
+    }
+
+    // MARK: Keys
+
+    /// `PUT {"env":{KEY:value}}`. The value is not kept: the row reads "Set" from the next read.
+    func saveKey(_ platform: String, _ key: String, _ value: String) async throws {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw PagesMessageError(String(localized: "Type a value first.")) }
+        guard online else { throw PagesMessageError(MorePages.offlineFooter) }
+        let targetProfile = profile
+        guard canWrite else { throw PagesMessageError(String(localized: "Couldn’t Refresh")) }
+        let result = try await api.updateWithLive(platform, body: MessagingBodies.env(key, trimmed), profile: profile)
+        guard profile == targetProfile else { return }
+        AppLog.note("messaging", "key saved")
+        recordLiveApply(platform, result)
+        await refresh()
+    }
+
+    /// `PUT {"clear_env":[KEY]}`.
+    func removeKey(_ platform: String, _ key: String) async throws {
+        guard online else { throw PagesMessageError(MorePages.offlineFooter) }
+        let targetProfile = profile
+        guard canWrite else { throw PagesMessageError(String(localized: "Couldn’t Refresh")) }
+        let result = try await api.updateWithLive(platform, body: MessagingBodies.clear(key), profile: profile)
+        guard profile == targetProfile else { return }
+        AppLog.note("messaging", "key removed")
+        recordLiveApply(platform, result)
+        await refresh()
+    }
+
+    // MARK: Test
+
+    func test(_ id: String) {
+        guard canWrite, tests[id] != .running else { return }
+        tests[id] = .running
+        let profile = profile, api = api
+        Task {
+            let result: MessagingTestResult
+            do { result = try await api.test(id, profile: profile) } catch {
+                result = MessagingTestResult(ok: false, message: PagesREST.reason(error))
+            }
+            guard profile == self.profile else { return }
+            tests[id] = .done(result)
+            result.ok ? PagesHaptics.success() : PagesHaptics.error()
+        }
+    }
+
+    // MARK: Who can message this bot
+
+    func approve(_ person: PairingPerson) {
+        guard canWrite, let request = person.requestId, !busy.contains("person:\(person.id)") else { return }
+        busy.insert("person:\(person.id)")
+        let profile = profile, api = api
+        Task {
+            do {
+                try await api.approve(platform: person.platform, requestId: request, profile: profile)
+                guard profile == self.profile else { return }
+                busy.remove("person:\(person.id)")
+                // Moved at once; the next read confirms it.
+                pairing.pending.removeAll { $0.id == person.id }
+                if !pairing.approved.contains(where: { $0.id == person.id }) {
+                    pairing.approved.append(PairingPerson(platform: person.platform, userId: person.userId, userName: person.userName))
+                }
+                PagesHaptics.success()
+                reload()
+            } catch {
+                guard profile == self.profile else { return }
+                busy.remove("person:\(person.id)")
+                FailureAlert.present(title: String(localized: "Couldn’t Approve \(person.name)"), reason: PagesREST.reason(error), from: front ?? host)
+                reload()
+            }
+        }
+    }
+
+    /// Remove asks first.
+    func askRemove(_ person: PairingPerson) {
+        guard canWrite else { return }
+        let targetProfile = profile
+        TextPrompt.confirm(title: String(localized: "Remove \(person.name)?"),
+                           message: String(localized: "They won’t be able to message this bot until you approve them again."),
+                           action: String(localized: "Remove"), from: front ?? host) { [weak self] in
+            guard let self, profile == targetProfile, pairing.approved.contains(person) else { return }
+            remove(person)
+        }
+    }
+
+    private func remove(_ person: PairingPerson) {
+        guard canWrite, !busy.contains("person:\(person.id)") else { return }
+        busy.insert("person:\(person.id)")
+        let profile = profile, api = api
+        Task {
+            do {
+                try await api.revoke(platform: person.platform, userId: person.userId, profile: profile)
+                guard profile == self.profile else { return }
+                busy.remove("person:\(person.id)")
+                pairing.approved.removeAll { $0.id == person.id }
+                PagesHaptics.success()
+                reload()
+            } catch {
+                guard profile == self.profile else { return }
+                busy.remove("person:\(person.id)")
+                FailureAlert.present(title: String(localized: "Couldn’t Remove \(person.name)"), reason: PagesREST.reason(error), from: front ?? host)
+            }
+        }
+    }
+
+    // MARK: Restart
+
+    func askRestart() {
+        guard canWrite, !restart.isBusy else { return }
+        let profile = profile, actions = actions
+        GatewayRestart.confirm(from: front ?? host) { [weak self] in
+            guard let self, self.profile == profile, canWrite else { return }
+            restart.start { try await actions.restart(profile: profile) }
+        }
+    }
+
+    // MARK: Telegram
+
+    func telegramSetup() -> TelegramSetup {
+        let profile = profile, api = api
+        return TelegramSetup(calls: .init(
+            start: { try await api.telegramStart(botName: nil, profile: profile) },
+            status: { try await api.telegramStatus($0, profile: profile) },
+            apply: { try await api.telegramApply($0, allowed: $1, profile: profile) },
+            cancel: { try await api.telegramCancel($0, profile: profile) }))
+    }
+
+    func telegramApplied(_ applied: TelegramSetupApplied, for flowProfile: String) {
+        guard flowProfile == profile else { return }
+        if applied.needsRestart && !applied.restartStarted { restartNeeded = true }
+        PagesHaptics.success()
+        if let host = front ?? host {
+            PagesHUD.show(applied.restartStarted ? String(localized: "Telegram Saved") : String(localized: "Telegram Connected"),
+                          detail: applied.restartStarted ? String(localized: "Your gateway is restarting.") : nil, symbol: "checkmark", from: host)
+        }
+        reload()
+        if applied.restartStarted {
+            // The gateway restarts on its own: read again once it has had a moment (`V/app/webhooks/index.tsx:178`).
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                self?.reload()
+            }
+        }
+    }
+}

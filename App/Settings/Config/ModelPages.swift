@@ -1,0 +1,1875 @@
+// Settings › Model (`vendor/.../settings/model-settings.tsx`, `fallback-models-field.tsx`): Main Model (provider and
+// model, applied with `POST /api/model/set` scope main — an expensive model asks first — plus Reasoning Effort and Fast
+// Mode as sparse config writes), Fallback Models (`fallback_providers`), Auxiliary Models (each helper task's model,
+// `POST /api/model/set` scope auxiliary) and Mixture of Agents (`GET`/`PUT /api/model/moa`). Main Model is the default
+// profile's; each bot's own is its Bot Info › Default Model (`BotDefaultModel`, the same call with `?profile=`), and
+// its own Fallback Models and Auxiliary Models are these pages on its `?profile=` (`BotModelPages`).
+
+import Observation
+import SwiftUI
+import UIKit
+
+/// Fixed English lines the settings helpers in HermesKit build (`SettingsErrorText`, `BotWriteError`,
+/// route/preset validation): say the known ones in Chinese at the pages that show them; a gateway's own
+/// words pass through as they came.
+enum SettingsPageErrorWords {
+    static func map(_ text: String) -> String {
+        guard Bundle.main.preferredLocalizations.first == "zh-Hans" else { return text }
+        switch text {
+        case "Changes are turned off for this gateway in this build.":
+            return String(localized: "Changes are turned off for this gateway in this build.")
+        case "HQ can’t reach your gateway right now. It tries again when the connection is back.":
+            return String(localized: "HQ can’t reach your gateway right now. It tries again when the connection is back.")
+        case "HQ can’t reach your gateway right now. Try again when it’s back.":
+            return String(localized: "HQ can’t reach your gateway right now. Try again when it’s back.")
+        case "Your gateway didn’t answer in time. It may be busy; try again in a moment.":
+            return String(localized: "Your gateway didn’t answer in time. It may be busy; try again in a moment.")
+        case "Your gateway didn’t answer in time. Try again in a moment.":
+            return String(localized: "Your gateway didn’t answer in time. Try again in a moment.")
+        case "Your gateway couldn’t send this list. Try again in a moment.":
+            return String(localized: "Your gateway couldn’t send this list. Try again in a moment.")
+        case "Your gateway didn’t accept the change.":
+            return String(localized: "Your gateway didn’t accept the change.")
+        case "Not available on this Hermes. Updating Hermes may add it.":
+            return String(localized: "Not available on this Hermes. Updating Hermes may add it.")
+        case "Couldn’t send the request to the bot. Try again.":
+            return String(localized: "Couldn’t send the request to the bot. Try again.")
+        case "Couldn’t open the bot’s chat. Try again.":
+            return String(localized: "Couldn’t open the bot’s chat. Try again.")
+        case "The bot’s chat didn’t open in time. Try again.":
+            return String(localized: "The bot’s chat didn’t open in time. Try again.")
+        case "Save or discard what you’re editing, then try again.":
+            return String(localized: "Save or discard what you’re editing, then try again.")
+        case "Enter a preset name.":
+            return String(localized: "Enter a preset name.")
+        case "Use letters, digits, periods, underscores, or hyphens (start with a letter or digit, up to 64 characters).":
+            return String(localized: "Use letters, digits, periods, underscores, or hyphens (start with a letter or digit, up to 64 characters).")
+        case "Enter a route name.":
+            return String(localized: "Enter a route name.")
+        case "Add a short description so the agent knows when to pick this route.":
+            return String(localized: "Add a short description so the agent knows when to pick this route.")
+        case "Choose a provider or enter a custom endpoint URL.":
+            return String(localized: "Choose a provider or enter a custom endpoint URL.")
+        case "Choose or enter a model.":
+            return String(localized: "Choose or enter a model.")
+        case "Route names can’t contain spaces.":
+            return String(localized: "Route names can’t contain spaces.")
+        case "Another route already uses that name.":
+            return String(localized: "Another route already uses that name.")
+        case "Enter a valid http:// or https:// URL (for example http://localhost:8080/v1).":
+            return String(localized: "Enter a valid http:// or https:// URL (for example http://localhost:8080/v1).")
+        case "Daybreak requires the OpenAI Codex provider.":
+            return String(localized: "Daybreak requires the OpenAI Codex provider.")
+        case "Your Advanced Delegation plugin doesn’t run Daybreak routes yet. Update it, or turn Daybreak off.":
+            return String(localized: "Your Advanced Delegation plugin doesn’t run Daybreak routes yet. Update it, or turn Daybreak off.")
+        case "This model isn’t listed for Daybreak on your account. Turn Daybreak off or pick another model.":
+            return String(localized: "This model isn’t listed for Daybreak on your account. Turn Daybreak off or pick another model.")
+        default:
+            return text
+        }
+    }
+}
+
+// MARK: - The provider catalog
+
+@MainActor @Observable
+final class ModelCatalogModel {
+    /// [provider-manager] As the menus show them: the owner's names, hidden models left out (the one in use kept), models
+    /// added by hand, and no provider turned off (`ProviderPrefs`). `raw` is the gateway's own answer.
+    var providers: [ModelProviderOption] { raw.applying(prefs, keepProvider: mainProvider, keepModel: mainModel) }
+    var raw: [ModelProviderOption] = []
+    /// Read again when the names or short lists change (another page, another device).
+    var prefs = ProviderPrefs.active
+    @ObservationIgnored private var prefsWatch: NSObjectProtocol?
+    var mainProvider = ""
+    var mainModel = ""
+    var loading = false
+    var loadError: String?
+    /// A load has gone through (an empty catalog after one is the gateway's answer, not one on its way).
+    var loaded = false
+    @ObservationIgnored let api: GatewaySettingsAPI?
+
+    init(api: GatewaySettingsAPI?) {
+        self.api = api
+        prefsWatch = NotificationCenter.default.addObserver(forName: ProviderPrefsStore.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.prefs = ProviderPrefs.active }
+        }
+    }
+
+    isolated deinit { if let prefsWatch { NotificationCenter.default.removeObserver(prefsWatch) } }
+
+    /// A model's name under a provider: the owner's, else the usual one.
+    func modelName(_ provider: String, _ model: String) -> String {
+        prefs.modelName(provider: provider, model: model) ?? ModelNames.displayModelName(model)
+    }
+
+    func load() async {
+        guard let api, !loading else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            async let options = api.modelOptions()
+            async let info = api.modelInfo()
+            let (rows, main) = try await (options, info)
+            raw = rows
+            prefs = ProviderPrefs.active
+            mainProvider = main["provider"]?.string ?? ""
+            mainModel = main["model"]?.string ?? ""
+            loadError = nil
+            loaded = true
+        } catch {
+            AppLog.note("settings", "model catalog failed: \(type(of: error))")
+            loadError = SettingsPageErrorWords.map(SettingsErrorText.load(error))
+        }
+    }
+
+    func provider(_ slug: String) -> ModelProviderOption? {
+        providers.first { $0.slug == slug } ?? providers.first { $0.slug.lowercased() == slug.lowercased() }
+    }
+
+    func providerName(_ slug: String) -> String {
+        if slug.isEmpty { return String(localized: "None") }
+        return provider(slug)?.name ?? ConfigText.pretty(slug)
+    }
+
+    /// "Claude Opus 5.5 · Anthropic".
+    func describe(provider: String, model: String) -> String {
+        guard !model.isEmpty else { return DeviceWord.isMac ? String(localized: "None") : String(localized: "Not Set") }   // [mac] Stress test 2026-10-28 #101
+        return "\(modelName(provider, model)) · \(providerName(provider))"
+    }
+
+    /// Capabilities reported by `/api/model/options` for `(provider, model)` in the raw gateway catalog.
+    func capabilities(provider slug: String, model: String) -> ModelCapabilities? {
+        guard !slug.isEmpty, !model.isEmpty else { return nil }
+        let row = raw.first { $0.slug == slug } ?? raw.first { $0.slug.lowercased() == slug.lowercased() }
+        return row?.capabilities[model]
+    }
+
+    /// Whether the gateway's Codex catalog explicitly lists Daybreak for `(provider, model)`:
+    /// `true` when listed, `false` when the provider's catalog loaded capabilities without Daybreak for this model,
+    /// `nil` when the catalog hasn't loaded or doesn't report capabilities (older gateway).
+    func offersDaybreak(provider slug: String, model: String) -> Bool? {
+        guard DelegationMode.isCodexProvider(slug), !model.isEmpty else { return false }
+        guard loaded else { return nil }
+        let row = raw.first { $0.slug == slug }
+            ?? raw.first { $0.slug.lowercased() == slug.lowercased() }
+            ?? raw.first { DelegationMode.isCodexProvider($0.slug) }
+        guard let row, !row.capabilities.isEmpty else { return nil }
+        return row.capabilities[model]?.daybreak == true
+    }
+}
+
+/// Picks a provider, then one of its models (`ModelSelect`): a provider without models offers a typed model name.
+struct ModelChooserView: View {
+    let catalog: ModelCatalogModel
+    let title: String
+    var currentProvider: String
+    var currentModel: String
+    /// MoA slots can't be the `moa` provider itself.
+    var excludeMoa = false
+    /// Under the provider: whose model this is (a bot's own Default Model).
+    var note: String? = nil
+    /// Optional top-level option to clear/inherit (e.g. "Main Model (Inherited)" for Default-mode Subagent Model).
+    var clearTitle: String? = nil
+    var clearSelected = false
+    var onClear: (() -> Void)? = nil
+    let pick: (_ provider: String, _ model: String) -> Void
+    @State private var provider: String = ""
+    @State private var custom = ""
+    @State private var query = ""
+    @Environment(\.dismiss) private var dismiss
+
+    private var availableRows: [ModelProviderOption] {
+        catalog.providers.filter { !excludeMoa || $0.slug.lowercased() != "moa" }
+    }
+
+    private func syncDefaultProvider() {
+        let rows = availableRows
+        if !provider.isEmpty {
+            if let canonical = rows.first(where: { $0.slug.caseInsensitiveCompare(provider) == .orderedSame })?.slug,
+               canonical != provider {
+                provider = canonical
+            }
+            return
+        }
+        if !currentProvider.isEmpty {
+            provider = rows.first(where: { $0.slug.caseInsensitiveCompare(currentProvider) == .orderedSame })?.slug ?? currentProvider
+            return
+        }
+        // Preselect the main provider (or first ready provider) so the chooser opens with searchable models instead of a blank page.
+        if !catalog.mainProvider.isEmpty,
+           let main = rows.first(where: { $0.slug.caseInsensitiveCompare(catalog.mainProvider) == .orderedSame }) {
+            provider = main.slug
+        } else if let ready = rows.first(where: \.isReady) ?? rows.first {
+            provider = ready.slug
+        }
+    }
+
+    private func isSelected(provider candidateProvider: String, model candidateModel: String) -> Bool {
+        !clearSelected
+            && candidateProvider.caseInsensitiveCompare(currentProvider) == .orderedSame
+            && candidateModel == currentModel
+    }
+
+    var body: some View {
+        List { Group {
+            if let clearTitle, let onClear {
+                Section {
+                    Button {
+                        Haptics.play(.selection)
+                        onClear()
+                    } label: {
+                        HQOptionRowLabel(title: clearTitle, selected: clearSelected)
+                    }
+                    .hqRadioRow()
+                    .accessibilityAddTraits(clearSelected ? .isSelected : [])
+                    .accessibilityIdentifier("model-chooser.clear")
+                }
+            }
+            // A bot's own catalog is read here, after the push (the other pages read theirs first): "Loading…" until it
+            // comes, and a failure says why with Try Again rather than leaving a blank page.
+            if catalog.providers.isEmpty, let error = catalog.loadError, !catalog.loading {
+                LoadFailureSection(title: String(localized: "Couldn’t Load Models"), text: error) { Task { await catalog.load() } }
+            } else if catalog.providers.isEmpty, !catalog.loaded {
+                LoadingSection(text: String(localized: "Loading…"))
+            } else if availableRows.isEmpty {
+                Section {
+                    Text("No providers are set up on \(HostWord.localizedPhrase) yet. Add one in Settings › Models & Providers.")
+                        .font(Font.hq(.footnote))
+                        .foregroundStyle(Color.hqLabel2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hqRowPadding(4)
+                        .accessibilityIdentifier("model-chooser.empty")
+                }
+            } else {
+                choices
+            }
+        }.hqMacSettingsRowInsets() }
+        .modelSettingsLayout().settingsList().hqMacSettingsRows()
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear { syncDefaultProvider() }
+        .onChange(of: catalog.loaded) { _, loaded in if loaded { syncDefaultProvider() } }
+        .onChange(of: provider) { old, now in
+            guard !old.isEmpty, old != now else { return }
+            query = ""
+            custom = ""
+        }
+        .task { if catalog.providers.isEmpty { await catalog.load() } }
+    }
+
+    /// A missing capability is unknown. Use only attributes the provider explicitly reports.
+    private func modelFacts(for model: String) -> String? {
+        guard let facts = catalog.capabilities(provider: provider, model: model) else { return nil }
+        var parts: [String] = []
+        if let window = facts.contextWindow, window > 0 {
+            parts.append(String(localized: "\(ContextWindow.label(window)) context"))
+        }
+        if facts.reasoning == true { parts.append(String(localized: "Reasoning")) }
+        if facts.fast == true { parts.append(String(localized: "Fast Mode")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder private var choices: some View {
+        Section {
+            let rows = availableRows
+            if DeviceWord.isMac {
+                // [macpass-settings r3] The form's bordered pop-up, as on the page under this sheet (a menu picker drew
+                // plain text with chevrons here, the one pop-up of the Model pages that looked like that).
+                let slugs = (provider.isEmpty || catalog.provider(provider) == nil ? [provider] : []) + rows.map(\.slug)
+                MacFormRow(label: String(localized: "Provider")) {
+                    MacPopUp(label: String(localized: "Provider"), selection: $provider, options: slugs) { slug in
+                        guard let row = catalog.provider(slug) else { return slug.isEmpty ? String(localized: "Choose") : catalog.providerName(slug) }
+                        return row.isReady ? row.name : String(localized: "\(row.name) (Not Set Up)")
+                    }
+                }
+                .accessibilityIdentifier("model-chooser.provider")
+            } else {
+                HStack(spacing: dp(12)) {
+                    ModelSettingsIcon(provider: provider)
+                    Picker("Provider", selection: $provider) {
+                        if provider.isEmpty || catalog.provider(provider) == nil {
+                            Text(provider.isEmpty ? String(localized: "Choose") : catalog.providerName(provider)).tag(provider)
+                        }
+                        ForEach(rows) { row in
+                            Text(row.isReady ? row.name : String(localized: "\(row.name) (Not Set Up)")).tag(row.slug)
+                        }
+                    }
+                    .hqMenuPicker()
+                    .accessibilityIdentifier("model-chooser.provider")
+                }
+            }
+        } header: {
+            if DeviceWord.isMac { HQSectionLabel { Text("Provider") } }
+        } footer: { HQSectionFooter {
+            if let note { Text(note).accessibilityIdentifier("model-chooser.note") }
+        } }
+        // [provider-manager] Hidden models are left out, but the one in use stays, so the current value is never lost.
+        let listed = catalog.provider(provider)?.models ?? []
+        let sameProvider = provider.caseInsensitiveCompare(currentProvider) == .orderedSame
+        let models = sameProvider && !currentModel.isEmpty && !listed.contains(currentModel) && catalog.provider(provider) != nil
+            ? [currentModel] + listed : listed
+        let shown = models.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) || catalog.modelName(provider, $0).localizedCaseInsensitiveContains(query) }
+        if !models.isEmpty {
+            Section {
+                HStack(spacing: dp(10)) {
+                    if !DeviceWord.isMac { ModelSettingsIcon(symbol: "magnifyingglass") }
+                    TextField("Search Models", text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("model-chooser.search")
+                    if !query.isEmpty, !DeviceWord.isMac {
+                        Button { query = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Color.hqLabel2)
+                                .frame(minWidth: dp(44), minHeight: dp(44))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear Search")
+                        .accessibilityIdentifier("model-chooser.clear-search")
+                    }
+                }
+            }
+            Section {
+                ForEach(shown, id: \.self) { model in
+                    let selected = isSelected(provider: provider, model: model)
+                    Button {
+                        Haptics.play(.selection)
+                        pick(provider, model)
+                    } label: {
+                        HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : nil) {   // [mac] Stress test 2026-10-28 #51 (round 6): the radio on the first line; [mac] round 7: the one radio gap
+                            HQRadioMark(selected: selected)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
+                            VStack(alignment: .leading, spacing: dp(2)) {
+                                let name = catalog.modelName(provider, model)
+                                Text(name).foregroundStyle(Color.hqLabel)
+                                let facts = DeviceWord.isMac ? nil : modelFacts(for: model)
+                                if let detail = facts ?? (name != model ? model : nil) {
+                                    Text(detail).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            Spacer()
+                            HQCheckMark(selected: selected)
+                        }
+                        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("model-option.\(model)")
+                    .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+                }
+            } header: { HQSectionLabel { Text("Model") } } footer: { HQSectionFooter {
+                // [macpass-settings r3] A search that matched nothing left the Model heading over nothing at all.
+                if shown.isEmpty { Text("No model matches “\(query)”.") }
+            } }
+        }
+        if !provider.isEmpty {
+            Section {
+                TextField("Model name", text: $custom)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit { if !custom.trimmingCharacters(in: .whitespaces).isEmpty { pick(provider, custom.trimmingCharacters(in: .whitespaces)) } }
+                    .accessibilityIdentifier("model-chooser.custom")
+                // [macpass-settings r3] A push button, as Custom Provider's own Use This Model; dimmed, the row's words read
+                // as a second empty text field under Model name.
+                Button("Use This Model") {
+                    pick(provider, custom.trimmingCharacters(in: .whitespaces))
+                }
+                .disabled(custom.trimmingCharacters(in: .whitespaces).isEmpty)
+                .hqMacPushButton(leading: true)
+            } header: { HQSectionLabel {
+                Text(models.isEmpty ? "Model" : "Another Model")
+            } } footer: { HQSectionFooter {
+                if let row = catalog.provider(provider), !row.isReady {
+                    Text("\(row.name) isn’t set up on \(HostWord.localizedPhrase) yet. Add its key in Settings › Models & Providers, or sign in to it there.")
+                }
+            } }
+        }
+    }
+}
+
+// MARK: - Main model and providers
+
+extension View {
+    /// Apply model spacing before the grouped surface so the list keeps its section gaps.
+    @ViewBuilder func modelSettingsLayout() -> some View {
+        if DeviceWord.isMac {
+            self
+        } else {
+            listSectionSpacing(dp(InkBotSpacing.sectionGap))
+                .contentMargins(.top, dp(InkBotSpacing.itemGap), for: .scrollContent)
+                .contentMargins(.horizontal, dp(HQSpace.s20), for: .scrollContent)
+                .environment(\.defaultMinListRowHeight, dp(56))
+        }
+    }
+
+    /// The shared key editor selects its list style after building the rows.
+    func modelSettingsList() -> some View {
+        modelSettingsLayout().settingsList().hqMacSettingsRows()
+    }
+}
+
+/// Section labels in the model and provider directories share the phone's discovery hierarchy.
+struct ModelDirectoryHeader: View {
+    let title: String
+    var count: Int? = nil
+
+    var body: some View {
+        if DeviceWord.isMac { HQSectionLabel { Text(title) } }
+        else {
+            HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
+                Text(title).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                if let count {
+                    Text(verbatim: String(count)).font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textCase(nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: dp(6), trailing: dp(4)))
+        }
+    }
+}
+
+struct ModelSettingsIcon: View {
+    var provider: String? = nil
+    var symbol: String = "cpu"
+    var prominent = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize < .accessibility3 {
+            if let provider, !DeviceWord.isMac {
+                let side = dp(prominent ? 46 : 36)
+                Group {
+                    if ProviderBrand.resolve(provider: provider) == .custom {
+                        Image(systemName: "server.rack")
+                            .font(Font.hq(.title3, weight: .medium))
+                            .foregroundStyle(Color.hqTint)
+                    } else {
+                        ProviderLogoView(provider: provider, size: dp(prominent ? 34 : 27))
+                    }
+                }
+                .frame(width: side, height: side)
+                .background(Color.hqLabel.opacity(HQAlpha.hover), in: RoundedRectangle(cornerRadius: side * 0.27))
+                .accessibilityHidden(true)
+            } else {
+                Group {
+                    if let provider, ProviderBrand.resolve(provider: provider) != .custom {
+                        ProviderLogoView(provider: provider, size: dp(24))
+                    } else {
+                        Image(systemName: provider == nil ? symbol : "server.rack")
+                            .symbolVariant(.none)
+                            .font(Font.hq(.title3))
+                            .foregroundStyle(Color.hqLabel)
+                    }
+                }
+                .frame(width: dp(28))
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+struct ModelSettingsRow: View {
+    let title: String
+    var provider: String? = nil
+    var symbol: String = "cpu"
+    var value: String? = nil
+    var valueColor: Color? = nil
+    var detail: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: dp(12)) {
+                ModelSettingsIcon(provider: provider, symbol: symbol)
+                HQFormRow(value: value, valueColor: valueColor) {
+                    VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                        Text(title).font(Font.hq(.body, weight: detail == nil ? .regular : .semibold))
+                            .foregroundStyle(Color.hqLabel)
+                        if let detail {
+                            Text(detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .padding(.vertical, detail == nil ? 0 : dp(HQSpace.s2))
+                }
+                SettingsChevron()
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct MainModelView: View {
+    let store: GatewayConfigStore
+    let router: SettingsRouter
+    let reveal: String?
+    @State private var marked: String?
+    @State private var didReveal = false
+    @State private var providers: ProvidersModel
+    private var catalog: ModelCatalogModel { providers.catalog }
+    @State private var applying = false
+    @State private var applyError: String?
+    /// The change that failed, for Try Again (UX #201).
+    @State private var lastAttempt: (() -> Void)?
+    @State private var keyDraft = ""
+    @State private var savingKey = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The model change's own failure card, apart from the store's (`SaveFailureSection.anchor`) on the same page.
+    static let applyFailureAnchor = "settings.model-failure"
+
+    init(store: GatewayConfigStore, router: SettingsRouter, reveal: String? = nil) {
+        self.store = store
+        self.router = router
+        self.reveal = reveal
+        _providers = State(initialValue: ProvidersModel(router: router))
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List { Group {
+                if DeviceWord.isMac { SettingsBotSection(router: router) }
+                if let applyError {
+                    SaveFailureSection(text: applyError, detail: nil, retry: lastAttempt.map { again in { self.applyError = nil; lastAttempt = nil; again() } },
+                                       dismiss: { self.applyError = nil; lastAttempt = nil }, anchor: Self.applyFailureAnchor)
+                }
+                defaultSection
+                missingKey
+                if DeviceWord.isMac {
+                    macDefaults
+                } else {
+                    ModelProviderSections(model: providers, router: router)
+                    modelSettings
+                    advancedSettings
+                }
+                ConfigFieldsContent(page: ConfigCatalog.page("model.main")!, store: store, router: router,
+                                    excluding: ["agent.reasoning_effort", "agent.service_tier", "model"], showsLoadState: true)
+            }.hqMacSettingsRowInsets() }
+            .modelSettingsLayout().settingsList().hqMacSettingsRows()
+            .saveFailureFeedback(applyError, anchor: Self.applyFailureAnchor)
+            .saveFailureFeedback(store.failure?.text)
+            .task { await load() }
+            .task(id: store.config != nil) {
+                guard let reveal, store.config != nil, !didReveal else { return }
+                let target = ConfigFieldReveal.rowID(reveal)
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                didReveal = true
+                HQMotion.withAnimation { proxy.scrollTo(target, anchor: .center) }
+                marked = target
+                try? await Task.sleep(for: .seconds(1.4))
+                marked = nil
+            }
+            .refreshable { await load(force: true) }
+            .toolbar {
+                if !DeviceWord.isMac, !providers.readOnly {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            ProviderAdd.openChooser(model: providers, router: router)
+                        } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(ProviderAdd.title)
+                        .accessibilityIdentifier("models.add-provider")
+                    }
+                    .sharedBackgroundVisibility(Theme.isDesktop ? .hidden : .automatic)
+                }
+            }
+            .accessibilityIdentifier("main-model.list")
+        }
+    }
+
+    private func load(force: Bool = false) async {
+        // Use one profile-scoped catalog for both the picker and the provider details.
+        // Returning from the chooser starts a write. Its completion reloads the catalog.
+        guard !applying else { await store.load(force: force); return }
+        async let config: Void = store.load(force: force)
+        if DeviceWord.isMac {
+            await catalog.load()
+        } else {
+            await providers.load()
+        }
+        await config
+    }
+
+    private var defaultSection: some View {
+        Section {
+            if !DeviceWord.isMac, let scope = router.botSettingsOverride {
+                MoreBotPicker(title: String(localized: "Current Agent"), bots: router.services.bots,
+                              selection: Binding(get: { scope.profile }, set: {
+                                  Haptics.play(.selection)
+                                  scope.select($0)
+                              }), identifier: "settings.bot")
+            }
+            let waiting = !catalog.loaded && !canRetryModelLoad
+            if DeviceWord.isMac {
+                let modelValue = waiting ? String(localized: "Loading…")
+                    : catalog.describe(provider: catalog.mainProvider, model: catalog.mainModel)
+                MacFormRow(label: String(localized: "Model")) {
+                    MacChooserButton(label: String(localized: "Model"), value: modelValue, action: openChooser)
+                        .disabled(providers.readOnly || applying || savingKey || waiting)
+                }
+                .accessibilityIdentifier("main-model.model")
+            } else {
+                currentModel
+                    .disabled(applying || savingKey || waiting || (providers.readOnly && !canRetryModelLoad))
+                    .accessibilityIdentifier("main-model.model")
+                    .revealRow(ConfigFieldReveal.rowID("model"), marked)
+            }
+            if applying && DeviceWord.isMac {
+                HStack(spacing: dp(10)) { ProgressView(); Text("Switching…").foregroundStyle(Color.hqLabel2) }
+            }
+        } header: {
+            if DeviceWord.isMac { HQSectionLabel { Text(SettingsWords.mainModelHeader(defaultBot: defaultBot)) } }
+        } footer: {
+            if DeviceWord.isMac {
+                HQSectionFooter {
+                    if let error = catalog.loadError {
+                        Text(error).foregroundStyle(Color.hqRed)
+                    } else {
+                        Text(SettingsWords.mainModelFooter(defaultBot: defaultBot, otherBots: otherBots))
+                            .accessibilityIdentifier("main-model.footer")
+                    }
+                }
+            }
+        }
+    }
+
+    private var canRetryModelLoad: Bool { !catalog.loaded && catalog.loadError != nil && !catalog.loading }
+
+    /// First-time users go directly to setup. An empty menu after hiding providers needs management instead.
+    private var currentModel: some View {
+        let retry = canRetryModelLoad
+        let loading = !catalog.loaded && !retry
+        let hasModel = catalog.loaded && !catalog.mainModel.isEmpty
+        let empty = !hasModel && catalog.loaded && providers.loaded && providers.poolsLoaded
+        let add = empty && providers.rows.isEmpty && !catalog.providers.contains(where: \.isReady)
+        let manage = empty && !add && catalog.providers.isEmpty
+        let title = loading ? String(localized: "Loading…") : retry ? String(localized: "Couldn’t Load Models")
+            : add ? String(localized: "Add Provider") : manage ? String(localized: "Manage Providers")
+            : hasModel ? catalog.modelName(catalog.mainProvider, catalog.mainModel) : String(localized: "Choose Model")
+        let providerName = hasModel && !catalog.mainProvider.isEmpty ? catalog.providerName(catalog.mainProvider) : nil
+        let detail = [String(localized: "Default Model"), providerName].compactMap { $0 }.joined(separator: " · ")
+        return Button {
+            if retry {
+                Task { await catalog.load() }
+            } else if add {
+                ProviderAdd.openChooser(model: providers, router: router)
+            } else if manage {
+                router.push(String(localized: "Manage Providers"), ProvidersPageView(router: router))
+            } else {
+                openChooser()
+            }
+        } label: {
+            HStack(spacing: dp(InkBotSpacing.itemGap)) {
+                ModelSettingsIcon(provider: providerName == nil ? nil : catalog.mainProvider, symbol: add ? "plus.circle" : "cpu", prominent: true)
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                    Text(detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(applying ? String(localized: "Switching…") : title)
+                        .font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if loading || applying {
+                    ProgressView()
+                } else if retry || !providers.readOnly {
+                    if !typeSize.isAccessibilitySize && (hasModel || retry) {
+                        Text(retry ? String(localized: "Try Again") : String(localized: "Switch"))
+                            .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqTint)
+                            .padding(.horizontal, dp(14)).padding(.vertical, dp(8))
+                            .background(Color.hqAccentSoft, in: Capsule())
+                    } else {
+                        SettingsChevron()
+                    }
+                }
+            }
+            .padding(.vertical, dp(6))
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(hasModel ? SettingsWords.mainModelFooter(defaultBot: defaultBot, otherBots: otherBots) : "")
+    }
+
+    @ViewBuilder private var missingKey: some View {
+        if !providers.readOnly, let row = catalog.provider(catalog.mainProvider), !row.isReady, row.authType == "api_key", let keyEnv = row.keyEnv {
+            Section {
+                SecureField("API key", text: $keyDraft)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("main-model.key")
+                    .disabled(savingKey)
+                Button(savingKey ? String(localized: "Saving…") : String(localized: "Save Key")) { saveKey(keyEnv) }
+                    .disabled(savingKey || keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } header: { HQSectionLabel {
+                Text("\(row.name) Key")
+            } } footer: { HQSectionFooter {
+                Text("Saved on \(HostWord.localizedPhrase) as \(keyEnv). HQ never keeps it.")
+            } }
+        }
+    }
+
+    private var fastMode: Binding<Bool> {
+        Binding(
+            get: { ConfigCopy.isFastTier(store.value("agent.service_tier")) },
+            set: { on in
+                Haptics.play(.selection)
+                store.set("agent.service_tier", .string(on ? "fast" : "normal"))
+            })
+    }
+
+    private var reasoning: String {
+        Self.localizedReasoningValue(ConfigRenderer.optionLabel(key: "agent.reasoning_effort", ConfigCopy.reasoningEffort(store.value("agent.reasoning_effort"))))
+    }
+
+    @ViewBuilder private var macDefaults: some View {
+        if store.config != nil {
+            Section {
+                if let field = store.field("agent.reasoning_effort") {
+                    MacConfigFieldRow(field: field, store: store, router: router, showsHelp: false)
+                        .accessibilityIdentifier("main-model.reasoning")
+                } else {
+                    NavigationChoiceRow(title: String(localized: "Reasoning Effort"), value: reasoning) {
+                        ConfigScreens.openField("agent.reasoning_effort", store: store, router: router)
+                    }
+                    .accessibilityIdentifier("main-model.reasoning")
+                }
+                SwitchRow(title: String(localized: "Fast Mode"), isOn: fastMode)
+                    .accessibilityIdentifier("main-model.fast")
+            } header: { HQSectionLabel {
+                Text("Defaults")
+            } } footer: { HQSectionFooter {
+                Text(SettingsWords.mainDefaultsFooter(defaultBot: defaultBot)).accessibilityIdentifier("main-model.defaults-footer")
+            } }
+        }
+    }
+
+    private var modelSettings: some View {
+        Section {
+            if store.config != nil {
+                ModelSettingsRow(title: String(localized: "Reasoning Effort"), symbol: "brain", value: reasoning) {
+                    ConfigScreens.openField("agent.reasoning_effort", store: store, router: router)
+                }
+                .accessibilityIdentifier("main-model.reasoning")
+                .revealRow(ConfigFieldReveal.rowID("agent.reasoning_effort"), marked)
+                Toggle(isOn: fastMode) {
+                    HStack(spacing: dp(12)) {
+                        ModelSettingsIcon(symbol: "bolt")
+                        Text("Fast Mode").foregroundStyle(Color.hqLabel)
+                    }
+                }
+                .disabled(store.readOnly)
+                .accessibilityIdentifier("main-model.fast")
+                .revealRow(ConfigFieldReveal.rowID("agent.service_tier"), marked)
+            }
+            pageRow("model.fallbacks")
+            pageRow("model.auxiliary")
+        } header: { ModelDirectoryHeader(title: String(localized: "Model Settings")) }
+    }
+
+    @ViewBuilder private var advancedSettings: some View {
+        Section {
+            pageRow("model.context", value: store.config == nil ? nil : ContextWindow.summary(store.value(ContextWindow.key)))
+            pageRow("model.moa")
+            pageRow("advanced.runtime")
+            pageRow("advanced.delegation", value: store.config == nil ? nil : DelegationRoutingState.summaryFromConfig(store.config))
+            ModelSettingsRow(title: String(localized: "Keys"), symbol: "key.horizontal") {
+                router.push(String(localized: "Keys"), KeysPageView(router: router))
+            }
+            .accessibilityIdentifier("settings.keys")
+        } header: { ModelDirectoryHeader(title: String(localized: "Advanced Settings")) }
+        if router.services.account != nil {
+            Section {
+                Button("Clear Favorite & Recent Models…", role: .destructive) {
+                    SettingsFileActions(router: router).confirmClearModels()
+                }
+                .accessibilityIdentifier("settings.clear-models")
+            }
+        }
+    }
+
+    @ViewBuilder private func pageRow(_ key: String, value: String? = nil) -> some View {
+        if let page = ConfigCatalog.page(key) {
+            ModelSettingsRow(title: page.title, symbol: page.symbol, value: value) {
+                ConfigScreens.open(page: page, router: router)
+            }
+            .accessibilityIdentifier("config-page.\(page.key)")
+            .id(page.key)
+        }
+    }
+
+    /// Scope the chooser to the same agent as the visible card and provider account.
+    private var defaultBot: String? { router.defaultBotName }
+    private var otherBots: Bool { router.hasOtherBots }
+
+    /// `ConfigRenderer.optionLabel` pretty-prints the effort levels in English; say the known ones in Chinese.
+    private static func localizedReasoningValue(_ label: String) -> String {
+        switch label {
+        case "Main Model": return String(localized: "Main Model")
+        case "Off": return String(localized: "Off")
+        case "Minimal": return String(localized: "Minimal")
+        case "Low": return String(localized: "Low")
+        case "Medium": return String(localized: "Medium")
+        case "High": return String(localized: "High")
+        case "Extra High": return String(localized: "Extra High")
+        case "Max": return String(localized: "Max")
+        case "Ultra": return String(localized: "Ultra")
+        default: return label
+        }
+    }
+
+    private func openChooser() {
+        // Repeat the selected agent inside the chooser, including when opened from search.
+        let view = ModelChooserView(catalog: catalog, title: String(localized: "Model"), currentProvider: catalog.mainProvider, currentModel: catalog.mainModel,
+                                    note: SettingsWords.mainModelFooter(defaultBot: defaultBot, otherBots: otherBots)) { provider, model in
+            router.closeChooser()
+            apply(provider: provider, model: model, confirm: false)
+        }
+        router.openChooser(String(localized: "Model"), view)   // [mac] Stress test 2026-10-28 #51: a sheet on the Mac
+    }
+
+    private func apply(provider: String, model: String, confirm: Bool) {
+        guard !model.isEmpty else { return }
+        if providers.readOnly {
+            applyError = SettingsPageErrorWords.map(BotWriteError.readOnlyReason)
+            lastAttempt = nil
+            return
+        }
+        guard let api = providers.api else { return }
+        applying = true
+        applyError = nil
+        let base = catalog.provider(provider)?.apiURL
+        Task {
+            defer { applying = false }
+            do {
+                try await api.setModel(scope: "main", provider: provider, model: model, baseURL: base, confirm: confirm)
+                Haptics.play(.success)
+                AppLog.note("settings", "main model changed")
+                catalog.mainProvider = provider
+                catalog.mainModel = model
+                router.services.refreshBots()   // the default bot's Bot Info and Bot Profiles name the new model
+                await catalog.load()
+            } catch ModelSetError.confirm(let message) {
+                TextPrompt.confirmPlain(title: String(localized: "Use \(ModelNames.displayModelName(model, provider: provider))?"), message: message, action: String(localized: "Use It"),
+                                        from: router.presenter) {
+                    apply(provider: provider, model: model, confirm: true)
+                }
+            } catch {
+                AppLog.note("settings", "main model change failed: \(type(of: error))")
+                applyError = SettingsPageErrorWords.map(SettingsErrorText.save(error))
+                lastAttempt = { apply(provider: provider, model: model, confirm: confirm) }
+            }
+        }
+    }
+
+    private func saveKey(_ keyEnv: String) {
+        guard !providers.readOnly, !savingKey, let api = providers.api else { return }
+        let value = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        savingKey = true
+        keyDraft = ""
+        let start = ContinuousClock.now
+        Task {
+            defer { savingKey = false }
+            do {
+                try await api.setEnv(keyEnv, value: value, providerSetup: true)
+                Haptics.play(.success)
+                AppLog.trace("settings", "provider key \(keyEnv) saved in \(AppLog.ms(since: start)) ms")
+                if DeviceWord.isMac { await catalog.load() } else { await providers.load() }
+            } catch {
+                AppLog.note("settings", "provider key \(keyEnv) save failed after \(AppLog.ms(since: start)) ms: \(type(of: error))")
+                applyError = SettingsPageErrorWords.map(SettingsErrorText.save(error))
+                lastAttempt = nil
+            }
+        }
+    }
+}
+
+/// A value row used for a picker that opens its own page.
+struct NavigationChoiceRow: View {
+    var title: String
+    var value: String
+    var action: () -> Void
+    var body: some View { ValueRow(title: title, value: value, action: action) }
+}
+
+extension TextPrompt {
+    /// A plain (not destructive) confirmation.
+    @MainActor static func confirmPlain(title: String, message: String?, action: String, from presenter: UIViewController?,
+                                        done: @escaping () -> Void) {
+        guard let host = FailureAlert.topmost(presenter) else { return }
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        let go = UIAlertAction(title: action, style: .default) { _ in done() }
+        alert.addAction(go)
+        alert.preferredAction = go
+        host.present(alert, animated: true)
+    }
+}
+
+// MARK: - A bot's own Default Model
+
+/// A bot's own default model (tester batch 3): Bot Info's Brain row and More › Bot Profiles' page open the chooser on
+/// that bot's catalog (`/api/model/options?profile=`), and a pick is saved for that bot alone (`BotEditing.setDefaultModel`,
+/// `POST /api/model/set?profile=`), asking first when the gateway says the model costs more. Failures say why, with Try
+/// Again; the row says "Switching…" while the gateway answers.
+@MainActor @Observable
+final class BotDefaultModel {
+    /// The bot whose model is being saved.
+    private(set) var switching: String?
+    /// After a save went through (a page that shows more of the bot reads it again).
+    @ObservationIgnored var onSaved: (() -> Void)?
+    @ObservationIgnored let services: any AppServices
+
+    init(services: any AppServices) { self.services = services }
+
+    private var editing: (any BotEditing)? { (services as? SettingsServices)?.botEditing }
+    private var api: GatewaySettingsAPI? { (services as? GatewaySettingsServices)?.settingsAPI }
+
+    /// The row can open (signed in, with the bot editor).
+    var available: Bool { editing != nil && api != nil }
+
+    /// The row's value: the model's name, "Switching…" while one is saved.
+    func value(_ bot: Bot) -> String {
+        if switching == bot.id { return String(localized: "Switching…") }
+        return editing?.modelInfo(bot).model ?? (DeviceWord.isMac ? String(localized: "None") : String(localized: "Not Set"))   // [mac] Stress test 2026-10-28 #101
+    }
+
+    /// Pushes the chooser for `bot` on `navigation`; a pick goes back to the page it came from and is saved.
+    func open(_ bot: Bot, on navigation: UINavigationController?) {
+        guard let navigation, let api, let editing else { return }
+        Haptics.play(.selection)
+        let catalog = ModelCatalogModel(api: GatewaySettingsAPI(client: api.client, profile: bot.id))
+        let current = editing.defaultModel(bot)
+        let chooser = ModelChooserView(catalog: catalog, title: String(localized: "Default Model"), currentProvider: current.provider ?? "",
+                                       currentModel: current.model ?? "",
+                                       note: SettingsWords.botModelScope(bot: bot.name, isDefault: BotModelPages.isDefault(bot.id))) {   // [model-scope]
+            [weak self, weak navigation] provider, model in
+            navigation?.popViewController(animated: true)
+            self?.save(bot, provider: provider, model: model, baseURL: catalog.provider(provider)?.apiURL, confirm: false, from: navigation)
+        }
+        navigation.pushViewController(SettingsPageController(title: String(localized: "Default Model"), chooser.hqMacFormSide(in: navigation)), animated: true)
+    }
+
+    func save(_ bot: Bot, provider: String, model: String, baseURL: String?, confirm: Bool, from navigation: UINavigationController?) {
+        guard let editing, !model.isEmpty, switching == nil else { return }
+        switching = bot.id
+        Task { [weak self] in
+            do {
+                try await editing.setDefaultModel(bot, provider: provider, model: model, baseURL: baseURL, confirm: confirm)
+                self?.switching = nil
+                Haptics.play(.success)
+                AppLog.note("settings", "bot model changed")
+                self?.onSaved?()
+            } catch ModelSetError.confirm(let message) {
+                self?.switching = nil
+                TextPrompt.confirmPlain(title: String(localized: "Use \(ModelNames.displayModelName(model, provider: provider))?"), message: message, action: String(localized: "Use It"),
+                                        from: navigation?.topViewController) { [weak self] in
+                    self?.save(bot, provider: provider, model: model, baseURL: baseURL, confirm: true, from: navigation)
+                }
+            } catch {
+                self?.switching = nil
+                AppLog.note("settings", "bot model change failed: \(type(of: error))")
+                FailureAlert.present(error, fallbackTitle: SettingsWords.botModelFailureTitle(bot.name), from: navigation?.topViewController) {
+                    [weak self] in self?.save(bot, provider: provider, model: model, baseURL: baseURL, confirm: confirm, from: navigation)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - A bot's own Fallback and Auxiliary Models
+
+/// Tester 2026-10-30: "I can't change some important settings for individual profiles other than default from anywhere
+/// in the app, like auxiliary model selection and fallback models selection." Bot Info › Brain and More › Bot Profiles
+/// open Settings' Fallback Models and Auxiliary Models pages on that bot's own config (`/api/config?profile=`,
+/// `/api/model/auxiliary?profile=`, `POST /api/model/set?profile=`), pushed on their own stack. The default bot's are
+/// Settings' own (the shared store, so a change shows on both).
+@MainActor enum BotModelPages {
+    nonisolated static func isDefault(_ profile: String) -> Bool { profile.isEmpty || profile == "default" }
+
+    /// The pages can open (signed in).
+    static func available(_ services: any AppServices) -> Bool {
+        (services as? GatewaySettingsServices)?.settingsAPI != nil
+    }
+
+    static func openFallbacks(_ bot: Bot, services: any AppServices, on navigation: UINavigationController?) {
+        guard let navigation, let settings = services as? GatewaySettingsServices, let api = settings.settingsAPI else { return }
+        let own = isDefault(bot.id)
+        guard let store = own ? settings.configStore
+                : GatewayConfigStore(api: GatewaySettingsAPI(client: api.client, profile: bot.id), readOnly: settings.isReadOnlyGateway)
+        else { return }
+        Haptics.play(.selection)
+        let router = SettingsRouter(services: services, navigation: navigation)
+        let page = SettingsPageController(title: String(localized: "Fallback Models"), FallbackModelsView(store: store, router: router, botName: own ? nil : bot.name)
+                                                                 .hqMacFormSide(in: navigation))
+        page.onDisappear = { store.flush() }
+        router.push(page)
+    }
+
+    static func openAuxiliary(_ bot: Bot, services: any AppServices, on navigation: UINavigationController?) {
+        guard let navigation, available(services) else { return }
+        Haptics.play(.selection)
+        let own = isDefault(bot.id)
+        let router = SettingsRouter(services: services, navigation: navigation)
+        router.push(String(localized: "Auxiliary Models"), AuxiliaryModelsView(router: router, profile: own ? nil : bot.id, botName: own ? nil : bot.name)
+                                            .hqMacFormSide(in: navigation))
+    }
+}
+
+// MARK: - Whose models ([model-scope])
+
+extension SettingsRouter {
+    /// [model-scope] Settings' own model pages are the gateway's default profile's: its bot's name, and whether the
+    /// roster has others (each with its own models in Bot Info › Brain).
+    var defaultBotName: String? { services.bots.first { $0.id == (botSettingsOverride?.profile ?? "default") }?.name }
+    var hasOtherBots: Bool { botSettingsOverride == nil && ((services as? SettingsServices)?.rosterCount ?? 0) > 1 }
+
+    /// A model chooser's scope line: `bot`'s own page (opened from its Bot Info), else Settings' own (the default bot's).
+    func modelScope(bot: String?) -> String {
+        bot.map { SettingsWords.appliesOnly(to: $0) } ?? SettingsWords.defaultScope(defaultBot: defaultBotName, otherBots: hasOtherBots)
+    }
+}
+
+// MARK: - Fallback Models
+
+struct FallbackModelsView: View {
+    let store: GatewayConfigStore
+    let router: SettingsRouter
+    /// A bot's own list (`store` reads its `?profile=`): the footer says whose they are. Nil: the default profile's.
+    var botName: String? = nil
+    @State private var catalog: ModelCatalogModel
+    /// [mac] The row picked for − (Stress test 2026-10-28 #51).
+    @State private var selected: Int?
+
+    init(store: GatewayConfigStore, router: SettingsRouter, botName: String? = nil) {
+        self.store = store
+        self.router = router
+        self.botName = botName
+        _catalog = State(initialValue: ModelCatalogModel(api: store.api))   // the store's own profile's providers
+    }
+
+    private var list: [FallbackModel] { FallbackModel.list(store.value("fallback_providers")) }
+
+    private func add() {
+        let view = ModelChooserView(catalog: catalog, title: String(localized: "Add Fallback"), currentProvider: "", currentModel: "",
+                                    note: router.modelScope(bot: botName)) { provider, model in   // [model-scope]
+            router.closeChooser()
+            var next = list
+            next.append(FallbackModel(provider: provider, model: model))
+            store.set("fallback_providers", FallbackModel.value(next))
+        }
+        router.openChooser(String(localized: "Add Fallback"), view)   // [mac] a sheet with Cancel, as every other model choice (Mac polish #40)
+    }
+
+    private func remove(_ index: Int) {
+        var next = list
+        guard next.indices.contains(index) else { return }
+        next.remove(at: index)
+        store.set("fallback_providers", FallbackModel.value(next))
+        selected = next.isEmpty ? nil : min(index, next.count - 1)
+    }
+
+    private func move(_ index: Int, by step: Int) {
+        var next = list
+        let to = index + step
+        guard next.indices.contains(index), next.indices.contains(to) else { return }
+        next.swapAt(index, to)
+        store.set("fallback_providers", FallbackModel.value(next))
+        selected = to
+    }
+
+    var body: some View {
+        List { Group {
+            SettingsBotSection(router: router)
+            ConfigFailureSection(store: store)
+            if store.config == nil {
+                LoadingSection(text: String(localized: "Loading…"))
+            } else {
+                Section {
+                    ForEach(Array(list.enumerated()), id: \.offset) { index, entry in
+                        // [mac] Mac polish #93: the number on the model's line, not halfway down to the provider's.
+                        HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center) {
+                            Text("\(index + 1).").foregroundStyle(Color.hqLabel2).monospacedDigit()
+                            VStack(alignment: .leading, spacing: dp(2)) {
+                                Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.hqLabel)
+                                Text(catalog.providerName(entry.provider)).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                            }
+                        }
+                        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("fallback-row-\(index)")
+                        // [mac] Stress test 2026-10-28 #51: a click picks the row for −, as in a Mac table; its menu
+                        // moves it (no iOS edit mode with ⊖ and ≡).
+                        .listRowBackground(DeviceWord.isMac && selected == index ? Color.hqTint.opacity(0.18) : nil)
+                        .onTapGesture { if DeviceWord.isMac { selected = index } }
+                        .contextMenu {
+                            if DeviceWord.isMac {
+                                Button("Move Up", systemImage: "arrow.up") { move(index, by: -1) }.disabled(index == 0)
+                                Button("Move Down", systemImage: "arrow.down") { move(index, by: 1) }.disabled(index == list.count - 1)
+                                Button("Remove", systemImage: "minus.circle", role: .destructive) { remove(index) }
+                            }
+                        }
+                        .springDelete { Haptics.play(.selection); remove(index) }
+                    }
+                    .onDelete { offsets in
+                        Haptics.play(.selection)   // as a word fix's removal
+                        var next = list
+                        next.remove(atOffsets: offsets)
+                        store.set("fallback_providers", FallbackModel.value(next))
+                    }
+                    .onMove { from, to in
+                        Haptics.play(.selection)   // as Tab Order's drag
+                        var next = list
+                        next.move(fromOffsets: from, toOffset: to)
+                        store.set("fallback_providers", FallbackModel.value(next))
+                    }
+                    if DeviceWord.isMac {
+                        // [mac] Stress test 2026-10-28 #51: + and − under the list, as a Mac table has.
+                        // [mac] Stress test 2026-10-28 round 7: the Mac's list-editor pair (one bordered box, two
+                        // square cells), not iOS's tinted and grey capsules.
+                        HStack(spacing: 0) {
+                            MacAddRemoveButtons(addLabel: String(localized: "Add Fallback Model"), removeLabel: String(localized: "Remove Fallback Model"),
+                                                addHelp: String(localized: "Add Fallback Model…"), removeHelp: String(localized: "Remove the Selected Fallback"),
+                                                canRemove: selected != nil && !list.isEmpty, add: add,
+                                                remove: { if let selected { remove(selected) } },
+                                                addIdentifier: "fallback.add", removeIdentifier: "fallback.remove")
+                            Spacer(minLength: 0)
+                        }
+                    } else {
+                    Button(action: add) {
+                        Label("Add Fallback Model…", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("fallback.add")
+                    }
+                } footer: { HQSectionFooter {
+                    Text(SettingsWords.botScoped(list.isEmpty ? String(localized: "No fallback models. If the default model fails, the chat shows the error.")
+                         : DeviceWord.isMac ? String(localized: "Tried in order when the default model fails. \(String(localized: "Control\u{2011}click")) one to reorder.")   // Mac polish #135: never "Control-" alone
+                         : String(localized: "Tried in order when the default model fails."),
+                                                 bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))   // [model-scope]
+                        .accessibilityIdentifier("fallbacks.footer")
+                } }
+            }
+        }.hqMacSettingsRowInsets() }
+        .settingsList().hqMacSettingsRows()
+        .saveFailureFeedback(store.failure?.text)
+        // [mac] Always in Edit mode with a fallback listed: a lone one had only a swipe to remove it, which a mouse can't do.
+        .environment(\.editMode, .constant(list.isEmpty || DeviceWord.isMac ? .inactive : .active))
+        .task {
+            await store.load()
+            await catalog.load()
+        }
+        .accessibilityIdentifier("fallbacks.list")
+    }
+}
+
+// MARK: - Auxiliary Models
+
+@MainActor @Observable
+final class AuxiliaryModel {
+    var tasks: [AuxiliaryAssignment] = []
+    var loaded = false
+    var error: String?
+    var busy: String?
+    @ObservationIgnored let api: GatewaySettingsAPI?
+    @ObservationIgnored let readOnly: Bool
+
+    init(api: GatewaySettingsAPI?, readOnly: Bool) {
+        self.api = api
+        self.readOnly = readOnly
+    }
+
+    func load() async {
+        guard let api else { return }
+        do {
+            tasks = try await api.auxiliary()
+            loaded = true
+            error = nil
+        } catch {
+            AppLog.note("settings", "auxiliary models load failed: \(type(of: error))")
+            self.error = SettingsPageErrorWords.map(SettingsErrorText.load(error))
+        }
+    }
+
+    func set(_ task: String, provider: String, model: String, baseURL: String?) async -> String? {
+        guard !readOnly else { return SettingsPageErrorWords.map(BotWriteError.readOnlyReason) }
+        guard let api else { return nil }
+        busy = task
+        defer { busy = nil }
+        let start = ContinuousClock.now
+        do {
+            try await api.setModel(scope: "auxiliary", provider: provider, model: model, task: task, baseURL: baseURL)
+            AppLog.trace("settings", "auxiliary model \(task) set in \(AppLog.ms(since: start)) ms")
+            await load()
+            return nil
+        } catch {
+            AppLog.note("settings", "auxiliary model \(task) set failed after \(AppLog.ms(since: start)) ms: \(type(of: error))")
+            return SettingsPageErrorWords.map(SettingsErrorText.save(error))
+        }
+    }
+}
+
+struct AuxiliaryModelsView: View {
+    let router: SettingsRouter
+    /// A bot's own helper models (`?profile=`): the footer says whose they are. Nil: the default profile's.
+    var botName: String? = nil
+    @State private var model: AuxiliaryModel
+    @State private var catalog: ModelCatalogModel
+    @State private var failure: String?
+    /// The assignment that failed, for Try Again (UX #201).
+    @State private var lastAttempt: (() -> Void)?
+
+    /// `profile`: a bot's own (its assignments, its catalog, its Main Model for "Use Main Model"); nil, the default's.
+    init(router: SettingsRouter, profile: String? = nil, botName: String? = nil) {
+        self.router = router
+        self.botName = botName
+        let shared = router.gatewaySettings?.settingsAPI
+        let api = profile.flatMap { profile in shared.map { GatewaySettingsAPI(client: $0.client, profile: profile) } } ?? shared
+        _model = State(initialValue: AuxiliaryModel(api: api, readOnly: router.gatewaySettings?.isReadOnlyGateway ?? false))
+        _catalog = State(initialValue: ModelCatalogModel(api: api))
+    }
+
+    var body: some View {
+        List { Group {
+            SettingsBotSection(router: router)
+            if let failure {
+                SaveFailureSection(text: failure, detail: nil, retry: lastAttempt.map { again in { self.failure = nil; lastAttempt = nil; again() } },
+                                   dismiss: { self.failure = nil; lastAttempt = nil })
+            }
+            if let error = model.error, !model.loaded {
+                LoadFailureSection(title: String(localized: "Couldn’t Load Auxiliary Models"), text: error) { Task { await model.load() } }
+            } else if !model.loaded {
+                LoadingSection(text: String(localized: "Loading…"))
+            } else {
+                Section {
+                    ForEach(model.tasks) { task in
+                        ChooserRow(title: Self.localizedTitle(task),   // [mac] #51: a pop-up button on the Mac
+                                   value: model.busy == task.task ? String(localized: "Saving…") : task.followsMain ? String(localized: "Main Model")
+                                    : catalog.describe(provider: task.provider, model: task.model)) {
+                            choose(task)
+                        }
+                        .accessibilityIdentifier("aux-task.\(task.task)")
+                    }
+                } footer: { HQSectionFooter {
+                    Text(SettingsWords.botScoped(String(localized: "Helper jobs (reading images, summarizing long chats, naming chats…) can use a cheaper or faster model than your main one."),
+                                                 bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))   // [model-scope]
+                        .accessibilityIdentifier("aux.footer")
+                } }
+            }
+        }.hqMacSettingsRowInsets() }
+        .settingsList().hqMacSettingsRows()
+        .saveFailureFeedback(failure)
+        .task {
+            await model.load()
+            await catalog.load()
+        }
+        .accessibilityIdentifier("aux.list")
+    }
+
+    /// The gateway names the helper tasks (`AuxiliaryAssignment.titles` in HermesKit); say the known ones
+    /// in Chinese, and keep an unknown task's own name as the gateway gives it.
+    private static func localizedTitle(_ task: AuxiliaryAssignment) -> String {
+        switch task.task {
+        case "vision": return String(localized: "Vision")
+        case "compression": return String(localized: "Compression")
+        case "skills_hub": return String(localized: "Skills Hub")
+        case "approval": return String(localized: "Approvals")
+        case "mcp": return String(localized: "Connectors")
+        case "title_generation": return String(localized: "Chat Titles")
+        case "review": return String(localized: "Review")
+        case "voice_chat", "voice", "talk": return String(localized: "Voice Chat")
+        case "triage_specifier": return String(localized: "Triage")
+        case "kanban_decomposer": return String(localized: "Kanban Planning")
+        case "profile_describer": return String(localized: "Bot Descriptions")
+        case "curator": return String(localized: "Curator")
+        default:
+            switch AuxiliaryAssignment.title(task.task) {
+            case "Vision": return String(localized: "Vision")
+            case "Voice Chat": return String(localized: "Voice Chat")
+            case "Skills Hub": return String(localized: "Skills Hub")
+            case "Chat Titles": return String(localized: "Chat Titles")
+            case "Kanban Planning": return String(localized: "Kanban Planning")
+            case "Bot Descriptions": return String(localized: "Bot Descriptions")
+            case "Curator": return String(localized: "Curator")
+            default: return AuxiliaryAssignment.title(task.task)
+            }
+        }
+    }
+
+    private func choose(_ task: AuxiliaryAssignment) {
+        let view = AuxiliaryTaskView(task: task, catalog: catalog, note: router.modelScope(bot: botName)) { provider, model in   // [model-scope]
+            router.closeChooser()
+            assign(task.task, provider: provider, model: model)
+        }
+        router.openChooser(Self.localizedTitle(task), view)   // [mac] Stress test 2026-10-28 #51: a sheet on the Mac
+    }
+
+    private func assign(_ task: String, provider: String, model: String) {
+        Task {
+            if let error = await self.model.set(task, provider: provider, model: model, baseURL: catalog.provider(provider)?.apiURL) {
+                failure = error
+                lastAttempt = { assign(task, provider: provider, model: model) }
+            } else {
+                Haptics.play(.success)
+            }
+        }
+    }
+}
+
+struct AuxiliaryTaskView: View {
+    let task: AuxiliaryAssignment
+    let catalog: ModelCatalogModel
+    /// [model-scope] Whose helper model this is, under the chooser's provider.
+    var note: String? = nil
+    let pick: (_ provider: String, _ model: String) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            List { Group {
+                Section {
+                    Button {
+                        pick(catalog.mainProvider, catalog.mainModel)
+                    } label: {
+                        HQOptionRowLabel(title: String(localized: "Use Main Model"), selected: task.followsMain)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
+                    }
+                    .disabled(catalog.mainModel.isEmpty)
+                    .accessibilityIdentifier("aux.use-main")
+                }
+            }.hqMacSettingsRowInsets() }
+            .settingsList().hqMacSettingsRows()
+            .frame(maxHeight: dp(150))
+            ModelChooserView(catalog: catalog, title: String(localized: "Model"), currentProvider: task.followsMain ? "" : task.provider,
+                             currentModel: task.followsMain ? "" : task.model, note: note, pick: pick)
+        }
+        .background(Color.hqGroupedPage)
+    }
+}
+
+// MARK: - Mixture of Agents
+
+// [moa-setup] Owner 2026-11-21: "The mixture of agents setup page needs all kinds of work. It's basically not usable."
+// One page, reached from Settings › Model and from Settings › Providers › Mixture of Agents (which opened the page every
+// provider gets: a typed model ID, a Default Model, nothing that sets it up). What it is for (`MixtureRecord`):
+//   - Show in Model Menus. Mixture of Agents is a provider a chat picks, its presets the models; nothing here makes
+//     Hermes "use" it otherwise. The switch is the app's own, the one its Providers row has (`ProviderPrefs.isOff`).
+//     Turning it on also saves the presets to Hermes with one enabled when Hermes isn't listing it yet. (It was a
+//     switch on the preset's `enabled` under words saying several models then answer each turn, which it never did.)
+//   - Presets: pick one to set up, New Preset… (a copy of the one shown), Make Default (the one `/moa` uses) and
+//     Delete Preset. There was no way to add one, and one preset showed no Preset row at all.
+//   - A preset keeps at least one reference model: Hermes refuses a preset with none, so removing the last one used to
+//     leave a page that looked changed and had saved nothing.
+
+@MainActor @Observable
+final class MixtureModel {
+    var record: JSONValue?
+    var error: String?
+    var saveError: String?
+    /// The record that failed to save, for Try Again (UX #201); nil when there's nothing to send again.
+    var unsaved: JSONValue?
+    var saving = false
+    /// [moa-setup] Turned on, with the save that makes Hermes list it still on its way: the switch stands on meanwhile.
+    var showPending = false
+    /// [moa-setup] The app's own names and switches: Mixture of Agents turned off under Providers is off here too.
+    var prefs: ProviderPrefs
+    @ObservationIgnored let api: GatewaySettingsAPI?
+    @ObservationIgnored let readOnly: Bool
+    @ObservationIgnored let account: String?
+    /// [moa-setup] After a save Hermes took: the page reads the model catalog again (its row there follows the presets).
+    @ObservationIgnored var saved: (() -> Void)?
+    @ObservationIgnored private var prefsWatch: NSObjectProtocol?
+
+    init(api: GatewaySettingsAPI?, readOnly: Bool, account: String? = nil) {
+        self.api = api
+        self.readOnly = readOnly
+        self.account = account
+        prefs = Self.store(account)?.prefs ?? ProviderPrefs.active
+        prefsWatch = NotificationCenter.default.addObserver(forName: ProviderPrefsStore.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reloadPrefs() }
+        }
+    }
+
+    isolated deinit { if let prefsWatch { NotificationCenter.default.removeObserver(prefsWatch) } }
+
+    private static func store(_ account: String?) -> ProviderPrefsStore? {
+        if let current = ProviderPrefsStore.current { return current }
+        return account.map { ProviderPrefsStore.of(accountId: $0) }
+    }
+
+    private func reloadPrefs() { prefs = Self.store(account)?.prefs ?? ProviderPrefs.active }
+
+    var presetNames: [String] { record.map(MixtureRecord.presetNames) ?? [] }
+    var defaultPreset: String { record.map(MixtureRecord.defaultPreset) ?? "" }
+
+    func preset(_ name: String) -> JSONValue? { record?["presets"]?[name] }
+
+    func load() async {
+        guard let api else { return }
+        do {
+            record = try await api.moa()
+            error = nil
+            tidyPrefs()
+        } catch {
+            AppLog.note("settings", "mixture of agents load failed: \(type(of: error))")
+            self.error = SettingsPageErrorWords.map(SettingsErrorText.load(error))
+        }
+    }
+
+    /// Every slot of every preset has a provider and a model: the only state the gateway accepts (`moaConfigComplete`).
+    static func complete(_ record: JSONValue) -> Bool { MixtureRecord.complete(record) }
+
+    /// [moa-setup] A preset hidden, or a "model" typed in, on the provider page this row used to open: no page shows
+    /// either now, so opening this one undoes them (`MixtureRecord.tidied`).
+    private func tidyPrefs() {
+        guard let record, let store = Self.store(account),
+              let tidy = MixtureRecord.tidied(store.prefs, presets: MixtureRecord.presetNames(record)) else { return }
+        store.update { $0 = tidy }
+        prefs = store.prefs
+        if let account { ModelCatalogCache.shared.markStale(account: account) }
+        AppLog.note("settings", "mixture of agents: the provider page's hidden presets and typed models undone")
+    }
+
+    // MARK: [moa-setup] In the model menus, or not
+
+    /// In the app's model menus: not turned off here or under Providers, and listed by Hermes. `listed`: whether the
+    /// model catalog has it (nil before the catalog has loaded: the presets' own `enabled` stands in).
+    func isShown(listed: Bool?) -> Bool {
+        guard let record, !prefs.isOff(MixtureRecord.provider) else { return false }
+        return showPending || (listed ?? MixtureRecord.anyEnabled(record))
+    }
+
+    /// Off takes it out of the app's model menus and changes nothing on Hermes (as a provider's switch does). On puts
+    /// it back and, when Hermes isn't listing it, saves the presets with one enabled so it does.
+    func setShown(_ on: Bool, listed: Bool?) {
+        if let store = Self.store(account) {
+            store.update { $0.setOff(!on, provider: MixtureRecord.provider) }
+            prefs = store.prefs
+        }
+        if let account { ModelCatalogCache.shared.markStale(account: account) }
+        AppLog.note("settings", "mixture of agents turned \(on ? "on" : "off")")
+        guard on, let record else { return }
+        if let enabled = MixtureRecord.enabling(record) {
+            self.record = enabled
+            showPending = !readOnly
+            save()
+        } else if listed == false {
+            showPending = !readOnly
+            save()   // the presets are Hermes' defaults, never saved: saving them is what lists it
+        }
+    }
+
+    // MARK: Changes
+
+    /// Changes one preset, mirrors the default preset onto the top level (as the gateway serves it), and saves the whole
+    /// record (`PUT /api/model/moa`) once it is complete.
+    func edit(_ name: String, _ change: (inout [String: JSONValue]) -> Void) {
+        guard let record, var preset = MixtureRecord.presets(record)[name]?.object else { return }
+        change(&preset)
+        self.record = MixtureRecord.replacing(name, with: .object(preset), in: record)
+        save()
+    }
+
+    /// [moa-setup] The preset `/moa` uses.
+    func setDefault(_ name: String) {
+        guard let record, let next = MixtureRecord.settingDefault(name, in: record) else { return }
+        self.record = next
+        save()
+    }
+
+    /// [moa-setup] A new preset with the models of the one shown. Its name as kept, or nil when it couldn't be added.
+    func addPreset(_ typed: String, copying source: String) -> String? {
+        guard let record, let added = MixtureRecord.adding(typed, copying: source, to: record) else { return nil }
+        self.record = added.record
+        AppLog.note("settings", "mixture of agents preset added (\(MixtureRecord.presetNames(added.record).count) now)")
+        save()
+        return added.name
+    }
+
+    /// [moa-setup] Deletes a preset (never the last one).
+    func deletePreset(_ name: String) {
+        guard let record, let next = MixtureRecord.deleting(name, from: record) else { return }
+        self.record = next
+        AppLog.note("settings", "mixture of agents preset deleted (\(MixtureRecord.presetNames(next).count) left)")
+        save(gone: name)
+    }
+
+    /// `gone`: a preset this save deletes. A Hermes from before presets could be deleted answers with it still there.
+    private func save(gone: String? = nil) {
+        guard let record, Self.complete(record), let api else { return }
+        if readOnly { saveError = SettingsPageErrorWords.map(BotWriteError.readOnlyReason); unsaved = nil; return }
+        saving = true
+        let start = ContinuousClock.now
+        Task {
+            defer { saving = false }
+            do {
+                let answer = try await api.saveMoa(record)
+                if answer["presets"] != nil { self.record = answer }
+                saveError = nil
+                unsaved = nil
+                if let gone, answer["presets"]?[gone] != nil {
+                    saveError = String(localized: "Hermes on \(HostWord.localizedPhrase) kept that preset. Update Hermes there, then delete it again.")
+                }
+                AppLog.trace("settings", "mixture of agents saved in \(AppLog.ms(since: start)) ms")
+                if let account { ModelCatalogCache.shared.markStale(account: account) }
+                saved?()
+            } catch {
+                AppLog.note("settings", "mixture of agents save failed after \(AppLog.ms(since: start)) ms: \(type(of: error))")
+                saveError = SettingsPageErrorWords.map(SettingsErrorText.save(error))
+                unsaved = record
+                showPending = false
+                await load()
+            }
+        }
+    }
+
+    /// Try Again: the record that failed, sent again.
+    func retry() {
+        guard let unsaved else { return }
+        saveError = nil
+        self.unsaved = nil
+        record = unsaved
+        save()
+    }
+}
+
+struct MixtureOfAgentsView: View {
+    let router: SettingsRouter
+    @State private var model: MixtureModel
+    @State private var catalog: ModelCatalogModel
+    @State private var selected = ""
+    /// [mac] The reference model picked for − (Mac polish #40, as Fallback Models' rows).
+    @State private var pickedModel: Int?
+
+    init(router: SettingsRouter) {
+        self.router = router
+        let api = router.gatewaySettings?.settingsAPI
+        _model = State(initialValue: MixtureModel(api: api, readOnly: router.gatewaySettings?.isReadOnlyGateway ?? false,
+                                                  account: router.services.account?.id))
+        _catalog = State(initialValue: ModelCatalogModel(api: api))
+    }
+
+    /// [moa-setup] Whether Hermes lists Mixture of Agents in its model catalog; nil until the catalog has loaded.
+    private var listed: Bool? {
+        catalog.loaded ? catalog.raw.contains { ProviderPrefs.providerKey($0.slug) == MixtureRecord.provider } : nil
+    }
+
+    var body: some View {
+        List { Group {
+            SettingsBotSection(router: router)
+            if let error = model.saveError {
+                SaveFailureSection(text: error, detail: nil, retry: model.unsaved == nil ? nil : { model.retry() },
+                                   dismiss: { model.saveError = nil; model.unsaved = nil })
+            }
+            if let error = model.error, model.record == nil {
+                LoadFailureSection(title: String(localized: "Couldn’t Load Mixture of Agents"), text: error) { Task { await model.load() } }
+            } else if model.record == nil || !(catalog.loaded || catalog.loadError != nil) {
+                // [moa-setup] The switch reads the model catalog too: nothing shows until both have come, so it never
+                // stands one way and then flips.
+                LoadingSection(text: String(localized: "Loading…"))
+            } else {
+                let name = model.presetNames.contains(selected) ? selected : model.defaultPreset
+                // Stress test 2026-10-28 #83 (both): the switch comes first and the rows it governs (the preset, the
+                // models, Add Model, Aggregator) are dimmed while it is off, as a provider's models wait while it is off.
+                let on = model.isShown(listed: listed)
+                // Stress test 2026-10-28 #83, round 2 (both): `.disabled` alone left Model 1/2 and Aggregator at full
+                // strength, because `ValueRow` paints its title and value in fixed colours that ignore the disabled
+                // state (only Add Model…, a plain Label, dimmed). The rows the switch governs are now faded as well.
+                // [mac] Stress test 2026-10-28 round 7: on the Mac the rows dim themselves while disabled (labels and
+                // pop-ups in the secondary label colour, about 3:1 or better); 45 % opacity left them at about 1.5:1.
+                let dim: Double = on || DeviceWord.isMac ? 1 : 0.45
+                if let preset = model.preset(name) {
+                    Section {
+                        SwitchRow(title: String(localized: "Show in Model Menus"), isOn: Binding(
+                            get: { on },
+                            set: { model.setShown($0, listed: listed) }), disabled: model.readOnly)
+                            .accessibilityIdentifier("moa.enabled")
+                    } footer: { HQSectionFooter {
+                        // [model-scope] Owner 2026-11-03: the default profile's presets (`/api/model/moa`); no other bot has this page.
+                        Text(SettingsWords.moaFooter(defaultBot: router.defaultBotName, on: on))
+                            .accessibilityIdentifier("moa.footer")
+                    } }
+                    presetSection(name, on: on, dim: dim)
+                    referenceSection(name, preset, on: on, dim: dim)
+                    Section {
+                        let slot = preset["aggregator"]
+                        ChooserRow(title: String(localized: "Aggregator"), value: catalog.describe(provider: slot?["provider"]?.string ?? "", model: slot?["model"]?.string ?? "")) {
+                            chooseSlot(name, title: String(localized: "Aggregator"), slot: slot) { provider, picked in
+                                model.edit(name) { preset in
+                                    let current = preset["aggregator"] ?? .object([:])
+                                    preset["aggregator"] = ConfigPath.set(ConfigPath.set(current, "provider", .string(provider)), "model", .string(picked))
+                                }
+                            }
+                        }
+                        .opacity(dim)
+                        .accessibilityIdentifier("moa.aggregator")
+                    } footer: { HQSectionFooter {
+                        // [moa-setup] What the two kinds of model do, and how often the references are asked (the
+                        // preset's `fanout`): the page named them and said nothing of either.
+                        Text(model.saving ? String(localized: "Saving…") : Self.localizedAdviceLine(preset))
+                            .accessibilityIdentifier("moa.advice")
+                    } }
+                    .disabled(!on)
+                }
+            }
+        }.hqMacSettingsRowInsets() }
+        .settingsList().hqMacSettingsRows()
+        .saveFailureFeedback(model.saveError)
+        .task {
+            model.saved = { [catalog, weak model] in
+                Task {
+                    await catalog.load()
+                    model?.showPending = false
+                }
+            }
+            async let record: Void = model.load()
+            async let models: Void = catalog.load()
+            _ = await (record, models)
+        }
+        .accessibilityIdentifier("moa.list")
+    }
+
+    /// `MixtureRecord.adviceLine` / `nameProblem` build English in HermesKit; the same lines through the catalog.
+    private static func localizedAdviceLine(_ preset: JSONValue?) -> String {
+        let fanout = (preset?["fanout"]?.string ?? "user_turn").lowercased()
+        if fanout == "per_iteration" {
+            return String(localized: "The aggregator answers and uses the tools. The reference models advise it at every step.")
+        }
+        if fanout.hasPrefix("every_n:"), let steps = Int(fanout.dropFirst("every_n:".count)), steps >= 2 {
+            return String(localized: "The aggregator answers and uses the tools. The reference models advise it every \(steps) steps.")
+        }
+        return String(localized: "The aggregator answers and uses the tools. The reference models advise it once per message.")
+    }
+
+    private static func localizedNameProblem(_ problem: String) -> String {
+        switch problem {
+        case "Use letters or numbers in the name.": return String(localized: "Use letters or numbers in the name.")
+        case "There is already a preset with that name.": return String(localized: "There is already a preset with that name.")
+        default: return problem
+        }
+    }
+
+    // MARK: [moa-setup] Presets
+
+    /// The preset being set up, and what can be done with presets: a new one, the one `/moa` uses, delete.
+    @ViewBuilder private func presetSection(_ name: String, on: Bool, dim: Double) -> some View {
+        let several = model.presetNames.count > 1
+        let isDefault = name == model.defaultPreset
+        Section {
+            presetPicker(name)
+                .accessibilityIdentifier("moa.preset")
+                .opacity(dim)
+            if DeviceWord.isMac {
+                // [mac] One row of push buttons under the pop-up, as a Mac form groups a list's actions.
+                HStack(spacing: dp(8)) {
+                    Button("New Preset…") { newPreset(copying: name) }
+                        .buttonStyle(MacPushButtonStyle(kind: .plain))
+                        .accessibilityIdentifier("moa.preset-new")
+                    if !isDefault {
+                        Button("Make Default") { makeDefault(name) }
+                            .buttonStyle(MacPushButtonStyle(kind: .plain))
+                            .accessibilityIdentifier("moa.preset-default")
+                    }
+                    if several {
+                        Button("Delete Preset…", role: .destructive) { askDelete(name) }
+                            .buttonStyle(MacPushButtonStyle(kind: .destructive))
+                            .accessibilityIdentifier("moa.preset-delete")
+                    }
+                    Spacer(minLength: 0)
+                }
+            } else {
+                Button { newPreset(copying: name) } label: {
+                    Label {
+                        Text("New Preset…")
+                    } icon: {
+                        Image(systemName: "plus").foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.hqLabel3))
+                    }
+                }
+                .opacity(dim)   // its words stayed full-strength beside the faded rows while the page is off
+                .accessibilityIdentifier("moa.preset-new")
+                if !isDefault {
+                    Button("Make Default") { makeDefault(name) }
+                        .accessibilityIdentifier("moa.preset-default")
+                }
+                if several {
+                    Button("Delete Preset", role: .destructive) { askDelete(name) }
+                        .accessibilityIdentifier("moa.preset-delete")
+                }
+            }
+        } footer: {
+            // Which preset `/moa` sends a message through: only worth a line once there is more than one.
+            if several {
+                HQSectionFooter {
+                    Text(isDefault ? "/moa uses this preset." : "/moa uses \(ConfigText.pretty(model.defaultPreset)).")
+                        .accessibilityIdentifier("moa.preset-footer")
+                }
+            }
+        }
+        .disabled(!on)
+    }
+
+    /// [mac] Stress test 2026-10-28 round 6: on the Mac the Preset is a form row, its pop-up in the control column under
+    /// Model 1/2 and Aggregator's (a menu picker trailed the row, and dimmed its "Balanced" was nearly invisible in the
+    /// Desktop Look dark). Elsewhere the menu picker as before.
+    @ViewBuilder private func presetPicker(_ name: String) -> some View {
+        let selection = Binding(get: { name }, set: { selected = $0; pickedModel = nil })   // [mac] − forgets the other preset's row
+        if DeviceWord.isMac {
+            MacFormRow(label: String(localized: "Preset")) {
+                MacPopUp(label: String(localized: "Preset"), selection: selection, options: model.presetNames) { ConfigText.pretty($0) }
+            }
+        } else {
+            Picker("Preset", selection: selection) {
+                ForEach(model.presetNames, id: \.self) { Text(ConfigText.pretty($0)).tag($0) }
+            }
+            .hqMenuPicker()
+        }
+    }
+
+    private func newPreset(copying name: String) {
+        guard let record = model.record else { return }
+        TextPrompt.present(title: String(localized: "New Preset"), message: String(localized: "It starts with \(ConfigText.pretty(name))’s models."), placeholder: String(localized: "Name"),
+                           action: String(localized: "Add"), maxLength: 40, identifier: "moa.preset-name", autocorrection: .no,
+                           problem: { MixtureRecord.nameProblem($0, in: record).map(Self.localizedNameProblem) }, from: router.presenter) { typed in
+            guard let added = model.addPreset(typed, copying: name) else { return }
+            selected = added
+            pickedModel = nil
+            Haptics.play(.success)
+        }
+    }
+
+    private func makeDefault(_ name: String) {
+        Haptics.play(.selection)
+        model.setDefault(name)
+    }
+
+    private func askDelete(_ name: String) {
+        TextPrompt.confirm(title: String(localized: "Delete \(ConfigText.pretty(name))?"), message: String(localized: "A chat set to this preset will need another model."),
+                           action: String(localized: "Delete"), from: router.presenter) {
+            model.deletePreset(name)
+            selected = ""
+            pickedModel = nil
+            Haptics.play(.success)
+        }
+    }
+
+    // MARK: Reference models
+
+    @ViewBuilder private func referenceSection(_ name: String, _ preset: JSONValue, on: Bool, dim: Double) -> some View {
+        let refs = preset["reference_models"]?.array ?? []
+        // [moa-setup] The last one stays: Hermes refuses a preset with no reference model.
+        let canRemove = MixtureRecord.canRemoveReference(preset)
+        Section {
+            ForEach(Array(refs.enumerated()), id: \.offset) { index, slot in
+                // A reference switched off in the Hermes desktop app (its own `enabled`) says so.
+                let off = slot["enabled"]?.bool == false ? " · \(String(localized: "Off"))" : ""
+                ChooserRow(title: String(localized: "Model \(index + 1)"),   // [mac] #51: a pop-up button on the Mac
+                           value: catalog.describe(provider: slot["provider"]?.string ?? "", model: slot["model"]?.string ?? "") + off) {
+                    chooseSlot(name, title: String(localized: "Model \(index + 1)"), slot: slot) { provider, picked in
+                        model.edit(name) { preset in
+                            var list = preset["reference_models"]?.array ?? []
+                            guard index < list.count else { return }
+                            list[index] = ConfigPath.set(ConfigPath.set(list[index], "provider", .string(provider)), "model", .string(picked))
+                            preset["reference_models"] = .array(list)
+                        }
+                    }
+                }
+                .opacity(dim)
+                .accessibilityIdentifier("moa.ref-\(index)")
+                // [mac] Mac polish #40 (owner 2026-11-07): a click beside the pop-up picks the row for −,
+                // as Fallback Models' rows are picked.
+                .contentShape(Rectangle())
+                .listRowBackground(DeviceWord.isMac && pickedModel == index ? Color.hqTint.opacity(0.18) : nil)
+                .onTapGesture { if DeviceWord.isMac { pickedModel = index } }
+                // [mac] A mouse has no swipe: Remove on a right-click (and a touch and hold).
+                .contextMenu {
+                    if canRemove {
+                        Button("Remove", systemImage: "minus.circle", role: .destructive) { removeModel(name, at: index) }
+                    }
+                }
+                .springDelete(enabled: canRemove) { removeModel(name, at: index) }
+            }
+            .onDelete { offsets in
+                Haptics.play(.selection)
+                model.edit(name) { preset in
+                    var list = preset["reference_models"]?.array ?? []
+                    guard list.count > offsets.count else { return }
+                    list.remove(atOffsets: offsets)
+                    preset["reference_models"] = .array(list)
+                }
+            }
+            .deleteDisabled(!canRemove)
+            if DeviceWord.isMac {
+                // [mac] Mac polish #40 (owner 2026-11-07): + and − under the list, as Fallback Models has
+                // and as the Mac's own System Settings lists do, in place of an Add Model… row.
+                HStack(spacing: 0) {
+                    MacAddRemoveButtons(addLabel: String(localized: "Add Reference Model"), removeLabel: String(localized: "Remove Reference Model"),
+                                        addHelp: String(localized: "Add Reference Model…"), removeHelp: String(localized: "Remove the Selected Model"),
+                                        canRemove: canRemove && (pickedModel.map { refs.indices.contains($0) } ?? false),
+                                        add: { addModel(name) },
+                                        remove: { if let pickedModel { removeModel(name, at: pickedModel) } },
+                                        addIdentifier: "moa.add", removeIdentifier: "moa.remove")
+                    Spacer(minLength: 0)
+                }
+            } else {
+                Button {
+                    addModel(name)
+                } label: {
+                    // Stress test 2026-10-28 round 6 (both): the + kept the full accent while the section was
+                    // dimmed (the disabled title went grey, the icon didn't); it dims with its title now.
+                    Label {
+                        Text("Add Model…")
+                    } icon: {
+                        Image(systemName: "plus")
+                            .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.hqLabel3))
+                    }
+                }
+                .opacity(dim)   // [moa-setup] as New Preset…: "Add Model…" read full-strength in a faded section
+                .accessibilityIdentifier("moa.add")
+            }
+        } header: { HQSectionLabel {
+            Text("Reference Models")
+        } } footer: {
+            if DeviceWord.isMac, canRemove {
+                HQSectionFooter { Text("Click beside a model, then − to remove it.") }
+            }
+        }
+        .disabled(!on)
+    }
+
+    /// A reference model for `name`, chosen in the model sheet.
+    private func addModel(_ name: String) {
+        chooseSlot(name, title: String(localized: "Add Model"), slot: nil) { provider, picked in
+            model.edit(name) { preset in
+                var list = preset["reference_models"]?.array ?? []
+                list.append(["provider": .string(provider), "model": .string(picked)])
+                preset["reference_models"] = .array(list)
+            }
+        }
+    }
+
+    private func removeModel(_ name: String, at index: Int) {
+        guard MixtureRecord.canRemoveReference(model.preset(name)) else { return }
+        Haptics.play(.selection)
+        var left = 0
+        model.edit(name) { preset in
+            var list = preset["reference_models"]?.array ?? []
+            guard list.indices.contains(index) else { return }
+            list.remove(at: index)
+            preset["reference_models"] = .array(list)
+            left = list.count
+        }
+        pickedModel = left == 0 ? nil : min(index, left - 1)
+    }
+
+    private func chooseSlot(_ preset: String, title: String, slot: JSONValue?, done: @escaping (String, String) -> Void) {
+        let view = ModelChooserView(catalog: catalog, title: title, currentProvider: slot?["provider"]?.string ?? "",
+                                    currentModel: slot?["model"]?.string ?? "", excludeMoa: true,
+                                    note: SettingsWords.appliesOnly(to: router.defaultBotName)) { provider, model in   // [model-scope]
+            router.closeChooser()
+            done(provider, model)
+        }
+        router.openChooser(title, view)   // [mac] Stress test 2026-10-28 #51: a sheet on the Mac
+    }
+}

@@ -1,0 +1,15 @@
+.DS_Store
+build/
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+*.ipa
+*.xcarchive
+__pycache__/
+*.swiftmodule
+*.swiftdoc
+*.swiftsourceinfo
+
+# Local support destination imported from the companion app
+/App/Resources/InkBotFeedback.plist

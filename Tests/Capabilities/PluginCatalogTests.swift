@@ -1,0 +1,226 @@
+// [find-plugins] The Hermes plugin catalog as the docs site publishes it (/docs/api/plugins.json): reading, the words
+// a row and a page show, search, and the install call.
+
+import Foundation
+import Testing
+@testable import HermesHQNative
+
+@Suite struct PluginCatalogTests {
+    private let sample = """
+    [
+      {"name": "mem0", "description": "Mem0 memory provider — server-side LLM fact extraction with semantic search. Maintained by Mem0. Disclosure — conversation turns go to api.mem0.ai in platform mode.",
+       "repo": "https://github.com/mem0ai/mem0", "sha": "43849c6e9d4d773b83a8144b6373aedc67241a5d", "tier": "community", "category": "memory",
+       "maintainer": "mem0ai", "subdir": "integrations/hermes-plugin-mem0", "requiresHermes": ">=0.22.3", "platforms": [],
+       "capabilities": {"providesTools": [], "requiresEnv": ["MEM0_API_KEY"]}, "docsUrl": "https://github.com/mem0ai/mem0#readme",
+       "version": "1.3.0", "image": "", "stars": 68262, "addedAt": "2026-10-06T04:17:19-07:00", "updatedAt": "2026-10-06T04:17:19-07:00"},
+      {"name": "spotify", "description": "Spotify: play, queue and search music, e.g. by mood. Official.", "repo": "https://github.com/NousResearch/hermes-spotify",
+       "sha": "1111111111111111111111111111111111111111", "tier": "official", "category": "tools", "maintainer": "NousResearch",
+       "platforms": ["macos", "linux"], "capabilities": {"providesTools": ["spotify_play", "spotify_queue"]}, "stars": 1799},
+      {"name": "panes", "description": "A pane for the desktop.", "repo": "https://github.com/acme/panes", "sha": "2222222222222222222222222222222222222222",
+       "category": "desktop", "maintainer": "acme", "stars": "many"},
+      {"name": "odd", "description": "Unknown shelf.", "repo": "https://github.com/acme/odd", "sha": "3333333333333333333333333333333333333333", "category": "nonsense", "maintainer": "acme"},
+      {"name": "bad-repo", "description": "Not https.", "repo": "git@github.com:acme/x", "sha": "4444444444444444444444444444444444444444"},
+      {"description": "no name"}
+    ]
+    """
+
+    private func entries() throws -> [PluginCatalogEntry] { try PluginCatalogEntry.decode(Data(sample.utf8)) }
+
+    @Test func readsThePublishedList() throws {
+        let list = try entries()
+        #expect(list.map(\.name) == ["mem0", "spotify", "panes", "odd"], "no name or a repo that isn't https is skipped; order kept")
+        let mem0 = list[0]
+        #expect(mem0.category == .memory)
+        #expect(mem0.stars == 68262)
+        #expect(mem0.requiresEnv == ["MEM0_API_KEY"])
+        #expect(mem0.image == nil, "an empty image is none")
+        #expect(mem0.addedAt != nil)
+        #expect(mem0.installIdentifier == "https://github.com/mem0ai/mem0#integrations/hermes-plugin-mem0")
+        #expect(list[1].installIdentifier == "https://github.com/NousResearch/hermes-spotify")
+        #expect(list[2].stars == nil, "a field of the wrong type is missing, not a failed list")
+        #expect(list[2].tier == "community", "no tier is community")
+        #expect(list[3].category == .general, "an unknown shelf is General")
+    }
+
+    @Test func wordsForRowsAndPages() throws {
+        let list = try entries()
+        let mem0 = list[0], spotify = list[1]
+        #expect(mem0.about == "Mem0 memory provider — server-side LLM fact extraction with semantic search. Maintained by Mem0.")
+        #expect(mem0.disclosure == "Conversation turns go to api.mem0.ai in platform mode.")
+        #expect(mem0.summary == "Mem0 memory provider — server-side LLM fact extraction with semantic search.")
+        #expect(spotify.summary == "Play, queue and search music, e.g. by mood.", "the name it starts with is dropped; 'e.g.' doesn't end it")
+        #expect(spotify.disclosure == nil)
+        #expect(spotify.tierWord == String(localized: "Official"))
+        #expect(mem0.tierWord == nil)
+        #expect(spotify.platformWords == "macOS and Linux")
+        #expect(mem0.platformWords == nil)
+        #expect(mem0.hermesWords == String(localized: "\("0.22.3") or newer"))
+        #expect(mem0.pageURL?.absoluteString == "https://hermes-agent.nousresearch.com/marketplace/mem0")
+        #expect(PluginCatalogEntry.firstSentence(String(repeating: "word ", count: 60)).hasSuffix("…"))
+        #expect(68262.starWords == "68k")
+        #expect(1799.starWords == "1.8k")
+        #expect(2000.starWords == "2k")
+        #expect(412.starWords == "412")
+    }
+
+    @Test func inkBotOffersNoBundledAddOns() throws {
+        for name in ["push", "browser", "theme", "screen", "proactive", "gbrain"] {
+            #expect(PluginCatalogEntry.isRetired("hermes-hq-" + name))
+        }
+        #expect(!PluginCatalogEntry.isRetired("web-clipper"))
+        let payload = Data(#"[{"name":"hermes-hq-browser","repo":"https://example.com/demo"},{"name":"web-clipper","repo":"https://example.com/tools"}]"#.utf8)
+        #expect(try PluginCatalogEntry.decode(payload).map(\.name) == ["web-clipper"])
+    }
+
+    @Test func searchRanksNamesFirstAndNeedsEveryWord() throws {
+        let list = try entries()
+        #expect(PluginCatalogEntry.search(list, "spot").map(\.name) == ["spotify"])
+        #expect(PluginCatalogEntry.search(list, "memory").first?.name == "mem0", "the shelf and the words find it")
+        #expect(PluginCatalogEntry.search(list, "music mood").map(\.name) == ["spotify"])
+        #expect(PluginCatalogEntry.search(list, "music nothing-like-this").isEmpty, "every word has to be somewhere")
+        #expect(PluginCatalogEntry.search(list, "acme").map(\.name) == ["panes", "odd"], "the maker finds theirs, list order kept")
+        #expect(PluginCatalogEntry.search(list, "  ").count == list.count)
+    }
+
+    @MainActor @Test func installedPluginSearchUsesTheDisplayedNameAndKeepsTheOriginalRows() throws {
+        let services = CapabilitiesFakeServices(CapabilitiesStore(client: BotsFakeGatewayClient()))
+        let model = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
+        let clipper = try #require(PluginInfo.read(["name": "web-clipper", "key": "catalog:web-clipper",
+                                                   "description": "Save café menus.", "catalog_name": "page-saver"]))
+        let notes = try #require(PluginInfo.read(["name": "notes", "description": "Save notes.", "status": "enabled"]))
+        model.plugins = [clipper, notes]
+
+        for query in ["Web Clipper", "web-clipper", "  CAFE   clip  ", "page-saver"] {
+            model.query = query
+            #expect(model.shownPlugins == [clipper], "\(query)")
+        }
+        model.query = "clip notes"
+        #expect(model.shownPlugins.isEmpty)
+        for query in ["save", " \n ", ""] {
+            model.query = query
+            #expect(model.shownPlugins == [clipper, notes])
+        }
+    }
+
+    @MainActor @Test func discoveryWaitsForKnownEmptyAndKeepsAnExplicitChoice() throws {
+        let model = CapabilitiesModel(services: CapabilitiesFakeServices(CapabilitiesStore(client: BotsFakeGatewayClient())),
+                                      profile: "ivy", tab: .plugins)
+        #expect(model.showInstalledPlugins)
+        model.pluginPreview = []
+        #expect(!model.showInstalledPlugins)
+        model.plugins = [try #require(PluginInfo.read(["name": "notes"]))]
+        #expect(model.showInstalledPlugins)
+        model.showInstalledPlugins = true
+        model.plugins = []
+        #expect(model.showInstalledPlugins, "a later empty reply should not move the user")
+        model.showInstalledPlugins = false
+        model.plugins = [try #require(PluginInfo.read(["name": "notes"]))]
+        #expect(!model.showInstalledPlugins)
+    }
+
+    @MainActor @Test func previewIsScopedToTheProfileAndNeverExposesControls() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { PagesCache.flush(); try? FileManager.default.removeItem(at: root) }
+        let store = CapabilitiesStore(client: BotsFakeGatewayClient())
+        store.pluginLists = PluginListCache(root: root)
+        let services = CapabilitiesFakeServices(store)
+        let clipper = try #require(PluginInfo.read(["name": "web-clipper", "version": "1", "key": "catalog:web-clipper"]))
+        let retired = try #require(PluginInfo.read(["name": "hermes-hq-push"]))
+        store.pluginLists.store([clipper, retired], account: store.client.account, profile: "ivy")
+        let ivy = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
+        ivy.seedPluginList()
+        #expect(ivy.plugins == nil)
+        #expect(ivy.shownPluginPreview.map(\.name) == ["web-clipper"])
+        ivy.query = "web clipper"
+        #expect(ivy.shownPluginPreview.count == 1)
+        ivy.query = "notes"
+        #expect(ivy.shownPluginPreview.isEmpty)
+        let otto = CapabilitiesModel(services: services, profile: "otto", tab: .plugins)
+        otto.seedPluginList()
+        #expect(otto.pluginPreview == nil)
+        store.recentPluginLists["ivy"] = (Date(), [clipper, retired])
+        ivy.seedPluginList()
+        #expect(ivy.pluginPreview == nil)
+        #expect(ivy.plugins == [clipper])
+        #expect(!ivy.fresh("plugins"), "a warm first frame cannot suppress revalidation")
+    }
+
+    @MainActor @Test func discoveryHidesInstalledAliasesAndChecksInstallEligibility() throws {
+        let store = CapabilitiesStore(client: BotsFakeGatewayClient())
+        let services = CapabilitiesFakeServices(store)
+        let model = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
+        let catalog = try entries()
+        let page = PluginCatalogEntryModel(parent: model, entry: catalog[0])
+        #expect(!page.canInstall, "catalog metadata may arrive before the installed list")
+        model.plugins = []
+        #expect(page.canInstall)
+        store.readOnlyGateway = true
+        #expect(!page.canInstall)
+        store.readOnlyGateway = false
+        model.plugins = [try #require(PluginInfo.read(["name": "memory-plugin", "catalog_name": "mem0"]))]
+        #expect(!page.canInstall)
+        #expect(model.pluginDiscoveries(in: catalog).map(\.name) == ["spotify", "panes", "odd"])
+        model.query = "mem0"
+        #expect(model.shownPlugins.count == 1)
+        #expect(model.pluginDiscoveries(in: catalog).isEmpty, "the installed row owns this result")
+        model.query = "music mood"
+        #expect(model.pluginDiscoveries(in: catalog).map(\.name) == ["spotify"])
+    }
+
+    @Test func picksSpreadAcrossKinds() throws {
+        let list = try entries()
+        let memories = (0..<4).map { i in var e = list[0]; e.name = "memory-\(i)"; return e }
+        let picks = PluginCatalogEntry.picks(memories + list.dropFirst(), count: 4)
+        #expect(picks.map(\.name) == ["memory-0", "memory-1", "spotify", "panes"], "two of a kind, then the next kinds in order")
+    }
+
+    @MainActor @Test func discoveryFindsLocalizedPurposesAndSkipsInstalledAliases() throws {
+        let services = CapabilitiesFakeServices(CapabilitiesStore(client: BotsFakeGatewayClient()))
+        let model = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
+        var catalog = try entries()
+        catalog[0].description = "Memory provider."
+        let words = try #require(catalog[0].shortPurpose)
+        model.query = words
+        model.plugins = []
+        #expect(model.pluginDiscoveries(in: catalog).map(\.name) == ["mem0"])
+        model.plugins = [try #require(PluginInfo.read(["name": "notes", "catalog_name": "mem0", "description": .string(words)]))]
+        #expect(model.pluginDiscoveries(in: catalog).isEmpty)
+    }
+
+    @MainActor @Test func oldDetailAndInstallDraftAreInertAfterChangingAccount() throws {
+        let services = CapabilitiesFakeServices(CapabilitiesStore(client: BotsFakeGatewayClient()))
+        let model = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
+        let plugin = try #require(PluginInfo.read(["name": "notes", "key": "git:notes", "source": "git"]))
+        model.plugins = [plugin]
+        let details = PluginPageModel(parent: model, plugin: plugin)
+        let draft = PluginInstallState(model: model)
+        draft.repo = "acme/notes"
+        let listing = PluginCatalogEntryModel(parent: model, entry: try entries()[0])
+        #expect(details.canEdit)
+        #expect(draft.canInstall)
+        #expect(listing.canInstall)
+        services.account = nil
+        #expect(details.plugin == nil)
+        #expect(!details.canEdit)
+        #expect(!draft.canInstall)
+        #expect(!listing.canInstall)
+    }
+
+    @Test func installsByCatalogName() {
+        #expect(PluginAction.installCatalog(name: "mem0", enable: true).params(profile: "ivy")
+                == ["profile": "ivy", "action": "install", "catalog_name": "mem0", "enable": true])
+        #expect(PluginAction.installCatalog(name: "mem0", enable: true).timeout == .seconds(120))
+        #expect(PluginCatalogEntryModel.predatesCatalogName(RPCError(code: 4019, message: "plugins.install requires 'identifier' or 'repo'")))
+        #expect(!PluginCatalogEntryModel.predatesCatalogName(RPCError(code: 5026, message: "install failed")))
+    }
+
+    @Test func installedRowsCarryTheirCatalogName() throws {
+        let row = try JSONValue.parse(Data(#"{"name": "mem0-plugin", "catalog_name": "mem0", "source": "catalog", "status": "enabled"}"#.utf8))
+        #expect(PluginInfo.read(row)?.catalogName == "mem0")
+    }
+
+    @Test func settingsSearchFindsPlugins() {
+        #expect(SettingsSearch.results("plugins", in: SettingsSearch.rootPages).first?.label == String(localized: "Plugins"))
+        #expect(SettingsSearch.results("add-ons", in: SettingsSearch.rootPages).contains { $0.label == String(localized: "Plugins") })
+    }
+}

@@ -1,0 +1,1204 @@
+import UIKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+// Each provider is evaluated on open so permissions and chat capabilities stay current.
+@MainActor final class ComposerPlusMenu {
+    enum Slot {
+        case pickers, paste, link, tools, prompts, commands, memo, talk, model
+    }
+
+    /// A slot's elements, made each time the menu opens.
+    typealias Provider = () -> [UIMenuElement]
+    private var providers: [Slot: [Provider]] = [:]
+
+    func register(_ slot: Slot, _ provider: @escaping Provider) {
+        providers[slot, default: []].append(provider)
+    }
+
+    private func elements(_ slots: [Slot]) -> [UIMenuElement] {
+        slots.flatMap { slot in (providers[slot] ?? []).flatMap { $0() } }
+    }
+
+    private func actions(_ items: [UIMenuElement]) -> [UIAction] {
+        items.flatMap { item -> [UIAction] in
+            if let group = item as? UIMenu { return actions(group.children) }
+            guard let action = item as? UIAction, !action.attributes.contains(.hidden) else { return [] }
+            return [action]
+        }
+    }
+
+    /// Catalyst keeps the native menu and its inline picker group.
+    func makeMenu() -> UIMenu {
+        var children = elements([.pickers])
+        children += actions(elements([.paste, .link, .tools, .prompts, .commands]))
+        let models = elements([.model])
+        if !models.isEmpty { children.append(UIMenu(title: "", options: .displayInline, children: models)) }
+        return UIMenu(children: children)
+    }
+
+    func makeSheetParts() -> (tiles: [UIAction], rows: [UIAction]) {
+        (actions(elements([.pickers])), actions(elements([.paste, .tools])))
+    }
+
+    /// Keep the active favorite visible. The full list is available in the model picker.
+    private static func favoriteSectionMenu(card: ComposerModelCard,
+                                            inlineLimit: Int = 6,
+                                            traits: UITraitCollection = .current,
+                                            pick: @escaping (ModelChoice) -> Void) -> UIMenu? {
+        guard !card.offline, !card.favorites.isEmpty else { return nil }
+        let limit = max(1, inlineLimit)
+        var shown = Array(card.favorites.prefix(limit))
+        if let active = card.favorites.dropFirst(limit).first(where: \.current) {
+            shown[shown.count - 1] = active
+        }
+
+        let iconSize: CGFloat = dp(18)
+        func makeFavoriteAction(_ fav: ComposerModelCard.Favorite) -> UIAction {
+            let logo = ProviderLogo.image(provider: fav.model.provider, modelId: fav.model.id, size: iconSize, traits: traits)
+            let action = UIAction(title: fav.label, image: logo, state: fav.current ? .on : .off) { _ in
+                guard !fav.current else { return }
+                pick(fav.model)
+            }
+            if !fav.provider.isEmpty { action.accessibilityHint = fav.provider }
+            action.accessibilityIdentifier = "composer.plus.favorite"
+            return action
+        }
+
+        return UIMenu(title: String(localized: "Favorite Models"), options: .displayInline,
+                      children: shown.map(makeFavoriteAction))
+    }
+
+    static func macModelMenuItems(card: ComposerModelCard,
+                                  inlineLimit: Int = 6,
+                                  traits: UITraitCollection = .current,
+                                  pick: @escaping (ModelChoice) -> Void,
+                                  openPanel: @escaping () -> Void) -> [UIMenuElement] {
+        guard let favoritesSection = favoriteSectionMenu(card: card, inlineLimit: inlineLimit, traits: traits, pick: pick) else {
+            let logo = card.offline ? UIImage(systemName: "cpu")
+                : ProviderLogo.image(provider: card.providerSlug, modelId: card.modelId, size: dp(18), traits: traits)
+            let item = UIAction(title: card.name, image: logo) { _ in openPanel() }
+            if !card.subtitleText.isEmpty { item.accessibilityHint = card.subtitleText }
+            item.accessibilityIdentifier = "composer.plus.model"
+            return [item]
+        }
+
+        let summary = card.compactStatusSummary
+        let openAll = UIAction(title: String(localized: "All Models & Thinking…"),
+                               image: UIImage(systemName: "slider.horizontal.3")) { _ in openPanel() }
+        if !summary.isEmpty { openAll.accessibilityHint = summary }
+        openAll.accessibilityIdentifier = "composer.plus.model"
+        return [favoritesSection, openAll]
+    }
+
+    /// [compact-composer] Summary for the "Chats with <Bot>" entry in the Top Bot Pill glass menu (and ⋯ menu).
+    struct BotChatsItem: Equatable {
+        var title: String
+        var subtitle: String?
+
+        static func summary(botName: String, chats: [SessionSummary]) -> BotChatsItem {
+            let trimmed = botName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = trimmed.isEmpty ? String(localized: "Chats") : String(localized: "Chats with \(trimmed)")
+            let total = chats.count
+            guard total > 0 else { return BotChatsItem(title: title, subtitle: nil) }
+            let needsInput = chats.filter { $0.status == .needsInput }.count
+            let working = chats.filter { $0.status != .needsInput && ($0.isRunning || $0.status == .working) }.count
+            let unread = chats.filter { $0.unread && $0.status != .needsInput && !($0.isRunning || $0.status == .working) }.count
+            var parts: [String] = []
+            if needsInput > 0 { parts.append(String(localized: "\(needsInput) needs input")) }
+            if working > 0 { parts.append(String(localized: "\(working) working")) }
+            if unread > 0 { parts.append(String(localized: "\(unread) unread")) }
+            parts.append(total == 1 ? String(localized: "1 chat") : String(localized: "\(total) chats"))
+            return BotChatsItem(title: title, subtitle: parts.joined(separator: " · "))
+        }
+    }
+
+    /// [compact-composer] Builds the iOS/iPad top header pill's native glass menu: 1-tap Favorite Models (with proper
+    /// provider logos) + All Models… (direct 2-tap catalog search), followed by Chats with <Bot> (in bot chats),
+    /// Thinking & Controls…, and Bot/Chat Info. Every row is strictly 1-line; summaries live in accessibility hints.
+    static func titleMenuItems(card: ComposerModelCard?,
+                               infoTitle: String,
+                               botChats: BotChatsItem? = nil,
+                               inlineLimit: Int = 6,
+                               traits: UITraitCollection = .current,
+                               pick: @escaping (ModelChoice) -> Void,
+                               openAllModels: @escaping () -> Void,
+                               openBotChats: (() -> Void)? = nil,
+                               openModel: @escaping () -> Void,
+                               openInfo: @escaping () -> Void) -> [UIMenuElement] {
+        var sections: [UIMenuElement] = []
+        if let card {
+            let allModelsAction = UIAction(title: String(localized: "All Models…"),
+                                           image: UIImage(systemName: "magnifyingglass")) { _ in openAllModels() }
+            allModelsAction.accessibilityHint = String(localized: "Browse & search every provider")
+            allModelsAction.accessibilityIdentifier = "chat.title.allModels"
+            if let favoritesSection = favoriteSectionMenu(card: card, inlineLimit: inlineLimit, traits: traits, pick: pick) {
+                sections.append(UIMenu(title: favoritesSection.title, options: .displayInline,
+                                       children: favoritesSection.children + [allModelsAction]))
+            } else {
+                sections.append(UIMenu(title: "", options: .displayInline, children: [allModelsAction]))
+            }
+        }
+        var footer: [UIMenuElement] = []
+        if let botChats, let openBotChats {
+            let chatsAction = UIAction(title: botChats.title,
+                                       image: UIImage(systemName: "bubble.left.and.bubble.right")) { _ in openBotChats() }
+            if let detail = botChats.subtitle, !detail.isEmpty { chatsAction.accessibilityHint = detail }
+            chatsAction.accessibilityIdentifier = "chat.title.botChats"
+            footer.append(chatsAction)
+        }
+        if let card {
+            let summary = card.controlsSummary
+            let modelAction = UIAction(title: String(localized: "Thinking & Controls…"),
+                                       image: UIImage(systemName: "slider.horizontal.3")) { _ in openModel() }
+            if !summary.isEmpty { modelAction.accessibilityHint = summary }
+            modelAction.accessibilityIdentifier = "chat.title.model"
+            footer.append(modelAction)
+        }
+        let infoAction = UIAction(title: infoTitle, image: UIImage(systemName: "info.circle")) { _ in openInfo() }
+        infoAction.accessibilityIdentifier = "chat.title.info"
+        footer.append(infoAction)
+        sections.append(UIMenu(title: "", options: .displayInline, children: footer))
+        return sections
+    }
+
+    /// The inline row of three pickers (spec §4.1): Camera "Unavailable" without a camera; all "Up to 16 per message" at 16.
+    /// [mac] A Mac with no camera (a Mac mini, a Mac Studio, a closed laptop on a display) has no Camera at all: a row
+    /// that can never work is left out, not greyed. With a camera (the built-in one, or an iPhone as Continuity Camera
+    /// webcam, which macOS lists as a camera) the system's picker takes the photo, as on a phone. "Take Photo" from a
+    /// nearby iPhone (AppKit's Import from iPhone) is an NSResponder service with no UIKit form under Catalyst.
+    static func pickers(count: Int, camera: @escaping () -> Void, photos: @escaping () -> Void, files: @escaping () -> Void,
+                        hasCamera: Bool = AttachmentPickerCoordinator.cameraAvailable) -> UIMenu {
+        let full = count >= AttachmentStaging.maxPerMessage
+        let cameraAction = UIAction(title: String(localized: "Camera"), image: UIImage(systemName: "camera")) { _ in camera() }
+        cameraAction.accessibilityIdentifier = "composer.plus.camera"
+        let photosAction = UIAction(title: String(localized: "Photos"), image: UIImage(systemName: "photo.on.rectangle")) { _ in photos() }
+        photosAction.accessibilityIdentifier = "composer.plus.photos"
+        let filesAction = UIAction(title: String(localized: "Files"), image: UIImage(systemName: "doc")) { _ in files() }
+        filesAction.accessibilityIdentifier = "composer.plus.files"
+        if full {
+            for a in [cameraAction, photosAction, filesAction] {
+                a.attributes = .disabled
+                a.accessibilityHint = limitNote
+            }
+        } else if !hasCamera {
+            cameraAction.attributes = .disabled
+            cameraAction.accessibilityHint = String(localized: "Unavailable")
+        }
+        let shown = DeviceWord.isMac && !hasCamera ? [photosAction, filesAction] : [cameraAction, photosAction, filesAction]
+        let row = UIMenu(title: "", options: .displayInline, children: shown)
+        row.preferredElementSize = .medium
+        return row
+    }
+
+    /// Under a source the tray is full for: the limit itself (removing a tile frees a place).
+    static var limitNote: String { String(localized: "Up to \(AttachmentStaging.maxPerMessage) per message") }
+
+    /// Paste Image, present only when the pasteboard holds an image (checked without a paste prompt). Read as the menu
+    /// opens (the + button's menu is itself made on open), never as a deferred element of its own: [Mac full pass
+    /// 2026-11-14] one nested inside the button's deferred menu was never filled on the Mac and the menu kept a grey
+    /// "Loading…" row between Talk and Link….
+    static func paste(enabled: Bool, action: @escaping () -> Void) -> [UIMenuElement] {
+        guard UIPasteboard.general.hasImages else { return [] }
+        let paste = UIAction(title: String(localized: "Paste Image"), image: UIImage(systemName: "doc.on.clipboard")) { _ in action() }
+        paste.accessibilityIdentifier = "composer.plus.paste"
+        if !enabled { paste.attributes = .disabled; paste.accessibilityHint = limitNote }
+        return [paste]
+    }
+}
+
+/// [compact-composer] The active model card shown at the foot of the Compact + sheet (prime thumb zone): tapping the
+/// left summary pushes Thinking & Controls in place on iPhone (or opens the model panel on iPad), the trailing
+/// All Models pill opens the full searchable catalog in 2 taps, and the Thinking slider underneath lets you adjust
+/// reasoning effort inline.
+struct ComposerModelCard: Equatable {
+    struct Favorite: Equatable, Identifiable {
+        var model: ModelChoice
+        var label: String
+        var provider: String
+        var current: Bool
+        var id: String { model.key }
+    }
+
+    var name: String
+    var provider: String
+    var providerSlug: String = ""
+    var modelId: String = ""
+    var thinkingLabel: String?
+    var fastOn: Bool
+    var yoloOn: Bool
+    var contextSummary: String?
+    var weeklySummary: String?
+    var headRaw: JSONValue?
+    var profile: String
+    var offline: Bool
+    var favorites: [Favorite] = []
+    var efforts: [String] = []
+    var effort: String = ""
+
+    /// Shown under the model info row whenever the active model offers multiple thinking levels to slide between.
+    var showsThinkingSlider: Bool { efforts.count > 1 }
+
+    var subtitleText: String {
+        if offline { return String(localized: "Offline") }
+        return [provider, contextSummary, weeklySummary].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    }
+
+    /// Short status line used under "All Models & Thinking…" in the Mac + menu ("Opus 5.5 · High · Fast · YOLO").
+    var compactStatusSummary: String {
+        if offline { return String(localized: "Offline") }
+        var parts = [name]
+        if let thinkingLabel, !thinkingLabel.isEmpty { parts.append(thinkingLabel) }
+        if fastOn { parts.append(String(localized: "Fast")) }
+        if yoloOn { parts.append("YOLO") }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Short controls status line used under "Thinking & Controls…" in the top pill menu ("High · YOLO · 18% context").
+    var controlsSummary: String {
+        if offline { return String(localized: "Offline") }
+        var parts: [String] = []
+        if let thinkingLabel, !thinkingLabel.isEmpty { parts.append(thinkingLabel) }
+        if fastOn { parts.append(String(localized: "Fast")) }
+        if yoloOn { parts.append("YOLO") }
+        if let contextSummary, !contextSummary.isEmpty { parts.append(contextSummary) }
+        return parts.isEmpty ? name : parts.joined(separator: " · ")
+    }
+
+    /// Turns `ModelPanelState.Row` favorites into clean pill labels, disambiguating only when two favorites share the
+    /// same short display name (first by tag such as "1M", then by provider name).
+    static func makeFavorites(from rows: [ModelPanelState.Row]) -> [Favorite] {
+        var nameCounts: [String: Int] = [:]
+        for row in rows {
+            nameCounts[row.name.lowercased(), default: 0] += 1
+        }
+        var taggedLabels: [String] = rows.map { row in
+            guard (nameCounts[row.name.lowercased()] ?? 0) > 1, let tag = row.tag, !tag.isEmpty else {
+                return row.name
+            }
+            return "\(row.name) \(tag)"
+        }
+        var labelCounts: [String: Int] = [:]
+        for label in taggedLabels {
+            labelCounts[label.lowercased(), default: 0] += 1
+        }
+        for index in rows.indices where (labelCounts[taggedLabels[index].lowercased()] ?? 0) > 1 {
+            let provider = rows[index].provider
+            if !provider.isEmpty {
+                taggedLabels[index] = "\(taggedLabels[index]) · \(provider)"
+            }
+        }
+        return zip(rows, taggedLabels).map { row, label in
+            Favorite(model: row.model, label: label, provider: row.provider, current: row.current)
+        }
+    }
+
+    var spokenLabel: String {
+        var parts = [String(localized: "Model"), name]
+        if let thinkingLabel, !thinkingLabel.isEmpty { parts.append(thinkingLabel) }
+        if fastOn { parts.append(String(localized: "Fast")) }
+        if yoloOn { parts.append("YOLO") }
+        if offline { parts.append(String(localized: "Offline")) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Attachment sources first, followed by recent photos and the available chat actions.
+@MainActor final class ComposerContextSheet: UIHostingController<ComposerContextSheet.Content> {
+    let bridge: Bridge
+
+    init(tiles: [UIAction], rows: [UIAction], canAttach: Bool,
+         modelCard: ComposerModelCard? = nil,
+         remaining: Int = AttachmentStaging.maxPerPick,
+         onPhoto: @escaping ([NSItemProvider]) -> Void) {
+        let bridge = Bridge()
+        bridge.setInitialModelCard(modelCard)
+        self.bridge = bridge
+        super.init(rootView: Content(tiles: tiles, rows: rows, canAttach: canAttach, bridge: bridge, onPhoto: onPhoto,
+                                    selection: PhotoSelection(remaining: remaining)))
+        bridge.controller = self
+        modalPresentationStyle = .pageSheet
+        if let sheet = sheetPresentationController {
+            sheet.detents = [.large()]
+            sheet.prefersGrabberVisible = false   // [popup-consistency] none, as Commands and every ChatSheet
+        }
+    }
+
+    @objc required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// [popup-consistency] Owner 2026-11-19: "The + has a solid background and the others are transparent." A hosting
+    /// controller's view is the system background (white, or black in Dark) unless told otherwise, so this sheet stood
+    /// opaque over its own glass. The sheets' page colour (`sheetPage`, as Commands, Models and New Job have): clear on
+    /// the glass, the look's grouped page where there is none (the Desktop Look). Then, of + / the model sheet / Commands
+    /// in Dark: every pop-up is "lighter grey glass, like Commands", so there is no page-colour wash in Dark either.
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = HQPalette.sheetPage
+    }
+
+    /// On the app's plain glass, as Commands (the sheet's own traits are known by now; a Light/Dark switch with it open
+    /// applies it again).
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        guard let sheet = sheetPresentationController else { return }
+        sheet.hqGlassPage()
+        if !watchesStyle {
+            watchesStyle = true
+            registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (page: ComposerContextSheet, _) in
+                page.sheetPresentationController?.hqGlassPage()
+            }
+        }
+    }
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        backdropVisible = true
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        backdropVisible = false
+        if let sky = backdrop {
+            backdrop = nil
+            HQMotion.animate(HQMotion.fade, changes: { sky.alpha = 0 }, completion: { _ in sky.removeFromSuperview() })
+        }
+    }
+
+    /// [thinking-drive] Places and updates the drive's sky right behind the + sheet while dragging the inline Thinking bar.
+    func driveMoved(_ frame: ThinkingFrame, _ beat: ThinkingBeat?, from bar: ThinkingBar) {
+        guard backdropVisible, !isBeingDismissed, !(navigationController?.isBeingDismissed ?? false) else { return }
+        guard bar.drive != .calm, !Theme.isDesktop else { return }
+        if backdrop == nil {
+            let activeSheet = navigationController?.sheetPresentationController ?? sheetPresentationController
+            guard let container = activeSheet?.containerView else { return }
+            var top: UIView = navigationController?.view ?? view
+            while let above = top.superview, above !== container { top = above }
+            guard top.superview === container else { return }
+            let sky = ThinkingBackdrop(drive: bar.drive)
+            sky.extendedRange = false
+            sky.frame = container.bounds
+            sky.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            container.insertSubview(sky, belowSubview: top)
+            backdrop = sky
+        }
+        guard let backdrop, backdrop.window != nil else { return }
+        if let beat { return backdrop.beat(beat, frame) }
+        let sheetView = navigationController?.view ?? view!
+        backdrop.render(frame,
+                        knob: bar.convert(frame.knob, to: backdrop),
+                        card: sheetView.convert(sheetView.bounds, to: backdrop),
+                        cardRadius: ModelCardSheet.radius)
+    }
+
+    private var watchesStyle = false
+    private var backdrop: ThinkingBackdrop?
+    private var backdropVisible = false
+
+    @MainActor @Observable final class Bridge {
+        @ObservationIgnored weak var controller: UIViewController?
+        @ObservationIgnored var onCamera: (() -> Void)?
+        @ObservationIgnored var onModel: (() -> Void)?
+        @ObservationIgnored var onAllModels: (() -> Void)?
+        @ObservationIgnored var onSetEffort: ((String) async -> Void)?
+        @ObservationIgnored var modelCardProvider: (() -> ComposerModelCard?)?
+        @ObservationIgnored weak var cameraTile: UIView?
+        @ObservationIgnored private(set) var fittedHeight: CGFloat = 500
+        @ObservationIgnored private var effortGeneration = 0
+        @ObservationIgnored private var committedEffort: String?
+        var modelCard: ComposerModelCard?
+
+        func setInitialModelCard(_ card: ComposerModelCard?) {
+            modelCard = card
+            committedEffort = card?.effort
+        }
+        func refreshModelCard() {
+            if let next = modelCardProvider?() {
+                modelCard = next
+                committedEffort = next.effort
+            }
+        }
+        func previewEffort(_ level: String) {
+            guard var card = modelCard else { return }
+            card.effort = level
+            card.thinkingLabel = (!card.efforts.isEmpty && !level.isEmpty && level != "none")
+                ? ModelNames.effortLabel(level) : nil
+            modelCard = card
+        }
+        func commitEffort(_ level: String) {
+            previewEffort(level)
+            guard level != committedEffort, let onSetEffort else { return }
+            committedEffort = level
+            effortGeneration += 1
+            let generation = effortGeneration
+            Task { @MainActor [weak self] in
+                await onSetEffort(level)
+                guard let self, self.effortGeneration == generation else { return }
+                self.refreshModelCard()
+            }
+        }
+        func driveMoved(_ frame: ThinkingFrame, _ beat: ThinkingBeat?, from bar: ThinkingBar) {
+            (controller as? ComposerContextSheet)?.driveMoved(frame, beat, from: bar)
+        }
+        func openModel() {
+            Haptics.play(.selection)
+            onModel?()
+        }
+        func openAllModels() {
+            Haptics.play(.selection)
+            onAllModels?()
+        }
+        @ObservationIgnored private(set) var contentHeight: CGFloat = 0
+        @ObservationIgnored private(set) var attachmentHeight: CGFloat = 0
+
+        func fitContent(_ height: CGFloat) {
+            contentHeight = height
+            fit(contentHeight + attachmentHeight)
+        }
+
+        func fitAttachment(_ height: CGFloat) {
+            attachmentHeight = height
+            fit(contentHeight + attachmentHeight)
+        }
+
+        /// Include the bottom accessory in the detent; when capped, the content scrolls above it.
+        func fit(_ height: CGFloat) {
+            guard height > 0 else { return }
+            fittedHeight = height
+            if let navigation = controller?.navigationController as? ComposerContextNavigation {
+                navigation.fitContext()
+                return
+            }
+            guard let sheet = controller?.sheetPresentationController else { return }
+            let fitted = UISheetPresentationController.Detent.custom(identifier: .init("fit")) { ctx in
+                min(height, ctx.maximumDetentValue)
+            }
+            sheet.animateChanges { sheet.detents = [fitted] }
+        }
+        func perform(_ action: UIAction) {
+            guard !action.attributes.contains(.disabled), let controller else { return }
+            if action.accessibilityIdentifier == "composer.plus.camera", let onCamera {
+                onCamera()
+                return
+            }
+            // Other actions keep their existing dismiss-then-present behaviour.
+            controller.dismiss(animated: true) {
+                let control = UIButton(type: .system).hqPad()
+                control.addAction(action, for: .touchUpInside)
+                control.sendActions(for: .touchUpInside)
+            }
+        }
+        func select(_ providers: [NSItemProvider], callback: @escaping ([NSItemProvider]) -> Void) {
+            (controller?.navigationController ?? controller)?.dismiss(animated: true) { callback(providers) }
+        }
+        func close() { (controller?.navigationController ?? controller)?.dismiss(animated: true) }
+    }
+
+    struct Content: View {
+        let tiles: [UIAction]
+        let rows: [UIAction]
+        let canAttach: Bool
+        let bridge: Bridge
+        let onPhoto: ([NSItemProvider]) -> Void
+        @State var selection: PhotoSelection
+        @State private var selectedProviders: [NSItemProvider] = []
+        @State private var attaching = false
+
+        init(tiles: [UIAction], rows: [UIAction], canAttach: Bool,
+             bridge: Bridge, onPhoto: @escaping ([NSItemProvider]) -> Void,
+             selection: PhotoSelection, selectedProviders: [NSItemProvider] = []) {
+            self.tiles = tiles
+            self.rows = rows
+            self.canAttach = canAttach
+            self.bridge = bridge
+            self.onPhoto = onPhoto
+            _selection = State(initialValue: selection)
+            _selectedProviders = State(initialValue: selectedProviders)
+        }
+
+        /// The tiles' and the card's fill and thin edge: the sheets' frosted card (`HQPalette.sheetCard`, `glassEdge`), as
+        /// Commands' rows ([popup-consistency] owner 2026-11-19: every pop-up the lighter grey glass of Commands).
+        private var cardFill: Color { Color(uiColor: HQPalette.sheetCard) }
+        static let cardEdge = Color(uiColor: HQPalette.glassEdge)
+
+        static let photosID = "composer.plus.photos"
+
+        var body: some View {
+            VStack(spacing: 0) {
+                ScrollView { sheetContent }
+                    .scrollBounceBehavior(.basedOnSize)
+                attachmentConfirmation
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bridge.fitAttachment($0) }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            // Do not clip the root at its safe-area bounds: that cuts off the confirmation
+            // background's bottom extension and exposes a separate band below the accessory.
+            // ScrollView clips its own content; the presentation clips the sheet's corners.
+            .hqGlassSheetPage()
+        }
+
+        private var sheetContent: some View {
+            VStack(spacing: dp(14)) {
+                header.padding(.bottom, dp(2))
+                if !tiles.isEmpty {
+                    HStack(spacing: dp(10)) {
+                        ForEach(Array(tiles.enumerated()), id: \.offset) { _, action in tile(action) }
+                    }
+                }
+                if tiles.contains(where: { $0.accessibilityIdentifier == Self.photosID }) {
+                    if canAttach {
+                        ComposerRecentPhotosView(limit: selection.limit) { identifiers, providers in
+                            withAnimation(HQMotion.reduced ? nil : .snappy) {
+                                selection.reconcile(identifiers)
+                                selectedProviders = providers
+                            }
+                            Haptics.play(.selection)
+                        }
+                            .frame(height: dp(148))
+                            .clipShape(RoundedRectangle(cornerRadius: dp(28), style: .continuous))
+                            .accessibilityIdentifier("composer.plus.recentPhotos")
+                    } else {
+                        Text(ComposerPlusMenu.limitNote).font(Font(HQFont.style(.footnote))).foregroundStyle(Color.hqMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, dp(4))
+                    }
+                }
+                if !rows.isEmpty { card(rows) }
+                if let model = bridge.modelCard {
+                    modelEntryCard(model)
+                }
+            }
+            .padding(.horizontal, SheetCloseDisc.inset)
+            .padding(.top, SheetCloseDisc.inset)
+            .padding(.bottom, dp(20))
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bridge.fitContent($0) }
+        }
+
+        private var selectionTitle: String {
+            selection.buttonTitle(videoCount: selectedProviders.filter { AttachmentPickerCoordinator.isMovie($0) }.count)
+        }
+
+        /// A layout sibling, never an overlay: its full measured height reduces the scroll viewport.
+        private var attachmentConfirmation: some View {
+            VStack(spacing: 0) {
+                if !selectedProviders.isEmpty {
+                    VStack(spacing: dp(6)) {
+                        if selection.identifiers.count == selection.limit {
+                            Text("Up to \(selection.limit) items at a time")
+                                .font(Font(HQFont.style(.footnote)))
+                                .foregroundStyle(Color.hqMuted)
+                        }
+                        Button {
+                            guard !attaching else { return }
+                            attaching = true
+                            bridge.select(selectedProviders, callback: onPhoto)
+                        } label: {
+                            Text(selectionTitle)
+                                .font(Font(HQFont.style(.headline)))
+                                .frame(maxWidth: .infinity, minHeight: dp(44))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .disabled(attaching)
+                        .accessibilityLabel(selectionTitle)
+                        .accessibilityIdentifier("composer.plus.attachPhotos")
+                    }
+                    .padding(.horizontal, SheetCloseDisc.inset)
+                    .padding(.vertical, dp(12))
+                    .background { Color(uiColor: HQPalette.sheetCard).ignoresSafeArea(edges: .bottom) }
+                    .transition(HQMotion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        /// [compact-composer] Model card at the foot of the + sheet: header row pairs the bot face, model name (and
+        /// active non-redundant badges) with the trailing All Models pill; full-width metadata underneath keeps long
+        /// provider, context, and plan details from truncating behind All Models; and the inline Thinking slider
+        /// underneath adjusts reasoning effort without leaving the sheet.
+        @ViewBuilder private func modelEntryCard(_ model: ComposerModelCard) -> some View {
+            VStack(spacing: 0) {
+                HStack(alignment: .center, spacing: dp(8)) {
+                    Button { bridge.openModel() } label: {
+                        HStack(spacing: dp(10)) {
+                            HeadImage(raw: model.headRaw, profile: model.profile, size: dp(32))
+                            HStack(spacing: dp(4)) {
+                                Text(model.name)
+                                    .font(Font(HQFont.style(.headline, cap: 22)))
+                                    .foregroundStyle(Color.hqLabel)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.85)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if !model.showsThinkingSlider, let thinking = model.thinkingLabel, !thinking.isEmpty, !model.offline {
+                                    modelBadge(thinking, ink: .hqTint)
+                                }
+                                if model.fastOn, !model.offline {
+                                    modelBadge(String(localized: "Fast"), ink: .hqTint)
+                                }
+                                if model.yoloOn, !model.offline {
+                                    modelBadge("YOLO", ink: .hqOrange)
+                                }
+                            }
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.leading, dp(14))
+                        .padding(.trailing, dp(4))
+                        .padding(.top, dp(12))
+                        .padding(.bottom, model.subtitleText.isEmpty ? dp(12) : dp(6))
+                        .frame(maxWidth: .infinity, minHeight: dp(48), alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(HQPressStyle(pressedFill: .hqFill3, disabled: 0.40))
+                    .accessibilityLabel(model.spokenLabel)
+                    .accessibilityHint("Opens thinking and model controls")
+                    .accessibilityIdentifier("composer.plus.model")
+
+                    Button { bridge.openAllModels() } label: {
+                        HStack(spacing: dp(4)) {
+                            Image(systemName: "magnifyingglass")
+                                .font(Font(HQFont.style(.footnote, weight: .semibold, cap: 15)))
+                            Text("All Models")
+                                .font(Font(HQFont.style(.footnote, weight: .semibold, cap: 16)))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(model.offline ? Color.hqMuted : Color.hqTintText)
+                        .padding(.horizontal, dp(10))
+                        .padding(.vertical, dp(8))
+                        .frame(minHeight: dp(34))
+                        .contentShape(Capsule())
+                    }
+                    .fixedSize()
+                    .buttonStyle(HQPressStyle(shrink: 0.96,
+                                              rest: model.offline ? Color.hqFill3.opacity(0.56) : Color.hqTint.opacity(0.18),
+                                              pressedFill: Color.hqTint.opacity(0.32),
+                                              radius: HQRadius.pill,
+                                              edge: model.offline ? Content.cardEdge : Color.hqTint.opacity(0.32),
+                                              disabled: 0.40))
+                    .padding(.trailing, dp(12))
+                    .padding(.top, dp(12))
+                    .padding(.bottom, model.subtitleText.isEmpty ? dp(12) : dp(6))
+                    .accessibilityLabel("All Models")
+                    .accessibilityHint("Browse and search every available model")
+                    .accessibilityIdentifier("composer.plus.allModels")
+                }
+
+                if !model.subtitleText.isEmpty {
+                    Button { bridge.openModel() } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
+                            if !model.offline {
+                                ProviderLogoView(provider: model.providerSlug, modelId: model.modelId, size: dp(13))
+                                    .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - dp(2) }
+                            }
+                            Text(model.subtitleText)
+                                .font(Font(HQFont.style(.footnote, cap: 17)))
+                                .foregroundStyle(model.offline ? Color.hqOrange : Color.hqMuted)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, dp(14))
+                        .padding(.top, dp(2))
+                        .padding(.bottom, dp(12))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(HQPressStyle(pressedFill: .hqFill3, disabled: 0.40))
+                    .accessibilityHidden(true)
+                }
+
+                if model.showsThinkingSlider {
+                    Rectangle()
+                        .fill(Content.cardEdge)
+                        .frame(height: HQShape.hairline)
+                        .padding(.horizontal, dp(14))
+
+                    ComposerThinkingBarView(
+                        stops: model.efforts,
+                        effort: model.effort,
+                        isEnabled: !model.offline,
+                        onPreview: { level in bridge.previewEffort(level) },
+                        onCommit: { level in bridge.commitEffort(level) },
+                        onDrive: { frame, beat, bar in bridge.driveMoved(frame, beat, from: bar) }
+                    )
+                    .padding(.horizontal, dp(14))
+                    .padding(.top, dp(12))
+                    .padding(.bottom, dp(14))
+                }
+            }
+            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(24), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: dp(24), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: dp(24), style: .continuous)
+                .strokeBorder(Content.cardEdge, lineWidth: HQShape.hairline))
+        }
+
+        private func modelBadge(_ text: String, ink: Color) -> some View {
+            Text(text)
+                .font(Font(HQFont.style(.caption2, weight: .semibold, cap: 14)))
+                .foregroundStyle(ink)
+                .padding(.horizontal, dp(8))
+                .padding(.vertical, dp(2))
+                .background(ink.opacity(0.18), in: Capsule())
+                .fixedSize()
+        }
+
+        private func tile(_ action: UIAction) -> some View {
+            let face = VStack(spacing: dp(8)) {
+                if let image = action.image {
+                    Image(uiImage: image.withRenderingMode(.alwaysTemplate))
+                        .font(Font(HQFont.scaled(24, like: .body, cap: 30)))
+                        .foregroundStyle(Color.hqTint)
+                        .frame(height: dp(30))
+                }
+                Text(action.title)
+                    .font(Font(HQFont.style(.footnote, weight: .medium, cap: 17)))
+                    .foregroundStyle(Color.hqLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: dp(86))
+            .contentShape(Rectangle())
+            return Button { bridge.perform(action) } label: { face }
+                .buttonStyle(HQPressStyle(rest: cardFill, pressedFill: .hqFill3, radius: dp(24), edge: Content.cardEdge, disabled: 0.40))
+                .disabled(action.attributes.contains(.disabled))
+                .accessibilityLabel(action.title)
+                .accessibilityHint(action.accessibilityHint ?? action.subtitle ?? "")
+                .accessibilityIdentifier(action.accessibilityIdentifier ?? "")
+                .background {
+                    if action.accessibilityIdentifier == "composer.plus.camera" {
+                        CameraTileAnchor(bridge: bridge).allowsHitTesting(false)
+                    }
+                }
+        }
+
+        private var header: some View {
+            Text(String(localized: "Add"))
+                .font(Font(SheetCloseDisc.titleFont))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, SheetCloseDisc.side)
+                .frame(maxWidth: .infinity, minHeight: SheetCloseDisc.side)
+                .overlay(alignment: .leading) {
+                    SheetCloseDiscView(glyph: .close) { bridge.close() }
+                        .frame(width: SheetCloseDisc.side, height: SheetCloseDisc.side)
+                }
+        }
+
+        private func card(_ items: [UIAction]) -> some View {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, element in
+                    if index > 0 { Divider().padding(.leading, dp(62)).padding(.trailing, dp(20)) }
+                    rowButton(element)
+                }
+            }
+            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(28), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: dp(28), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: dp(28), style: .continuous)
+                .strokeBorder(Self.cardEdge, lineWidth: HQShape.hairline))
+        }
+
+        private func rowButton(_ action: UIAction) -> some View {
+            Button { bridge.perform(action) } label: {
+                row(title: action.title, subtitle: action.subtitle, image: action.image,
+                    trailing: action.state == .on ? "checkmark" : nil)
+            }
+            .buttonStyle(HQPressStyle(pressedFill: .hqFill3, disabled: 0.40))
+            .disabled(action.attributes.contains(.disabled))
+            .foregroundStyle(action.attributes.contains(.destructive) ? Color.hqRed : Color.hqLabel)
+            .accessibilityHint(action.accessibilityHint ?? "")
+            .accessibilityIdentifier(action.accessibilityIdentifier ?? "")
+        }
+
+        private func row(title: String, subtitle: String?, image: UIImage?, trailing: String?) -> some View {
+            HStack(spacing: dp(16)) {
+                if let image {
+                    Image(uiImage: image.withRenderingMode(.alwaysTemplate))
+                        .font(Font(HQFont.scaled(20, like: .body)))
+                        .frame(width: dp(30))
+                }
+                VStack(alignment: .leading, spacing: dp(2)) {
+                    Text(title).font(Font(HQFont.style(.body)))
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle).font(Font(HQFont.style(.footnote))).foregroundStyle(Color.hqMuted)
+                    }
+                }
+                Spacer(minLength: 8)
+                if let trailing {
+                    Image(systemName: trailing).font(Font(HQFont.scaled(15, weight: .semibold, like: .body))).foregroundStyle(Color.hqMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: dp(52), alignment: .leading)
+            .padding(.horizontal, dp(16))
+            .contentShape(Rectangle())
+        }
+
+    }
+}
+
+/// One presentation owns Add (+), its iPhone camera, and (in Compact mode) the pushed Model controls sheet.
+/// The navigation bar stays hidden: each page supplies its own header with Back replacing Close on pushed pages.
+@MainActor final class ComposerContextNavigation: UINavigationController, UINavigationControllerDelegate {
+    private enum Page { case context, camera, model }
+    private let context: ComposerContextSheet
+    private var activePage: Page = .context
+    private var modelHeight: CGFloat = 520
+    private static let contextID = UISheetPresentationController.Detent.Identifier("context-fit")
+    private static let cameraID = UISheetPresentationController.Detent.Identifier("inline-camera-fit")
+    private static let modelID = UISheetPresentationController.Detent.Identifier("model-fit")
+
+    init(context: ComposerContextSheet) {
+        self.context = context
+        super.init(rootViewController: context)
+        modalPresentationStyle = .pageSheet
+        setNavigationBarHidden(true, animated: false)
+        delegate = self
+        sheetPresentationController?.prefersGrabberVisible = false
+        fitContext()
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func fitContext() {
+        // Geometry from the outgoing SwiftUI page can arrive during a camera or model push.
+        guard activePage == .context else { return }
+        resize(to: .context)
+    }
+
+    func fitModel(_ height: CGFloat) {
+        guard height > 0 else { return }
+        modelHeight = height
+        guard activePage == .model else { return }
+        resize(to: .model)
+    }
+
+    func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+        if viewController is InlineCameraSheet {
+            activePage = .camera
+            resize(to: .camera)
+        } else if let model = viewController as? ModelCardSheet {
+            activePage = .model
+            model.embeddedFitHandler = { [weak self] h in self?.fitModel(h) }
+            modelHeight = model.estimatedHeight(width: view.bounds.width)
+            resize(to: .model)
+        } else {
+            activePage = .context
+            context.bridge.refreshModelCard()
+            resize(to: .context)
+        }
+    }
+
+    func navigationController(_ navigationController: UINavigationController,
+                              animationControllerFor operation: UINavigationController.Operation,
+                              from fromVC: UIViewController, to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? {
+        guard fromVC is InlineCameraSheet || toVC is InlineCameraSheet else { return nil }
+        return CameraTileAnimator(pushing: operation == .push, source: context.bridge.cameraTile,
+                                  reduced: HQMotion.reduced)
+    }
+
+    private func resize(to page: Page) {
+        guard let sheet = sheetPresentationController else { return }
+        let height: CGFloat
+        let id: UISheetPresentationController.Detent.Identifier
+        switch page {
+        case .context:
+            height = context.bridge.fittedHeight
+            id = Self.contextID
+        case .camera:
+            // The embedded camera is a portrait card; the standalone iPad/Mac presentation is unchanged.
+            height = max(InlineCameraSheet.sheetHeight, view.bounds.width * 4 / 3 + dp(96))
+            id = Self.cameraID
+        case .model:
+            height = modelHeight
+            id = Self.modelID
+        }
+        let changes = {
+            sheet.detents = [.custom(identifier: id) { min(height, $0.maximumDetentValue) }]
+            sheet.selectedDetentIdentifier = id
+        }
+        if HQMotion.reduced { UIView.performWithoutAnimation(changes) }
+        else { sheet.animateChanges(changes) }
+        sheet.hqGlassPage()
+    }
+}
+
+/// Hosts `ThinkingBar` inside the SwiftUI `+` sheet's Model card so it keeps the exact track, knob,
+/// comets, Thinking Drive shaders, haptics, and sheet-pan arbitration as `ModelPanelView`.
+private struct ComposerThinkingBarView: UIViewRepresentable {
+    let stops: [String]
+    let effort: String
+    let isEnabled: Bool
+    let onPreview: (String) -> Void
+    let onCommit: (String) -> Void
+    let onDrive: (ThinkingFrame, ThinkingBeat?, ThinkingBar) -> Void
+
+    final class Coordinator: NSObject {
+        var onPreview: (String) -> Void
+        var onCommit: (String) -> Void
+        var onDrive: (ThinkingFrame, ThinkingBeat?, ThinkingBar) -> Void
+
+        init(onPreview: @escaping (String) -> Void,
+             onCommit: @escaping (String) -> Void,
+             onDrive: @escaping (ThinkingFrame, ThinkingBeat?, ThinkingBar) -> Void) {
+            self.onPreview = onPreview
+            self.onCommit = onCommit
+            self.onDrive = onDrive
+        }
+
+        @objc func levelChanged(_ sender: ThinkingBar) {
+            guard let level = sender.level else { return }
+            onPreview(level)
+        }
+
+        @objc func levelCommitted(_ sender: ThinkingBar) {
+            guard let level = sender.level else { return }
+            onCommit(level)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPreview: onPreview, onCommit: onCommit, onDrive: onDrive)
+    }
+
+    func makeUIView(context: Context) -> ThinkingBar {
+        let bar = ThinkingBar()
+        bar.accessibilityIdentifier = "composer.plus.thinking"
+        bar.stops = stops
+        bar.setStop(stops.firstIndex(of: effort) ?? 0, animated: false)
+        bar.isEnabled = isEnabled
+        bar.addTarget(context.coordinator, action: #selector(Coordinator.levelChanged(_:)), for: .valueChanged)
+        bar.addTarget(context.coordinator, action: #selector(Coordinator.levelCommitted(_:)), for: .primaryActionTriggered)
+        bar.onDrive = { [weak coordinator = context.coordinator, weak bar] frame, beat in
+            guard let coordinator, let bar else { return }
+            coordinator.onDrive(frame, beat, bar)
+        }
+        return bar
+    }
+
+    func updateUIView(_ uiView: ThinkingBar, context: Context) {
+        context.coordinator.onPreview = onPreview
+        context.coordinator.onCommit = onCommit
+        context.coordinator.onDrive = onDrive
+        if uiView.stops != stops {
+            uiView.stops = stops
+            uiView.invalidateIntrinsicContentSize()
+        }
+        if uiView.isEnabled != isEnabled {
+            uiView.isEnabled = isEnabled
+        }
+        let targetIndex = stops.firstIndex(of: effort) ?? 0
+        if !uiView.isTracking, uiView.stop != targetIndex {
+            uiView.setStop(targetIndex, animated: uiView.window != nil)
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ThinkingBar, context: Context) -> CGSize? {
+        let width = proposal.width ?? uiView.bounds.width
+        guard width > 0 else { return nil }
+        return CGSize(width: width, height: uiView.preferredHeight(width: width))
+    }
+}
+
+/// A UIKit anchor laid out by the actual SwiftUI Camera tile, not a guessed menu rectangle.
+private struct CameraTileAnchor: UIViewRepresentable {
+    let bridge: ComposerContextSheet.Bridge
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        bridge.cameraTile = view
+        return view
+    }
+    func updateUIView(_ uiView: UIView, context: Context) { bridge.cameraTile = uiView }
+}
+
+@MainActor final class CameraTileAnimator: NSObject, UIViewControllerAnimatedTransitioning {
+    let pushing: Bool
+    weak var source: UIView?
+    let reduced: Bool
+
+    init(pushing: Bool, source: UIView?, reduced: Bool) {
+        self.pushing = pushing
+        self.source = source
+        self.reduced = reduced
+    }
+
+    func sourceRect(in container: UIView) -> CGRect? {
+        guard let source, source.bounds.width > 0, source.bounds.height > 0 else { return nil }
+        return source.convert(source.bounds, to: container)
+    }
+
+    func transitionDuration(using transitionContext: (any UIViewControllerContextTransitioning)?) -> TimeInterval {
+        reduced ? 0.18 : 0.36
+    }
+
+    func tileTransform(tile: CGRect, frame: CGRect) -> CGAffineTransform {
+        guard !reduced else { return .identity }
+        return CGAffineTransform(translationX: tile.midX - frame.midX, y: tile.midY - frame.midY)
+            .scaledBy(x: tile.width / max(frame.width, 1), y: tile.height / max(frame.height, 1))
+    }
+
+    func animateTransition(using transitionContext: any UIViewControllerContextTransitioning) {
+        guard let from = transitionContext.viewController(forKey: .from),
+              let to = transitionContext.viewController(forKey: .to) else {
+            transitionContext.completeTransition(false)
+            return
+        }
+        let container = transitionContext.containerView
+        to.view.frame = transitionContext.finalFrame(for: to)
+        if pushing { container.addSubview(to.view) }
+        else { container.insertSubview(to.view, belowSubview: from.view) }
+        to.view.layoutIfNeeded()
+        let camera = pushing ? to.view! : from.view!
+        let menu = pushing ? from.view! : to.view!
+        let final = camera.frame
+        let tile = sourceRect(in: container) ?? final
+        let transform = tileTransform(tile: tile, frame: final)
+        camera.clipsToBounds = true
+        camera.layer.cornerCurve = .continuous
+        camera.layer.cornerRadius = 28
+        if pushing {
+            camera.transform = reduced ? .identity : transform
+            camera.alpha = 0
+        } else { menu.alpha = 0 }
+        UIView.animate(withDuration: transitionDuration(using: transitionContext), delay: 0,
+                       usingSpringWithDamping: reduced ? 1 : 0.88, initialSpringVelocity: 0,
+                       options: [.beginFromCurrentState, .curveEaseInOut]) {
+            camera.transform = self.pushing || self.reduced ? .identity : transform
+            camera.alpha = self.pushing ? 1 : 0
+            menu.alpha = self.pushing ? 0 : 1
+        } completion: { _ in
+            camera.transform = .identity
+            camera.alpha = 1
+            menu.alpha = 1
+            transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
+        }
+    }
+}
+
+/// The + button opens the context sheet. [composer-bar]
+/// The composer takes its glass away (a plain glyph on the bar); a press shows the mic's soft circle behind it.
+final class ComposerPlusButton: UIView {
+    let button = UIButton(type: .system).hqPad()
+    private let pressedCircle = ComposerGlassButton.makePressedCircle()
+    private let glass: UIVisualEffectView = {
+        let effect = UIGlassEffect(style: .regular)
+        effect.isInteractive = true
+        let view = UIVisualEffectView(effect: effect)
+        view.cornerConfiguration = .capsule()
+        return view
+    }()
+
+    /// [context-sheet] The phone: a tap opens the Add context sheet (built as it opens).
+    var onTap: (() -> Void)?
+    /// [mac] The Mac keeps the system menu, asked each time it opens (the count, the pasteboard). Setting it makes the
+    /// menu the button's primary action.
+    var menuProvider: (() -> UIMenu)? {
+        didSet {
+            guard menuProvider != nil, button.menu == nil else { return }
+            let deferred = UIDeferredMenuElement.uncached { [weak self] completion in
+                completion(self?.menuProvider?().children ?? [])
+            }
+            button.menu = UIMenu(children: [deferred])
+            button.showsMenuAsPrimaryAction = true
+        }
+    }
+
+    /// [compact-composer] On Mac Compact, + wears a quiet circular disc inside the Grok pill.
+    private let macBoxDisc: UIView = {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isHidden = true
+        return view
+    }()
+    private var usesMacBoxDisc: Bool { ComposerView.macPlainBox }
+
+    /// [portal] In the desktop's card the + is a 2 px stroke in the secondary ink: its arm is 4 px deep at 2x in
+    /// desktop-02a-composer-rest-*.png and paints #B0B0B8 on the #171730 card (ink 70 %) and #454547 on white
+    /// (80 %), where the app's regular + drew 1.5 pt at the tertiary ink. Medium is the weight that draws 2 pt.
+    private var portalGlyph: Bool { ComposerView.portalCard && !usesMacBoxDisc }
+    private var glyphImage: UIImage? {
+        let bare = portalGlyph ? ComposerGlassButton.glyphConfiguration.applying(UIImage.SymbolConfiguration(weight: .medium))
+                               : ComposerGlassButton.glyphConfiguration
+        return UIImage(systemName: "plus", withConfiguration: bare)
+    }
+    private var glyphColor: UIColor {
+        usesMacBoxDisc ? ChatPalette.label : portalGlyph ? ChatPalette.label2 : ChatPalette.composerGlyph
+    }
+
+    func refreshComposerStyle() {
+        button.configuration?.image = glyphImage
+        button.configuration?.baseForegroundColor = glyphColor
+        updateMacBoxDisc()
+        setNeedsLayout()
+    }
+
+    private func updateMacBoxDisc() {
+        macBoxDisc.isHidden = !usesMacBoxDisc
+        macBoxDisc.backgroundColor = ChatPalette.fill3
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: CGRect(x: 0, y: 0, width: ChatMetrics.control, height: ChatMetrics.control))
+        addSubview(glass)
+        glass.contentView.addSubview(macBoxDisc)
+        glass.contentView.addSubview(pressedCircle)
+        var config = UIButton.Configuration.plain()
+        config.image = glyphImage
+        config.baseForegroundColor = glyphColor
+        config.contentInsets = .zero
+        button.configuration = config
+        button.showsMenuAsPrimaryAction = false
+        button.addAction(UIAction { [weak self] _ in
+            guard let self, self.menuProvider == nil else { return }
+            self.onTap?()
+        }, for: .touchUpInside)
+        button.accessibilityLabel = String(localized: "Attach")
+        button.accessibilityIdentifier = "composer.plus"
+        // [a11y] A hold at the accessibility text sizes shows the + large, named (the menu opens on a tap).
+        button.showsLargeContentViewer = true
+        button.largeContentTitle = String(localized: "Attach")
+        button.largeContentImage = UIImage(systemName: "plus")
+        button.scalesLargeContentImage = true
+        button.addInteraction(UILargeContentViewerInteraction())
+        glass.contentView.addSubview(button)
+        updateMacBoxDisc()
+        PointerEffects.outline(button) { [weak self] in
+            guard let self else { return nil }
+            let box = self.button.bounds
+            guard box.width > 0, box.height > 0 else { return nil }
+            if self.usesMacBoxDisc {
+                let frame = self.button.convert(self.macBoxDisc.frame, from: self.glass.contentView)
+                return PointerEffects.Outline(rect: frame, radius: frame.height / 2)
+            }
+            let side = min(dp(30), min(box.width, box.height))
+            let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
+            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+        }
+        button.configurationUpdateHandler = { [weak self] button in
+            guard let self else { return }
+            ComposerGlassButton.showPress(self.pressedCircle, button.isHighlighted)
+        }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: ComposerPlusButton, _) in
+            view.pressedCircle.backgroundColor = ChatPalette.fill3
+            view.refreshComposerStyle()
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        glass.frame = bounds
+        button.frame = glass.contentView.bounds
+        pressedCircle.frame = glass.contentView.bounds.insetBy(dx: dp(4), dy: dp(4))
+        pressedCircle.layer.cornerRadius = pressedCircle.bounds.width / 2
+        let macSide = MacMessageBox.circle
+        macBoxDisc.isHidden = !usesMacBoxDisc
+        macBoxDisc.frame = CGRect(x: (bounds.width - macSide) / 2, y: (bounds.height - macSide) / 2, width: macSide, height: macSide)
+        macBoxDisc.layer.cornerRadius = macSide / 2
+        PointerEffects.outlineDidLayout(button)
+    }
+
+    /// A 48 pt hit box around the 44 pt slot.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -dp(2), dy: -dp(2)).contains(point)
+    }
+
+    var isEnabledForAttaching: Bool {
+        get { button.isEnabled }
+        set { button.isEnabled = newValue; alpha = newValue ? 1 : 0.4 }
+    }
+}

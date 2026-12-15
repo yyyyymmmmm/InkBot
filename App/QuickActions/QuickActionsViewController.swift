@@ -1,0 +1,1553 @@
+// [quick-actions] The Favorites page (docs/spec/3x-morepages.md §25): personal command center with live native cards
+// (Tasks, Goals, Needs You, Bots, Group Chats, Specific Chats, Jobs, Kanban, Gateway Status, Usage),
+// deeper shortcuts, Routines, Quick Ask, collapsible Section Headers, multi-page spaces, responsive 2D Bento
+// grid across iPhone/iPad/Mac, presets, search, keyboard triggers (⌘1–⌘9), and cross-device sync.
+
+import SwiftUI
+import UIKit
+
+struct ShortcutBotPage: View {
+    @State var model: SettingsRootModel
+    static func make(services: any AppServices) -> UIViewController {
+        SettingsPageController(title: String(localized: "Side Button Bot"), ShortcutBotPage(model: SettingsRootModel(services: services)))
+    }
+    var body: some View {
+        List {
+            Section {
+                Picker("Side Button Bot", selection: Binding(get: { model.shortcutDefaultBot }, set: { id in
+                    ShortcutDefaultBot.setProfile(id.isEmpty ? nil : id)
+                    model.shortcutDefaultBot = id
+                })) {
+                    ForEach(model.shortcutDefaultBotOptions, id: \.self) { id in
+                        Text(model.shortcutDefaultBotTitle(id)).tag(id)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("settings.shortcut-default-bot")
+            } footer: {
+                Text("Default bot for Action Button and Shortcuts. Ask Every Time keeps the picker.")
+            }
+        }
+        .settingsList()
+    }
+}
+
+final class QuickActionsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating {
+    let inSheet: Bool
+    private var list = QuickTileList()
+    private var currentPageId: String = QuickTileStore.currentPage()
+    private var query = ""
+    private var searching = false
+    private var collectionView: UICollectionView!
+    private lazy var moveHold = UILongPressGestureRecognizer(target: self, action: #selector(moveHeld(_:)))
+    private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+    private lazy var notice = PageNoticeHost(in: view)
+    private var seedWait: Task<Void, Never>?
+    private var seeding = false
+    static let addID = "quick-actions.add"
+
+    private let liveModel = FavoritesLiveModel()
+
+    // Pages pill band (visible whenever multiple pages exist)
+    private let pagesModel = FavoritePagesModel()
+    private var pagesHost: UIHostingController<HQScaledRoot<FavoritePagesBand>>?
+    private var pagesHeight: NSLayoutConstraint?
+
+    // Starter explore strip outside the collection view.
+    private let bannerModel = FavoriteTopBannerModel()
+    private var bannerHost: UIHostingController<HQScaledRoot<FavoriteTopBannerView>>?
+    private var bannerHeight: NSLayoutConstraint?
+
+    // Optional search controller
+    private lazy var searchController: UISearchController = {
+        let controller = UISearchController(searchResultsController: nil)
+        controller.obscuresBackgroundDuringPresentation = false
+        controller.hidesNavigationBarDuringPresentation = false
+        controller.searchResultsUpdater = self
+        controller.searchBar.placeholder = String(localized: "Search Favorites")
+        return controller
+    }()
+
+    /// Cached layout placements for the current snapshot so cells match the calculated frames.
+    private var lastLayout: QuickTileLayout.Result?
+    private var moving = false
+    private var drawnThemeKey = ""
+    private var drawnScale: CGFloat = HQFont.scale
+    private(set) var observers: [NSObjectProtocol] = []
+
+    isolated deinit {
+        seedWait?.cancel()
+        observers.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    init(inSheet: Bool) {
+        self.inSheet = inSheet
+        super.init(nibName: nil, bundle: nil)
+        title = DeviceWord.isMac ? IntentsText.quickActions : String(localized: "Quick Actions")
+        navigationItem.largeTitleDisplayMode = .never
+        if !inSheet { PageChrome.applyListHeader(to: self, title: DeviceWord.isMac ? IntentsText.quickActions : String(localized: "Quick Actions")) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private lazy var editItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(title: String(localized: "Edit"), primaryAction: UIAction { [weak self] _ in
+            guard let self else { return }
+            self.setEditing(!self.isEditing, animated: true)
+        })
+        item.accessibilityIdentifier = "quick-actions.edit"
+        return item
+    }()
+
+    private lazy var addBarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { [weak self] _ in
+            self?.showGallery()
+        })
+        item.accessibilityLabel = String(localized: "Add to Favorites")
+        item.accessibilityIdentifier = "quick-actions.add"
+        return item
+    }()
+
+    private lazy var moreBarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: makePageMenu())
+        item.accessibilityLabel = String(localized: "Favorites Options")
+        item.accessibilityIdentifier = "quick-actions.more"
+        return item
+    }()
+
+    /// Single column from AX3 (accessibilityExtraLarge), as the Set Up preview (`typeSize >= .accessibility3`).
+    private var stacked: Bool { traitCollection.preferredContentSizeCategory >= .accessibilityExtraLarge }
+    private var gap: CGFloat { HQFont.scaled(12) }
+
+    /// Restrict first-responder keyboard shortcuts to Mac and modal sheets so opening nav menus on iPhone never raises the software keyboard.
+    override var canBecomeFirstResponder: Bool { DeviceWord.isMac || inSheet }
+
+    override var keyCommands: [UIKeyCommand]? {
+        var commands: [UIKeyCommand] = [
+            UIKeyCommand(title: String(localized: "Add to Favorites"), action: #selector(keyAdd), input: "n", modifierFlags: [.command, .shift]),
+            UIKeyCommand(title: String(localized: "Refresh Favorites"), action: #selector(keyRefresh), input: "r", modifierFlags: .command),
+            UIKeyCommand(title: String(localized: "Search Favorites"), action: #selector(keySearch), input: "f", modifierFlags: [.command, .alternate]),
+        ]
+        // ⌥⌘1–⌥⌘9 trigger the first 9 non-section tiles on the current page without colliding with global ⌘1–⌘9 tab switching.
+        let actionable = displayedTiles().filter { $0.known != .section }
+        for idx in 0..<min(9, actionable.count) {
+            let cmd = UIKeyCommand(title: actionable[idx].name, action: #selector(keyRunSlot(_:)),
+                                   input: "\(idx + 1)", modifierFlags: [.command, .alternate], propertyList: idx)
+            commands.append(cmd)
+        }
+        return (super.keyCommands ?? []) + commands
+    }
+
+    @objc private func keyAdd() { showGallery() }
+    @objc private func keyRefresh() { Task { await liveModel.refreshAll(); reload() } }
+    @objc private func keySearch() { toggleSearch(true) }
+    @objc private func keyRunSlot(_ command: UIKeyCommand) {
+        guard !isEditing, let index = command.propertyList as? Int else { return }
+        let actionable = displayedTiles().filter { $0.known != .section }
+        guard actionable.indices.contains(index) else { return }
+        Haptics.play(.selection)
+        QuickActionsRouter.run(actionable[index], from: self, live: liveModel) { [weak self] said in self?.say(said) }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = inSheet ? HQPalette.sheetPage : HQPalette.paneGroupedPage
+        view.accessibilityIdentifier = "quick-actions.page"
+        definesPresentationContext = true
+
+        collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
+        collectionView.translatesAutoresizingMaskIntoConstraints = false
+        collectionView.backgroundColor = .clear
+        collectionView.alwaysBounceVertical = true
+        collectionView.delegate = self
+        moveHold.minimumPressDuration = 0.35
+        moveHold.isEnabled = false
+        collectionView.addGestureRecognizer(moveHold)
+        collectionView.accessibilityIdentifier = "quick-actions.grid"
+
+        let refresh = UIRefreshControl()
+        refresh.addAction(UIAction { [weak self, weak refresh] _ in
+            Task { @MainActor in
+                await self?.liveModel.refreshAll()
+                self?.reload()
+                refresh?.endRefreshing()
+            }
+        }, for: .valueChanged)
+        collectionView.hqInstallRefresh(refresh)
+
+        view.addSubview(collectionView)
+        installPagesBar()
+
+        if !inSheet {
+            ListBarAppearance.pinTitle(in: self, grouped: true, softEdgeAround: collectionView)
+            let backdrop = PageBackdrop.install(in: self, clearing: [collectionView])
+            backdrop.onCardsChange = { [weak self] in self?.reload() }
+        }
+
+        let tileCell = UICollectionView.CellRegistration<QuickTileCell, String> { [weak self] cell, _, id in
+            guard let self, let tile = self.list.tiles.first(where: { $0.id == id }) else { return }
+            self.configure(cell, tile)
+        }
+        let addCell = UICollectionView.CellRegistration<QuickTileCell, String> { [weak self] cell, _, _ in
+            self?.configureAdd(cell)
+        }
+        dataSource = UICollectionViewDiffableDataSource<Int, String>(collectionView: collectionView) { cv, path, id in
+            id == Self.addID ? cv.dequeueConfiguredReusableCell(using: addCell, for: path, item: id)
+                : cv.dequeueConfiguredReusableCell(using: tileCell, for: path, item: id)
+        }
+        dataSource.reorderingHandlers.canReorderItem = { [weak self] id in self?.isEditing == true && id != Self.addID }
+        dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
+            guard let self else { return }
+            let order = transaction.finalSnapshot.itemIdentifiers.filter { $0 != Self.addID }
+            PagesHaptics.selection()
+            self.list.reorder(order, on: self.currentPageId)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                QuickTileStore.save(self.list)
+                self.reload()
+            }
+            HQAnnounce.say(String(localized: "Moved"))
+        }
+        liveModel.onChange = { [weak self] in
+            guard let self, self.isViewLoaded, !self.moving else { return }
+            self.reconfigureLiveCells()
+        }
+
+        let center = NotificationCenter.default
+        for name in [QuickTileStore.didChange, ServerIssues.didChange] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reload() }
+            })
+        }
+        observers.append(center.addObserver(forName: Theme.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if HTMLPageSheet.themeKey(self.traitCollection) != self.drawnThemeKey || HQFont.scale != self.drawnScale {
+                    self.reload()
+                }
+            }
+        })
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self,
+                                ThemeGenerationTrait.self, UITraitAccessibilityContrast.self]) { (self: Self, previous) in
+            let appearanceChanged = previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle
+                || previous[ThemeGenerationTrait.self] != self.traitCollection[ThemeGenerationTrait.self]
+                || previous.accessibilityContrast != self.traitCollection.accessibilityContrast
+            if appearanceChanged {
+                guard self.viewIfLoaded?.window != nil else { return }
+                self.reload()
+            } else {
+                self.reload()
+            }
+        }
+        loadList()
+    }
+
+    private func installPagesBar() {
+        let actions = FavoritePageActions(
+            select: { [weak self] id in self?.selectPage(id) },
+            add: { [weak self] in self?.promptNewPage() },
+            rename: { [weak self] page in self?.promptRenamePage(page) },
+            setSymbol: { [weak self] page, symbol in
+                self?.change { $0.setPageSymbol(page.id, symbol: symbol) }
+            },
+            move: { [weak self] page, delta in
+                guard let self else { return }
+                let all = self.list.allPages
+                guard let idx = all.firstIndex(where: { $0.id == page.id }) else { return }
+                let nextIdx = idx + delta
+                guard nextIdx >= 1, nextIdx < all.count else { return }
+                let targetId = all[nextIdx].id
+                self.change { $0.reorderPage(page.id, before: targetId) }
+            },
+            reorder: { [weak self] src, dst in
+                PagesHaptics.selection()
+                self?.change { $0.reorderPage(src, before: dst) }
+            },
+            delete: { [weak self] page in self?.confirmDeletePage(page) }
+        )
+        let host = UIHostingController(rootView: HQScaledRoot(FavoritePagesBand(model: pagesModel, actions: actions)))
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addChild(host)
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        let heightConstraint = host.view.heightAnchor.constraint(equalToConstant: 0)
+
+        let bannerView = FavoriteTopBannerView(
+            model: bannerModel,
+            onExplore: { [weak self] in self?.showGallery() },
+            onDismissExplore: { [weak self] in
+                UserDefaults.standard.set(true, forKey: QuickTileStore.dismissedExploreKey)
+                self?.syncTopBanner()
+            }
+        )
+        let bHost = UIHostingController(rootView: HQScaledRoot(bannerView))
+        bHost.view.backgroundColor = .clear
+        bHost.view.translatesAutoresizingMaskIntoConstraints = false
+        bHost.view.isHidden = true
+        addChild(bHost)
+        view.addSubview(bHost.view)
+        bHost.didMove(toParent: self)
+        let bHeight = bHost.view.heightAnchor.constraint(equalToConstant: 0)
+
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            heightConstraint,
+            bHost.view.topAnchor.constraint(equalTo: host.view.bottomAnchor),
+            bHost.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bHost.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bHeight,
+            collectionView.topAnchor.constraint(equalTo: bHost.view.bottomAnchor),
+            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        pagesHost = host
+        pagesHeight = heightConstraint
+        bannerHost = bHost
+        bannerHeight = bHeight
+    }
+
+    private func syncPagesBar() {
+        let all = list.allPages
+        if !all.contains(where: { $0.id == currentPageId }) {
+            currentPageId = FavoritePage.mainId
+            QuickTileStore.setCurrentPage(currentPageId)
+        }
+        pagesModel.pages = all
+        pagesModel.current = currentPageId
+        var counts: [String: Int] = [:]
+        for page in all {
+            counts[page.id] = list.tiles(on: page.id).count { $0.known != .section }
+        }
+        pagesModel.counts = counts
+        let show = all.count > 1
+        pagesHost?.view.isHidden = !show
+        if show {
+            let fitted = pagesHost?.sizeThatFits(in: CGSize(width: max(320, view.bounds.width), height: .greatestFiniteMagnitude)).height ?? 48
+            pagesHeight?.constant = max(44, fitted)
+        } else {
+            pagesHeight?.constant = 0
+        }
+        syncTopBanner()
+    }
+
+    private func syncTopBanner() {
+        let dismissed = UserDefaults.standard.bool(forKey: QuickTileStore.dismissedExploreKey)
+        let showExplore = !inSheet
+            && !isEditing
+            && !seeding
+            && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && QuickTileStore.isUneditedStarter(list)
+            && !dismissed
+        bannerModel.showExplore = showExplore
+        bannerHost?.view.isHidden = !showExplore
+        if showExplore {
+            let fitted = bannerHost?.sizeThatFits(in: CGSize(width: max(320, view.bounds.width), height: .greatestFiniteMagnitude)).height ?? 56
+            bannerHeight?.constant = max(48, fitted)
+        } else {
+            bannerHeight?.constant = 0
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if list.hasMultiplePages { syncPagesBar() }
+        else { syncTopBanner() }
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        reload()
+        liveModel.setVisible(true, tiles: displayedTiles())
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        liveModel.setVisible(false, tiles: [])
+        if isEditing, navigationController?.presentedViewController == nil, presentedViewController == nil {
+            setEditing(false, animated: false)
+        }
+    }
+
+    // MARK: The list & filtering
+
+    private func loadList() {
+        list = QuickTileStore.load()
+        guard list.tiles.isEmpty, !list.seeded else { absorbFavorites(); return reload() }
+        seeding = true
+        reload()
+        seedWait = Task { [weak self] in
+            for _ in 0..<30 {
+                guard let self else { return }
+                if self.seedIfReady() { break }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            self?.seeding = false
+            self?.absorbFavorites()
+            self?.reload()
+        }
+    }
+
+    private func absorbFavorites() {
+        var next = QuickTileStore.load()
+        let ids = FavoritePages.ids()
+        let rows = pageChoices().flatMap { $0.rows() }
+        guard next.seeded, !rows.isEmpty else { return }
+        defer { FavoritePages.clear() }
+        guard !ids.isEmpty || next.tiles.contains(where: { $0.page == FavoritePages.rowID }) else { return }
+        var pages: [String: (title: String, symbol: String)] = [:]
+        for row in rows where pages[row.id] == nil {
+            pages[row.id] = (row.title, QuickTileLook.symbol(row.symbol ?? QuickTileKind.page.defaultLook.symbol))
+        }
+        guard next.absorbFavorites(ids, pages: pages) else { return }
+        list = next
+        QuickTileStore.save(list)
+        AppLog.note("quick-actions", "took in \(ids.count) Favorites page(s)")
+    }
+
+    private func seedIfReady() -> Bool {
+        let stored = QuickTileStore.load()
+        guard stored.tiles.isEmpty, !stored.seeded else { list = stored; return true }
+        guard let root = MainTabController.current, let bot = root.services.bots.first else { return false }
+        let shown = QuickTileStore.listToShow(stored, firstBot: (profile: bot.id, name: bot.name))
+        if shown.seeded {
+            QuickTileStore.save(shown.list)
+            AppLog.note("quick-actions", "seeded the starter set")
+        }
+        list = shown.list
+        return true
+    }
+
+    private func change(_ edit: (inout QuickTileList) -> Void) {
+        edit(&list)
+        QuickTileStore.save(list)
+        reload()
+    }
+
+    /// Tiles currently shown on screen, accounting for current page, collapsed sections, search query, and gateway filter.
+    private func displayedTiles() -> [QuickTile] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var tiles: [QuickTile]
+        if !trimmed.isEmpty {
+            // Search across all pages and collapsed sections.
+            tiles = list.tiles.filter { tile in
+                guard !tile.isRetired, tile.known != .section else { return false }
+                let sub = tile.subtitle(botName: QuickActionsRouter.botName(tile.bot))
+                return tile.name.localizedCaseInsensitiveContains(trimmed)
+                    || sub.localizedCaseInsensitiveContains(trimmed)
+                    || tile.kind.localizedCaseInsensitiveContains(trimmed)
+            }
+        } else {
+            tiles = list.visibleTiles(on: currentPageId, includeCollapsed: isEditing)
+        }
+        if QuickTileStore.hidesOtherGateways() && !isEditing {
+            let world = QuickActionsRouter.world()
+            tiles = tiles.filter { !QuickTileRules.isOtherGateway($0, world: world) }
+        }
+        return QuickTileList.deduplicated(tiles).filter { $0.id != Self.addID }
+    }
+
+    func reload() {
+        // A cached background can fire onCardsChange during viewDidLoad. loadList() draws the grid once it's ready.
+        guard isViewLoaded, let dataSource else { return }
+        let stored = QuickTileStore.load()
+        if stored.seeded || !stored.tiles.isEmpty { list = stored }
+        syncPagesBar()
+        let shown = displayedTiles()
+        if !list.hasAvailableTiles, isEditing { return setEditing(false, animated: false) }
+
+        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(shown.map(\.id), toSection: 0)
+        if isEditing && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            snapshot.appendItems([Self.addID], toSection: 0)
+        }
+        snapshot.reconfigureItems(snapshot.itemIdentifiers)
+        drawnThemeKey = HTMLPageSheet.themeKey(traitCollection)
+        drawnScale = HQFont.scale
+        dataSource.apply(snapshot, animatingDifferences: false)
+        collectionView.collectionViewLayout.invalidateLayout()
+        updateBarItems()
+        setNeedsUpdateContentUnavailableConfiguration()
+        liveModel.updateTiles(shown)
+    }
+
+    private func updateBarItems() {
+        moreBarItem.menu = makePageMenu()
+        if !list.hasAvailableTiles {
+            navigationItem.rightBarButtonItems = [moreBarItem, addBarItem]
+        } else if isEditing {
+            navigationItem.rightBarButtonItems = [editItem, addBarItem]
+        } else {
+            navigationItem.rightBarButtonItems = [editItem, moreBarItem, addBarItem]
+        }
+    }
+
+    /// Tracks each live card's last `missing` state so `reconfigureLiveCells()` skips live cards whose SwiftUI bodies
+    /// already update directly via `@Observable liveModel.tick` (avoids tearing down `UIHostingConfiguration` + Charts).
+    private var liveCardMissing: [String: Bool] = [:]
+    private var liveReconfigurePending = false
+
+    /// Reconfigures only tiles whose visual state depends on `liveModel` (badgeable page tiles, avatars, running tiles,
+    /// or live cards whose unavailable/dimmed state actually flipped). Live cards update in-place via `@Observable`.
+    private func reconfigureLiveCells() {
+        guard isViewLoaded, view.window != nil, !moving, !liveReconfigurePending else { return }
+        liveReconfigurePending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.liveReconfigurePending = false
+            guard self.isViewLoaded, self.view.window != nil, !self.moving else { return }
+            var snapshot = self.dataSource.snapshot()
+            let world = QuickActionsRouter.world()
+            let liveIDs = snapshot.itemIdentifiers.filter { id in
+                guard let tile = self.list.tiles.first(where: { $0.id == id }) else { return false }
+                if tile.known?.isLiveCard == true {
+                    let isMissing = QuickTileRules.missing(tile, world: world) != nil
+                    let prev = self.liveCardMissing[id]
+                    self.liveCardMissing[id] = isMissing
+                    return prev != nil && prev != isMissing
+                }
+                if tile.known == .page { return true }
+                if tile.showAvatar == true { return true }
+                if self.liveModel.runningTiles.contains(id) || self.liveModel.feedbackByTile[id] != nil { return true }
+                return false
+            }
+            guard !liveIDs.isEmpty else { return }
+            snapshot.reconfigureItems(liveIDs)
+            self.dataSource.apply(snapshot, animatingDifferences: false)
+        }
+    }
+
+    override func updateContentUnavailableConfiguration(using state: UIContentUnavailableConfigurationState) {
+        let shown = displayedTiles()
+        guard shown.isEmpty, !seeding, !isEditing else { contentUnavailableConfiguration = nil; return }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            contentUnavailableConfiguration = PageStates.searchMiss(trimmed)
+            return
+        }
+        let pageTitle = list.allPages.first(where: { $0.id == currentPageId })?.name ?? String(localized: "Favorites")
+        let titleText = list.hasMultiplePages ? String(localized: "Nothing on \(pageTitle)") : String(localized: "No Favorites")
+        var empty = PageStates.empty(symbol: "star.circle", title: titleText,
+                                     text: String(localized: "Add actions, live widgets, and pages."))
+        if traitCollection.preferredContentSizeCategory.isAccessibilityCategory { empty.image = nil }
+        var button = UIButton.Configuration.hqEmptyAction()
+        button.title = String(localized: "Add to Favorites")
+        empty.button = button
+        empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.showGallery() }
+        contentUnavailableConfiguration = empty
+    }
+
+    // MARK: Page Options Menu, Pages, Search & Presets
+
+    private func makePageMenu() -> UIMenu {
+        let searchAction = UIAction(title: searching ? String(localized: "Hide Search") : String(localized: "Search Favorites"),
+                                    image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
+            guard let self else { return }
+            self.toggleSearch(!self.searching)
+        }
+        let addSection = UIAction(title: String(localized: "Add Section Header"), image: UIImage(systemName: "line.3.horizontal")) { [weak self] _ in
+            self?.promptNewSection()
+        }
+        let newPage = UIAction(title: String(localized: "New Page…"), image: UIImage(systemName: "rectangle.stack.badge.plus")) { [weak self] _ in
+            self?.promptNewPage()
+        }
+        let presets = UIAction(title: String(localized: "Starter Layouts…"), image: UIImage(systemName: "sparkles.rectangle.stack")) { [weak self] _ in
+            self?.showPresets()
+        }
+        let hidesOther = QuickTileStore.hidesOtherGateways()
+        let gwFilter = UIAction(title: String(localized: "This Gateway Only"),
+                                image: UIImage(systemName: hidesOther ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"),
+                                state: hidesOther ? .on : .off) { _ in
+            PagesHaptics.selection()
+            QuickTileStore.setHidesOtherGateways(!hidesOther)
+        }
+        let refresh = UIAction(title: String(localized: "Refresh Live Cards"), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in
+            Task { await self?.liveModel.refreshAll(); self?.reload() }
+        }
+        var tools: [UIMenuElement] = []
+        if !DeviceWord.isMac, let tabs = MainTabController.current {
+            tools.append(UIAction(title: String(localized: "Side Button Bot"), image: UIImage(systemName: "button.programmable")) { [weak self, weak tabs] _ in
+                guard let tabs else { return }
+                self?.navigationController?.pushViewController(ShortcutBotPage.make(services: tabs.services), animated: true)
+            })
+        }
+        return UIMenu(children: [
+            UIMenu(options: .displayInline, children: tools),
+            UIMenu(options: .displayInline, children: [presets, newPage, addSection]),
+            UIMenu(options: .displayInline, children: [searchAction, gwFilter, refresh]),
+        ])
+    }
+
+    private func toggleSearch(_ on: Bool) {
+        searching = on
+        if on {
+            navigationItem.searchController = searchController
+            navigationItem.hidesSearchBarWhenScrolling = false
+            searchController.isActive = true
+            DispatchQueue.main.async { self.searchController.searchBar.becomeFirstResponder() }
+        } else {
+            query = ""
+            searchController.searchBar.text = ""
+            searchController.isActive = false
+            navigationItem.searchController = nil
+            reload()
+        }
+        updateBarItems()
+    }
+
+    func updateSearchResults(for searchController: UISearchController) {
+        let next = searchController.searchBar.text ?? ""
+        if next != query {
+            query = next
+            reload()
+        }
+    }
+
+    private func selectPage(_ id: String) {
+        guard id != currentPageId else { return }
+        PagesHaptics.selection()
+        currentPageId = id
+        QuickTileStore.setCurrentPage(id)
+        reload()
+    }
+
+    private func promptNewPage() {
+        let alert = UIAlertController(title: String(localized: "New Favorites Page"), message: String(localized: "Group actions and widgets into a separate space."), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = String(localized: "Work, Daily, Ops…")
+            field.autocapitalizationType = .words
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Create"), style: .default) { [weak self] _ in
+            guard let self, let name = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return }
+            PagesHaptics.success()
+            var createdId = FavoritePage.mainId
+            self.change { createdId = $0.addPage(name: name).id }
+            self.selectPage(createdId)
+        })
+        present(alert, animated: true)
+    }
+
+    private func promptRenamePage(_ page: FavoritePage) {
+        let alert = UIAlertController(title: String(localized: "Rename Page"), message: nil, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = page.name
+            field.autocapitalizationType = .words
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Save"), style: .default) { [weak self] _ in
+            guard let name = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return }
+            self?.change { $0.renamePage(page.id, name: name) }
+        })
+        present(alert, animated: true)
+    }
+
+    private func confirmDeletePage(_ page: FavoritePage) {
+        let count = list.tiles(on: page.id).count
+        let msg = count == 0 ? String(localized: "This page has no tiles.") : String(localized: "Its \(count) \(count == 1 ? String(localized: "tile") : String(localized: "tiles")) will move back to Home.")
+        let alert = UIAlertController(title: String(localized: "Delete “\(page.name)”?"), message: msg, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Delete Page"), style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            if self.currentPageId == page.id {
+                self.currentPageId = FavoritePage.mainId
+                QuickTileStore.setCurrentPage(FavoritePage.mainId)
+            }
+            self.change { $0.deletePage(page.id, deleteTiles: false) }
+        })
+        present(alert, animated: true)
+    }
+
+    private func promptNewSection() {
+        let alert = UIAlertController(title: String(localized: "New Section Header"), message: String(localized: "Drag tiles under a section to organize them."), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = String(localized: "Today, My Bots, Metrics…")
+            field.autocapitalizationType = .words
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Add"), style: .default) { [weak self] _ in
+            guard let self, let name = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return }
+            var tile = QuickTile(kind: .section, name: name)
+            if self.currentPageId != FavoritePage.mainId { tile.pageId = self.currentPageId }
+            PagesHaptics.success()
+            self.change { $0.add(tile) }
+        })
+        present(alert, animated: true)
+    }
+
+    private func showPresets() {
+        let sheet = FavoritePresetsSheet.make(pageId: currentPageId) { [weak self] tiles, replace in
+            guard let self else { return }
+            PagesHaptics.success()
+            self.change { list in
+                if replace {
+                    list.tiles.removeAll { !$0.isRetired && $0.resolvedPageId == self.currentPageId }
+                }
+                for tile in tiles { list.add(tile) }
+            }
+            self.say(.done(String(localized: "Added preset")))
+        }
+        present(sheet, animated: true)
+    }
+
+    func toggleSection(_ id: String) {
+        PagesHaptics.selection()
+        change { $0.toggleSection(id) }
+    }
+
+    func presentQuickAsk(bot: String, botName: String, defaultOpen: Bool) {
+        let sheet = FavoriteQuickAskSheet.make(bot: bot, botName: botName, defaultOpen: defaultOpen) { [weak self] words, openChat in
+            guard let self else { return }
+            if openChat {
+                Task {
+                    if self.inSheet { self.dismiss(animated: true) }
+                    await NewChatRouter.send(words, inBotChatOf: bot)
+                }
+            } else {
+                Task {
+                    let sent = await Result.of { try await AskBotIntent.send(profile: bot, name: botName, message: words, wait: false) }
+                    switch sent {
+                    case .success(let answer): self.say(.done(String(localized: "Sent to \(answer.target.name)")))
+                    case .failure(let error): self.say(.failed(QuickActionsRouter.words(error)))
+                    }
+                }
+            }
+        }
+        present(sheet, animated: true)
+    }
+
+    // MARK: Editing
+
+    override func setEditing(_ editing: Bool, animated: Bool) {
+        super.setEditing(editing, animated: animated)
+        editItem.title = editing ? String(localized: "Done") : String(localized: "Edit")
+        editItem.style = editing ? .done : .plain
+        moveHold.isEnabled = editing
+        reload()
+        for cell in collectionView.visibleCells { (cell as? QuickTileCell)?.setWiggling(editing) }
+        HQAnnounce.say(editing ? String(localized: "Editing Favorites") : nil)
+    }
+
+    private func remove(_ id: String) {
+        PagesHaptics.selection()
+        let name = list.tiles.first { $0.id == id }?.name
+        change { $0.remove(id) }
+        HQAnnounce.say(name.map { String(localized: "Removed \($0)") })
+    }
+
+    private func duplicate(_ id: String) {
+        PagesHaptics.selection()
+        change { _ = $0.duplicate(id) }
+        HQAnnounce.say(String(localized: "Duplicated"))
+    }
+
+    private func setWide(_ id: String, _ wide: Bool) {
+        PagesHaptics.selection()
+        change { $0.setWide(id, wide) }
+    }
+
+    private func setShort(_ id: String, _ short: Bool) {
+        PagesHaptics.selection()
+        change { $0.setShort(id, short) }
+    }
+
+    private func setSize(_ id: String, _ size: QuickTileSize) {
+        PagesHaptics.selection()
+        change { $0.setSize(id, size) }
+    }
+
+    private func isWidget(_ tile: QuickTile) -> Bool { tile.known?.isWidget == true }
+
+    private var resizeStart: (id: String, wide: Bool, short: Bool, size: QuickTileSize, bounds: CGSize)?
+
+    /// Corner drag: right → Wide, left → Small (action tiles: up → Short, down → Tall; widgets: down → Vertical/Large, up → 1-row).
+    private func resizeDrag(_ id: String, moved: CGPoint, state: UIGestureRecognizer.State, cell: UICollectionViewCell) {
+        switch state {
+        case .began:
+            guard let tile = list.tiles.first(where: { $0.id == id }) else { return }
+            resizeStart = (id, tile.wide, tile.short, tile.effectiveSize, cell.bounds.size)
+        case .changed:
+            guard let start = resizeStart, start.id == id, let tile = list.tiles.first(where: { $0.id == id }) else { return }
+            let wide = start.wide ? moved.x > -start.bounds.width * 0.25 : moved.x > start.bounds.width * 0.3
+            if isWidget(tile) {
+                let wantTwoRows = start.size.rowSpan == 2 ? moved.y > -start.bounds.height * 0.25 : moved.y > start.bounds.height * 0.35
+                let nextSize: QuickTileSize = wantTwoRows ? (wide ? .large : .tallCard) : (wide ? .wide : .small)
+                guard nextSize != tile.effectiveSize else { return }
+                PagesHaptics.selection()
+                change { $0.setSize(id, nextSize) }
+            } else {
+                let short = start.short ? moved.y < start.bounds.height * 0.3 : moved.y < -start.bounds.height * 0.3
+                guard wide != tile.wide || short != tile.short else { return }
+                PagesHaptics.selection()
+                change { list in
+                    list.setWide(id, wide)
+                    list.setShort(id, short)
+                }
+            }
+        default:
+            if resizeStart?.id == id {
+                resizeStart = nil
+                if let tile = list.tiles.first(where: { $0.id == id }) {
+                    HQAnnounce.say(isWidget(tile) ? tile.effectiveSize.title : String(localized: "\(tile.wide ? String(localized: "Wide") : String(localized: "Small")), \(tile.short ? String(localized: "Short") : String(localized: "Tall"))"))
+                }
+            }
+        }
+    }
+
+    private func step(_ id: String, by delta: Int) -> Bool {
+        var moved = false
+        change { moved = $0.step(id, by: delta) }
+        if moved { PagesHaptics.selection() }
+        return moved
+    }
+
+    // MARK: Layout (Responsive 2D Bento Grid)
+
+    private func makeLayout() -> UICollectionViewCompositionalLayout {
+        UICollectionViewCompositionalLayout { [weak self] _, environment in
+            self?.section(environment) ?? Self.emptySection()
+        }
+    }
+
+    private static func emptySection() -> NSCollectionLayoutSection {
+        let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(1)))
+        return NSCollectionLayoutSection(group: .vertical(layoutSize: .init(widthDimension: .fractionalWidth(1),
+                                                                           heightDimension: .absolute(1)), subitems: [item]))
+    }
+
+    private func layoutMetrics(for pageWidth: CGFloat) -> QuickTileLayout.Metrics {
+        let side = Self.side(pageWidth)
+        let usable = max(0, pageWidth - 2 * side - ScrollBarLane.listTrailing)
+        let headH = HQFont.preferred(.headline).lineHeight
+        let subH = HQFont.preferred(.subheadline).lineHeight
+        let capH = HQFont.preferred(.caption1).lineHeight
+        let footH = HQFont.preferred(.footnote).lineHeight
+        let actionTall = ceil(HQFont.scaled(34) + headH * 2 + subH + dp(38))
+        let actionShort = ceil(max(HQFont.scaled(28), headH + subH + dp(2)) + dp(18))
+        let mini = ceil(HQFont.scaled(32) + capH + dp(24))
+        let sectionH = ceil(footH + dp(16))
+        return QuickTileLayout.Metrics(
+            width: usable,
+            gap: gap,
+            stacked: stacked,
+            scale: HQFont.scale,
+            actionTallHeight: actionTall,
+            actionShortHeight: actionShort,
+            miniHeight: mini,
+            sectionHeight: sectionH
+        )
+    }
+
+    private func section(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        let ids = dataSource.snapshot().itemIdentifiers
+        let count = collectionView.numberOfSections > 0 ? collectionView.numberOfItems(inSection: 0) : ids.count
+        var cells = ids.map { id -> QuickTile in
+            if id == Self.addID { return QuickTile(id: id, kind: .page) }
+            return list.tiles.first { $0.id == id } ?? QuickTile(id: id, kind: .page)
+        }
+        while cells.count < count { cells.append(QuickTile(id: UUID().uuidString, kind: .page)) }
+        cells = Array(cells.prefix(count))
+        guard !cells.isEmpty else { return Self.emptySection() }
+
+        let pageWidth = environment.container.effectiveContentSize.width
+        let side = Self.side(pageWidth)
+        let metrics = layoutMetrics(for: pageWidth)
+
+        // Accessibility single-column mode uses intrinsic self-sizing rows so AX5 text never clips.
+        if stacked {
+            let rows = cells.map { tile -> NSCollectionLayoutGroup in
+                let estimate = QuickTileLayout.naturalHeight(for: tile, metrics: metrics)
+                let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimate)))
+                return NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimate)), subitems: [item])
+            }
+            let group = NSCollectionLayoutGroup.vertical(layoutSize: .init(widthDimension: .fractionalWidth(1),
+                                                                            heightDimension: .estimated(CGFloat(rows.count) * 120)),
+                                                         subitems: rows)
+            group.interItemSpacing = .fixed(gap)
+            let section = NSCollectionLayoutSection(group: group)
+            section.contentInsets = NSDirectionalEdgeInsets(top: dp(12), leading: side, bottom: dp(24), trailing: side)
+            lastLayout = nil
+            return ScrollBarLane.keep(section)
+        }
+
+        let result = QuickTileLayout.compute(cells, metrics: metrics, hasAddTile: false)
+        lastLayout = result
+        let totalHeight = max(1, result.totalHeight)
+        let frames = result.placements.map(\.frame)
+        let group = NSCollectionLayoutGroup.custom(
+            layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(totalHeight))
+        ) { _ in
+            frames.map { NSCollectionLayoutGroupCustomItem(frame: $0) }
+        }
+        let section = NSCollectionLayoutSection(group: group)
+        section.contentInsets = NSDirectionalEdgeInsets(top: dp(12), leading: side, bottom: dp(36), trailing: side)
+        return ScrollBarLane.keep(section)
+    }
+
+    private static func side(_ width: CGFloat) -> CGFloat { max(dp(16), width > dp(700) ? dp(24) : dp(16)) }
+
+    private func fillsRow(_ id: String) -> Bool {
+        guard !stacked, let layout = lastLayout, let index = dataSource.snapshot().itemIdentifiers.firstIndex(of: id),
+              layout.placements.indices.contains(index) else { return false }
+        return layout.placements[index].fillsRow
+    }
+
+    // MARK: Cells
+
+    private func configure(_ cell: QuickTileCell, _ tile: QuickTile) {
+        let world = QuickActionsRouter.world()
+        let missing = QuickTileRules.missing(tile, world: world)
+        let subtitle = tile.subtitle(botName: QuickActionsRouter.botName(tile.bot))
+        let name = tile.name
+        let kind = tile.known
+
+        if kind == .section {
+            let collapsed = tile.collapsed == true
+            let itemCount = list.sectionItemCount(tile.id, on: currentPageId)
+            cell.contentConfiguration = UIHostingConfiguration {
+                FavoriteSectionHeaderView(title: tile.name, collapsed: collapsed, itemCount: itemCount, editing: isEditing)
+            }.hqMargins()
+            .margins(.all, 0)
+            cell.style(inSheet: inSheet, dashed: false, dimmed: false, bare: true, radius: HQShape.radius(8, .control))
+            cell.accessibilityIdentifier = "quick-tile-\(tile.id)"
+            cell.isAccessibilityElement = true
+            cell.accessibilityLabel = String(localized: "\(tile.name), section")
+            cell.accessibilityValue = collapsed ? String(localized: "Collapsed, \(itemCount) items") : String(localized: "Expanded")
+            cell.accessibilityTraits = .header
+            cell.accessibilityCustomActions = accessibilityActions(tile)
+            cell.onRemove = isEditing ? { [weak self] in self?.remove(tile.id) } : nil
+            cell.badgeLabel = String(localized: "Remove \(tile.name)")
+            cell.onResize = nil
+            cell.onResizeDrag = nil
+            cell.setWiggling(false)
+            return
+        }
+
+        if let kind, kind.isLiveCard {
+            liveCardMissing[tile.id] = (missing != nil)
+            configureLiveCard(cell, tile, kind: kind, missing: missing != nil)
+        } else if tile.effectiveSize == .mini && !stacked {
+            let botAvatar: (profile: String, head: JSONValue?)? = (tile.showAvatar == true && tile.bot != nil)
+                ? (tile.bot!, liveModel.bot(tile.bot)?.head) : nil
+            let badge = tile.known == .page ? liveModel.pageBadge(for: tile.page) : nil
+            let running = liveModel.runningTiles.contains(tile.id)
+            let feedback = liveModel.feedbackByTile[tile.id]
+            cell.contentConfiguration = UIHostingConfiguration {
+                QuickTileMiniFace(name: tile.name, symbol: tile.symbol, color: QuickTileLook.color(tile.tint),
+                                  dimmed: missing != nil, botAvatar: botAvatar, badge: badge, running: running, feedback: feedback)
+            }.hqMargins()
+            .margins(.all, 0)
+            cell.style(inSheet: inSheet, dashed: false, dimmed: missing != nil)
+        } else {
+            let fill = fillsRow(tile.id)
+            let botAvatar: (profile: String, head: JSONValue?)? = (tile.showAvatar == true && tile.bot != nil)
+                ? (tile.bot!, liveModel.bot(tile.bot)?.head) : nil
+            let badge = tile.known == .page ? liveModel.pageBadge(for: tile.page) : nil
+            let running = liveModel.runningTiles.contains(tile.id)
+            let feedback = liveModel.feedbackByTile[tile.id]
+            cell.contentConfiguration = UIHostingConfiguration {
+                QuickTileFace(name: tile.name, subtitle: subtitle, symbol: tile.symbol, color: QuickTileLook.color(tile.tint),
+                              stacked: stacked, dimmed: missing != nil, short: tile.short, fills: fill,
+                              botAvatar: botAvatar, badge: badge, running: running, feedback: feedback)
+            }.hqMargins()
+            .margins(.all, 0)
+            cell.style(inSheet: inSheet, dashed: false, dimmed: missing != nil)
+        }
+
+        cell.accessibilityIdentifier = "quick-tile-\(tile.id)"
+        let hasInlineControls = kind == .tasks || kind == .goal || kind == .needsYou || kind == .botCard || kind == .jobCard
+            || kind == .approvals || kind == .activeRuns || kind == .inlineAsk || kind == .livePeek
+        cell.isAccessibilityElement = !(kind?.isLiveCard == true && !isEditing && hasInlineControls)
+        cell.accessibilityLabel = String(localized: "\(tile.name), \(subtitle)")
+        cell.accessibilityValue = missing == nil ? nil : String(localized: "Unavailable")
+        cell.accessibilityTraits = .button
+        cell.accessibilityCustomActions = accessibilityActions(tile)
+        cell.onRemove = isEditing ? { [weak self] in self?.remove(tile.id) } : nil
+        cell.badgeLabel = String(localized: "Remove \(name)")
+        cell.onResize = isEditing && !stacked ? { [weak self] in self?.cycleResize(tile.id) } : nil
+        cell.onResizeDrag = isEditing && !stacked ? { [weak self, weak cell] moved, state in
+            guard let self, let cell else { return }
+            self.resizeDrag(tile.id, moved: moved, state: state, cell: cell)
+        } : nil
+        cell.setResize(wide: tile.wide, name: name)
+        cell.setWiggling(isEditing)
+    }
+
+    private func cycleResize(_ id: String) {
+        guard let tile = list.tiles.first(where: { $0.id == id }) else { return }
+        if isWidget(tile) {
+            let next: QuickTileSize = switch tile.effectiveSize {
+            case .small: .wide
+            case .wide: .large
+            case .large: .small
+            default: .small
+            }
+            setSize(id, next)
+        } else {
+            setWide(id, !tile.wide)
+        }
+    }
+
+    private func configureLiveCard(_ cell: QuickTileCell, _ tile: QuickTile, kind: QuickTileKind, missing: Bool) {
+        let size = tile.effectiveSize
+        let model = liveModel
+        let visibleTiles = displayedTiles()
+        let hasTodayTasksCard = visibleTiles.contains { $0.known == .tasks && ($0.taskView ?? "today") == "today" }
+        let siblingNeedsYouSize = visibleTiles.first { $0.known == .needsYou }?.effectiveSize
+        cell.contentConfiguration = UIHostingConfiguration {
+            switch kind {
+            case .tasks:
+                FavoriteTasksCard(tile: tile, model: model, size: size, dimmed: missing,
+                                  siblingNeedsYouSize: siblingNeedsYouSize,
+                                  onOpenTask: { [weak self] taskId in self?.openTaskFromCard(taskId) },
+                                  onAddTask: { [weak self] in self?.openNewTaskFromCard() })
+            case .goal:
+                FavoriteGoalCard(tile: tile, model: model, size: size, dimmed: missing)
+            case .needsYou:
+                FavoriteNeedsYouCard(
+                    tile: tile,
+                    model: model,
+                    size: size,
+                    hasTodayTasksCard: hasTodayTasksCard,
+                    onSelect: { [weak self] item in
+                        guard let self, !self.isEditing else { return }
+                        QuickActionsRouter.runAttention(item, from: self) { [weak self] said in self?.say(said) }
+                    },
+                    onRetryJob: { [weak self] key, name in
+                        guard let self, !self.isEditing else { return }
+                        QuickActionsRouter.runJobDirectly(key: key, name: name, tileId: tile.id, live: self.liveModel) { [weak self] said in
+                            self?.say(said)
+                        }
+                    }
+                )
+            case .botCard:
+                FavoriteBotCard(tile: tile, model: model, size: size, dimmed: missing,
+                                onMemo: { [weak self] in self?.runBotQuick(tile.bot, kind: .memo) },
+                                onTalk: { [weak self] in self?.runBotQuick(tile.bot, kind: .talk) },
+                                onNewChat: { [weak self] in self?.runBotQuick(tile.bot, kind: .newChat) })
+            case .groupChat:
+                FavoriteGroupChatCard(tile: tile, model: model, size: size, dimmed: missing)
+            case .chatSession:
+                FavoriteChatSessionCard(tile: tile, model: model, size: size, dimmed: missing)
+            case .jobCard:
+                FavoriteJobCard(tile: tile, model: model, size: size, dimmed: missing) { [weak self] key, name in
+                    guard let self, !self.isEditing else { return }
+                    QuickActionsRouter.runJobDirectly(key: key, name: name, tileId: tile.id, live: self.liveModel) { [weak self] said in
+                        self?.say(said)
+                    }
+                }
+            case .kanban:
+                FavoriteKanbanCard(tile: tile, model: model, size: size, dimmed: missing)
+            case .gatewayStatus:
+                FavoriteGatewayStatusCard(tile: tile, model: model, size: size)
+            case .usage:
+                FavoriteUsageCard(tile: tile, model: model, size: size)
+            case .approvals:
+                FavoriteApprovalsCard(tile: tile, model: model, size: size) { [weak self] profile in
+                    guard let self, !self.isEditing else { return }
+                    QuickActionsRouter.openBotChat(profile: profile, from: self)
+                }
+            case .activeRuns:
+                FavoriteActiveRunsCard(tile: tile, model: model, size: size) { [weak self] profile in
+                    guard let self, !self.isEditing else { return }
+                    QuickActionsRouter.openBotChat(profile: profile, from: self)
+                }
+            case .inlineAsk:
+                FavoriteInlineAskCard(tile: tile, model: model, size: size, dimmed: missing) { [weak self] profile in
+                    guard let self, !self.isEditing else { return }
+                    QuickActionsRouter.openBotChat(profile: profile, from: self)
+                }
+            case .livePeek:
+                FavoriteLivePeekCard(
+                    tile: tile,
+                    model: model,
+                    size: size,
+                    onOpenBrowser: { [weak self] profile in
+                        guard let self, !self.isEditing else { return }
+                        QuickActionsRouter.openBrowser(profile: profile, from: self)
+                    },
+                    onOpenScreen: { [weak self] profile in
+                        guard let self, !self.isEditing else { return }
+                        QuickActionsRouter.openScreen(profile: profile, from: self)
+                    }
+                )
+            default:
+                EmptyView()
+            }
+        }.hqMargins()
+        .margins(.all, 0)
+        cell.style(inSheet: inSheet, dashed: false, dimmed: missing)
+    }
+
+    private func openTaskFromCard(_ taskId: String) {
+        guard !isEditing else { return }
+        if inSheet { dismiss(animated: true) { _ = TasksHub.open(taskID: taskId) } }
+        else { _ = TasksHub.open(taskID: taskId) }
+    }
+
+    private func openNewTaskFromCard() {
+        guard !isEditing else { return }
+        if inSheet { dismiss(animated: true) { TasksHub.newTask(bot: nil) } }
+        else { TasksHub.newTask(bot: nil) }
+    }
+
+    private func runBotQuick(_ profile: String?, kind: QuickTileKind) {
+        guard !isEditing, let profile, !profile.isEmpty else { return }
+        var temp = QuickTile(kind: kind)
+        temp.bot = profile
+        temp.botName = QuickActionsRouter.botName(profile)
+        if kind == .newChat { temp.flag = true }
+        QuickActionsRouter.run(temp, from: self, live: liveModel) { [weak self] said in self?.say(said) }
+    }
+
+    private func configureAdd(_ cell: QuickTileCell) {
+        cell.contentConfiguration = UIHostingConfiguration {
+            VStack(spacing: dp(6)) {
+                Image(systemName: "plus").font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqTint)
+                Text("Add Action").font(Font.hq(.headline)).foregroundStyle(Color.hqTintText)
+            }
+            .frame(maxWidth: .infinity, minHeight: HQFont.scaled(104))
+        }.hqMargins()
+        .margins(.all, 0)
+        cell.style(inSheet: inSheet, dashed: true, dimmed: false)
+        cell.accessibilityIdentifier = "quick-actions.add-tile"
+        cell.isAccessibilityElement = true
+        cell.accessibilityLabel = String(localized: "Add Action")
+        cell.accessibilityValue = nil
+        cell.accessibilityTraits = .button
+        cell.accessibilityCustomActions = nil
+        cell.onRemove = nil
+        cell.onResize = nil
+        cell.onResizeDrag = nil
+        cell.setWiggling(false)
+    }
+
+    private func accessibilityActions(_ tile: QuickTile) -> [UIAccessibilityCustomAction] {
+        let id = tile.id
+        var actions = [
+            UIAccessibilityCustomAction(name: String(localized: "Edit")) { [weak self] _ in self?.showSetup(editing: id); return true },
+            UIAccessibilityCustomAction(name: String(localized: "Duplicate")) { [weak self] _ in self?.duplicate(id); return true },
+            UIAccessibilityCustomAction(name: String(localized: "Remove")) { [weak self] _ in self?.remove(id); return true },
+        ]
+        let index = list.tiles.firstIndex { $0.id == id } ?? 0
+        if list.stepTarget(from: index, by: -1) != nil {
+            actions.append(UIAccessibilityCustomAction(name: String(localized: "Move Up")) { [weak self] _ in
+                guard self?.step(id, by: -1) == true else { return false }
+                HQAnnounce.say(String(localized: "Moved up"))
+                return true
+            })
+        }
+        if list.stepTarget(from: index, by: 1) != nil {
+            actions.append(UIAccessibilityCustomAction(name: String(localized: "Move Down")) { [weak self] _ in
+                guard self?.step(id, by: 1) == true else { return false }
+                HQAnnounce.say(String(localized: "Moved down"))
+                return true
+            })
+        }
+        if tile.known != .section {
+            actions.append(UIAccessibilityCustomAction(name: tile.wide ? String(localized: "Make Small") : String(localized: "Make Wide")) { [weak self] _ in
+                self?.setWide(id, !tile.wide)
+                return true
+            })
+            if tile.known?.supportsShort == true {
+                actions.append(UIAccessibilityCustomAction(name: tile.short ? String(localized: "Make Tall") : String(localized: "Make Short")) { [weak self] _ in
+                    self?.setShort(id, !tile.short)
+                    return true
+                })
+            }
+        }
+        return actions
+    }
+
+    // MARK: Taps
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: true)
+        guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
+        if id == Self.addID { return showAdd() }
+        guard let tile = list.tiles.first(where: { $0.id == id }) else { return }
+        if isEditing { return showSetup(editing: id) }
+        Haptics.play(.selection)
+        QuickActionsRouter.run(tile, from: self, live: liveModel) { [weak self] said in self?.say(said) }
+    }
+
+    func say(_ said: QuickActionsRouter.Said) {
+        switch said {
+        case .done(let words):
+            PagesHaptics.success()
+            notice.show("✓ " + words)
+            HQAnnounce.say(words)
+        case .failed(let words):
+            Haptics.play(.error)
+            notice.show(words, seconds: 4)
+            HQAnnounce.say(words, priority: .high)
+        }
+    }
+
+    // MARK: Context menu (out of Edit)
+
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+                        point: CGPoint) -> UIContextMenuConfiguration? {
+        guard !isEditing, indexPaths.count == 1, let id = dataSource.itemIdentifier(for: indexPaths[0]), id != Self.addID,
+              let tile = list.tiles.first(where: { $0.id == id }) else { return nil }
+        let wideScreen = (lastLayout?.columns ?? 2) >= 3
+        return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
+            guard let self else { return nil }
+            let edit = UIAction(title: String(localized: "Edit…"), image: UIImage(systemName: "slider.horizontal.3")) { _ in self.showSetup(editing: id) }
+            let dup = UIAction(title: String(localized: "Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in self.duplicate(id) }
+            let remove = UIAction(title: String(localized: "Remove"),
+                                  image: UIImage(systemName: "minus.circle"), attributes: .destructive) { _ in self.remove(id) }
+
+            if tile.known == .section {
+                let collapsed = tile.collapsed == true
+                let toggle = UIAction(title: collapsed ? String(localized: "Expand Section") : String(localized: "Collapse Section"),
+                                      image: UIImage(systemName: collapsed ? "chevron.down" : "chevron.up")) { _ in self.toggleSection(id) }
+                return UIMenu(children: [toggle, UIMenu(options: .displayInline, children: [edit, remove])])
+            }
+
+            var moveMenu: [UIMenuElement] = []
+            if self.list.hasMultiplePages {
+                let pageActions = self.list.allPages.map { page in
+                    UIAction(title: page.name, image: page.symbol.flatMap { UIImage(systemName: QuickTileLook.symbol($0)) },
+                             state: tile.resolvedPageId == page.id ? .on : .off) { _ in
+                        self.change { $0.moveTile(id, toPage: page.id) }
+                    }
+                }
+                moveMenu = [UIMenu(title: String(localized: "Move to Page"), image: UIImage(systemName: "rectangle.stack"), children: pageActions)]
+            }
+
+            // Live widgets: Open, Size (Small / Wide / Vertical / Large … — never Tall/Short!), Edit…, Duplicate, Move, Remove
+            if self.isWidget(tile) {
+                let open = UIAction(title: String(localized: "Open"), image: UIImage(systemName: "arrow.up.forward.app")) { [weak self] _ in
+                    guard let self else { return }
+                    QuickActionsRouter.run(tile, from: self, live: self.liveModel) { [weak self] said in self?.say(said) }
+                }
+                let current = tile.effectiveSize
+                let sizes = QuickTileSize.choices(for: tile.known ?? .tasks, wideScreen: wideScreen).map { option in
+                    UIAction(title: option.title, image: UIImage(systemName: option.symbol), state: current == option ? .on : .off) { _ in
+                        if option == .small { self.setWide(id, false) }
+                        else if option == .wide { self.setWide(id, true) }
+                        else { self.setSize(id, option) }
+                    }
+                }
+                return UIMenu(children: [
+                    UIMenu(options: .displayInline, children: [open]),
+                    UIMenu(options: .displayInline, children: sizes),
+                    UIMenu(options: .displayInline, children: [edit, dup] + moveMenu + [remove]),
+                ])
+            }
+
+            // Action & page tiles: Mini / Small / Wide (+ Banner on wide screens), Tall / Short, Edit…, Duplicate, Move, Remove
+            let current = tile.effectiveSize
+            var widthItems: [UIAction] = [
+                UIAction(title: String(localized: "Mini"), image: UIImage(systemName: "square.grid.2x2"), state: current == .mini ? .on : .off) { _ in
+                    self.setSize(id, .mini)
+                },
+                UIAction(title: String(localized: "Small"), image: UIImage(systemName: "square"), state: current == .small ? .on : .off) { _ in
+                    self.setWide(id, false)
+                },
+                UIAction(title: String(localized: "Wide"), image: UIImage(systemName: "rectangle"), state: current == .wide ? .on : .off) { _ in
+                    self.setWide(id, true)
+                },
+            ]
+            if wideScreen {
+                widthItems.append(UIAction(title: String(localized: "Banner"), image: UIImage(systemName: "rectangle.split.1x2"), state: current == .banner ? .on : .off) { _ in
+                    self.setSize(id, .banner)
+                })
+            }
+            let tall = UIAction(title: String(localized: "Tall"), image: UIImage(systemName: "rectangle.portrait"), state: tile.short ? .off : .on) { _ in
+                self.setShort(id, false)
+            }
+            let short = UIAction(title: String(localized: "Short"), image: UIImage(systemName: "rectangle.compress.vertical"), state: tile.short ? .on : .off) { _ in
+                self.setShort(id, true)
+            }
+            return UIMenu(children: [
+                UIMenu(options: .displayInline, children: widthItems),
+                UIMenu(options: .displayInline, children: [tall, short]),
+                UIMenu(options: .displayInline, children: [edit, dup] + moveMenu + [remove]),
+            ])
+        }
+    }
+
+    // MARK: Reordering (hold and drag while editing)
+
+    @objc private func moveHeld(_ hold: UILongPressGestureRecognizer) {
+        let point = hold.location(in: collectionView)
+        switch hold.state {
+        case .began:
+            guard let path = collectionView.indexPathForItem(at: point), dataSource.itemIdentifier(for: path) != Self.addID,
+                  collectionView.beginInteractiveMovementForItem(at: path) else { return }
+            moving = true
+            PagesHaptics.selection()
+        case .changed:
+            collectionView.updateInteractiveMovementTargetPosition(point)
+        case .ended:
+            moving = false
+            collectionView.endInteractiveMovement()
+        default:
+            moving = false
+            collectionView.cancelInteractiveMovement()
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, targetIndexPathForMoveOfItemFromOriginalIndexPath originalIndexPath: IndexPath,
+                        atCurrentIndexPath currentIndexPath: IndexPath, toProposedIndexPath proposedIndexPath: IndexPath) -> IndexPath {
+        let count = dataSource.snapshot().itemIdentifiers.filter { $0 != Self.addID }.count
+        return IndexPath(item: min(proposedIndexPath.item, max(0, count - 1)), section: proposedIndexPath.section)
+    }
+
+    // MARK: Add, Gallery, and Set Up
+
+    func showGallery() {
+        let targetPageId = currentPageId
+        let gallery = FavoriteGallerySheet.make(
+            liveModel: liveModel,
+            pageId: targetPageId,
+            choices: { [weak self] in self?.pageChoices() ?? [] },
+            onAddTile: { [weak self] tile in
+                var stamped = tile
+                if targetPageId != FavoritePage.mainId { stamped.pageId = targetPageId }
+                self?.change { $0.add(stamped) }
+                HQAnnounce.say(String(localized: "Added \(stamped.name)"))
+            },
+            onApplyPreset: { [weak self] presetTiles, replace in
+                guard let self else { return }
+                self.change { list in
+                    if replace {
+                        list.tiles.removeAll { !$0.isRetired && $0.resolvedPageId == targetPageId }
+                    }
+                    for tile in presetTiles { list.add(tile) }
+                }
+                self.say(.done(String(localized: "Added layout")))
+            }
+        )
+        present(gallery, animated: true)
+    }
+
+    func showAdd() {
+        let targetPageId = currentPageId
+        let add = QuickActionAddSheet.make(choices: { [weak self] in self?.pageChoices() ?? [] }) { [weak self] tile in
+            var tile = tile
+            if targetPageId != FavoritePage.mainId { tile.pageId = targetPageId }
+            self?.change { $0.add(tile) }
+            HQAnnounce.say(String(localized: "Added \(tile.name)"))
+        }
+        present(add, animated: true)
+    }
+
+    func showSetup(editing id: String) {
+        guard let tile = list.tiles.first(where: { $0.id == id }) else { return }
+        let setup = QuickActionSetup.sheet(editing: tile, liveModel: liveModel) { [weak self] saved in
+            self?.change { $0.replace(saved) }
+        }
+        present(setup, animated: true)
+    }
+
+    private func pageChoices() -> [MoreSection] {
+        MainTabController.current?.pages?.quickActionChoices() ?? []
+    }
+}
+
+/// One tile: its face (a hosted SwiftUI view), its card, and Edit's − badge, resize handle and wiggle.
+final class QuickTileCell: UICollectionViewCell {
+    static var radius: CGFloat { EditorialCard.Tier.card.radius }
+    var onRemove: (() -> Void)? { didSet { badge.isHidden = onRemove == nil } }
+    var badgeLabel: String? { didSet { badge.accessibilityLabel = badgeLabel } }
+    var onResize: (() -> Void)? { didSet { resize.isHidden = onResize == nil } }
+    var onResizeDrag: ((CGPoint, UIGestureRecognizer.State) -> Void)?
+    private let badge = UIButton(type: .system).hqPad()
+    private let resize = UIButton(type: .system).hqPad()
+    private let dash = CAShapeLayer()
+    private var cardStyle: (inSheet: Bool, dashed: Bool, dimmed: Bool, bare: Bool, radius: CGFloat)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = false
+        var config = UIButton.Configuration.plain()
+        config.image = UIImage(systemName: "minus.circle.fill",
+                               withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(24), weight: .semibold))
+        config.contentInsets = .zero
+        badge.configuration = config
+        badge.tintColor = HQPalette.red
+        badge.backgroundColor = .white
+        badge.layer.cornerRadius = dp(12)
+        badge.isHidden = true
+        badge.accessibilityIdentifier = "quick-tile.remove"
+        badge.addAction(UIAction { [weak self] _ in self?.onRemove?() }, for: .primaryActionTriggered)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(badge)
+        NSLayoutConstraint.activate([
+            badge.centerXAnchor.constraint(equalTo: leadingAnchor, constant: dp(6)),
+            badge.centerYAnchor.constraint(equalTo: topAnchor, constant: dp(6)),
+            badge.widthAnchor.constraint(equalToConstant: dp(24)),
+            badge.heightAnchor.constraint(equalToConstant: dp(24)),
+        ])
+        var sizeConfig = UIButton.Configuration.filled()
+        sizeConfig.cornerStyle = .capsule
+        sizeConfig.baseBackgroundColor = HQPalette.tintFill
+        sizeConfig.baseForegroundColor = HQPalette.onTintFill
+        sizeConfig.contentInsets = .zero
+        resize.configuration = sizeConfig
+        resize.isHidden = true
+        resize.accessibilityIdentifier = "quick-tile.resize"
+        resize.addAction(UIAction { [weak self] _ in self?.onResize?() }, for: .primaryActionTriggered)
+        resize.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(resizeDragged(_:))))
+        resize.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(resize)
+        NSLayoutConstraint.activate([
+            resize.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -dp(6)),
+            resize.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -dp(6)),
+            resize.widthAnchor.constraint(equalToConstant: dp(24)),
+            resize.heightAnchor.constraint(equalToConstant: dp(24)),
+        ])
+        dash.fillColor = UIColor.clear.cgColor
+        dash.lineWidth = 1.5
+        dash.lineDashPattern = [6, 4]
+        layer.addSublayer(dash)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func setResize(wide: Bool, name: String) {
+        resize.configuration?.image = UIImage(systemName: "arrow.up.left.and.arrow.down.right",
+                                              withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(10), weight: .bold))
+        resize.accessibilityLabel = wide ? String(localized: "Make \(name) Small") : String(localized: "Make \(name) Wide")
+    }
+
+    @objc private func resizeDragged(_ pan: UIPanGestureRecognizer) {
+        onResizeDrag?(pan.translation(in: superview), pan.state)
+    }
+
+    func style(inSheet: Bool, dashed: Bool, dimmed: Bool, bare: Bool = false,
+               radius: CGFloat = QuickTileCell.radius) {
+        cardStyle = (inSheet, dashed, dimmed, bare, radius)
+        applyCardSurface()
+        contentView.clipsToBounds = !bare
+        contentView.layer.cornerRadius = bare ? 0 : radius
+        contentView.layer.cornerCurve = .continuous
+        dash.isHidden = !dashed
+        dash.strokeColor = HQPalette.tint.resolvedColor(with: traitCollection).cgColor
+        bringSubviewToFront(badge)
+        bringSubviewToFront(resize)
+        setNeedsLayout()
+    }
+
+    private func applyCardSurface() {
+        guard let cardStyle else { return }
+        if cardStyle.dashed || cardStyle.bare {
+            var background = UIBackgroundConfiguration.clear()
+            background.cornerRadius = cardStyle.radius
+            backgroundConfiguration = background
+        } else {
+            EditorialCard.styleCell(self, radius: cardStyle.radius, inSheet: cardStyle.inSheet,
+                                    dimmed: cardStyle.dimmed, softOverBackdrop: true)
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let r = cardStyle?.radius ?? Self.radius
+        dash.frame = bounds
+        dash.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), cornerRadius: r).cgPath
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        dash.strokeColor = HQPalette.tint.resolvedColor(with: traitCollection).cgColor
+        applyCardSurface()
+    }
+
+    func setWiggling(_ on: Bool) {
+        layer.removeAnimation(forKey: "wiggle")
+        guard on, !HQMotion.decorativeStill else { return }
+        let wiggle = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        let angle = 1.2 * Double.pi / 180
+        wiggle.values = [-angle, angle, -angle]
+        wiggle.duration = 0.28 + Double.random(in: 0...0.06)
+        wiggle.repeatCount = .infinity
+        wiggle.isAdditive = true
+        wiggle.timeOffset = Double.random(in: 0...0.2)
+        wiggle.preferredFrameRateRange = HQMotion.pulseFrameRate
+        layer.add(wiggle, forKey: "wiggle")
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        onRemove = nil
+        onResize = nil
+        onResizeDrag = nil
+        layer.removeAnimation(forKey: "wiggle")
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if !badge.isHidden, badge.frame.insetBy(dx: -dp(8), dy: -dp(8)).contains(point) { return true }
+        if !resize.isHidden, resize.frame.insetBy(dx: -dp(8), dy: -dp(8)).contains(point) { return true }
+        return super.point(inside: point, with: event)
+    }
+}
+
+@MainActor @Observable
+private final class FavoriteTopBannerModel {
+    var showExplore = false
+}
+
+private struct FavoriteTopBannerView: View {
+    var model: FavoriteTopBannerModel
+    var onExplore: () -> Void
+    var onDismissExplore: () -> Void
+
+    var body: some View {
+        let _ = Theme.touch()
+        Group {
+            if model.showExplore {
+                HStack(spacing: dp(10)) {
+                    Image(systemName: "sparkles")
+                        .font(Font.hq(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.hqTint)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Make Favorites yours")
+                            .font(Font.hq(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.hqLabel)
+                            .lineLimit(1)
+                        Text("Live cards and layouts")
+                            .font(Font.hq(.caption2))
+                            .foregroundStyle(Color.hqLabel2)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Button { onExplore() } label: {
+                        Text("Explore")
+                            .font(Font.hq(.caption, weight: .semibold))
+                            .foregroundStyle(Color.hqOnTintFill)
+                            .padding(.horizontal, dp(10))
+                            .padding(.vertical, dp(6))
+                            .background(Capsule().fill(Color.hqTintFill))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("favorites.banner.explore")
+                    Button { onDismissExplore() } label: {
+                        Image(systemName: "xmark")
+                            .font(Font.hq(.caption2, weight: .semibold))
+                            .foregroundStyle(Color.hqLabel3)
+                            .padding(dp(6))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Dismiss Explore Banner")
+                    .accessibilityIdentifier("favorites.banner.dismiss")
+                }
+                .padding(.horizontal, dp(12))
+                .padding(.vertical, dp(10))
+                .hqEditorialCard(.card, softOverBackdrop: true)
+                .padding(.horizontal, dp(16))
+                .padding(.top, dp(8))
+                .padding(.bottom, dp(2))
+            }
+        }
+    }
+}

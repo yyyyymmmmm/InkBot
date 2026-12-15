@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>InkBot · 让 AI 智能体随你而行</title>
+  <meta name="description" content="InkBot 是连接 Hermes Agent 和 OpenClaw 的原生客户端。在 iPhone、iPad 和 Mac 上跟进会话、安排定时任务、查找文件与链接。">
+  <meta name="theme-color" content="#faf9f3">
+  <link rel="icon" href="assets/chat-wing.png">
+  <link rel="apple-touch-icon" href="assets/chat-wing.png">
+  <link rel="preload" as="image" href="assets/landscape.webp">
+  <script>try { if (localStorage.getItem('inkbot-theme') === 'dark') document.documentElement.dataset.theme = 'dark' } catch {}</script>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="up-right" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.7Q6 2.1 8.4 3.5L21 10.8Q22.9 12 21 13.2L8.4 20.5Q6 21.9 6 19.3Z"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13.6A9 9 0 0 1 10.4 3.1a9 9 0 1 0 10.5 10.5Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4m0-15.6-1.4 1.4M5.6 18.4l-1.4 1.4"/></symbol>
+    <symbol id="iphone" viewBox="0 0 24 24"><rect x="6" y="1.5" width="12" height="21" rx="2.8"/><path d="M10.5 4h3M11 20h2"/></symbol>
+    <symbol id="ipad" viewBox="0 0 24 24"><rect x="3.6" y="2" width="16.8" height="20" rx="2.5"/><path d="M10.5 19.5h3"/></symbol>
+    <symbol id="mac" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="13" rx="1.8"/><path d="M1 20h22"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="lines" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></symbol>
+    <symbol id="sessions" viewBox="0 0 24 24"><path d="M20.7 14a7.5 7.5 0 0 0 .8-3.5C21.5 6 17.2 3 12 3s-9.5 3.1-9.5 8c0 2.5 1 4.3 3 6L4 21.5l6-2.5c4.7.7 8.8-1.3 10.7-5Z"/></symbol>
+    <symbol id="bots" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 7V3H9m0 9v3m6-3v3M1 12v3m22-3v3"/></symbol>
+    <symbol id="jobs" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M7.5 2v5m9-5v5M3 10h18m-12 5 2 2 4-4"/></symbol>
+    <symbol id="artifacts" viewBox="0 0 24 24"><path d="M2 7a3 3 0 0 1 3-3h4l3 3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 16h6v-6M4 14v6h6M14 4h6v6"/></symbol>
+  </svg>
+  <a class="skip" href="#overview">跳到正文</a>
+  <header>
+    <div class="bar wrap">
+      <a href="#overview" class="brand"><img src="assets/chat-wing.png" alt="" width="44" height="44">InkBot</a>
+      <nav id="nav" aria-label="主要导航">
+        <a href="#overview" aria-current="location">概览</a>
+        <a href="#features">核心功能</a>
+        <a href="#connect">连接指南</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <div class="tools">
+        <button class="icon theme" aria-label="切换深色模式"><svg class="light"><use href="#moon"/></svg><svg class="dark"><use href="#sun"/></svg></button>
+        <button class="btn small" data-open="start">开始使用<svg><use href="#up-right"/></svg></button>
+        <button class="menu icon" aria-controls="nav" aria-expanded="false" aria-label="展开导航"><svg><use href="#lines"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="hero" id="overview" aria-labelledby="headline">
+      <div class="wrap hero-body">
+        <div class="intro">
+          <h1 id="headline">让 <span lang="en">AI</span> 智能体<br><em>随你而行。</em></h1>
+          <p>用 InkBot 连接 Hermes Agent 和 OpenClaw，<br class="wide">随时跟进会话、安排任务、查收成果。</p>
+          <div class="actions">
+            <button class="btn" data-open="start">开始使用<svg><use href="#arrow"/></svg></button>
+            <button class="btn outline" data-open="demo"><svg><use href="#play"/></svg>体验示例</button>
+          </div>
+          <ul class="devices" aria-label="适用设备">
+            <li><svg><use href="#iphone"/></svg>iPhone</li>
+            <li><svg><use href="#ipad"/></svg>iPad</li>
+            <li><svg><use href="#mac"/></svg>Mac</li>
+          </ul>
+        </div>
+        <div class="showcase">
+          <div class="phone">
+            <i></i><i></i><i></i><i></i>
+            <div class="glass">
+              <button class="inspect" aria-label="放大查看会话截图">
+                <img id="hero-shot" src="assets/sessions-light.webp" alt="InkBot 会话界面" fetchpriority="high" width="1206" height="2622">
+              </button>
+              <span class="island"></span>
+              <div class="hotspots" role="group" aria-label="切换手机预览">
+                <button aria-label="预览会话" aria-pressed="true"></button>
+                <button aria-label="预览智能体" aria-pressed="false"></button>
+                <button aria-label="预览任务" aria-pressed="false"></button>
+                <button aria-label="预览资料库" aria-pressed="false"></button>
+              </div>
+            </div>
+          </div>
+          <div class="pager" role="group" aria-label="选择预览页面"></div>
+        </div>
+      </div>
+    </section>
+    <section id="features" class="section wrap" aria-labelledby="feature-title">
+      <div class="descriptions">
+        <p class="kicker">核心功能</p>
+        <h2 id="feature-title">从一句话，到一份成果</h2>
+        <div class="feature-list">
+          <article>
+            <h3><button aria-expanded="true" aria-controls="f1"><svg><use href="#sessions"/></svg>会话<span>先看需要你回应的事</span><svg><use href="#down"/></svg></button></h3>
+            <p id="f1">点按待处理数量，集中查看等待确认的会话。回到最近列表，还能看到哪些工作正在进行、哪些已经有了结果。</p>
+          </article>
+          <article>
+            <h3><button aria-expanded="false" aria-controls="f2"><svg><use href="#bots"/></svg>智能体<span>把工作交给合适的助手</span><svg><use href="#down"/></svg></button></h3>
+            <p id="f2" hidden>按职责和设备找到智能体，查看它的工作状态。左滑可回到历史会话，也可以直接发起新聊天。</p>
+          </article>
+          <article>
+            <h3><button aria-expanded="false" aria-controls="f3"><svg><use href="#jobs"/></svg>任务<span>让重复工作按时进行</span><svg><use href="#down"/></svg></button></h3>
+            <p id="f3" hidden>为每周简报设置执行时间和重复周期。打开任务，查看最近一次运行的记录，遇到失败也能追查原因。</p>
+          </article>
+          <article>
+            <h3><button aria-expanded="false" aria-controls="f4"><svg><use href="#artifacts"/></svg>资料库<span>找回散落在对话里的文件</span><svg><use href="#down"/></svg></button></h3>
+            <p id="f4" hidden>按图片、文件或链接筛选会话里的资料。横滑切换列表与网格，长按固定常用内容，随时回到来源会话。</p>
+          </article>
+        </div>
+      </div>
+      <button class="detail" aria-label="查看完整会话截图">
+        <img src="assets/sessions-light.webp" alt="会话列表局部预览" loading="lazy" width="1206" height="2622">
+        <span><svg><use href="#expand"/></svg></span>
+      </button>
+    </section>
+    <section id="connect" class="guide section">
+      <div class="wrap">
+        <p class="kicker">连接指南</p>
+        <h2>接入你的智能体</h2>
+        <div class="choice" role="group" aria-label="选择网关">
+          <button aria-pressed="true" aria-controls="hermes">Hermes Agent</button>
+          <button aria-pressed="false" aria-controls="claw">OpenClaw</button>
+        </div>
+        <ol id="hermes">
+          <li><h3>准备网关地址</h3><p>确认 Hermes 服务已运行，并准备好当前设备能访问的网关地址。</p></li>
+          <li><h3>连接 Hermes</h3><p>在 InkBot 欢迎页点「连接我的助手」，选择 Hermes 并填写地址。</p></li>
+          <li><h3>登录并开始会话</h3><p>按网关提供的方式登录。进入「智能体」，选择助手，发起第一段对话。</p></li>
+        </ol>
+        <ol id="claw" hidden>
+          <li><h3>准备配对信息</h3><p>在 OpenClaw 获取配对二维码或设置码。也可以准备网关地址和相应的令牌或密码。</p></li>
+          <li><h3>连接 OpenClaw</h3><p>点「连接我的助手」，选择 OpenClaw。扫描二维码、粘贴设置码，或选择手动连接。</p></li>
+          <li><h3>确认设备</h3><p>如需审批，在 OpenClaw 的设备设置里核对并批准本次请求，返回 InkBot 等待连接完成。</p></li>
+        </ol>
+        <button class="link" data-open="demo">还没有网关？先体验离线示例<svg><use href="#arrow"/></svg></button>
+      </div>
+    </section>
+    <section id="faq" class="section wrap">
+      <div><p class="kicker">常见问题</p><h2>使用前，你可能想知道</h2></div>
+      <div class="questions">
+        <details><summary>InkBot 自带 AI 服务吗？</summary><p>InkBot 是原生客户端。真实对话和任务需要连接你有权访问的 Hermes Agent 或 OpenClaw 网关，模型和工具由所连接的服务提供。</p></details>
+        <details><summary>可以在哪些设备上使用？</summary><p>Apple 版本面向 iOS 26 或 iPadOS 26 及以上设备，以及使用 Apple 芯片的 Mac（Mac Catalyst）。仓库另有独立的 Windows 工程。</p></details>
+        <details><summary>没有网关，可以先试用吗？</summary><p>可以。点击<button class="link" data-open="demo">体验示例</button>，把一段示例会议记录整理为待办清单。示例在本地运行，不会向网关提交任务，关闭后清空。</p></details>
+        <details><summary>为什么有些任务只能查看，不能编辑？</summary><p>只读连接不会显示新建任务入口。定时任务、待办和看板等功能的可用范围取决于网关能力、已安装插件和账号权限。</p></details>
+        <details><summary>怎么换成「对话」图标和纸张配色？</summary><p>在支持切换图标的设备上，打开「设置 → 外观 → 应用图标」，选择「对话」并确认。回到「外观」选择「纸张」主题。图标和界面配色可分别设置。</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">
+    <a class="brand" href="#overview"><img src="assets/chat-wing.png" width="36" height="36" alt="">InkBot</a>
+    <p>基于 Hermes HQ 独立开发 · GPL v3</p>
+    <a href="#overview" class="top">返回顶部<svg><use href="#arrow"/></svg></a>
+  </div></footer>
+  <dialog id="start" aria-labelledby="start-title">
+    <button class="icon close" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    <img src="assets/chat-wing.png" width="64" height="64" alt="">
+    <h2 id="start-title">开始使用 InkBot</h2>
+    <p>已有客户端？准备好你的网关，按指南完成连接。</p>
+    <a class="btn" href="#connect">查看连接指南<svg><use href="#arrow"/></svg></a>
+    <button class="btn outline" data-open="demo">体验离线示例</button>
+    <details>
+      <summary>如何从源码运行 Apple 版？</summary>
+      <p>准备好 Swift 6、Xcode 和 XcodeGen，在 InkBot 源码根目录运行以下命令。</p>
+      <pre><code>xcodegen generate
+mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+open HermesHQNative.xcodeproj</code></pre>
+      <button class="link copy">复制命令</button>
+      <p>选择 HermesHQNative 方案和 iPhone 模拟器运行。真机运行需配置自己的开发团队与签名。</p>
+    </details>
+  </dialog>
+  <dialog id="demo" aria-labelledby="demo-title">
+    <button class="icon close" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    <p class="kicker">离线示例</p>
+    <h2 id="demo-title">把会议记录变成待办</h2>
+    <blockquote>今天先分享新版设计稿，周三安排可用性测试，周五一起汇总测试反馈。</blockquote>
+    <div class="checklist" hidden>
+      <h3>会议待办清单 <span aria-live="polite"></span></h3>
+      <label><input type="checkbox"><span>今天 · 分享新版设计稿</span></label>
+      <label><input type="checkbox"><span>周三 · 安排可用性测试</span></label>
+      <label><input type="checkbox"><span>周五 · 汇总测试反馈</span></label>
+    </div>
+    <button class="btn run" aria-live="polite">整理成待办</button>
+    <p class="note">仅使用本地示例数据，关闭后清空。</p>
+  </dialog>
+  <dialog id="zoom" aria-label="客户端界面大图">
+    <button class="icon close" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    <img alt="">
+    <div><button class="icon prev" aria-label="上一张"><svg><use href="#arrow"/></svg></button><span aria-live="polite"></span><button class="icon next" aria-label="下一张"><svg><use href="#arrow"/></svg></button></div>
+  </dialog>
+</body>
+</html>

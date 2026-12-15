@@ -1,0 +1,171 @@
+import Testing
+import UIKit
+@testable import HermesHQNative
+
+@MainActor
+struct InkBotHeaderTests {
+    private func account() -> GatewayAccount {
+        GatewayAccount(id: UUID().uuidString, baseURL: URL(string: "https://example.com")!,
+                       kind: .password, username: nil, label: "Demo")
+    }
+
+    private func bot(_ id: String, hidden: Bool = false) -> Bot {
+        Bot(id: id, name: id.capitalized, role: nil, preview: nil, lastActive: nil, isWorking: false,
+            unread: false, pinned: false, pinOrder: nil, sectionName: nil, hidden: hidden,
+            canonicalSessionId: nil, head: nil)
+    }
+
+    @Test func agentTitleKeepsLongNamesAccessibleAtLargeSizes() throws {
+        let button = UIButton(type: .system)
+        let title = String(repeating: "Messaging ", count: 6)
+        let name = String(repeating: "智能体", count: 12) + " · Wren"
+        let menu = UIMenu(children: [UIAction(title: name) { _ in }])
+        for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+            button.traitOverrides.preferredContentSizeCategory = category
+            button.updateTraitsIfNeeded()
+            AgentScopeTitle.update(button, title: title, name: name, menu: menu)
+            button.frame = CGRect(x: 0, y: 0, width: 120, height: InkBotHeaderMetrics.action)
+            button.layoutIfNeeded()
+            let style = try #require(button.configuration)
+            let heading = try #require(style.attributedTitle?.uiKit.font)
+            let detail = try #require(style.attributedSubtitle?.runs.first?.uiKit.font)
+            let height = ceil(heading.lineHeight) + ceil(detail.lineHeight) + style.titlePadding
+            #expect(height + style.contentInsets.top + style.contentInsets.bottom <= InkBotHeaderMetrics.action)
+            #expect(style.subtitleLineBreakMode == .byTruncatingMiddle)
+            #expect(button.accessibilityLabel == title)
+            #expect(button.accessibilityValue == name)
+            #expect(button.largeContentTitle?.contains(name) == true)
+            #expect(button.accessibilityTraits.contains(.button))
+            #expect(button.showsMenuAsPrimaryAction)
+        }
+        AgentScopeTitle.update(button, title: title, name: name, menu: nil)
+        #expect(button.accessibilityTraits.contains(.staticText))
+        #expect(!button.accessibilityTraits.contains(.button))
+        #expect(button.accessibilityHint == nil)
+        #expect(button.interactions.filter { $0 is UILargeContentViewerInteraction }.count == 1)
+    }
+
+    @Test func identityTracksTheAccountAndFreshRoster() {
+        let services = TabRecordingServices()
+        let first = account()
+        services.account = first
+        services.bots = [bot("ivy"), bot("default")]
+        #expect(InkBotHeader.currentBot(in: services)?.id == "default")
+        InkBotHeader.note(profile: "ivy", in: services)
+        #expect(InkBotHeader.currentBot(in: services)?.id == "ivy")
+        services.account = account()
+        #expect(InkBotHeader.currentBot(in: services)?.id == "default")
+        services.account = first
+        services.bots[0].name = "Wren"
+        #expect(InkBotHeader.currentBot(in: services)?.name == "Wren")
+        services.bots[0].hidden = true
+        #expect(InkBotHeader.currentBot(in: services)?.id == "default")
+        services.bots = []
+        #expect(InkBotHeader.currentBot(in: services) == nil)
+        services.bots = [bot("herald")]
+        services.account = nil
+        #expect(InkBotHeader.currentBot(in: services) == nil)
+    }
+
+    @Test func bottomEdgeTracksOnlyTheVisiblePhoneList() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let services = TabRecordingServices()
+        services.account = account()
+        let tabs = MainTabController(services: services) { _ in UIViewController() }
+        tabs.loadViewIfNeeded()
+        let bar: UIView = DesktopTabBar.wanted == nil ? tabs.tabBar : tabs.desktopTabBar
+        let lists = [UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout()),
+                     UITableView(), UIScrollView(), UITableView()] as [UIScrollView]
+        func bindings() -> [UIScrollEdgeElementContainerInteraction] {
+            bar.interactions.compactMap { $0 as? UIScrollEdgeElementContainerInteraction }.filter { edge in
+                edge.edge == .bottom && lists.contains { $0 === edge.scrollView }
+            }
+        }
+        var previous: UIScrollView?
+        for list in lists {
+            InkBotScrollEdges.prepare(list)
+            tabs.updateBottomEdge(for: list)
+            tabs.updateBottomEdge(for: list)
+            if let previous { tabs.clearBottomEdge(for: previous) }
+            #expect(!list.bottomEdgeEffect.isHidden)
+            #expect(list.bottomEdgeEffect.style == .soft)
+            #expect(bindings().count == 1)
+            #expect(bindings().first?.scrollView === list)
+            previous = list
+        }
+        if let previous { tabs.clearBottomEdge(for: previous) }
+        #expect(bindings().isEmpty)
+    }
+
+    @Test func followsNativeActionsAndPermissions() {
+        let host = UIViewController()
+        let services = TabRecordingServices()
+        let list = UIScrollView()
+        var calls = 0
+        let create = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { _ in calls += 1 })
+        let options = UIBarButtonItem(image: UIImage(systemName: "person.2"), menu: UIMenu(children: []))
+        let header = InkBotHeader(host: host, services: services, scrollView: list, title: "Demo",
+                                   search: {}, add: create, secondary: options)
+        header.addButton.sendActions(for: .primaryActionTriggered)
+        #expect(calls == 1)
+        #expect(header.secondaryButton.showsMenuAsPrimaryAction)
+        create.isEnabled = false
+        header.update(add: create, secondary: options)
+        #expect(!header.addButton.isEnabled)
+        header.update(add: nil, secondary: nil)
+        #expect(header.addButton.isHidden)
+        #expect(header.secondaryButton.isHidden)
+    }
+
+    @Test func identityIsCenteredAndDoesNotCoverTheActions() throws {
+        let services = TabRecordingServices()
+        services.account = account()
+        services.bots = [bot(String(repeating: "Wren", count: 16))]
+        let host = UIViewController()
+        let list = UIScrollView()
+        let create = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { _ in })
+        let header = InkBotHeader(host: host, services: services, scrollView: list, title: "Demo",
+                                   search: {}, add: create, secondary: nil)
+        header.willAppear(false)
+        let identity = try #require(header.subviews.first { $0.accessibilityIdentifier == "inkbot.identity" })
+        for width: CGFloat in [320, 390, 430] {
+            header.frame = CGRect(x: 0, y: 0, width: width, height: 84)
+            header.layoutIfNeeded()
+            #expect(abs(identity.frame.midX - width / 2) <= 1)
+            let add = header.addButton.convert(header.addButton.bounds, to: header)
+            #expect(add.width == 44 && add.height == 44)
+            #expect(add.midY == 22)
+            let face = try #require(identity.subviews.first { $0 is HeadView })
+            #expect(face.convert(face.bounds, to: header).maxX <= add.minX - 4)
+            let search = try #require(header.addButton.superview?.subviews.first { $0.accessibilityIdentifier == "inkbot.search" })
+            #expect(header.addButton.frame.maxX == search.frame.minX)
+        }
+    }
+
+    @Test func listAndChatUseIdenticalAvatarAndPlateGeometry() {
+        let services = TabRecordingServices()
+        services.account = account()
+        let source = InkBotIdentityButton()
+        let detail = InkBotChatIdentity(onTap: {})
+        for id in ["ink", "小赫", String(repeating: "Agent", count: 12)] {
+            let current = bot(id)
+            source.configure(bot: current, services: services)
+            for width: CGFloat in [320, 390, 402, 430, 600] {
+                for compact in [false, true] {
+                    source.place(in: width, compact: compact)
+                    detail.frame = CGRect(x: 0, y: 0, width: width, height: compact ? 52 : 84)
+                    detail.update(bot: current, services: services, compact: compact, menu: nil)
+                    #expect(source.frame == detail.identity.frame)
+                    #expect(detail.identity.accessibilityLabel == current.name)
+                    #expect(detail.identity.accessibilityValue == source.accessibilityValue)
+                    #expect(detail.identity.frame.height == (compact ? 44 : 80))
+                    let face = detail.identity.subviews.first { $0 is HeadView }
+                    #expect(face?.frame.width == (compact ? 32 : 52))
+                    let plate = detail.identity.subviews.first { $0 is UIVisualEffectView }
+                    #expect(plate?.frame.height == (compact ? 44 : 30))
+                    #expect(plate?.frame == source.subviews.first(where: { $0 is UIVisualEffectView })?.frame)
+                }
+            }
+        }
+    }
+}

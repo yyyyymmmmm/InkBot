@@ -1,0 +1,1281 @@
+// The overview projects the active gateway's existing stores. Editing stays in the source
+// controllers so that their permission checks, conflict handling and chat routes remain in force.
+import Observation
+import SwiftUI
+import UIKit
+
+extension JobsViewController: ListPaneContent {}
+extension TasksViewController: ListPaneContent {}
+extension KanbanViewController: ListPaneContent {}
+
+/// Shared spacing and type for the task and library lists.
+@MainActor enum InkBotListMetrics {
+    static func inset(_ width: CGFloat) -> CGFloat { InkBotSpacing.inset(width) }
+    static var height: CGFloat { max(44, ceil(font(.regular).lineHeight) + 26) }
+    static func font(_ weight: UIFont.Weight) -> UIFont {
+        HQFont.scaled(15, weight: weight, like: .subheadline)
+    }
+}
+
+/// Both phone lists keep segment labels readable by allowing horizontal overflow.
+final class InkBotListSegments: UIScrollView {
+    let control = HQSegmentedControl(items: [])
+    private var titles: [String] = []
+    private var revealSelection = true
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        showsHorizontalScrollIndicator = false
+        contentInsetAdjustmentBehavior = .never
+        control.autoWidths = false
+        HQSegmentStyle.skin(control)
+        addSubview(control)
+        control.addAction(UIAction { [weak self] _ in
+            self?.revealSelection = true
+            self?.setNeedsLayout()
+        }, for: .valueChanged)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) {
+            (strip: InkBotListSegments, _: UITraitCollection) in strip.updateFonts()
+        }
+        updateFonts()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func updateFonts() {
+        HQSegmentStyle.macTitles(control)
+        for state in [UIControl.State.normal, .selected] {
+            var attributes = control.titleTextAttributes(for: state) ?? [:]
+            attributes[.font] = HQFont.scaled(13, weight: state == .selected ? .semibold : .medium,
+                                              like: .footnote, category: traitCollection.preferredContentSizeCategory)
+            control.setTitleTextAttributes(attributes, for: state)
+        }
+        revealSelection = true
+        setNeedsLayout()
+    }
+
+    func display(_ titles: [String], selected: Int) {
+        let changed = self.titles != titles
+        guard changed || control.selectedSegmentIndex != selected else { return }
+        if changed {
+            self.titles = titles
+            control.removeAllSegments()
+            for (index, title) in titles.enumerated() {
+                control.insertSegment(withTitle: title, at: index, animated: false)
+            }
+        }
+        control.selectedSegmentIndex = selected
+        revealSelection = true
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, !titles.isEmpty else { return }
+        let inset = InkBotListMetrics.inset(bounds.width)
+        let font = control.drawnFont
+        var widths = titles.map { max(48, ceil(($0 as NSString).size(withAttributes: [.font: font]).width) + 24) }
+        let available = bounds.width - 2 * inset
+        let equal = available / CGFloat(titles.count)
+        if widths.allSatisfy({ $0 <= equal }) {
+            widths = Array(repeating: equal, count: titles.count)
+        } else {
+            let extra = max(0, available - widths.reduce(0, +)) / CGFloat(titles.count)
+            widths = widths.map { $0 + extra }
+        }
+        let width = widths.reduce(0, +)
+        let size = CGSize(width: width + 2 * inset, height: bounds.height)
+        if contentSize != size { contentSize = size; revealSelection = true }
+        control.frame = CGRect(x: inset, y: 0, width: width, height: bounds.height)
+        for (index, dimension) in widths.enumerated() where abs(control.widthForSegment(at: index) - dimension) > 0.01 {
+            control.setWidth(dimension, forSegmentAt: index)
+        }
+        guard revealSelection else { return }
+        revealSelection = false
+        let index = control.selectedSegmentIndex
+        guard titles.indices.contains(index) else { return }
+        let offset = widths.prefix(index).reduce(0, +)
+        let x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? width - offset - widths[index] : offset
+        scrollRectToVisible(CGRect(x: x, y: 0, width: widths[index] + 2 * inset, height: bounds.height), animated: false)
+    }
+}
+
+private final class InkBotWorkCell: UITableViewCell {
+    private let symbol = UIImageView()
+    private let face = HeadView(frame: .zero)
+    private let emoji = UILabel()
+    private let name = UILabel()
+    private let detail = UILabel()
+    private let tail = UILabel()
+    private let content = UIStackView()
+    private let words = UIStackView()
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        backgroundColor = HQPalette.panePage
+        symbol.contentMode = .center
+        symbol.tintColor = HQPalette.label
+        name.numberOfLines = 2
+        detail.numberOfLines = 2
+        detail.textColor = HQPalette.label2
+        tail.textAlignment = .natural
+        tail.setContentCompressionResistancePriority(.required, for: .horizontal)
+        tail.setContentHuggingPriority(.required, for: .horizontal)
+        for label in [name, detail, tail] { label.adjustsFontForContentSizeCategory = true }
+        name.font = HQFont.scaled(17, weight: .medium, like: .body)
+        detail.font = InkBotListMetrics.font(.regular)
+        tail.font = HQFont.scaled(13, like: .footnote)
+        words.axis = .vertical
+        words.spacing = InkBotSpacing.titleGap
+        words.addArrangedSubview(name)
+        words.addArrangedSubview(detail)
+        content.alignment = .center
+        content.spacing = InkBotSpacing.itemGap
+        content.addArrangedSubview(symbol)
+        face.frame = CGRect(x: 4, y: 4, width: 36, height: 36)
+        emoji.frame = face.frame
+        emoji.textAlignment = .center
+        emoji.font = HQFont.scaled(22, like: .title2, cap: 34)
+        symbol.addSubview(face)
+        symbol.addSubview(emoji)
+        content.addArrangedSubview(words)
+        content.addArrangedSubview(tail)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(content)
+        contentView.insetsLayoutMarginsFromSafeArea = false
+        contentView.preservesSuperviewLayoutMargins = false
+        let margins = contentView.layoutMarginsGuide
+        let minimum = contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: InkBotSpacing.rowHeight)
+        minimum.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            minimum,
+            symbol.widthAnchor.constraint(equalToConstant: InkBotSpacing.iconSlot),
+            symbol.heightAnchor.constraint(equalToConstant: InkBotSpacing.iconSlot),
+            content.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            content.centerYAnchor.constraint(equalTo: margins.centerYAnchor),
+            content.topAnchor.constraint(greaterThanOrEqualTo: margins.topAnchor),
+            content.bottomAnchor.constraint(lessThanOrEqualTo: margins.bottomAnchor)
+        ])
+        updateTextLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: InkBotWorkCell, _: UITraitCollection) in
+            cell.updateTextLayout()
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private lazy var trailingLimit = tail.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor, multiplier: 0.32)
+
+    private func updateTextLayout() {
+        let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let parent = stacked ? words : content
+        if tail.superview !== parent {
+            trailingLimit.isActive = false
+            tail.removeFromSuperview()
+            parent.addArrangedSubview(tail)
+        }
+        trailingLimit.isActive = !stacked
+        content.alignment = stacked ? .top : .center
+        for label in [name, detail, tail] { label.numberOfLines = stacked ? 0 : 2 }
+    }
+
+    override func layoutSubviews() {
+        let inset = InkBotListMetrics.inset(bounds.width)
+        let margins = NSDirectionalEdgeInsets(top: 12, leading: inset, bottom: 12, trailing: inset)
+        if contentView.directionalLayoutMargins != margins { contentView.directionalLayoutMargins = margins }
+        super.layoutSubviews()
+    }
+
+    func identity(_ bot: Bot?, account: String?, glyph: String?) {
+        face.isHidden = bot == nil
+        emoji.isHidden = glyph == nil
+        emoji.text = glyph
+        if let bot {
+            face.configure(raw: bot.head, profile: bot.id, accountId: account, working: true, follows: true)
+        }
+        if bot != nil || glyph != nil { symbol.image = nil }
+    }
+
+    func display(title: String, subtitle: String, icon: String, trailing: String?, alert: Bool) {
+        symbol.tintColor = alert ? HQPalette.red : icon == "checkmark.circle" ? HQPalette.green : HQPalette.tint
+        symbol.image = UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular))
+        name.text = title
+        detail.text = subtitle
+        tail.text = trailing
+        tail.isHidden = trailing?.isEmpty != false
+        tail.textColor = alert ? HQPalette.red : HQPalette.label
+        updateTextLayout()
+        accessibilityLabel = [title, subtitle, trailing].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+final class InkBotTasksController: UIViewController, UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating {
+    enum Status: Int, CaseIterable {
+        case enabled, paused, completed
+
+        var title: String {
+            switch self {
+            case .enabled: String(localized: "Enabled Tasks")
+            case .paused: String(localized: "Paused")
+            case .completed: String(localized: "Completed")
+            }
+        }
+
+        var empty: String {
+            switch self {
+            case .enabled: String(localized: "Nothing Scheduled")
+            case .paused: String(localized: "No Paused Tasks")
+            case .completed: String(localized: "No Completed Tasks")
+            }
+        }
+
+        static func forJob(_ section: JobWords.Section) -> Self {
+            switch section {
+            case .paused: .paused
+            case .completed: .completed
+            case .running, .scheduled, .needsAttention: .enabled
+            }
+        }
+
+        func loadState(jobs: (loading: Bool, error: String?), todos: (loading: Bool, error: String?),
+                       board: (loading: Bool, error: String?)) -> (pending: Bool, error: String?) {
+            guard self != .paused else { return (jobs.loading, jobs.error) }
+            // Missing plugins are optional. A scheduling error always takes precedence.
+            let optionalError = [todos.error, board.error].compactMap { $0 }.first { !TasksStore.isMissingPlugin($0) }
+            return (jobs.loading || todos.loading || board.loading, jobs.error ?? optionalError)
+        }
+
+        func recentJob(_ job: CronJob, section: JobWords.Section) -> (date: Date?, detail: String)? {
+            guard self != .paused else { return nil }
+            let failed = JobWords.hasFailedResult(job)
+            let successful = !failed && ["ok", "success", "completed", "succeeded"].contains(job.lastStatus?.lowercased() ?? "")
+            let end = PagesDate.parse(job.lastRunAt)
+            // A completed schedule can have a failed final run. A recurring one needs a dated success.
+            guard section == .completed || (successful && end != nil) else { return nil }
+            if failed { return (end, String(localized: "Last run failed")) }
+            return (end, successful ? String(localized: "Last run succeeded") : JobWords.statusWord(job))
+        }
+    }
+
+    struct Suggestions {
+        private(set) var templates: [Blueprint] = []
+        private var offset = 0
+        private var expanded: Bool?
+        private var busy = false
+
+        var canRotate: Bool { templates.count > 3 }
+        var isExpanded: Bool { expanded ?? !busy }
+        var rows: [Blueprint] {
+            guard isExpanded else { return [] }
+            return (0..<min(3, templates.count)).map { templates[(offset + $0) % templates.count] }
+        }
+
+        mutating func update(_ values: [Blueprint], workCount: Int) {
+            templates = values
+            busy = workCount >= 5
+        }
+
+        mutating func toggle() { expanded = !isExpanded }
+        mutating func rotate() {
+            guard canRotate else { return }
+            offset = (offset + 3) % templates.count
+        }
+    }
+
+    enum Source: CaseIterable {
+        case todos, jobs, board, goals
+
+        var name: String {
+            switch self {
+            case .todos: String(localized: "To Do")
+            case .jobs: String(localized: "Schedules")
+            case .board: String(localized: "Kanban")
+            case .goals: String(localized: "Goals")
+            }
+        }
+
+        var createTitle: String {
+            switch self {
+            case .todos: String(localized: "New To Do")
+            case .jobs: String(localized: "New Job")
+            case .board: String(localized: "New Kanban Task")
+            case .goals: String(localized: "New Goal")
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .todos: "circle"
+            case .jobs: "clock"
+            case .board: "rectangle.split.3x1"
+            case .goals: "flag"
+            }
+        }
+    }
+
+    static func menuSources(_ available: [Source], phone: Bool) -> [Source] {
+        available.filter { !phone || $0 != .jobs }
+    }
+
+    private enum Group: Int, CaseIterable {
+        case attention, running, today, upcoming, goals, recent
+        var title: String {
+            switch self {
+            case .attention: String(localized: "Work Requiring Attention")
+            case .running: String(localized: "Running Now")
+            case .recent: String(localized: "Recently Completed")
+            case .today: String(localized: "Today")
+            case .upcoming: String(localized: "Future Plans")
+            case .goals: String(localized: "Goals")
+            }
+        }
+    }
+
+    private struct Entry {
+        let source: Source
+        let key: String
+        let title: String
+        let detail: String
+        let group: Group
+        let date: Date?
+        let trailing: String?
+        var keywords = ""
+        var output: TodoMade?
+        var owner: String?
+    }
+
+    private weak var pages: PagesTabs?
+    let jobs: JobsViewController
+    private(set) weak var activeBoard: KanbanViewController?
+    private var list = UITableView(frame: .zero, style: .plain)
+    private let phone = UIDevice.current.userInterfaceIdiom == .phone
+    private let filters = UIView()
+    private var folded = Set<Group>()
+    private var recentCount = 0
+    private let statusStrip = InkBotListSegments(frame: .zero)
+    private var status: Status = .enabled
+    private var suggestions = Suggestions()
+    private let searchScope = UIButton(type: .system)
+    private let clearScope = UIButton(type: .system)
+    private var sections: [(Group, [Entry])] = []
+    private var header: InkBotHeader?
+    private var searchCapsule: PageBarCapsule?
+    private var query = ""
+    private var onlyCurrent = false
+    private var visible = false
+    private var watching: TasksStore?
+    private weak var board: KanbanStore?
+    private var observation = 0
+    private var timer: Timer?
+    private var refreshing: Task<Void, Never>?
+    private var scopeObserver: UUID?
+    private let addItem = UIBarButtonItem(image: UIImage(systemName: "plus"), style: .plain, target: nil, action: nil)
+
+    init(pages: PagesTabs, jobs: JobsViewController) {
+        self.pages = pages
+        self.jobs = jobs
+        super.init(nibName: nil, bundle: nil)
+        PageChrome.applyListHeader(to: self, title: String(localized: "Task Overview"))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// A delayed presentation after an account switch must never pick up a second gateway's context.
+    private var context: MorePages.Context? {
+        guard let context = MorePages.context, let pages,
+              context.account.id == pages.account?.id, context.client === jobs.store.client,
+              context.pages === pages.services, context.pages.gateway === context.client else { return nil }
+        return context
+    }
+
+    fileprivate var todoContext: MorePages.Context? {
+        guard let context, !context.account.isOpenClaw, !TasksHub.isOff(context.account),
+              !MoreAvailability.unavailable(context.account).contains("tasks") else { return nil }
+        return context
+    }
+
+    fileprivate var supportsBoard: Bool {
+        guard let pages, let context, !context.account.isOpenClaw else { return false }
+        return pages.availability != .absent
+    }
+
+    private var sources: [Source] {
+        var available: [Source] = []
+        if let watching, !watching.needsAddOn && watching.settings.enabled { available.append(.todos) }
+        available.append(.jobs)
+        if supportsBoard { available.append(.board) }
+        if available.contains(.todos), watching?.goalsSupported == true { available.append(.goals) }
+        return available
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = HQPalette.panePage
+        list.backgroundColor = HQPalette.panePage
+        list.frame = view.bounds
+        list.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        list.accessibilityIdentifier = "inkbot.tasks"
+        list.dataSource = self
+        list.delegate = self
+        SpringRowPan.install(on: list) { [weak self] path, leading in
+            guard !leading else { return nil }
+            return self?.springActions(at: path)
+        }
+        list.sectionHeaderTopPadding = 0
+        list.separatorColor = HQPalette.separator
+        list.separatorInsetReference = .fromCellEdges
+        list.register(UITableViewCell.self, forCellReuseIdentifier: "schedule")
+        list.register(InkBotWorkCell.self, forCellReuseIdentifier: "work")
+        list.rowHeight = UITableView.automaticDimension
+        list.estimatedRowHeight = 68
+        list.keyboardDismissMode = .onDrag
+        if phone {
+            let statusControl = statusStrip.control
+            statusControl.accessibilityIdentifier = "inkbot.tasks.status"
+            statusStrip.display(Status.allCases.map(\.title), selected: status.rawValue)
+            statusControl.addAction(UIAction { [weak self] _ in
+                guard let self, let next = Status(rawValue: self.statusStrip.control.selectedSegmentIndex) else { return }
+                Haptics.play(.selection)
+                self.status = next
+                self.draw()
+                self.list.setContentOffset(CGPoint(x: 0, y: -self.list.adjustedContentInset.top), animated: false)
+            }, for: .valueChanged)
+            filters.addSubview(statusStrip)
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) {
+                (controller: InkBotTasksController, _: UITraitCollection) in controller.draw()
+            }
+        }
+        searchScope.accessibilityIdentifier = "inkbot.tasks.searchScope"
+        searchScope.contentHorizontalAlignment = .leading
+        searchScope.showsMenuAsPrimaryAction = true
+        searchScope.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] resolve in
+            guard let self, let context = self.context else { return resolve([]) }
+            resolve(ScopeMenu.make(scope: self.jobs.scope, bots: context.bots) { _ in }.children)
+        }])
+        filters.addSubview(searchScope)
+        filters.addSubview(clearScope)
+        updateScopeHeader()
+        clearScope.accessibilityIdentifier = "inkbot.tasks.clearScope"
+        clearScope.accessibilityHint = String(localized: "Clear Filter")
+        clearScope.contentHorizontalAlignment = .leading
+        clearScope.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if self.phone { self.jobs.scope.set(PagesScope.all) }
+            else { self.setCurrentOnly(false) }
+        }, for: .primaryActionTriggered)
+        view.addSubview(list)
+        // Match the Library hierarchy. The outer scroll view owns the header
+        // while the full-height table scrolls underneath the system tab bar.
+        if !DeviceWord.isMac {
+            ListBarAppearance.pinTitle(in: self, softEdgeAround: list)
+        }
+        let refresh = UIRefreshControl()
+        refresh.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .valueChanged)
+        list.refreshControl = refresh
+        searchCapsule = .search(on: self, page: "inkbot.tasks", placeholder: String(localized: "Search Work"), updater: self)
+        scopeObserver = jobs.scope.observe { [weak self] _ in
+            guard let self, self.visible else { return }
+            self.jobs.store.setScope(self.jobs.scope.effective(bots: self.context?.bots ?? []))
+            if self.phone { self.draw() }
+        }
+        addItem.accessibilityLabel = phone ? Source.jobs.createTitle : String(localized: "New Task")
+        addItem.accessibilityIdentifier = "inkbot.tasks.new"
+        if phone {
+            addItem.primaryAction = UIAction { [weak self] _ in
+                guard let self, self.context?.readOnly == false, !self.jobs.store.readOnlyGateway else { return }
+                self.jobs.actions.newJob(from: self)
+            }
+        } else {
+            addItem.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] resolve in
+                resolve(self?.creationMenu() ?? [])
+            }])
+        }
+        if let services = pages?.services as? any AppServices {
+            header = InkBotHeader(host: self, services: services, scrollView: list, title: String(localized: "Task Overview"),
+                                   search: { [weak self] in self?.searchCapsule?.openSearch() }, add: nil, secondary: nil)
+        }
+        updateItems()
+    }
+
+    isolated deinit {
+        refreshing?.cancel()
+        timer?.invalidate()
+        if let scopeObserver { jobs.scope.stopObserving(scopeObserver) }
+    }
+
+    private func updateItems() {
+        let filter = UIBarButtonItem(image: UIImage(systemName: onlyCurrent ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"),
+                                     style: .plain, target: nil, action: nil)
+        filter.accessibilityIdentifier = "inkbot.tasks.views"
+        filter.accessibilityLabel = phone ? String(localized: "Task Views") : [String(localized: "Filter"), String(localized: "Task Views")].joined(separator: ", ")
+        filter.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] resolve in
+            resolve(self?.viewMenu() ?? [])
+        }])
+        let add = (context?.readOnly == false && !jobs.store.readOnlyGateway) ? addItem : nil
+        // A capability refresh can arrive after layout. Do not put a second
+        // set of buttons back on the hidden bar before pushing a detail.
+        if header?.isHidden != false || navigationItem.searchController != nil {
+            navigationItem.rightBarButtonItems = [add, searchCapsule?.searchItem, filter].compactMap { $0 }
+        }
+        header?.update(add: add, secondary: filter)
+    }
+
+    // These destinations push their own pages. Keep them separate from the overview's scope.
+    private func viewMenu() -> [UIMenuElement] {
+        var items: [UIMenuElement] = []
+        if !phone, let bot = header?.activeBotID, let context {
+            let all = UIAction(title: String(localized: "All Bots"), state: onlyCurrent ? .off : .on) { [weak self] _ in
+                self?.setCurrentOnly(false)
+            }
+            let current = UIAction(title: context.botName(bot), state: onlyCurrent ? .on : .off) { [weak self] _ in
+                guard self?.header?.activeBotID == bot else { return }
+                self?.setCurrentOnly(true)
+            }
+            items.append(UIMenu(options: .displayInline, children: [all, current]))
+        }
+        let views = Self.menuSources(sources, phone: phone).map { source in
+            let action = UIAction(title: source.name, image: UIImage(systemName: source.symbol)) { [weak self] _ in
+                self?.open(source)
+            }
+            action.accessibilityIdentifier = "inkbot.tasks.\(source)"
+            return action
+        }
+        if phone { return views }
+        items.append(UIMenu(title: String(localized: "Task Views"), options: .displayInline, children: views))
+        return items
+    }
+
+    private func setCurrentOnly(_ enabled: Bool) {
+        onlyCurrent = enabled
+        updateItems()
+        draw()
+        list.setContentOffset(CGPoint(x: 0, y: -list.adjustedContentInset.top), animated: false)
+    }
+
+    private var selectedProfile: String? {
+        if !phone { return onlyCurrent ? header?.activeBotID : nil }
+        let id = jobs.scope.effective(bots: context?.bots ?? [])
+        return id == PagesScope.all ? nil : id
+    }
+
+    private func updateScopeHeader() {
+        let width = list.bounds.width
+        let inset = InkBotListMetrics.inset(width)
+        let height = InkBotListMetrics.height
+        var top: CGFloat = 0
+        if phone {
+            statusStrip.frame = CGRect(x: 0, y: InkBotSpacing.controlGap, width: width, height: height)
+            top = statusStrip.frame.maxY + InkBotSpacing.titleGap
+        }
+        // Keep the full roster available while searching without adding another toolbar button.
+        let picking = phone && searchCapsule?.searchController?.isActive == true && (context?.bots.count ?? 0) > 1
+        searchScope.isHidden = !picking
+        if picking {
+            searchScope.setTitle(ScopeMenu.title(scope: jobs.scope, bots: context?.bots ?? []), for: .normal)
+            searchScope.setImage(UIImage(systemName: "line.3.horizontal.decrease.circle"), for: .normal)
+            searchScope.tintColor = HQPalette.tintText
+            searchScope.frame = CGRect(x: inset, y: top, width: max(0, width - 2 * inset), height: height)
+        }
+        if !picking, let bot = selectedProfile, let context {
+            let name = context.botName(bot)
+            if !clearScope.isHidden, clearScope.configuration?.title == name,
+               clearScope.frame == CGRect(x: 0, y: top, width: width, height: height) { return }
+            var config = UIButton.Configuration.plain()
+            config.baseForegroundColor = HQPalette.tintText
+            config.image = UIImage(systemName: "xmark.circle.fill")
+            config.imagePadding = 6
+            config.title = name
+            config.titleLineBreakMode = .byTruncatingTail
+            config.contentInsets = .init(top: 0, leading: inset, bottom: 0, trailing: inset)
+            clearScope.configuration = config
+            clearScope.frame = CGRect(x: 0, y: top, width: width, height: height)
+        } else if onlyCurrent {
+            onlyCurrent = false
+            updateItems()
+        }
+        clearScope.isHidden = picking || selectedProfile == nil
+        let size = CGSize(width: width, height: top + (picking || !clearScope.isHidden ? height : 0))
+        guard size.height > 0 else {
+            if list.tableHeaderView != nil { list.tableHeaderView = nil }
+            return
+        }
+        if list.tableHeaderView == nil || filters.frame.size != size {
+            filters.frame.size = size
+            list.tableHeaderView = filters
+        }
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        header?.bindGateways(pages?.inkBotSwitcher(for: self))
+        header?.willAppear(animated)
+        searchCapsule?.restoreIfTyped()
+        if !visible {
+            visible = true
+            jobs.store.noteAppear()
+            jobs.store.setScope(jobs.scope.effective(bots: context?.bots ?? []))
+            timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.draw() }
+            }
+        }
+        refreshAvailability()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // When returning from a task detail the tab bar may still be hidden
+        // during willAppear. Bind after UIKit has restored the bar as well.
+        header?.layout()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        header?.willDisappear(animated)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard visible else { return }
+        visible = false
+        observation += 1
+        timer?.invalidate()
+        timer = nil
+        jobs.store.noteDisappear()
+        watching?.setVisible(false)
+        watching = nil
+        board = nil
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        header?.layout()
+        let inset = InkBotListMetrics.inset(list.bounds.width)
+        list.separatorInset = UIEdgeInsets(top: 0, left: inset, bottom: 0, right: inset)
+        if phone || onlyCurrent { updateScopeHeader() }
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { header?.didScroll() }
+
+    private var canRefresh: Bool {
+        guard visible, let services = pages?.services else { return false }
+        return services.account?.id == jobs.store.account.id && services.gateway === jobs.store.client
+    }
+
+    func refreshAvailability() {
+        guard visible else { return }
+        let next = todoContext.map { TasksHub.store($0) }
+        if watching !== next {
+            watching?.setVisible(false)
+            watching = next
+            next?.setVisible(true)
+            if let next {
+                Task { [weak self] in
+                    guard let self, self.canRefresh, self.watching === next else { return }
+                    await next.refresh()
+                }
+            }
+        }
+        let availableBoard = supportsBoard ? pages?.kanbanStore : nil
+        if board !== availableBoard {
+            board = availableBoard
+            availableBoard?.prepare()
+            availableBoard?.refreshAll(force: false)
+        }
+        updateItems()
+        observeStores()
+    }
+
+    private func observeStores() {
+        guard visible else { return }
+        observation += 1
+        let version = observation
+        withObservationTracking {
+            _ = jobs.store.dismissedFailures
+            _ = jobs.store.runInFlight
+            _ = jobs.store.stillRunning
+            _ = jobs.store.jobs
+            _ = jobs.store.blueprints
+            _ = jobs.store.readOnlyGateway
+            _ = jobs.store.loading
+            _ = jobs.store.hasList
+            _ = jobs.store.loadError
+            _ = watching?.tasks
+            _ = watching?.goals
+            _ = watching?.goalsSupported
+            _ = watching?.needsAddOn
+            _ = watching?.settings.enabled
+            _ = watching?.loading
+            _ = watching?.error
+            _ = board?.board
+            _ = board?.boardError
+            _ = board?.loadingBoard
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.observation == version else { return }
+                self.observeStores()
+            }
+        }
+        draw()
+    }
+
+    private func refresh() {
+        guard refreshing == nil else { return }
+        refreshing = Task { [weak self] in
+            guard let self else { return }
+            defer { self.list.refreshControl?.endRefreshing(); self.refreshing = nil }
+            guard self.canRefresh else { return }
+            async let jobsRead: Void = self.jobs.store.refresh()
+            async let tasksRead: Void? = self.watching?.refresh(force: true)
+            async let boardRead = self.board?.pullToRefresh()
+            _ = await (jobsRead, tasksRead, boardRead)
+            if self.canRefresh { self.draw() }
+        }
+    }
+
+    func updateSearchResults(for searchController: UISearchController) {
+        searchCapsule?.updateSearchState()
+        query = (searchController.searchBar.text ?? "").pgTrim
+        draw()
+    }
+
+    private func entries() -> [Entry] {
+        let now = Date()
+        let calendar = Calendar.current
+        let profile = selectedProfile
+        func scheduled(_ date: Date?) -> Group {
+            guard let date else { return .upcoming }
+            if calendar.isDate(date, inSameDayAs: now) { return .today }
+            return date < now ? .attention : .upcoming
+        }
+        func words(_ source: Source, _ bot: String?, _ note: String?) -> String {
+            let owner = bot.flatMap { context?.botName($0) }
+            return [source.name, owner, note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        func time(_ date: Date?, hasTime: Bool = true) -> String? {
+            guard let date else { return nil }
+            if calendar.isDate(date, inSameDayAs: now) {
+                return hasTime ? date.formatted(date: .omitted, time: .shortened) : nil
+            }
+            return date.formatted(.dateTime.month(.defaultDigits).day())
+        }
+        var result: [Entry] = []
+        for job in jobs.store.jobs where profile == nil || job.owner == profile {
+            let attention = jobs.store.attention(job, now: now)
+            let section: JobWords.Section = jobs.store.showsRunning(job) ? .running : attention.section
+            let keywords = [jobs.store.title(job), job.prompt, job.scheduleDisplay, job.schedule?.expr,
+                            job.deliver, JobWords.rowSubtitle(job, now: now)].compactMap { $0 }.joined(separator: " ")
+            if let recent = status.recentJob(job, section: section) {
+                result.append(Entry(source: .jobs, key: job.key, title: JobWords.jobTitle(job),
+                                    detail: words(.jobs, job.owner, recent.detail),
+                                    group: .recent, date: recent.date, trailing: time(recent.date), keywords: keywords))
+            }
+            guard section != .completed, Status.forJob(section) == status else { continue }
+            let next = PagesDate.parse(job.nextRunAt)
+            let dueToday = next.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+            let group: Group = section == .needsAttention ? .attention : section == .running ? .running :
+                (dueToday && section != .paused ? .today : .upcoming)
+            let note = group == .attention ? (job.lastError.flatMap { $0.isEmpty ? nil : ErrorPlainWords.explain($0).title } ?? JobWords.statusWord(job)) :
+                section == .running ? JobWords.statusWord(job) : JobWords.scheduleWords(job)
+            result.append(Entry(source: .jobs, key: job.key, title: JobWords.jobTitle(job),
+                                detail: words(.jobs, job.owner, note), group: group, date: next,
+                                trailing: group == .attention ? String(localized: "Review Cause") : section == .paused ? nil : time(next),
+                                keywords: keywords, owner: job.owner))
+        }
+        if status != .paused, let watching, !watching.needsAddOn && watching.settings.enabled {
+            for task in watching.tasks where profile == nil || task.bot == profile {
+                if task.status == "done" {
+                    let end = PagesDate.parse(task.doneAt ?? task.updatedAt)
+                    let made = task.made.last { $0.kind == "file" || $0.kind == "link" }
+                    result.append(Entry(source: .todos, key: task.id, title: task.title,
+                                        detail: words(.todos, task.bot, made?.title ?? task.statusNote),
+                                        group: .recent, date: end, trailing: time(end), output: made))
+                    continue
+                }
+                guard status == .enabled else { continue }
+                let due = TodoDates.due(task.due)
+                let section = TodoSections.section(task, now: now)
+                let attention = section == .ready || section == .needsYou || section == .overdue
+                let list = watching.sections.first { $0.id == task.section }?.name
+                let note = TodoWords.dueInRow(task, section: section, now: now) ?? task.statusNote
+                let detail = words(.todos, task.bot, attention || task.status == "working" ? note : list)
+                result.append(Entry(source: .todos, key: task.id, title: task.title, detail: detail,
+                                    group: attention ? .attention : task.status == "working" ? .running : scheduled(due?.date), date: due?.date,
+                                    trailing: time(due?.date, hasTime: due?.hasTime == true), keywords: note, owner: task.bot))
+            }
+            if status == .enabled && watching.goalsSupported {
+                for goal in watching.goals where goal.status == "active" {
+                    if let profile, goal.lead != profile && !goal.helpers.contains(profile) { continue }
+                    let progress = GoalViews.fraction(goal, tasks: watching.tasks).map(GoalViews.percent)
+                    let line = GoalViews.line(goal, tasks: watching.tasks, now: now)
+                    result.append(Entry(source: .goals, key: goal.id, title: goal.title, detail: words(.goals, goal.lead, line),
+                                        group: .goals, date: TodoDates.due(goal.due)?.date, trailing: progress,
+                                        keywords: words(.goals, goal.lead, GoalViews.current(goal)?.title)))
+                }
+            }
+        }
+        if status != .paused, let board {
+            for task in board.board?.allTasks ?? [] {
+                guard task.status != "archived", profile == nil || profile == task.assignee else { continue }
+                let done = ["done", "completed"].contains(task.status)
+                guard done || status == .enabled else { continue }
+                let group: Group = done ? .recent : task.status == "blocked" ? .attention : task.status == "running" ? .running : .upcoming
+                let end = task.completedAt.map { Date(timeIntervalSince1970: $0 > 1e11 ? $0 / 1000 : $0) }
+                result.append(Entry(source: .board, key: task.id, title: task.title,
+                                    detail: words(.board, task.assignee, board.boardTitle), group: group, date: end,
+                                    trailing: done ? time(end) : KanbanModel.label(task.status), owner: task.assignee))
+            }
+        }
+        return result.filter { entry in
+            query.isEmpty || [entry.title, entry.detail, entry.keywords, entry.trailing ?? ""].contains {
+                $0.localizedCaseInsensitiveContains(query)
+            }
+        }
+    }
+
+    private func draw() {
+        guard visible else { return }
+        let rows = entries()
+        updateScopeHeader()
+        sections = Group.allCases.compactMap { group in
+            var values = rows.filter { $0.group == group }
+            if group == .recent {
+                values.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+                recentCount = values.count
+                if status == .enabled && query.isEmpty { values = Array(values.prefix(3)) }
+            } else {
+                values.sort { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+            }
+            return values.isEmpty ? nil : (group, values)
+        }
+        let (pending, error) = status.loadState(
+            jobs: (jobs.store.loading, jobs.store.loadError),
+            todos: (watching?.loading == true, watching?.needsAddOn == true ? nil : watching?.error),
+            board: (board?.loadingBoard == true, board?.boardError))
+        if phone, status == .enabled, query.isEmpty, !folded.contains(.attention),
+           rows.contains(where: { $0.group == .attention && $0.source == .jobs }) {
+            jobs.store.markAttentionSeen()
+        }
+        let matchesProfile = selectedProfile == nil || selectedProfile == jobs.store.listProfile
+        let recommend = phone && matchesProfile && status == .enabled && jobs.store.hasList &&
+            context?.readOnly == false && !jobs.store.readOnlyGateway && error == nil
+        let templates = recommend ? jobs.store.blueprints.filter { JobBlueprints.matches($0, query.lowercased()) } : []
+        suggestions.update(templates, workCount: query.isEmpty ? rows.count : 0)
+        if (rows.isEmpty && suggestions.templates.isEmpty) || error != nil {
+            let text = error ?? (pending ? String(localized: "Loading…") : query.isEmpty ? status.empty : String(localized: "No Results"))
+            var config: UIButton.Configuration = error == nil ? .plain() : .glass()
+            config.title = error == nil ? text : text + "\n" + String(localized: "Try Again")
+            let create = error == nil && !pending && query.isEmpty && status == .enabled && context?.readOnly == false && !jobs.store.readOnlyGateway
+            if create {
+                config.title = String(localized: "Give your agent a recurring task")
+                config.subtitle = String(localized: "New Task")
+                config.image = UIImage(systemName: "plus.circle")
+                config.imagePlacement = .top
+            }
+            config.titleAlignment = .center
+            config.baseForegroundColor = error == nil ? HQPalette.label2 : HQPalette.tint
+            let retry = UIButton(configuration: config)
+            retry.addAction(UIAction { [weak self] _ in if let self { if create { self.jobs.actions.newJob(from: self) } else { self.refresh() } } }, for: .primaryActionTriggered)
+            retry.titleLabel?.numberOfLines = 3
+            retry.isUserInteractionEnabled = error != nil || create
+            let footer = UIView(frame: CGRect(x: 0, y: 0, width: list.bounds.width, height: error == nil ? 116 : 140))
+            retry.translatesAutoresizingMaskIntoConstraints = false
+            footer.addSubview(retry)
+            NSLayoutConstraint.activate([
+                retry.centerXAnchor.constraint(equalTo: footer.centerXAnchor),
+                retry.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+                retry.widthAnchor.constraint(lessThanOrEqualTo: footer.widthAnchor, constant: -40)
+            ])
+            list.tableFooterView = footer
+        } else { list.tableFooterView = nil }
+        list.reloadData()
+    }
+
+    func numberOfSections(in tableView: UITableView) -> Int {
+        sections.count + (suggestions.templates.isEmpty ? 0 : 1)
+    }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        section == sections.count ? suggestions.rows.count : (status == .enabled && folded.contains(sections[section].0) ? 0 : sections[section].1.count)
+    }
+
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        if section == sections.count { return InkBotListMetrics.height + 6 }
+        return status == .enabled ? ceil(InkBotListMetrics.font(.semibold).lineHeight) + 27 : .leastNormalMagnitude
+    }
+
+    private func suggestionHeader() -> UIView {
+        let stack = UIStackView()
+        stack.backgroundColor = HQPalette.panePage
+        stack.isLayoutMarginsRelativeArrangement = true
+        let inset = InkBotListMetrics.inset(list.bounds.width)
+        stack.directionalLayoutMargins = .init(top: 6, leading: inset, bottom: 0, trailing: inset)
+        var config = UIButton.Configuration.plain()
+        config.title = String(localized: "Recommended")
+        config.baseForegroundColor = HQPalette.label2
+        config.image = UIImage(systemName: suggestions.isExpanded ? "chevron.down" : "chevron.forward")
+        config.imagePlacement = .trailing
+        config.imagePadding = 6
+        config.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+        config.contentInsets = .zero
+        let toggle = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
+            self?.suggestions.toggle()
+            self?.draw()
+        })
+        toggle.contentHorizontalAlignment = .leading
+        toggle.accessibilityIdentifier = "inkbot.tasks.recommendations"
+        toggle.accessibilityTraits.insert(.header)
+        toggle.accessibilityValue = suggestions.isExpanded ? String(localized: "Expanded") : String(localized: "Collapsed")
+        stack.addArrangedSubview(toggle)
+        if suggestions.canRotate && suggestions.isExpanded {
+            var action = UIButton.Configuration.plain()
+            action.title = String(localized: "Refresh Suggestions")
+            action.baseForegroundColor = HQPalette.tintText
+            action.contentInsets = .zero
+            let refresh = UIButton(configuration: action, primaryAction: UIAction { [weak self] _ in
+                self?.suggestions.rotate()
+                self?.draw()
+            })
+            refresh.accessibilityIdentifier = "inkbot.tasks.refreshSuggestions"
+            refresh.setContentHuggingPriority(.required, for: .horizontal)
+            stack.addArrangedSubview(refresh)
+        }
+        return stack
+    }
+
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        if section == sections.count { return suggestionHeader() }
+        guard status == .enabled else { return nil }
+        let header = UIView()
+        header.backgroundColor = HQPalette.panePage
+        let (group, rows) = sections[section]
+        let label = UIButton(type: .system)
+        label.contentHorizontalAlignment = .leading
+        let recent = group == .recent
+        label.setTitle(group.title + "  " + String(recent ? recentCount : rows.count) + (recent ? "    " + String(localized: "View All") + " ›" : folded.contains(group) ? "  ›" : "  ﹀"), for: .normal)
+        label.titleLabel?.font = InkBotListMetrics.font(.semibold)
+        label.tintColor = HQPalette.label2
+        label.accessibilityIdentifier = "inkbot.group.\(group)"
+        label.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if recent {
+                self.status = .completed
+                self.statusStrip.display(Status.allCases.map(\.title), selected: Status.completed.rawValue)
+                self.list.setContentOffset(CGPoint(x: 0, y: -self.list.adjustedContentInset.top), animated: false)
+            } else if !self.folded.insert(group).inserted { self.folded.remove(group) }
+            self.draw()
+        }, for: .touchUpInside)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(label)
+        let inset = InkBotListMetrics.inset(tableView.bounds.width)
+        let failures = group == .attention && phone ? rows.compactMap { row -> JobFailure? in
+            guard row.source == .jobs, let job = jobs.store.job(key: row.key), !jobs.store.showsRunning(job) else { return nil }
+            let attention = jobs.store.attention(job)
+            return attention.failed ? attention.failure : nil
+        } : []
+        if failures.count > 1 {
+            let dismiss = UIButton(type: .system)
+            dismiss.setImage(UIImage(systemName: "checkmark.circle"), for: .normal)
+            dismiss.tintColor = HQPalette.tintText
+            dismiss.accessibilityIdentifier = "jobs.dismiss-failures"
+            dismiss.accessibilityLabel = String(localized: "Dismiss Failures")
+            dismiss.addAction(UIAction { [weak self] _ in
+                guard let self, self.context != nil else { return }
+                self.jobs.actions.confirmDismissal(failures, from: self)
+            }, for: .touchUpInside)
+            dismiss.translatesAutoresizingMaskIntoConstraints = false
+            header.addSubview(dismiss)
+            NSLayoutConstraint.activate([
+                dismiss.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -inset),
+                dismiss.topAnchor.constraint(equalTo: header.topAnchor),
+                dismiss.bottomAnchor.constraint(equalTo: header.bottomAnchor),
+                dismiss.widthAnchor.constraint(equalToConstant: 44),
+                label.trailingAnchor.constraint(equalTo: dismiss.leadingAnchor)
+            ])
+        } else {
+            label.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -inset).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: inset),
+            label.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -7)
+        ])
+        return header
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if indexPath.section == sections.count {
+            let blueprint = suggestions.rows[indexPath.row]
+            let cell = tableView.dequeueReusableCell(withIdentifier: "schedule", for: indexPath)
+            cell.backgroundColor = .clear
+            cell.separatorInset = UIEdgeInsets(top: 0, left: tableView.bounds.width, bottom: 0, right: 0)
+            cell.accessibilityIdentifier = "inkbot.tasks.recommendation." + blueprint.key
+            cell.contentConfiguration = UIHostingConfiguration { BlueprintRowView(blueprint: blueprint) }.margins(.all, 0)
+            return cell
+        }
+        let row = sections[indexPath.section].1[indexPath.row]
+        let cell = tableView.dequeueReusableCell(withIdentifier: "work", for: indexPath) as! InkBotWorkCell
+        let alert = row.group == .attention
+        let running = row.group == .running
+        let recent = row.group == .recent
+        cell.accessibilityIdentifier = (recent ? "inkbot.completed." : row.source == .jobs ? "inkbot.schedule." : "inkbot.work.") + row.key
+        cell.display(title: row.source == .jobs ? JobRowView.cardTitle(row.title).title : row.title, subtitle: row.detail,
+                     icon: alert ? "exclamationmark.circle" : recent ? "checkmark.circle" : running ? "ellipsis.circle" : row.source.symbol,
+                     trailing: running ? String(localized: "Running Now") : row.trailing, alert: alert)
+        let actor = running ? context?.bots.first { $0.id == row.owner } : nil
+        let glyph = row.source == .jobs && !recent && !running && !alert ? JobRowView.cardTitle(row.title).icon : nil
+        cell.identity(actor, account: context?.account.id, glyph: glyph)
+        cell.accessoryView = nil
+        if let output = row.output {
+            let button = UIButton(type: .system)
+            button.frame.size = CGSize(width: 44, height: 44)
+            button.setImage(UIImage(systemName: "doc"), for: .normal)
+            button.accessibilityLabel = output.title
+            button.addAction(UIAction { [weak self] _ in self?.showOutput(output, for: row) }, for: .touchUpInside)
+            cell.accessoryView = button
+        }
+        return cell
+    }
+
+    func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath,
+                   point: CGPoint) -> UIContextMenuConfiguration? {
+        guard indexPath.section < sections.count else { return nil }
+        let entry = sections[indexPath.section].1[indexPath.row]
+        guard entry.source == .jobs, let context, !context.readOnly || !jobs.actions.canEdit else { return nil }
+        let key = entry.key
+        let source = tableView.cellForRow(at: indexPath)
+        return UIContextMenuConfiguration(identifier: key as NSString, previewProvider: nil) { [weak self, weak source] _ in
+            guard let self, let context = self.context, !context.readOnly || !self.jobs.actions.canEdit,
+                  let job = self.jobs.store.job(key: key) else { return nil }
+            return self.jobs.listMenu(job, from: self) { [weak source] in source }
+        }
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        if indexPath.section == sections.count {
+            guard context?.readOnly == false, !jobs.store.readOnlyGateway,
+                  suggestions.rows.indices.contains(indexPath.row) else { return }
+            let blueprint = suggestions.rows[indexPath.row]
+            guard selectedProfile == nil || selectedProfile == jobs.store.listProfile,
+                  jobs.store.blueprints.contains(blueprint) else { return }
+            jobs.actions.startRecommendation(blueprint, from: self)
+            return
+        }
+        let row = sections[indexPath.section].1[indexPath.row]
+        open(row.source, key: row.key)
+    }
+
+    private func showOutput(_ output: TodoMade, for row: Entry) {
+        guard let context, let task = watching?.tasks.first(where: { $0.id == row.key }),
+              task.made.contains(output) else { return }
+        if output.kind == "link", let url = TodoMade.linkURL(output.ref) { UIApplication.shared.open(url); return }
+        let link = TaskChatLinks.link(task, account: context.account)
+        let profile = link?.profile ?? task.helper ?? task.source?.profile ?? "default"
+        let media = MediaContext(accountId: context.account.id, profile: profile, storedSessionId: link?.sessionId)
+        WorkspacePage.present(path: output.ref, workspace: ChatWorkspace(client: context.client, profile: profile), media: media, from: self)
+    }
+
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard tableView.gestureRecognizers?.contains(where: { $0 is SpringRowPan }) != true else { return nil }
+        return springActions(at: indexPath)?.shortTitles()
+    }
+
+    private func springActions(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard indexPath.section < sections.count, context?.readOnly == false, jobs.actions.canEdit else { return nil }
+        let row = sections[indexPath.section].1[indexPath.row]
+        guard row.source == .jobs, let job = jobs.store.job(key: row.key), !jobs.store.isBusy(job) else { return nil }
+        guard row.group != .running, !jobs.store.showsRunning(job), !JobWords.isRunning(job) else { return nil }
+        let run = UIContextualAction(style: .normal, title: String(localized: "Run Now")) { [weak self] _, _, done in
+            done(true)
+            guard let self, self.context?.readOnly == false, self.jobs.actions.canEdit, let current = self.jobs.store.job(key: row.key) else { return }
+            self.jobs.actions.runNow(current, from: self)
+        }
+        let pause = UIContextualAction(style: .normal, title: JobActions.isPaused(job) ? String(localized: "Resume") : String(localized: "Pause")) { [weak self] _, _, done in
+            done(true)
+            guard let self, self.context?.readOnly == false, self.jobs.actions.canEdit, let current = self.jobs.store.job(key: row.key) else { return }
+            self.jobs.actions.togglePause(current, from: self)
+        }
+        run.backgroundColor = HQPalette.tint
+        pause.backgroundColor = .systemOrange
+        let actions = UISwipeActionsConfiguration(actions: row.group == .running || row.group == .recent ? [run] : [pause, run])
+        actions.performsFirstActionWithFullSwipe = false
+        return actions
+    }
+
+    func prepareAlternatives(_ model: JobEditorModel) {
+        for source in sources where source != .jobs {
+            let hints: [String]
+            switch source {
+            case .todos: hints = ["待办","提醒我","todo","to do"]
+            case .goals: hints = ["目标","goal"]
+            case .board: hints = ["看板","kanban"]
+            case .jobs: continue
+            }
+            model.alternatives.append((source.createTitle, hints, { [weak self, weak model] in
+                guard let self, let model, self.context?.readOnly == false, self.sources.contains(source) else { return }
+                let title = model.form.prompt.pgTrim
+                let actor = model.bots.first { title.localizedCaseInsensitiveContains($0.name) }?.id
+                self.dismiss(animated: true) { [weak self] in
+                    guard let self, self.context?.readOnly == false, self.sources.contains(source) else { return }
+                    switch source {
+                    case .todos: self.showTasks()?.newTask(bot: actor, seed: title)
+                    case .goals: self.showGoals()?.newGoal(seed: title)
+                    case .board: self.showBoard()?.newTask(seed: title)
+                    case .jobs: break
+                    }
+                }
+            }))
+        }
+    }
+
+    private func creationMenu() -> [UIMenuElement] {
+        guard context?.readOnly == false, !jobs.store.readOnlyGateway else { return [] }
+        return sources.map { source in
+            UIAction(title: source.name, image: UIImage(systemName: source.symbol)) { [weak self] _ in self?.open(source, create: true) }
+        }
+    }
+
+    private func open(_ source: Source, key: String? = nil, create: Bool = false) {
+        guard sources.contains(source), let context else { return }
+        if create && (context.readOnly || jobs.store.readOnlyGateway) { return }
+        switch source {
+        case .jobs:
+            if let key {
+                jobs.openListJob(key, from: self, readOnly: context.readOnly)
+            } else if create {
+                jobs.actions.newJob(from: self)
+            } else {
+                showJobs()
+            }
+        case .todos:
+            guard let page = showTasks() else { return }
+            if let key { page.openTask(key) }
+            else if create { page.newTask() }
+        case .goals:
+            guard let page = showGoals() else { return }
+            if let key { page.openGoal(key) }
+            else if create { page.newGoal() }
+        case .board:
+            guard let page = showBoard() else { return }
+            if let key { page.openTask(key) }
+            else if create { page.newTask() }
+        }
+    }
+
+    /// Use a synchronous push for notifications and shortcuts that open a detail immediately.
+    private func reveal(_ page: UIViewController) {
+        guard let navigationController else { return }
+        if navigationController.topViewController !== page {
+            if navigationController.viewControllers.contains(where: { $0 === page }) {
+                navigationController.popToViewController(page, animated: false)
+            } else {
+                navigationController.popToRootViewController(animated: false)
+                navigationController.pushViewController(page, animated: false)
+            }
+        }
+        page.loadViewIfNeeded()
+    }
+
+    func showJobs() { reveal(jobs) }
+
+    @discardableResult func showBoard() -> KanbanViewController? {
+        guard supportsBoard, let page = activeBoard ?? (pages?.makeKanban() as? KanbanViewController) else { return nil }
+        activeBoard = page
+        reveal(page)
+        return page
+    }
+
+    @discardableResult func showTasks() -> TasksViewController? { showTodoList(nil) }
+    @discardableResult func showGoals() -> TasksViewController? { showTodoList(.goals) }
+
+    private func showTodoList(_ view: TodoView?) -> TasksViewController? {
+        guard let context = todoContext else { return nil }
+        let store = TasksHub.store(context)
+        if let current = navigationController?.viewControllers.reversed().compactMap({ $0 as? TasksViewController })
+            .first(where: { $0.representsDashboardView(view, store: store) }) {
+            reveal(current)
+            if DeviceWord.isMac { current.show(view ?? .today) }
+            return current
+        }
+        let page = TasksViewController(store: store, context: context, pinnedView: view)
+        reveal(page)
+        return page
+    }
+}
+
+extension MainTabController {
+    /// Resolve old page IDs against the actual tab stacks. A hidden tab falls through to the
+    /// caller's normal page factory. Never call openInkBotTool here, as it calls this resolver.
+    @discardableResult
+    func openInkBotWorkPage(_ id: String) -> UIViewController? {
+        func select(_ stack: UINavigationController) {
+            if let split { split.switchPlace(to: stack) { self.show(stack) } }
+            else { show(stack) }
+        }
+        if ["tasks", "kanban"].contains(id),
+           let stack = placedTab(tagged: TabChoice.page(id).tag) as? UINavigationController,
+           let page = stack.viewControllers.first {
+            select(stack)
+            stack.popToRootViewController(animated: false)
+            return page
+        }
+        switch id {
+        case "tasks", "goals", "kanban", "jobs":
+            guard let stack = controller(for: .jobs) as? UINavigationController,
+                  let dashboard = stack.viewControllers.first as? InkBotTasksController else { return nil }
+            if id == "kanban", !dashboard.supportsBoard { return nil }
+            if id == "tasks" || id == "goals", dashboard.todoContext == nil { return nil }
+            select(stack)
+            switch id {
+            case "tasks": return dashboard.showTasks()
+            case "goals": return dashboard.showGoals()
+            case "kanban": return dashboard.showBoard()
+            default: dashboard.showJobs(); return dashboard.jobs
+            }
+        case "artifacts":
+            guard pages?.account?.isOpenClaw == false else { return nil }
+            guard let stack = controller(for: .workspace) as? UINavigationController,
+                  let library = stack.viewControllers.first as? ArtifactsViewController else { return nil }
+            select(stack)
+            stack.popToRootViewController(animated: false)
+            return library
+        default: return nil
+        }
+    }
+
+    var canOpenInkBotGoals: Bool {
+        guard let stack = controller(for: .jobs) as? UINavigationController,
+              let dashboard = stack.viewControllers.first as? InkBotTasksController,
+              let context = dashboard.todoContext else { return false }
+        return TasksHub.loadedGoalsSupported(in: context)
+    }
+
+    var canOpenInkBotBoard: Bool {
+        guard let pages, pages.account?.isOpenClaw == false, pages.availability != .absent else { return false }
+        if let stack = placedTab(tagged: TabChoice.page("kanban").tag) as? UINavigationController,
+           stack.viewControllers.first is KanbanViewController { return true }
+        if let stack = controller(for: .jobs) as? UINavigationController,
+           let dashboard = stack.viewControllers.first as? InkBotTasksController { return dashboard.supportsBoard }
+        return false
+    }
+
+    /// The search action "New Task" creates a Kanban card. Recheck the live gateway and stack
+    /// after the switch so that a second navigation or account change cancels the presentation.
+    @discardableResult
+    func openInkBotNewBoardTask() -> Bool {
+        guard canOpenInkBotBoard, let context = MorePages.context, !context.readOnly,
+              let board = openInkBotWorkPage("kanban") as? KanbanViewController else { return false }
+        DispatchQueue.main.async { [weak self, weak board] in
+            guard let self, self === MainTabController.current, let board,
+                  self.selectedViewController === board.navigationController,
+                  board.navigationController?.topViewController === board,
+                  let live = MorePages.context, live.services === context.services,
+                  live.account.id == context.account.id, live.client === context.client,
+                  !live.readOnly, self.canOpenInkBotBoard else { return }
+            board.newTask()
+        }
+        return true
+    }
+}

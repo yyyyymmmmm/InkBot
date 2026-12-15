@@ -1,0 +1,319 @@
+name: HermesHQNative
+# Default to native. Preserve the original bundle, Keychain and URL scheme for compatible builds.
+#   HQ_IDENTITY=original scripts/build.sh      (sets HQ_ORIGINAL=YES for xcodegen; project-original.yml is included)
+include:
+  - path: project-original.yml
+    enable: ${HQ_ORIGINAL}
+  # Keep both the store and internal builds universal. The store variant adds APP_STORE.
+  - path: project-appstore.yml
+    enable: ${HQ_APP_STORE}
+options:
+  bundleIdPrefix: com.charlesmcdowell
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    DEVELOPMENT_TEAM: 2Y6UGK7GET
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "1.0.8"
+    CURRENT_PROJECT_VERSION: "5"
+    # Identity tables: HQ_X = $(HQ_X_$(HQ_IDENTITY)). project-original.yml sets HQ_IDENTITY_CHOICE.
+    HQ_IDENTITY: $(HQ_IDENTITY_CHOICE:default=native)
+    HQ_APP_BUNDLE_ID_native: com.charlesmcdowell.hermeshq.native
+    HQ_APP_BUNDLE_ID_original: com.charlesmcdowell.dispatch
+    HQ_APP_BUNDLE_ID: $(HQ_APP_BUNDLE_ID_$(HQ_IDENTITY))
+    HQ_DISPLAY_NAME_native: InkBot
+    HQ_DISPLAY_NAME_original: InkBot
+    HQ_DISPLAY_NAME: $(HQ_DISPLAY_NAME_$(HQ_IDENTITY))
+    "HQ_DISPLAY_NAME[sdk=macosx*]": InkBot
+    "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES   # [mac] notarization (the website's download) needs it
+    HQ_URL_SCHEME_native: hermeshq-native
+    HQ_URL_SCHEME_original: hermes
+    HQ_URL_SCHEME: $(HQ_URL_SCHEME_$(HQ_IDENTITY))
+    HQ_URL_NAME_native: com.charlesmcdowell.hermeshq.native
+    HQ_URL_NAME_original: com.charlesmcdowell.dispatch.session
+    HQ_URL_NAME: $(HQ_URL_NAME_$(HQ_IDENTITY))
+    HQ_KEYCHAIN_SERVICE_native: ai.hermes.hqnative.gateway
+    HQ_KEYCHAIN_SERVICE_original: ai.hermes.ios.gateway
+    HQ_KEYCHAIN_SERVICE: $(HQ_KEYCHAIN_SERVICE_$(HQ_IDENTITY))
+    HQ_SIGNED_OUT_KEY_native: hqnative.vault.signedOut
+    HQ_SIGNED_OUT_KEY_original: dispatch.vault.signedOut
+    HQ_SIGNED_OUT_KEY: $(HQ_SIGNED_OUT_KEY_$(HQ_IDENTITY))
+    HQ_APP_GROUP_native: ""
+    HQ_APP_GROUP_original: group.com.charlesmcdowell.dispatch
+    HQ_APP_GROUP: $(HQ_APP_GROUP_$(HQ_IDENTITY))
+    # Device family table, as the identity table: project-appstore.yml sets HQ_DEVICES_CHOICE = iphone.
+    HQ_DEVICES: $(HQ_DEVICES_CHOICE:default=universal)
+    HQ_DEVICE_FAMILY_universal: "1,2"
+    HQ_DEVICE_FAMILY_iphone: "1"
+    HQ_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY_$(HQ_DEVICES))
+    # [mac-idiom] The Mac build draws with the Mac idiom ("Optimize Interface for Mac"): UIDeviceFamily 2,6 in
+    # the Catalyst Info.plist, so the window is drawn at 100 % on whole pixels instead of the iPad layout at 77 %.
+    # iPhone and iPad builds are unchanged (their SDKs are iphoneos / iphonesimulator).
+    "HQ_DEVICE_FAMILY[sdk=macosx*]": "2,6"
+    # [mac-size] Apple Silicon only on Mac: halves the main executable, WebRTC, Sparkle, and extensions.
+    "ARCHS[sdk=macosx*]": arm64
+  configs:
+    Debug:
+      HQ_APS_ENVIRONMENT: development
+      # Keep Debug Mac sign-in and sign-out separate from Release.
+      "HQ_KEYCHAIN_SERVICE[sdk=macosx*]": $(HQ_KEYCHAIN_SERVICE_$(HQ_IDENTITY)).debug
+      "HQ_SIGNED_OUT_KEY[sdk=macosx*]": $(HQ_SIGNED_OUT_KEY_$(HQ_IDENTITY)).debug
+    Release:
+      HQ_APS_ENVIRONMENT: production
+      # [mac-size] Optimize Release binaries and asset catalogs for size without sacrificing runtime quality.
+      SWIFT_OPTIMIZATION_LEVEL: -Osize
+      SWIFT_COMPILATION_MODE: wholemodule
+      # Swift ThinLTO hits an LLVM symbolic-relocation bug on iphonesimulator in Xcode 27.2; enable on Mac Catalyst.
+      "SWIFT_LTO[sdk=macosx*]": YES_THIN
+      "LLVM_LTO[sdk=macosx*]": YES_THIN
+      SWIFT_REFLECTION_METADATA_LEVEL: without-names
+      GCC_OPTIMIZATION_LEVEL: s
+      DEAD_CODE_STRIPPING: YES
+      GCC_SYMBOLS_PRIVATE_EXTERN: YES
+      STRIP_INSTALLED_PRODUCT: YES
+      STRIP_STYLE: all
+      ASSETCATALOG_COMPILER_OPTIMIZATION: space
+      # [ssh] Dropped -Wl,-merge_zero_fill_sections: ld-prime crashes with
+      # `_tlvStartAddress != emptyTlvStartAddress` when linking SwiftNIO/BoringSSL TLV sections in Release.
+      OTHER_LDFLAGS: $(inherited) -Wl,-dead_strip_dylibs
+packages:
+  WallpaperArt:
+    path: Packages/WallpaperArt
+  Markdown:
+    url: https://github.com/swiftlang/swift-markdown
+    exactVersion: 0.9.0
+  # [gpt-live] Google's WebRTC as a binary framework (iOS, simulator, Mac Catalyst): the GPT-Live voice session
+  # (docs/spec/3x-gpt-live.md). Pinned: one Chromium milestone per tag.
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    exactVersion: 154.0.0
+  # [terminal] SwiftTerm v1.99.2, kept in the repo (Vendor/SwiftTerm/Package.swift says why): the Terminal page's
+  # emulator (docs/spec/terminal.md).
+  SwiftTerm:
+    path: Vendor/SwiftTerm
+  # [transcript] SwiftMath, kept in the repo (Vendor/SwiftMath/Package.swift says why): typeset formulas in replies
+  # (App/Chat/Render/MathTypeset.swift).
+  SwiftMath:
+    path: Vendor/SwiftMath
+  # [more accurate words] FluidAudio runs NVIDIA's Parakeet speech model on Core ML (docs/spec/3x-live-words.md §2.2).
+  # Wrapped locally with `traits: []` (ASR/VAD only) so TTS, Diarizer, LuxTtsG2pResources, and the ~59 MB
+  # NemoTextProcessing Rust staticlib stay out of the app.
+  FluidAudioASR:
+    path: Packages/FluidAudioASR
+  # [ssh] Apple's SwiftNIO SSH: the in-app SSH tunnel to a Hermes that listens only on its own computer
+  # (HermesKit/Net/SSH/, docs/spec/3x-onboarding.md §20). Pinned: it is still 0.x, where a minor may change its API.
+  # SwiftNIO is named for NIOCore and NIOPosix.
+  NIOSSH:
+    url: https://github.com/apple/swift-nio-ssh
+    exactVersion: 0.15.4
+  SwiftNIO:
+    url: https://github.com/apple/swift-nio
+    exactVersion: 2.106.0
+targets:
+  HermesHQNative:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          # Build-time input to scripts/licenses.py only; licenses.json is the runtime bundle resource.
+          - Resources/Licenses/extra.json
+      - HermesKit
+      # Also embedded by Hermes.Core. Windows CI checks out only windows/ and test fixtures.
+      - path: windows/src/Hermes.Core/Chat/ConversationGuidance.txt
+        buildPhase: resources
+      - Shared
+      - ShareKit            # [share] the roster the Share extension reads (docs/spec/3x-share.md)
+      - ShareExtension/SharePictures.swift   # [share] only so the unit tests can exercise it
+      - TalkActivityKit     # [talk-background] the Live Activity's state and buttons (the widget extension draws it)
+      - LiveKit             # [live] a reply's or a job's Live Activity (the same widget extension draws it)
+      - HomeWidgetsKit      # the Home Screen widgets' store, links and settings (the same extension draws them)
+    dependencies:
+      - package: Markdown
+      - package: WallpaperArt   # [backdrop]
+      - package: WebRTC     # [gpt-live]
+      - package: FluidAudioASR # [more accurate words]
+      - package: SwiftTerm  # [terminal]
+      - package: SwiftMath  # [transcript] typeset formulas
+      - package: NIOSSH     # [ssh] the SSH tunnel
+        product: NIOSSH
+      - package: SwiftNIO   # [ssh]
+        product: NIOCore
+      - package: SwiftNIO   # [ssh]
+        product: NIOPosix
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID)
+        CODE_SIGN_ENTITLEMENTS: App/Identity/HermesHQ-$(HQ_IDENTITY).entitlements
+        PRODUCT_NAME: HermesHQNative
+        TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] iPhone and iPad (docs/spec/3x-ipad.md §4.1)
+        INFOPLIST_FILE: App/Info.plist
+        # [mac-layout] The Mac opens Settings in a window of its own (MacSettingsWindow), so it may have more than one
+        # scene; the iPhone and iPad keep one. Info.plist reads HQ_MAC_WINDOWS (preprocessed for that key alone).
+        INFOPLIST_PREPROCESS: YES
+        "INFOPLIST_PREPROCESSOR_DEFINITIONS[sdk=macosx*]": HQ_MAC_WINDOWS=1
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # InkBot includes one default and fourteen alternate Home Screen icons.
+        "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS[sdk=iphone*]": YES
+        "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]": >-
+          AppIcon-InkDot AppIcon-WingBot AppIcon-Glow AppIcon-InkSwift AppIcon-StarMatrix AppIcon-PixelBird AppIcon-PaperKite AppIcon-FeatherTrail AppIcon-BlueSwift AppIcon-PenNib AppIcon-Tides AppIcon-Letter AppIcon-Orbit AppIcon-NightFlight
+        GENERATE_INFOPLIST_FILE: NO
+        # [mac] The Mac app is this target built with Mac Catalyst (scripts/build-mac.sh): the iPad layout scaled to
+        # the Mac, the same bundle ID (one App Store record for both), and the sandboxed entitlements.
+        SUPPORTS_MACCATALYST: YES
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Identity/HermesHQ-$(HQ_IDENTITY)-mac.entitlements
+        # Keep the Swift module stable for test imports and the scene delegate.
+        "PRODUCT_NAME[sdk=macosx*]": InkBot
+        PRODUCT_MODULE_NAME: HermesHQNative
+        # Use the same display name for both identities.
+        HQ_BUNDLE_DISPLAY_NAME: $(HQ_DISPLAY_NAME)
+        "HQ_BUNDLE_DISPLAY_NAME[sdk=macosx*]": InkBot
+      configs:
+        Release:
+          LD_EXPORT_SYMBOLS: NO
+  # The notification service extension (sealed alerts, bot faces). Embedded only in the original identity
+  # (project-original.yml): only that topic gets pushes. Built for the unit tests in both (its logic lives in Shared/).
+  # [live] Also carries LiveKit, so a "reply finished" push can try to end the matching Live Activity there and then
+  # (NotificationService.swift) instead of waiting for the app to reopen.
+  HermesHQNotifications:
+    type: app-extension
+    platform: iOS
+    sources:
+      - NotificationService
+      - Shared
+      - LiveKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID).notifications
+        PRODUCT_NAME: HermesHQNotifications
+        INFOPLIST_FILE: NotificationService/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
+        # [mac] Built for the Mac too (the original identity embeds it there): sandboxed, as every Mac extension must be.
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": NotificationService/NotificationService-mac.entitlements
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] must match the app
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  # [share] InkBot in other apps' share sheets (docs/spec/3x-share.md). Embedded only in the original identity
+  # (project-original.yml): only that record has the App Group and the .share App ID. Built for the tests in both.
+  HermesHQShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ShareExtension
+      - ShareKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID).share
+        PRODUCT_NAME: HermesHQShare
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+        # [mac] Built for the Mac too: InkBot in the Mac Share menu (sandboxed, as every Mac extension must be).
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": ShareExtension/ShareExtension-mac.entitlements
+        TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] must match the app
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  # [talk-background] The voice conversation's Live Activity (docs/spec/3x-talk-background.md): Lock Screen and Dynamic
+  # Island. Embedded only in the original identity (project-original.yml), on iPhone and iPad; never on the Mac.
+  # [live] Also vends a long reply's or a job's Live Activity (docs/spec/3x-presence.md §17, docs/spec/3x-jobs.md §12)
+  # from the same WidgetBundle (TalkActivityWidget.swift) — reusing this already-registered extension on purpose, so
+  # that feature needs no App ID or profile of its own (docs/owner-todo/live-activity.md).
+  # [live-steps] Plus the push seal (Shared/PushSeal.swift, LiveStepsSeal.swift) and its keychain group: a reply's card
+  # opens the steps the add-on pushes sealed with this phone's key.
+  HermesHQTalkActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - TalkActivityWidget
+      - TalkActivityKit
+      - LiveKit
+      - path: Shared/PushSeal.swift
+      - path: Shared/LiveStepsSeal.swift
+      # The Tasks widget reads what the app writes in its own Keychain group (the entitlement
+      # below already lists it): no App Group, no new App ID.
+      - HomeWidgetsKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID).talk
+        PRODUCT_NAME: HermesHQTalkActivity
+        INFOPLIST_FILE: TalkActivityWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: TalkActivityWidget/HermesHQTalkActivity.entitlements
+        SUPPORTS_MACCATALYST: NO
+        TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # must match the app
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  # [share] Test-only host for the Share UI tests: presents the system share sheet. Never embedded, never archived.
+  HQShareProbe:
+    type: application
+    platform: iOS
+    sources: [TestSupport/ShareProbe]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.charlesmcdowell.hqshareprobe
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES   # a SwiftUI app without it shows nothing
+        INFOPLIST_KEY_CFBundleDisplayName: Share Probe
+        TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] must match the app
+        SKIP_INSTALL: YES
+  HermesHQNativeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: HermesHQNative
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTS_MACCATALYST: YES
+        "MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]": "26.0"
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/HermesHQNative.app/HermesHQNative
+        "TEST_HOST[sdk=macosx*]": $(BUILT_PRODUCTS_DIR)/InkBot.app/Contents/MacOS/InkBot
+  # End-to-end UI tests against the performance fixture (scripts/e2e.sh starts it and passes the credentials file
+  # as TEST_RUNNER_HQN_UI_CREDENTIALS). Without it every test skips.
+  HermesHQNativeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: HermesHQNative
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: HermesHQNative
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+schemes:
+  HermesHQNative:
+    build:
+      targets:
+        HermesHQNative: all
+        HermesHQNotifications: [test]
+        HermesHQShare: [test]          # [share]
+        HermesHQNativeTests: [test]
+    test:
+      targets: [HermesHQNativeTests]
+  HermesHQNativeUI:
+    build:
+      targets:
+        HermesHQNative: all
+        HermesHQShare: [test]          # [share]
+        HQShareProbe: [test]           # [share]
+        HermesHQNativeUITests: [test]
+    test:
+      targets: [HermesHQNativeUITests]
