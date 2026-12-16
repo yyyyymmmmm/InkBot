@@ -291,7 +291,7 @@ private enum KitChange: Identifiable {
                         Text("新增或修改一条记忆，新会话生效。")
                     }
                 } else if availablePromptIDs.contains("MEMORY.md") == false && filter.isEmpty {
-                    Section { Text("更新 Bridge 到 0.9.106 后可管理 Hermes 原生记忆。").font(Font.inkBot(.footnote)) }
+                    Section { Text("更新手机互联到 0.9.106 后可管理 Hermes 原生记忆。").font(Font.inkBot(.footnote)) }
                 }
             }
             if !history.isEmpty { historySection }
@@ -474,7 +474,10 @@ private enum KitChange: Identifiable {
                         Image(systemName: Self.symbol(item.id)).font(Font.inkBot(.title3)).frame(width: 26).accessibilityHidden(true)
                         heading(item.title, item.state, category: "plugin")
                     }
-                    Text(item.detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
+                    Text(item.purpose).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                    if !item.detail.isEmpty {
+                        Text(item.detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
+                    }
                     if let action = item.action {
                         Button(action) { Task { await prepare(item) } }
                             .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
@@ -493,7 +496,7 @@ private enum KitChange: Identifiable {
                 }
             }
         } footer: {
-            Text("使用技能和提示词只需 Bridge。其他插件按需安装。")
+            Text("使用技能和提示词只需手机互联。其他插件按需安装。")
         }
     }
 
@@ -528,7 +531,7 @@ private enum KitChange: Identifiable {
             return "已安装 \(installed)/\(items.count)"
         }
         let previews = items.filter { supportsPrompt($0) }.count
-        return previews == items.count ? "\(previews) 项可管理" : "\(previews) 项可管理 · 更新 Bridge 以管理其余 \(items.count - previews) 项"
+        return previews == items.count ? "\(previews) 项可管理" : "\(previews) 项可管理 · 更新手机互联以管理其余 \(items.count - previews) 项"
     }
 
     @ViewBuilder private func group(_ key: String, _ title: String, _ icon: String) -> some View {
@@ -644,12 +647,12 @@ private enum KitChange: Identifiable {
 
     private static func bridgeHelp(_ bridge: InkBotPluginDeployment.Item?) -> String {
         switch bridge?.state {
-        case "missing": "安装并启用上方的 InkBot Bridge 后，即可查看技能和提示词。"
-        case "disabled": "Bridge 已安装。请点上方的「启用」，然后重新检查。"
-        case "update": "Bridge 需要更新。请更新到 0.9.106 或更高版本，再重启 Hermes 服务和控制面板。"
+        case "missing": "安装并启用上方的手机互联后，即可查看技能和提示词。"
+        case "disabled": "手机互联已安装。请点上方的「启用」，然后重新检查。"
+        case "update": "手机互联需要更新。请更新到 0.9.106 或更高版本，再重启 Hermes 服务和控制面板。"
         case "blocked": bridge?.detail ?? "请核对旧插件是否仍在运行。"
-        case nil: "无法核对 Bridge。请检查连接和插件管理权限。"
-        default: "Bridge 已登记，但控制面板尚未提供技能和提示词。请检查主档案的 Bridge 版本与启用状态，重启 Hermes 网关和控制面板后再检查。"
+        case nil: "无法核对手机互联。请检查连接和插件管理权限。"
+        default: "手机互联已登记，但控制面板尚未提供技能和提示词。请检查主档案的手机互联版本与启用状态，重启 Hermes 网关和控制面板后再检查。"
         }
     }
 

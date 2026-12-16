@@ -278,7 +278,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                 }.task(id: referenceID) { await loadReference(referenceID) }
             }.privacySensitive()
         } else {
-            Text("请先更新 InkBot Bridge，当前版本不支持原生记忆编辑。")
+            Text("请先更新手机互联，当前版本不支持原生记忆编辑。")
         }
     }
 

@@ -30,17 +30,23 @@ struct InkBotPluginDeployment {
         "https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/" + id
     }
 
+    // Plain names and one purpose line each, in the system language. IDs stay as they are.
     private nonisolated static let catalog = [
-        ("inkbot-bridge", "InkBot Bridge", "任务、设备协作和扩展管理", "push"),
-        ("inkbot-browser", "InkBot Browser", "浏览器查看与接管", "browser"),
-        ("inkbot-proactive", "InkBot Proactive", "主动提醒与简报", "proactive"),
-        ("inkbot-screen", "InkBot Screen", "屏幕共享，需单独授权 Mac 助手", "screen")
+        ("inkbot-bridge", String(localized: "Mobile Link"),
+         String(localized: "Push notifications, lock-screen approvals, device data, tasks and goals, and skill deployment."), "push"),
+        ("inkbot-browser", String(localized: "Browser"),
+         String(localized: "Let your agent open web pages."), "browser"),
+        ("inkbot-proactive", String(localized: "Proactive"),
+         String(localized: "Your agent reaches out on its own, with scheduled reminders."), "proactive"),
+        ("inkbot-screen", String(localized: "Screen Sharing"),
+         String(localized: "Let your agent see your screen."), "screen")
     ]
     nonisolated static let ids: Set<String> = Set(catalog.map { $0.0 })
 
     nonisolated struct Item: Identifiable, Equatable, Sendable {
         let id: String
         let title: String
+        let purpose: String
         let state: String
         let detail: String
         let action: String?
@@ -125,7 +131,7 @@ struct InkBotPluginDeployment {
             try Task.checkCancellation()
             let plugin = list.first { $0.name == id }
             func row(_ state: String, _ detail: String, _ action: String? = nil) -> Item {
-                Item(id: id, title: title, state: state, detail: detail, action: action,
+                Item(id: id, title: title, purpose: purpose, state: state, detail: detail, action: action,
                      previous: plugin, target: versions[id])
             }
             if let message = conflict(id, list) {
@@ -133,7 +139,7 @@ struct InkBotPluginDeployment {
                 continue
             }
             guard let plugin else {
-                items.append(row("missing", purpose, "安装并启用"))
+                items.append(row("missing", "", "安装并启用"))
                 continue
             }
             let version = plugin.version

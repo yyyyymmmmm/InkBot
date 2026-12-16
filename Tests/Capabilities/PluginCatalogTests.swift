@@ -63,12 +63,14 @@ import Testing
         #expect(412.starWords == "412")
     }
 
-    @Test func inkBotGatewayPluginsUseStableIDsAndBrandedTitles() throws {
-        for suffix in ["Bridge", "Browser", "Proactive", "Screen"] {
-            let id = "inkbot-" + suffix.lowercased()
+    @Test func inkBotGatewayPluginsUseStableIDsAndPlainTitles() throws {
+        // Plain names in the system language (English here); IDs never change.
+        let titles = ["inkbot-bridge": "Mobile Link", "inkbot-browser": "Browser",
+                      "inkbot-proactive": "Proactive", "inkbot-screen": "Screen Sharing"]
+        for (id, title) in titles {
             let info = try #require(PluginInfo.read(["name": .string(id), "version": "1"]))
             #expect(info.name == id)
-            #expect(info.title == "InkBot-" + suffix)
+            #expect(info.title == title)
             #expect(!PluginCatalogEntry.isRetired(id))
         }
         #expect(DisplayName.title("example-tools") == "Example Tools")
