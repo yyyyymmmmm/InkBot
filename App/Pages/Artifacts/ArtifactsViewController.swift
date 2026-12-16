@@ -883,19 +883,23 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                             .padding(.top, phone ? InkBotSpacing.controlGap : 0)
                         } else {
                             if phone {
-                                Text("Work Library")
-                                    .font(Font(HQFont.scaled(26, weight: .bold, like: .title1) as CTFont))
-                                    .foregroundStyle(Color.hqLabel)
-                                    .accessibilityAddTraits(.isHeader)
-                                    .accessibilityIdentifier("inkbot.library.heading")
-                                    .inkBotColumn()
-                                    .padding(.top, InkBotSpacing.titleGap)
-                                LibraryCategoryBar(categories: categories, selected: selected) { [weak self] choice in
-                                    self?.chooseCategory(choice)
+                                // Keep the same title box and control gap as Task Overview; no implicit stack gap.
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text("Work Library")
+                                        .font(Font(InkBotListMetrics.headingFont as CTFont))
+                                        .foregroundStyle(Color.inkBotLabel)
+                                        .accessibilityAddTraits(.isHeader)
+                                        .accessibilityIdentifier("inkbot.library.heading")
+                                        .frame(height: InkBotListMetrics.headingHeight)
+                                        .inkBotColumn()
+                                        .padding(.top, InkBotSpacing.titleGap)
+                                    LibraryCategoryBar(categories: categories, selected: selected) { [weak self] choice in
+                                        self?.chooseCategory(choice)
+                                    }
+                                    .frame(height: InkBotListMetrics.height)
+                                    .padding(.top, InkBotSpacing.controlGap)
+                                    .padding(.bottom, InkBotSpacing.titleGap)
                                 }
-                                .frame(height: InkBotListMetrics.height)
-                                .padding(.top, InkBotSpacing.controlGap)
-                                .padding(.bottom, InkBotSpacing.titleGap)
                             } else {
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 4) {

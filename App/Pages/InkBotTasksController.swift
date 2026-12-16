@@ -11,6 +11,8 @@ extension KanbanViewController: ListPaneContent {}
 /// Shared spacing and type for the task and library lists.
 @MainActor enum InkBotListMetrics {
     static func inset(_ width: CGFloat) -> CGFloat { InkBotSpacing.inset(width) }
+    static var headingFont: UIFont { InkBotFont.scaled(26, weight: .bold, like: .title1) }
+    static var headingHeight: CGFloat { ceil(headingFont.lineHeight) }
     static var height: CGFloat { max(44, ceil(font(.regular).lineHeight) + 26) }
     static func font(_ weight: UIFont.Weight) -> UIFont {
         InkBotFont.scaled(15, weight: weight, like: .subheadline)
@@ -664,9 +666,9 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         var top: CGFloat = 0
         if phone {
             heading.isHidden = searchCapsule?.searchController?.isActive == true
-            heading.font = InkBotFont.scaled(26, weight: .bold, like: .title1)
+            heading.font = InkBotListMetrics.headingFont
             heading.frame = CGRect(x: inset, y: InkBotSpacing.titleGap, width: max(0, width - 2 * inset),
-                                   height: ceil(heading.font.lineHeight))
+                                   height: InkBotListMetrics.headingHeight)
             top = heading.isHidden ? 0 : heading.frame.maxY
             statusStrip.frame = CGRect(x: 0, y: top + InkBotSpacing.controlGap, width: width, height: height)
             top = statusStrip.frame.maxY + InkBotSpacing.cardInset
