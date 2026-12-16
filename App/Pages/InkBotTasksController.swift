@@ -490,7 +490,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = phone ? InkBotPalette.paneGroupedPage : InkBotPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
         list.backgroundColor = view.backgroundColor
         if phone { list.separatorStyle = .none }
         list.frame = view.bounds
@@ -552,7 +552,11 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         // Match the Library hierarchy. The outer scroll view owns the header
         // while the full-height table scrolls underneath the system tab bar.
         if !DeviceWord.isMac {
-            ListBarAppearance.pinTitle(in: self, softEdgeAround: list)
+            ListBarAppearance.pinTitle(in: self, grouped: false, softEdgeAround: list)
+        }
+        if phone {
+            // Install after the title band so it shares the Library's wallpaper and safe-area alignment.
+            PageBackdrop.install(in: self, clearing: [list])
         }
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .valueChanged)
