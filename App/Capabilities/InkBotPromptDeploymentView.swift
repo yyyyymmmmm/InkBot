@@ -67,11 +67,11 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
 
     // A bounded line comparison. The full documents remain visible even for large profiles.
     func changes(to target: String) -> String {
-        if current == target { return "内容一致" }
+        if current == target { return String(localized: "Content is identical") }
         let old = current.components(separatedBy: "\n")
         let next = target.components(separatedBy: "\n")
         guard old.count + next.count < 2500, current.utf8.count + target.utf8.count < 250_000 else {
-            return "内容较长，请切换到当前和目标全文逐项核对。"
+            return String(localized: "The content is long; switch to the current and target full text to compare item by item.")
         }
         let diff = next.difference(from: old)
         return diff.map { change in
@@ -120,13 +120,13 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
 
     private var buttonTitle: String {
         if snapshot?.isMemory == true {
-            return choice == .replace ? "修改这条记忆" : choice == .restore ? "恢复记忆备份" : "新增记忆"
+            return choice == .replace ? String(localized: "Edit this memory") : choice == .restore ? String(localized: "Restore memory backup") : String(localized: "Add memory")
         }
         return switch choice {
-        case .keep: "保留我的"
-        case .apply: "备份并合并"
-        case .replace: "备份并覆盖"
-        case .restore: "恢复上次备份"
+        case .keep: String(localized: "Keep mine")
+        case .apply: String(localized: "Back up & merge")
+        case .replace: String(localized: "Back up & overwrite")
+        case .restore: String(localized: "Restore last backup")
         }
     }
 
@@ -157,27 +157,30 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
     }
     private var working: Bool { !progress.isEmpty }
     private var agent: String { services.bots.first { $0.id == profile }?.name ?? profile }
-    private var query: [URLQueryItem] { [.init(name: "profile", value: profile)] }
+    private var query: [URLQueryItem] {
+        [.init(name: "profile", value: profile),
+         .init(name: "locale", value: InkBotPluginNames.localeParameter)]
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    LabeledContent("智能体", value: agent)
-                    LabeledContent("位置", value: snapshot?.location ?? templateID)
+                    LabeledContent("Agent", value: agent)
+                    LabeledContent("Location", value: snapshot?.location ?? templateID)
                     if working { HStack { ProgressView(); Text(progress) } }
                     if !notice.isEmpty { Text(notice).font(Font.inkBot(.subheadline)).textSelection(.enabled) }
                     if let item = snapshot {
                         if item.managed == true {
-                            Label("当前文件已核对", systemImage: "checkmark.circle")
+                            Label("Current file verified", systemImage: "checkmark.circle")
                         }
                         Text(item.detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     Button { Task { await read() } } label: {
-                        Label("重新读取", systemImage: "arrow.clockwise")
+                        Label("Read again", systemImage: "arrow.clockwise")
                     }.disabled(working)
                 } footer: {
-                    Text("写入后会重新读取目标文件。请在新会话中核实实际效果，已有对话可能继续使用原规则。")
+                    Text("After writing, the target file is read back. Verify the effect in a new session; existing chats may keep using the old rules.")
                 }
                 if let item = snapshot, !item.digest.isEmpty {
                     if item.isMemory {
@@ -192,12 +195,12 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") {
+                    Button("Done") {
                         if drafts.isEmpty { dismiss() } else { discard = true }
                     }.disabled(working)
-                    .confirmationDialog("放弃未保存的记忆草稿？", isPresented: $discard, titleVisibility: .visible) {
-                        Button("放弃草稿", role: .destructive) { dismiss() }
-                        Button("继续编辑", role: .cancel) {}
+                    .confirmationDialog("Discard the unsaved memory draft?", isPresented: $discard, titleVisibility: .visible) {
+                        Button("Discard draft", role: .destructive) { dismiss() }
+                        Button("Keep editing", role: .cancel) {}
                     }
                 }
             }
@@ -213,11 +216,11 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                         .accessibilityIdentifier("inkbot.template.submit")
                 }
             }
-            .alert("确认\(buttonTitle)？", isPresented: $confirming) {
-                Button("取消", role: .cancel) {}
+            .alert("Confirm \(buttonTitle)?", isPresented: $confirming) {
+                Button("Cancel", role: .cancel) {}
                 Button(buttonTitle, role: choice == .apply ? nil : .destructive) { Task { await save(confirmed: true) } }
             } message: {
-                Text("\(services.account?.label ?? "") · \(agent)\n\(snapshot?.location ?? templateID)\n只处理本次预览的内容。若档案或文件已变化，操作会停止。")
+                Text("\(services.account?.label ?? "") · \(agent)\n\(snapshot?.location ?? templateID)\nOnly the content previewed this time is handled. If the profile or file changed, it stops.")
             }
         }
         .interactiveDismissDisabled(working || !drafts.isEmpty)
@@ -230,55 +233,55 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
 
     @ViewBuilder private func memoryOptions(_ item: InkBotPromptSnapshot) -> some View {
         if let entries = item.memoryEntries {
-            let options: [(title: String, value: InkBotTemplateChoice)] = [("新增", .apply)]
-                + (!entries.isEmpty && item.canReplace == true ? [("修改一条", .replace)] : [])
-                + (item.canRestore ? [("恢复", .restore)] : [])
+            let options: [(title: String, value: InkBotTemplateChoice)] = [(String(localized: "Add"), .apply)]
+                + (!entries.isEmpty && item.canReplace == true ? [(String(localized: "Edit one"), .replace)] : [])
+                + (item.canRestore ? [(String(localized: "Restore"), .restore)] : [])
             Section {
-                InkBotSegmentedPicker("操作", options: options, selection: $choice)
+                InkBotSegmentedPicker("Action", options: options, selection: $choice)
                 if choice == .restore {
-                    Text("将当前记忆恢复至上次保存之前，请先核对以下变更。")
+                    Text("Restores the current memory to before the last save; check the changes below first.")
                     Text(verbatim: item.changes(to: item.restoreContent ?? "")).font(Font.inkBotMono(.footnote))
                 } else {
                     if choice == .replace {
-                        Picker("选择记忆", selection: $entryIndex) {
-                            Text("请选择").tag(-1)
+                        Picker("Choose a memory", selection: $entryIndex) {
+                            Text("Please choose").tag(-1)
                             ForEach(entries.indices, id: \.self) { index in
                                 Text(verbatim: entries[index]).lineLimit(2).tag(index)
                             }
                         }
                     }
                     if choice == .apply || entries.indices.contains(entryIndex) {
-                        TextField("输入希望智能体记住的真实信息", text: draftBinding, axis: .vertical)
+                        TextField("Enter real information for the agent to remember", text: draftBinding, axis: .vertical)
                             .lineLimit(3...10)
                         if let limit = item.memoryLimit {
                             let used = item.current.unicodeScalars.count + memoryText.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
                             let total = used + (choice == .replace ? -entries[entryIndex].unicodeScalars.count : entries.isEmpty ? 0 : 3)
-                            Text("\(total) / \(limit) 字").font(Font.inkBot(.caption)).foregroundStyle(total > limit ? Color.inkBotRed : Color.inkBotLabel2)
+                            Text("\(total) / \(limit) characters").font(Font.inkBot(.caption)).foregroundStyle(total > limit ? Color.inkBotRed : Color.inkBotLabel2)
                         }
                     }
                 }
             }.disabled(working).privacySensitive()
             Section {
-                DisclosureGroup("现有记忆（\(entries.count)）") {
+                DisclosureGroup("Existing memories (\(entries.count))") {
                     ForEach(entries.indices, id: \.self) { index in Text(verbatim: entries[index]) }
                 }
-                DisclosureGroup("参考模板 · 不会自动写入") {
-                    Picker("模板", selection: $referenceID) {
-                        Text("记忆索引").tag("MEMORY.md")
-                        Text("待整理记录").tag("INBOX.md")
-                        Text("人物索引").tag("memory/people/INDEX.md")
-                        Text("人物记录").tag("memory/people/_template.md")
-                        Text("工作场景").tag("memory/scenes/work.md")
+                DisclosureGroup("Reference templates · never written automatically") {
+                    Picker("Template", selection: $referenceID) {
+                        Text("Memory index").tag("MEMORY.md")
+                        Text("Inbox notes").tag("INBOX.md")
+                        Text("People index").tag("memory/people/INDEX.md")
+                        Text("Person record").tag("memory/people/_template.md")
+                        Text("Work scenes").tag("memory/scenes/work.md")
                     }
                     if let template = references[referenceID] {
                         Text(verbatim: template).font(Font.inkBot(.footnote)).textSelection(.enabled)
                     } else if !referenceError.isEmpty {
-                        Button("读取失败，点此重试") { Task { await loadReference(referenceID) } }
+                        Button("Read failed; tap to retry") { Task { await loadReference(referenceID) } }
                     } else { ProgressView() }
                 }.task(id: referenceID) { await loadReference(referenceID) }
             }.privacySensitive()
         } else {
-            Text("请先更新手机互联，当前版本不支持原生记忆编辑。")
+            Text("Update Mobile Link first; this version does not support native memory editing.")
         }
     }
 
@@ -298,11 +301,11 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
 
     @ViewBuilder private func options(_ item: InkBotPromptSnapshot) -> some View {
         Section {
-            Picker("处理方式", selection: $choice) {
-                Text("保留我的").tag(InkBotTemplateChoice.keep)
-                if item.target(.apply) != nil { Text("合并新版").tag(InkBotTemplateChoice.apply) }
-                if item.target(.replace) != nil { Text("使用新版覆盖").tag(InkBotTemplateChoice.replace) }
-                if item.target(.restore) != nil { Text("恢复备份").tag(InkBotTemplateChoice.restore) }
+            Picker("How to handle", selection: $choice) {
+                Text("Keep mine").tag(InkBotTemplateChoice.keep)
+                if item.target(.apply) != nil { Text("Merge the new version").tag(InkBotTemplateChoice.apply) }
+                if item.target(.replace) != nil { Text("Overwrite with the new version").tag(InkBotTemplateChoice.replace) }
+                if item.target(.restore) != nil { Text("Restore backup").tag(InkBotTemplateChoice.restore) }
             }
             .disabled(working)
             .onChange(of: choice) { _, _ in
@@ -311,26 +314,26 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
             .accessibilityIdentifier("inkbot.template.choice")
             switch choice {
             case .keep:
-                Text("不会修改当前内容。下方可对照新版。")
+                Text("The current content will not change. Compare with the new version below.")
             case .apply:
-                Text("保留个人内容，合并模板规则。请核对是否有重复或冲突。")
+                Text("Keeps your content and merges the template rules. Check for duplicates or conflicts.")
             case .replace:
-                Text("新版将替换此处的全部内容，包括你的自定义修改。").foregroundStyle(Color.inkBotRed)
+                Text("The new version will replace everything here, including your custom changes.").foregroundStyle(Color.inkBotRed)
             case .restore:
-                Text("将此项还原到上次写入前的状态。原先不存在的内容会被移除。")
+                Text("Restores this item to before the last write. Content that did not exist before will be removed.")
             }
         }
         Section {
-            InkBotSegmentedPicker("查看", options: [("变更", 0), ("当前全文", 1),
-                                                 (choice == .restore ? "备份全文" : choice == .keep ? "新版全文" : "目标全文", 2)],
+            InkBotSegmentedPicker("View", options: [(String(localized: "Changes"), 0), (String(localized: "Current in full"), 1),
+                                                 (choice == .restore ? String(localized: "Backup in full") : choice == .keep ? String(localized: "New version in full") : String(localized: "Target in full"), 2)],
                               selection: $page)
             let target = item.target(choice) ?? item.replacement ?? item.proposed
             let content = page == 0 ? item.changes(to: target) : page == 1 ? item.current : target
-            Text(verbatim: content.isEmpty ? "此位置没有内容" : content)
+            Text(verbatim: content.isEmpty ? String(localized: "There is no content here") : content)
                 .font(page == 0 ? Font.inkBotMono(.footnote) : Font.inkBot(.body))
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 .privacySensitive()
-        } header: { Text(page == 0 ? "− 原行号  /  + 目标行号" : "完整内容") }
+        } header: { Text(page == 0 ? String(localized: "− original line  /  + target line") : String(localized: "Full content")) }
     }
 
     private func fetch(_ store: CapabilitiesStore) async throws -> InkBotPromptSnapshot {
@@ -345,8 +348,8 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
     private func read() async {
         guard !working else { return }
         snapshot = nil; entryIndex = -1; page = 0; notice = ""
-        guard let store = active else { notice = "连接或档案已变化，请重新打开。"; return }
-        progress = "核对当前档案与模板"
+        guard let store = active else { notice = String(localized: "The connection or profile changed; please reopen."); return }
+        progress = String(localized: "Checking the current profile and template")
         defer { progress = "" }
         do {
             let item = try await fetch(store)
@@ -362,12 +365,12 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
         guard writable, let store = active, let before = snapshot,
               let target = before.target(choice, text: memoryText, index: entryIndex),
               let body = before.request(choice, memoryConfirmed: confirmed, text: memoryText, index: entryIndex) else {
-            notice = "当前无法写入，请重新检查档案和权限。"; return
+            notice = String(localized: "Cannot write right now; check the profile and permissions again."); return
         }
         let savedDraft = draftKey
         let action = choice.rawValue
-        let operation = before.isMemory ? buttonTitle : choice == .restore ? "恢复模板" : (choice == .replace ? "覆盖模板" : "合并模板")
-        progress = "正在校验并保存"; notice = ""
+        let operation = before.isMemory ? buttonTitle : choice == .restore ? String(localized: "Restore template") : (choice == .replace ? String(localized: "Overwrite template") : String(localized: "Merge template"))
+        progress = String(localized: "Verifying and saving"); notice = ""
         defer { progress = "" }
         do {
             let data = try await PagesREST.send(store.client, "POST", path, query: query, json: body, timeout: 60)
@@ -375,7 +378,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
             guard active === store, response.id == templateID, response.profile == profile else {
                 throw URLError(.badServerResponse)
             }
-            progress = "正在回读目标文件"
+            progress = String(localized: "Reading back the target file")
             let checked = try await fetch(store)
             guard !checked.digest.isEmpty, checked.current == response.current,
                   checked.current == target, action == "restore" || (checked.canRestore && checked.restoreContent == before.current)
@@ -385,14 +388,14 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
             entryIndex = -1
             choice = checked.isMemory ? .apply : .keep
             page = 1
-            notice = action == "restore" ? "备份已恢复，内容已回读。" : "已核对备份，回读内容与预览一致。"
+            notice = action == "restore" ? String(localized: "Backup restored and read back.") : String(localized: "Backup checked; the read-back content matches the preview.")
             onResult(operation, true)
-            InkBotExtensionNotice.send(before.isMemory ? "记忆已保存并核对" : action == "restore" ? "模板已恢复" : "模板已写入并核对", success: true)
+            InkBotExtensionNotice.send(before.isMemory ? String(localized: "Memory saved and verified") : action == "restore" ? String(localized: "Template restored") : String(localized: "Template written and verified"), success: true)
         } catch {
             snapshot = nil
             onResult(operation, false)
-            InkBotExtensionNotice.send(before.isMemory ? "记忆写入待核实，请重新读取" : "模板写入待核实，请重新读取", success: false)
-            notice = "未确认写入结果。\(PagesREST.reason(error)) 请重新读取后再决定是否重试。"
+            InkBotExtensionNotice.send(before.isMemory ? String(localized: "Memory write to verify; please read again") : String(localized: "Template write to verify; please read again"), success: false)
+            notice = String(localized: "The write result was not confirmed. \(PagesREST.reason(error)) Read again before deciding whether to retry.")
         }
     }
 }

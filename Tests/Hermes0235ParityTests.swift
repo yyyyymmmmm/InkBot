@@ -63,7 +63,7 @@ nonisolated final class ParityFakeClient: GatewayClient, ServerRequestAnswering,
 struct Hermes0235ProtocolTests {
     @Test func clientIdentityAndActivityFormatMatchesOpenRPC() {
         let id = ClientIdentity.current()
-        #expect(id.name == "hermes-hq-ios" || id.name == "hermes-hq-mac")
+        #expect(id.name == "inkbot-ios" || id.name == "inkbot-mac")
         #expect(id.kind == "mobile" || id.kind == "desktop")
         #expect(ClientIdentity.sanitizedVersion("1.2.3+45") == "1.2.3+45")
         #expect(ClientIdentity.sanitizedVersion("bad version with space") == nil)

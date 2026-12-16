@@ -21,12 +21,7 @@ nonisolated enum AddOnChanges {
 
     /// Friendly display name shown in update sheets and reminders.
     static func displayTitle(for plugin: String) -> String {
-        switch plugin {
-        case PushPolicy.pluginName: String(localized: "InkBot Add-on")
-        case "inkbot-browser": String(localized: "Browser Add-on")
-        case ProactivePlugin.pluginName: String(localized: "Proactivity (Beta)")
-        default: DisplayName.title(plugin)
-        }
+        InkBotPluginNames.title(plugin) ?? DisplayName.title(plugin)
     }
 
     /// Commit subject prefixes used in `yyyyymmmmm/hermes-plugins` for each plugin.
@@ -254,11 +249,13 @@ nonisolated enum AddOnChanges {
         if setUp {
             switch plugin {
             case PushPolicy.pluginName:
-                return String(localized: "Installs the InkBot Add-on for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.")
+                return String(localized: "Installs Mobile Link for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.")
             case "inkbot-browser":
-                return String(localized: "Installs the Browser Add-on so you can watch a bot’s browser live and take over when it needs you.")
+                return String(localized: "Installs Browser so you can watch a bot’s browser live and take over when it needs you.")
+            case "inkbot-screen":
+                return String(localized: "Installs Screen Sharing so you can see and control your Mac from here (the Mac helper needs separate authorization).")
             case ProactivePlugin.pluginName:
-                return String(localized: "Installs Proactivity (Beta) for open-loop tracking, quiet background checks, and daily briefs (starts off until enabled).")
+                return String(localized: "Installs Proactive for open-loop tracking, quiet background checks, and daily briefs (starts off until enabled).")
             default:
                 if let desc = description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty {
                     return desc
@@ -274,11 +271,11 @@ nonisolated enum AddOnChanges {
         }
         switch plugin {
         case PushPolicy.pluginName:
-            return String(localized: "Upgrades the InkBot Add-on with the latest fixes and features for notifications, interactive cards, tasks, and goals.")
+            return String(localized: "Upgrades Mobile Link with the latest fixes and features for notifications, interactive cards, tasks, and goals.")
         case "inkbot-browser":
-            return String(localized: "Upgrades the Browser Add-on with the latest live browser watching, takeover, and Hermes compatibility fixes.")
+            return String(localized: "Upgrades Browser with the latest live browser watching, takeover, and Hermes compatibility fixes.")
         case ProactivePlugin.pluginName:
-            return String(localized: "Upgrades Proactivity (Beta) with the latest improvements to open-loop tracking, suggestions, and chat hand-offs.")
+            return String(localized: "Upgrades Proactive with the latest improvements to open-loop tracking, suggestions, and chat hand-offs.")
         default:
             if let desc = description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty {
                 return String(localized: "Updates \(title) to the newest available version. \(desc)")
@@ -329,7 +326,7 @@ nonisolated enum AddOnChanges {
 
     private static let builtInNotes: [String: [Change]] = [
         PushPolicy.pluginName: [
-            Change(version: "0.1.0", line: String(localized: "Phone Link for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates")),
+            Change(version: "0.1.0", line: String(localized: "Mobile Link for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates")),
         ],
         "inkbot-browser": [
             Change(version: "0.1.0", line: String(localized: "Browser watching and takeover, with alerts when a bot asks for your browser")),

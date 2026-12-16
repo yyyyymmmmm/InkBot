@@ -495,7 +495,7 @@ struct Hermes0236ProtocolParityTests {
     @Test func pendingAdmissionsFilterHiddenAndPreserveMetadata() {
         let items: [JSONValue] = (0..<100).map { i in
             let clientObj: [String: JSONValue] = [
-                "name": .string("hermes-hq-ios"),
+                "name": .string("inkbot-ios"),
                 "version": .string("2.0.0"),
                 "kind": .string("mobile"),
             ]
@@ -524,7 +524,7 @@ struct Hermes0236ProtocolParityTests {
         #expect(visible.count == 40) // 50 non-hidden minus 10 odd-numbered terminals (i%10==9)
         let queued = PendingAdmissions.queuedMessages(from: parsed)
         #expect(queued.count == 40)
-        #expect(queued.contains { $0.automation && $0.clientLabel == "hermes-hq-ios 2.0.0" })
+        #expect(queued.contains { $0.automation && $0.clientLabel == "inkbot-ios 2.0.0" })
     }
 }
 

@@ -47,7 +47,7 @@ nonisolated struct SSHWordsTests {
         #expect(SSHKey.publicLine(privateKey: Data([1, 2, 3])) == nil)
         let made = SSHKey.generate()
         #expect(made.count == 32 && SSHKey.publicLine(privateKey: made)?.hasPrefix("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI") == true)
-        #expect(SSHKey.comment.hasPrefix("hermes-hq-") && !SSHKey.comment.contains(" "))
+        #expect(SSHKey.comment.hasPrefix("inkbot-") && !SSHKey.comment.contains(" "))
     }
 
     @Test func aFingerprintReadsAsSSHKeygenPrintsIt() {

@@ -562,7 +562,7 @@ nonisolated struct PluginResult: Sendable, Hashable {
 }
 
 /// [update-consent-match] One thing Hermes's security scan found in an update: what the owner is shown before Update
-/// Anyway, and what the add-on checks Hermes still finds before it answers yes (hermes-hq-plugins#3).
+/// Anyway, and what the add-on checks Hermes still finds before it answers yes (inkbot-plugins#3).
 nonisolated struct PluginScanFinding: Sendable, Hashable {
     var severity: String
     var category: String

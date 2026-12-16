@@ -496,8 +496,8 @@ import UIKit
 
     // MARK: Words
 
-    nonisolated static let pushName = String(localized: "InkBot Add-on")
-    nonisolated static let browserName = String(localized: "Browser Add-on")
+    nonisolated static var pushName: String { InkBotPluginNames.title(PushPolicy.pluginName) ?? "Mobile Link" }
+    nonisolated static var browserName: String { InkBotPluginNames.title("inkbot-browser") ?? "Browser" }
     /// "0.1.0 → 0.1.0", "New · 0.1.0" (not there yet), "0.1.0 → newest" (GitHub didn't answer).
     nonisolated static func versions(from: String?, to: String?, setUp: Bool) -> String? {
         switch (from, to) {
@@ -593,7 +593,7 @@ import UIKit
         String(localized: "\(AppIdentity.current.displayName) runs Browser Use Cloud through its small browser add\u{2011}on in Hermes, which isn’t on \(HostWord.phrase) yet.")
     }
     /// [browser-update] Hermes restarted, but the browser add-on isn't on at the version this build needs.
-    nonisolated static let browserStillOff = String(localized: "Browser Add-on Is Still Off")
+    nonisolated static let browserStillOff = String(localized: "Browser Is Still Off")
     nonisolated static func browserStillOffReason(_ health: JSONValue?, bot: String) -> String {
         let version = health.map(BrowserAddOn.version) ?? ""
         let got: String
@@ -619,7 +619,7 @@ import UIKit
         if pluginRun { return plugins.count > 1 ? String(localized: "Updating Plugins…") : String(localized: "Updating Plugin…") }   // [plugin-updates]
         return switch addOns {
         case .push: Self.rowTitle
-        case .browser: String(localized: "Updating Browser Add-on…")
+        case .browser: String(localized: "Updating Browser…")
         case .both: String(localized: "Updating Add-ons…")
         }
     }
@@ -638,7 +638,7 @@ import UIKit
         case .idle, .checking: return String(localized: "Checking Hermes…")
         case .asking:
             if pluginRun { return PluginUpdateWords.asking(plugins) }   // [plugin-updates]
-            if addOns == .browser { return String(localized: "Update the Browser Add-on?") }   // [browser-update]
+            if addOns == .browser { return String(localized: "Update Browser?") }   // [browser-update]
             return setUp ? (both ? String(localized: "Set Up the Add-ons?") : String(localized: "Set Up the Add-on?")) : (both ? String(localized: "Update the Add-ons?") : String(localized: "Update the Add-on?"))
         case .working:
             switch steps.first(where: { $0.state == .active })?.id {
@@ -660,11 +660,11 @@ import UIKit
         case .on(let version):
             switch addOns {   // [browser-update]
             case .push: version.map { "Add-on \($0) Is On" } ?? (setUp ? "Add-on Set Up" : "Add-on Updated")
-            case .browser: version.map { "Browser Add-on \($0) Is On" } ?? "Browser Add-on Updated"
+            case .browser: version.map { "Browser \($0) Is On" } ?? "Browser Updated"
             case .both: String(localized: "Both Add-ons Are On")
             }
         case .upToDate: addOns == .push ? "Add-on Is Up to Date" : "Add-ons Are Up to Date"
-        case .notOut(_, let want, let browser): browser ? String(localized: "Browser Add-on \(want) Isn’t Out Yet") : String(localized: "Add-on \(want) Isn’t Out Yet")
+        case .notOut(_, let want, let browser): browser ? String(localized: "Browser \(want) Isn’t Out Yet") : String(localized: "Add-on \(want) Isn’t Out Yet")
         case .unreachable: String(localized: "Couldn’t Reach Hermes")
         case .slow: "Hermes Hasn’t Restarted Yet"
         case .yours: "Restart Hermes to Finish"

@@ -3,7 +3,7 @@ import CryptoKit
 import Security
 import UIKit
 
-/// The OneDay Worker uses a per-account reply key and an idempotent client submission ID.
+/// The InkBot feedback Worker uses a per-account reply key and an idempotent client submission ID.
 /// Keep only receipt metadata on disk. Drafts, contact details and images stay in the form.
 @MainActor
 final class InkBotFeedbackService: ObservableObject {
@@ -52,7 +52,7 @@ final class InkBotFeedbackService: ObservableObject {
         return nil
     }
 
-    static var email: String { setting("OneDayFeedbackEmail") ?? "" }
+    static var email: String { setting("InkBotFeedbackEmail") ?? "" }
 
     // Restrict diagnostics to an explicit allowlist. Send exactly the preview, without logs.
     static var diagnostics: String {
@@ -81,16 +81,16 @@ final class InkBotFeedbackService: ObservableObject {
     }
 
     private func request(_ path: String, query: URLQueryItem? = nil) -> URLRequest? {
-        guard let raw = Self.setting("OneDayFeedbackEndpointURL"),
+        guard let raw = Self.setting("InkBotFeedbackEndpointURL"),
               var parts = URLComponents(string: raw), parts.scheme == "https", parts.host != nil,
               let key = replyKey(create: path == "feedback") else { return nil }
         parts.path = "/" + path
         parts.queryItems = query.map { [$0] }
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 18)
-        request.setValue("InkBot-iOS", forHTTPHeaderField: "X-OneDay-Client")
-        request.setValue(key, forHTTPHeaderField: "X-OneDay-Reply-Key")
-        request.setValue(Self.setting("OneDayFeedbackClientHeader"), forHTTPHeaderField: "X-OneDay-Feedback-Token")
+        request.setValue("InkBot-iOS", forHTTPHeaderField: "X-InkBot-Client")
+        request.setValue(key, forHTTPHeaderField: "X-InkBot-Reply-Key")
+        request.setValue(Self.setting("InkBotFeedbackClientHeader"), forHTTPHeaderField: "X-InkBot-Feedback-Token")
         return request
     }
 
@@ -114,7 +114,7 @@ final class InkBotFeedbackService: ObservableObject {
         }
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 2 else { throw failure(String(localized: "Please enter at least two characters.")) }
-        // Worker notification templates use OneDay branding for structured diagnostics.
+        // Worker notification templates carry InkBot branding for structured diagnostics.
         // Put the source and optional preview in the message visible on every delivery channel.
         let preview = diagnostics.map { "\n\n" + $0 } ?? ""
         let payload: [String: Any] = [

@@ -321,7 +321,7 @@ import UIKit
 
     /// Under the row: which ones.
     var footer: String? {
-        // [tiles] Friendly names ("Web Clipper", "Proactivity (Beta)"), not folder slugs.
+        // [tiles] Friendly names ("Web Clipper", "Proactive"), not folder slugs.
         let names = names.map(AddOnChanges.displayTitle)
         guard !names.isEmpty else { return nil }
         return names.count == 1 ? String(localized: "\(names[0]) has a newer version.") : String(localized: "\(AddOnReminder.names(names)) have newer versions.")
@@ -798,7 +798,7 @@ nonisolated enum PluginUpdateWords {
                 fallback: description.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
             )
         }
-        let titles = plugins.map(AddOnChanges.displayTitle)   // [tiles] friendly names ("Web Clipper", "Proactivity (Beta)")
+        let titles = plugins.map(AddOnChanges.displayTitle)   // [tiles] friendly names ("Web Clipper", "Proactive")
         update.foundPlugins(titles, why: PluginUpdateWords.why(titles), bot: mainBot?.name ?? "the main bot", installNote: nil, cards: cards)
         for name in plugins where AddOnChanges.isInkBotPlugin(name) {
             let copies = items.filter { $0.plugin.name == name }

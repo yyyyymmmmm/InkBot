@@ -1,6 +1,5 @@
 // Names Hermes sends as ids (skill slugs, connector and plugin names, profile ids) as words on screen (Mac UX stress
-// test #59): "web-search" → "Web Search", "github-pr" → "GitHub PR". InkBot's own plugins get plain
-// names in the system language: "inkbot-bridge" → "Mobile Link" / "手机互联".
+// test #59): "web-search" → "Web Search", "github-pr" → "GitHub PR", "inkbot-browser" → "Browser" (浏览器).
 // Only what is shown changes; every value sent back to Hermes stays the id.
 
 import Foundation
@@ -25,14 +24,12 @@ nonisolated enum DisplayName {
         "macbook": "MacBook", "imap": "IMAP", "smtp": "SMTP", "oauth": "OAuth", "jira": "Jira", "nous": "Nous",
     ]
 
-    // Only these exact gateway IDs belong to the InkBot distribution. The words follow the system
-    // language (Localizable.xcstrings); the IDs sent to Hermes never change.
-    static let inkBotPlugins = [
-        "inkbot-bridge": String(localized: "Mobile Link"),
-        "inkbot-browser": String(localized: "Browser"),
-        "inkbot-proactive": String(localized: "Proactive"),
-        "inkbot-screen": String(localized: "Screen Sharing"),
-    ]
+    // Only these exact gateway IDs belong to the InkBot distribution; their names follow the locale.
+    static var inkBotPlugins: [String: String] {
+        Dictionary(uniqueKeysWithValues: InkBotPluginNames.ids.compactMap { id in
+            InkBotPluginNames.title(id).map { (id, $0) }
+        })
+    }
 
     /// An id as a title. Text that already has capitals or spaces is someone's own spelling and is kept.
     static func title(_ id: String) -> String {

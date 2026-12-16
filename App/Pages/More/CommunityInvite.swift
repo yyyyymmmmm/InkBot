@@ -7,5 +7,4 @@ nonisolated enum InkBotLinks {
     static let repository = website
     static let feedback = repository.appendingPathComponent("issues")
     static let hermesAgent = URL(string: "https://github.com/NousResearch/hermes-agent")!
-    static let hermesHQ = URL(string: "https://github.com/mrcharlesiv/hermes-hq-app")!
 }

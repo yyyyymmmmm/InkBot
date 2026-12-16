@@ -63,11 +63,9 @@ import Testing
         #expect(412.starWords == "412")
     }
 
-    @Test func inkBotGatewayPluginsUseStableIDsAndPlainTitles() throws {
-        // Plain names in the system language (English here); IDs never change.
-        let titles = ["inkbot-bridge": "Mobile Link", "inkbot-browser": "Browser",
-                      "inkbot-proactive": "Proactive", "inkbot-screen": "Screen Sharing"]
-        for (id, title) in titles {
+    @Test func inkBotGatewayPluginsUseStableIDsAndBrandedTitles() throws {
+        for (id, title) in [("inkbot-bridge", "Mobile Link"), ("inkbot-browser", "Browser"),
+                            ("inkbot-proactive", "Proactive"), ("inkbot-screen", "Screen Sharing")] {
             let info = try #require(PluginInfo.read(["name": .string(id), "version": "1"]))
             #expect(info.name == id)
             #expect(info.title == title)
@@ -249,5 +247,15 @@ import Testing
         #expect(!InkBotPluginDeployment.caution(report.replacingOccurrences(of: "CAUTION", with: "DANGEROUS"), id: id))
         #expect(!InkBotPluginDeployment.caution("download failed: " + report, id: id))
         #expect(!InkBotPluginDeployment.caution("Requires confirmation", id: id))
+    }
+    @Test func retiredVersionLinesRedeployOntoZeroOne() {
+        // Old higher lines are not "newer" than the 0.1.0 reset.
+        #expect(InkBotPluginDeployment.isRetiredLine(installed: "0.9.94", target: "0.1.0"))
+        #expect(InkBotPluginDeployment.isRetiredLine(installed: "3.13.1", target: "0.1.0"))
+        #expect(InkBotPluginDeployment.isRetiredLine(installed: "0.8.0-beta.1", target: "0.1.0"))
+        // Same line: genuinely newer or older, not retired.
+        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.1.1", target: "0.1.0"))
+        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.1.0", target: "0.1.0"))
+        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.0.9", target: "0.1.0"))
     }
 }

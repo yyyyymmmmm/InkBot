@@ -73,7 +73,7 @@ import Testing
         #expect(AddOnUpdate.why(nil, browser: .off) == "The browser add-on in Hermes switched itself off after Hermes updated, so you can’t watch a bot’s browser. Add-on 0.1.1 turns it back on.")
         #expect(AddOnUpdate.why(nil, browser: .outdated).hasSuffix("This version of the app needs a newer one, or watching may not work."))
         #expect(AddOnUpdate.why(nil, browser: .off).count <= 160 && AddOnUpdate.why(nil, browser: .outdated).count <= 160)
-        #expect(update.rowLabel == "Updating Browser Add-on…")
+        #expect(update.rowLabel == "Updating Browser…")
 
         update.work()
         update.step(.install, .active, detail: AddOnUpdate.installing(AddOnUpdate.browserCopy("Hermes"), 1, of: 1))
@@ -85,7 +85,7 @@ import Testing
         #expect(update.headline == "Almost Done…")
         update.installed(browser: "0.1.0")
         update.end(.on(version: update.browserVersion))
-        #expect(update.headline == "Browser Add-on 0.1.0 Is On")
+        #expect(update.headline == "Browser 0.1.0 Is On")
         #expect(update.line == "Hermes has the browser add-on \(AppIdentity.current.displayName) needs, so you can watch your bots’ browsers.")
 
         // Not out yet, and still off after the restart.

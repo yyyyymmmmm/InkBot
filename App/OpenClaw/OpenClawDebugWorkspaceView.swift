@@ -429,7 +429,7 @@ final class OpenClawDebugModel {
         running = true; errorMessage = nil; noticeMessage = nil; defer { running = false }
         do {
             let res = try await client.openClawNativeRequest("diagnostics.heapSnapshot", params: .object([
-                "reason": .string("hermes-hq-diagnostics"),
+                "reason": .string("inkbot-diagnostics"),
             ]), timeout: .seconds(45))
             let path = RosterText.trimmed(res["path"]) ?? "saved on gateway"
             let bytes = res["bytes"]?.int.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? ""

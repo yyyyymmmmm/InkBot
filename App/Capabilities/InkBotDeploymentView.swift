@@ -19,10 +19,10 @@ import UserNotifications
 
 @MainActor enum InkBotExtensionNotice {
     static func installed(_ result: PluginResult, found: Bool) {
-        if !found { send("已收到安装回执，请重新核对插件列表", success: false) }
-        else if result.needsRestart { send("插件已安装，重启服务后生效", success: true) }
-        else if !result.missingEnv.isEmpty { send("插件已安装，还需补充配置", success: true) }
-        else { send("插件已安装", success: true) }
+        if !found { send(String(localized: "Install receipt received; please re-check the plugin list"), success: false) }
+        else if result.needsRestart { send(String(localized: "Plugin installed; it takes effect after the service restarts"), success: true) }
+        else if !result.missingEnv.isEmpty { send(String(localized: "Plugin installed; more configuration is needed"), success: true) }
+        else { send(String(localized: "Plugin installed"), success: true) }
     }
 
     static func send(_ text: String, success: Bool) {
@@ -38,7 +38,7 @@ import UserNotifications
             let status = await center.notificationSettings().authorizationStatus
             guard status == .authorized || status == .provisional else { return }
             let content = UNMutableNotificationContent()
-            content.title = "InkBot · 扩展与更新"
+            content.title = String(localized: "InkBot · Extensions & Updates")
             content.body = text
             try? await center.add(UNNotificationRequest(identifier: "inkbot.extension." + UUID().uuidString,
                                                         content: content, trigger: nil))
@@ -116,14 +116,14 @@ private enum KitChange: Identifiable {
         case .files(let entries, let restore):
             let names = entries.map(\.title).joined(separator: "、")
             return names + "\n\n" + (restore
-                ? "恢复到上一次部署前的状态。首次安装的技能将被移除。"
-                : "只处理所列技能。覆盖前备份原文件。")
+                ? String(localized: "Restores the state before the last deployment. Skills installed for the first time will be removed.")
+                : String(localized: "Only the listed skills are handled. Original files are backed up before overwriting."))
         }
     }
     var verb: String {
         switch self {
-        case .plugin(let item): return item.action ?? "继续"
-        case .files(let entries, let restore): return restore ? "恢复" : "部署 \(entries.count) 项"
+        case .plugin(let item): return item.action ?? String(localized: "Continue")
+        case .files(let entries, let restore): return restore ? String(localized: "Restore") : String(localized: "Deploy \(entries.count) items")
         }
     }
 }
@@ -178,7 +178,10 @@ private enum KitChange: Identifiable {
             && store.map(ObjectIdentifier.init) == storeID && bots.contains { $0.id == profile }
     }
     private let path = "/api/plugins/inkbot-bridge/deployment"
-    private var query: [URLQueryItem] { [URLQueryItem(name: "profile", value: profile)] }
+    private var query: [URLQueryItem] {
+        [URLQueryItem(name: "profile", value: profile),
+         URLQueryItem(name: "locale", value: InkBotPluginNames.localeParameter)]
+    }
     private var chosen: [KitEntry] { entries.filter { selected.contains($0.id) && $0.installable } }
 
     private var eligible: [KitEntry] { entries.filter(\.installable) }
@@ -216,7 +219,7 @@ private enum KitChange: Identifiable {
             operation = item.title + " · " + change.verb
             count = 1
         case .files(let files, let restore):
-            operation = restore ? "恢复技能" : "部署技能"
+            operation = restore ? String(localized: "Restore skills") : String(localized: "Deploy skills")
             count = files.count
         }
         record(operation: operation, count: count, acknowledged: acknowledged, outcome: outcome)
@@ -232,7 +235,7 @@ private enum KitChange: Identifiable {
             overview
             pluginSection
             if !kitNotice.isEmpty && verifiedProfile == nil {
-                Section("技能与提示词") {
+                Section("Skills & Prompts") {
                     Text(kitNotice).font(Font.inkBot(.subheadline)).textSelection(.enabled)
                     if plugins.first(where: { $0.id == "inkbot-bridge" })?.action == nil { retry }
                 }
@@ -241,11 +244,11 @@ private enum KitChange: Identifiable {
                 Section {
                     HStack {
                         Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2)
-                        TextField("查找技能、模板或记忆", text: $filter)
+                        TextField("Search skills, templates or memory", text: $filter)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         if !filter.isEmpty {
                             Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
-                                .accessibilityLabel("清空搜索").buttonStyle(.borderless)
+                                .accessibilityLabel("Clear search").buttonStyle(.borderless)
                         }
                     }
                     if filter.isEmpty && !recommended.isEmpty {
@@ -253,7 +256,7 @@ private enum KitChange: Identifiable {
                             if recommended.isSubset(of: selected) { selected.subtract(recommended) }
                             else { selected.formUnion(recommended) }
                         } label: {
-                            Label(recommended.isSubset(of: selected) ? "取消选择推荐项" : "选择推荐技能（\(recommended.count)）",
+                            Label(recommended.isSubset(of: selected) ? String(localized: "Deselect recommended") : String(localized: "Select recommended skills (\(recommended.count))"),
                                   systemImage: "checklist")
                         }.disabled(!writable)
                     }
@@ -262,36 +265,36 @@ private enum KitChange: Identifiable {
                             if unmodified.isSubset(of: selected) { selected.subtract(unmodified) }
                             else { selected.formUnion(unmodified) }
                         } label: {
-                            Label(unmodified.isSubset(of: selected) ? "取消选择未改动项" : "选择所有未改动技能（含依赖提醒）",
+                            Label(unmodified.isSubset(of: selected) ? String(localized: "Deselect unchanged") : String(localized: "Select all unchanged skills (including dependency warnings)"),
                                   systemImage: "checkmark.circle")
                         }.disabled(!writable)
                     }
-                    if !filter.isEmpty && !"Hermes 原生记忆".localizedCaseInsensitiveContains(filter) && !entries.contains(where: { matches($0) }) {
+                    if !filter.isEmpty && !String(localized: "Hermes Native Memory").localizedCaseInsensitiveContains(filter) && !entries.contains(where: { matches($0) }) {
                         ContentUnavailableView.search(text: filter)
                     }
                 } header: {
                     HStack {
-                        Text("技能与模板")
+                        Text("Skills & Templates")
                         Spacer()
                         if let packVersion { Text(verbatim: packVersion).textCase(nil) }
                     }
                 } footer: {
-                    Text("点名称查看全文和差异。有个人改动的技能需逐项确认覆盖。模板可逐项合并、覆盖或恢复。")
+                    Text("Tap a name to see the full text and differences. Skills with personal changes need overwrite confirmation one by one. Templates can be merged, overwritten or restored individually.")
                 }
-                group("skill", "技能", "square.grid.2x2")
-                group("prompt", "提示词与身份", "text.alignleft")
+                group("skill", String(localized: "Skills"), "square.grid.2x2")
+                group("prompt", String(localized: "Prompts & Identity"), "text.alignleft")
                 if let item = entries.first(where: { $0.id == "MEMORY.md" && supportsPrompt($0) }),
-                   "Hermes 原生记忆".localizedCaseInsensitiveContains(filter) || filter.isEmpty ||
+                   String(localized: "Hermes Native Memory").localizedCaseInsensitiveContains(filter) || filter.isEmpty ||
                     entries.contains(where: { $0.category == "memory" && matches($0) }) {
                     Section {
                         Button { prompt = item } label: {
-                            Label("Hermes 原生记忆", systemImage: "book.closed")
+                            Label("Hermes Native Memory", systemImage: "book.closed")
                         }.disabled(busy)
                     } footer: {
-                        Text("新增或修改一条记忆，新会话生效。")
+                        Text("Add or change a memory; it takes effect in new sessions.")
                     }
                 } else if availablePromptIDs.contains("MEMORY.md") == false && filter.isEmpty {
-                    Section { Text("更新手机互联到 0.1.0 后可管理 Hermes 原生记忆。").font(Font.inkBot(.footnote)) }
+                    Section { Text("Update Mobile Link to 0.1.0 to manage Hermes Native Memory.").font(Font.inkBot(.footnote)) }
                 }
             }
             if !history.isEmpty { historySection }
@@ -319,10 +322,10 @@ private enum KitChange: Identifiable {
                 review = nil
             }
         }
-        .alert("确认\(pending?.verb ?? "操作")", isPresented: Binding(
+        .alert("Confirm \(pending?.verb ?? "Action")", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
         ), presenting: pending) { change in
-            Button("取消", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
             Button(change.verb) { Task { await apply(change) } }
         } message: { change in
             Text("\(services.account?.label ?? "") · \(name)\n\n\(change.summary)")
@@ -330,8 +333,8 @@ private enum KitChange: Identifiable {
         .sheet(item: $prompt, onDismiss: {
             if !busy { Task { await refresh() } }
         }) { item in
-            InkBotPromptDeploymentView(services: services, profile: profile, templateID: item.id, title: item.category == "memory" ? "Hermes 原生记忆" : item.title) { operation, success in
-                record(operation: operation, count: 1, acknowledged: success, outcome: success ? "已回读" : "待核实")
+            InkBotPromptDeploymentView(services: services, profile: profile, templateID: item.id, title: item.category == "memory" ? String(localized: "Hermes Native Memory") : item.title) { operation, success in
+                record(operation: operation, count: 1, acknowledged: success, outcome: success ? String(localized: "Read back") : String(localized: "To verify"))
             }
         }
         .sheet(isPresented: $reviewingSkills, onDismiss: {
@@ -349,16 +352,16 @@ private enum KitChange: Identifiable {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if let diff = page.diff, !diff.isEmpty {
-                            Text("本地与新版差异").font(Font.inkBot(.headline))
+                            Text("Differences from the new version").font(Font.inkBot(.headline))
                             Text(verbatim: diff).font(Font.inkBotMono(.footnote)).privacySensitive()
                             Divider()
-                            Text("新版全文").font(Font.inkBot(.headline))
+                            Text("New version in full").font(Font.inkBot(.headline))
                         }
                         Text(verbatim: page.content).font(Font.inkBot(.body))
                     }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
                 }
                 .navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button("完成") { preview = nil } }
+                .toolbar { Button("Done") { preview = nil } }
             }
         }
     }
@@ -372,14 +375,14 @@ private enum KitChange: Identifiable {
                         if transfer.scope == historyKey {
                             Text(transfer.operation).font(Font.inkBot(.subheadline, weight: .semibold))
                         }
-                        Text(verbatim: !stage.isEmpty ? stage : (transfer.scope == historyKey ? transfer.step : "另一项扩展操作正在进行"))
+                        Text(verbatim: !stage.isEmpty ? stage : (transfer.scope == historyKey ? transfer.step : String(localized: "Another extension operation is in progress")))
                             .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).accessibilityAddTraits(.updatesFrequently)
                     }
                     Spacer(minLength: 0)
                 } else {
-                    Button("清空") { selected.removeAll() }
+                    Button("Clear") { selected.removeAll() }
                     Spacer()
-                    Button("核对已选的 \(chosen.count) 项") { reviewingSkills = true }
+                    Button("Review \(chosen.count) selected") { reviewingSkills = true }
                         .buttonStyle(.borderedProminent).disabled(!writable)
                 }
             }
@@ -390,8 +393,8 @@ private enum KitChange: Identifiable {
 
     private var overview: some View {
         Section {
-            LabeledContent("网关", value: services.account?.label ?? "未连接").privacySensitive()
-            Picker("智能体", selection: Binding(get: { profile }, set: { next in
+            LabeledContent("Gateway", value: services.account?.label ?? String(localized: "Not connected")).privacySensitive()
+            Picker("Agent", selection: Binding(get: { profile }, set: { next in
                 guard !busy, profile != next else { return }
                 profile = next
                 clear()
@@ -402,22 +405,22 @@ private enum KitChange: Identifiable {
                 if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
             }.disabled(busy)
             if checked != nil && !busy {
-                LabeledContent("检查结果") {
-                    Text(pendingUpdates > 0 ? "\(pendingUpdates) 项可更新" : (incomplete ? "部分待核实" : "未发现可用更新"))
+                LabeledContent("Check result") {
+                    Text(pendingUpdates > 0 ? String(localized: "\(pendingUpdates) updates available") : (incomplete ? String(localized: "Partly to verify") : String(localized: "No updates found")))
                         .font(Font.inkBot(.subheadline, weight: .medium))
                 }
             }
             if checked != nil && !busy && !writable && !AddOnUpdate.shared.busy {
-                Label("当前连接或档案不可写，请检查网关和管理权限。", systemImage: "lock")
+                Label("The current connection or profile is not writable; check the gateway and admin permissions.", systemImage: "lock")
                     .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             if !result.isEmpty { Text(result).font(Font.inkBot(.subheadline)).textSelection(.enabled) }
             Button { Task { await refresh() } } label: {
-                Label(checked == nil && !result.isEmpty ? "重新检查" : "检查更新", systemImage: "arrow.clockwise")
+                Label(checked == nil && !result.isEmpty ? String(localized: "Check again") : String(localized: "Check for updates"), systemImage: "arrow.clockwise")
             }.disabled(busy)
         } footer: {
-            if AddOnUpdate.shared.busy { Text("正在更新其他插件，完成后可以继续部署。") }
-            else if let checked { Text("上次检查结束 \(checked.formatted(date: .abbreviated, time: .shortened))") }
+            if AddOnUpdate.shared.busy { Text("Another plugin is updating; deployment can continue when it finishes.") }
+            else if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
         }
     }
 
@@ -426,25 +429,25 @@ private enum KitChange: Identifiable {
             DisclosureGroup {
                 ForEach(history, id: \.date) { row in
                     VStack(alignment: .leading, spacing: 4) {
-                        LabeledContent(row.operation + (row.count > 1 ? " · \(row.count) 项" : ""), value: row.outcome ?? (row.acknowledged ? "已收回执" : "待核实"))
+                        LabeledContent(row.operation + (row.count > 1 ? String(localized: " · \(row.count) items") : ""), value: row.outcome ?? (row.acknowledged ? String(localized: "Receipt received") : String(localized: "To verify")))
                         Text(row.date.formatted(date: .abbreviated, time: .standard)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
-                Text("仅记录本机最近 20 次插件和技能操作。回执不代表服务已经生效。")
+                Text("Only the last 20 plugin and skill operations on this device are recorded. A receipt does not mean the service is live.")
                     .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                Button("清空本机记录", role: .destructive) {
+                Button("Clear local records", role: .destructive) {
                     UserDefaults.standard.removeObject(forKey: historyKey)
                     history = []
                 }.disabled(busy)
             } label: {
-                Label("安装与更新记录", systemImage: "clock.arrow.circlepath")
+                Label("Install & Update History", systemImage: "clock.arrow.circlepath")
             }
         }
     }
 
     private var retry: some View {
         Button { Task { await refresh() } } label: {
-            Label("重新检查", systemImage: "arrow.clockwise")
+            Label("Check again", systemImage: "arrow.clockwise")
         }.disabled(busy)
     }
 
@@ -452,10 +455,10 @@ private enum KitChange: Identifiable {
         Group {
             Section {
                 Button { visitedCatalog = true; openMarket(profile) } label: {
-                    Label("浏览插件市场", systemImage: "square.grid.2x2")
+                    Label("Browse the plugin marketplace", systemImage: "square.grid.2x2")
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.market")
                 Button { visitedCatalog = true; openPlugins(profile) } label: {
-                    Label("管理全部插件", systemImage: "puzzlepiece.extension")
+                    Label("Manage all plugins", systemImage: "puzzlepiece.extension")
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.installed")
             }
             firstParty
@@ -475,7 +478,7 @@ private enum KitChange: Identifiable {
                         heading(item.title, item.state, category: "plugin")
                     }
                     Text(item.purpose).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                    if !item.detail.isEmpty {
+                    if item.detail != item.purpose {
                         Text(item.detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
                     }
                     if let action = item.action {
@@ -489,14 +492,14 @@ private enum KitChange: Identifiable {
             if !plugins.isEmpty && plugins.contains(where: { $0.state == "restart" }) { retry }
         } header: {
             HStack {
-                Text("InkBot 插件")
+                Text("InkBot Plugins")
                 Spacer()
                 if !plugins.isEmpty {
-                    Text("已安装 \(plugins.filter { $0.installedVersion != nil }.count) · 已验证 \(plugins.filter { $0.state == "current" }.count)")
+                    Text("Installed \(plugins.filter { $0.installedVersion != nil }.count) · Verified \(plugins.filter { $0.state == "current" }.count)")
                 }
             }
         } footer: {
-            Text("使用技能和提示词只需手机互联。其他插件按需安装。")
+            Text("Skills and prompts only need Mobile Link. Install the other plugins as needed.")
         }
     }
 
@@ -510,13 +513,13 @@ private enum KitChange: Identifiable {
     }
 
     private func heading(_ title: String, _ state: String, category: String) -> some View {
-        let labels = ["missing": "未安装", "update": "有更新", "current": category == "plugin" ? "已验证" : "已安装",
-                      "disabled": "未启用", "restart": "待复查", "modified": "已自定义", "blocked": "受限",
-                      "readonly": "只读", "preview": "查看与管理"]
+        let labels = ["missing": String(localized: "Not installed"), "update": String(localized: "Update available"), "current": category == "plugin" ? String(localized: "Verified") : String(localized: "Installed"),
+                      "disabled": String(localized: "Not enabled"), "restart": String(localized: "Needs re-check"), "modified": String(localized: "Customized"), "blocked": String(localized: "Restricted"),
+                      "readonly": String(localized: "Read-only"), "preview": String(localized: "View & manage")]
         return HStack(alignment: .firstTextBaseline) {
             Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.leading)
             Spacer()
-            Text(labels[state] ?? "待核实").font(Font.inkBot(.caption, weight: .medium))
+            Text(labels[state] ?? String(localized: "To verify")).font(Font.inkBot(.caption, weight: .medium))
                 .foregroundStyle(state == "current" ? Color.inkBotGreen : state == "update" ? Color.inkBotTintText : Color.inkBotLabel2)
         }.contentShape(Rectangle())
     }
@@ -528,10 +531,10 @@ private enum KitChange: Identifiable {
     private func categorySummary(_ items: [KitEntry]) -> String {
         if items.first?.category == "skill" {
             let installed = items.filter { $0.installedSha256 != nil || $0.installedVersion != nil || ["current", "update"].contains($0.state) }.count
-            return "已安装 \(installed)/\(items.count)"
+            return String(localized: "Installed \(installed)/\(items.count)")
         }
         let previews = items.filter { supportsPrompt($0) }.count
-        return previews == items.count ? "\(previews) 项可管理" : "\(previews) 项可管理 · 更新手机互联以管理其余 \(items.count - previews) 项"
+        return previews == items.count ? String(localized: "\(previews) manageable") : String(localized: "\(previews) manageable · Update Mobile Link to manage the other \(items.count - previews)")
     }
 
     @ViewBuilder private func group(_ key: String, _ title: String, _ icon: String) -> some View {
@@ -559,7 +562,7 @@ private enum KitChange: Identifiable {
         return VStack(alignment: .leading, spacing: 6) {
             Button {
                 guard let origin = store, same(origin), ObjectIdentifier(origin) == storeID, verifiedProfile == profile else {
-                    result = "连接已变化，请重新检查后再打开。"
+                    result = String(localized: "The connection changed; check again before opening.")
                     return
                 }
                 if supportsPrompt(item) { prompt = item }
@@ -567,7 +570,7 @@ private enum KitChange: Identifiable {
             } label: { heading(item.title, state, category: item.category) }
                 .buttonStyle(.plain).disabled(busy)
             if let version = item.version {
-                let label = item.installedVersion.map { $0 == version ? "版本 \($0)" : "\($0) → \(version)" } ?? "版本 \(version)"
+                let label = item.installedVersion.map { $0 == version ? String(localized: "Version \($0)") : "\($0) → \(version)" } ?? String(localized: "Version \(version)")
                 Text(label).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             }
             if let warning = item.warning {
@@ -580,11 +583,11 @@ private enum KitChange: Identifiable {
                         if !selected.insert(item.id).inserted { selected.remove(item.id) }
                     } label: {
                         let on = selected.contains(item.id)
-                        Label(on ? "已选择" : (item.custom ? "核对覆盖" : "选择部署"), systemImage: on ? "checkmark.circle.fill" : "circle")
+                        Label(on ? String(localized: "Selected") : (item.custom ? String(localized: "Review overwrite") : String(localized: "Select to deploy")), systemImage: on ? "checkmark.circle.fill" : "circle")
                     }
                 }
                 if item.canRestore == true && item.category == "skill" {
-                    Button("恢复上个版本") { pending = .files([item], restore: true) }
+                    Button("Restore previous version") { pending = .files([item], restore: true) }
                 }
             }.buttonStyle(.borderless).disabled(!writable)
         }.padding(.vertical, 4)
@@ -605,12 +608,12 @@ private enum KitChange: Identifiable {
         guard !busy, !reviewingSkills, prompt == nil, preview == nil, review == nil, pending == nil else { return }
         guard let origin = store, same(origin) else {
             clear()
-            result = "请确认网关已连接，切换账号后请重新打开此页。"
+            result = String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
             return
         }
         let previousSelection = storeID == ObjectIdentifier(origin) && message.isEmpty ? selected : []
         storeID = ObjectIdentifier(origin)
-        stage = ownsTransfer ? "正在核对安装状态" : "正在检查插件与更新"
+        stage = ownsTransfer ? String(localized: "Checking install state") : String(localized: "Checking plugins and updates")
         defer { stage = "" }
         result = message
         pluginNotice = ""; kitNotice = ""
@@ -619,10 +622,10 @@ private enum KitChange: Identifiable {
         let target = profile
         do {
             plugins = try await InkBotPluginDeployment(client: origin.client, profile: target).check()
-        } catch { pluginNotice = "插件检查未完成。\(error.localizedDescription)" }
-        guard same(origin), target == profile else { clear(); result = "连接已变化，请重新检查。"; return }
+        } catch { pluginNotice = String(localized: "Plugin check did not finish. \(error.localizedDescription)") }
+        guard same(origin), target == profile else { clear(); result = String(localized: "The connection changed; please check again."); return }
         let bridge = plugins.first { $0.id == "inkbot-bridge" }
-        stage = "正在读取技能和提示词"
+        stage = String(localized: "Reading skills and prompts")
         do {
             let data = try await PagesREST.send(origin.client, "GET", path, query: query)
             let catalog = try JSONDecoder().decode(KitInventory.self, from: data)
@@ -640,37 +643,37 @@ private enum KitChange: Identifiable {
             kitNotice = ""
         } catch let http as HTTPError where http.status == 404 {
             kitNotice = Self.bridgeHelp(bridge)
-        } catch { kitNotice = "清单读取失败。\(PagesREST.reason(error))" }
-        guard same(origin), target == profile else { clear(); result = "连接已变化，请重新检查。"; return }
+        } catch { kitNotice = String(localized: "Could not read the catalog. \(PagesREST.reason(error))") }
+        guard same(origin), target == profile else { clear(); result = String(localized: "The connection changed; please check again."); return }
         checked = Date()
     }
 
     private static func bridgeHelp(_ bridge: InkBotPluginDeployment.Item?) -> String {
         switch bridge?.state {
-        case "missing": "安装并启用上方的手机互联后，即可查看技能和提示词。"
-        case "disabled": "手机互联已安装。请点上方的「启用」，然后重新检查。"
-        case "update": "手机互联需要更新。请更新到 0.1.0 或更高版本，再重启 Hermes 服务和控制面板。"
-        case "blocked": bridge?.detail ?? "请核对旧插件是否仍在运行。"
-        case nil: "无法核对手机互联。请检查连接和插件管理权限。"
-        default: "手机互联已登记，但控制面板尚未提供技能和提示词。请检查主档案的手机互联版本与启用状态，重启 Hermes 网关和控制面板后再检查。"
+        case "missing": String(localized: "Install and enable Mobile Link above to see skills and prompts.")
+        case "disabled": String(localized: "Mobile Link is installed. Tap Enable above, then check again.")
+        case "update": String(localized: "Mobile Link needs an update. Update to 0.1.0 or later, then restart the Hermes service and dashboard.")
+        case "blocked": bridge?.detail ?? String(localized: "Check whether an old plugin is still running.")
+        case nil: String(localized: "Could not verify Mobile Link. Check the connection and plugin admin permissions.")
+        default: String(localized: "Mobile Link is registered, but the dashboard is not serving skills and prompts yet. Check the main profile's Mobile Link version and enabled state, restart the Hermes gateway and dashboard, then check again.")
         }
     }
 
     private func open(_ entry: KitEntry) async {
         guard !busy, let origin = store, same(origin), entries.contains(entry) else { return }
-        stage = "正在读取\(entry.title)"
+        stage = String(localized: "Reading \(entry.title)")
         defer { stage = "" }
         do {
             let data = try await PagesREST.send(origin.client, "GET", path,
                 query: query + [URLQueryItem(name: "preview", value: entry.id)])
             guard same(origin) else { clear(); return }
             preview = try JSONDecoder().decode(KitPreview.self, from: data)
-        } catch { result = "预览失败。\(PagesREST.reason(error))" }
+        } catch { result = String(localized: "Preview failed. \(PagesREST.reason(error))") }
     }
 
     private func prepare(_ item: InkBotPluginDeployment.Item) async {
         guard writable, let origin = store, same(origin), plugins.contains(item) else { return }
-        stage = "正在核对来源和权限"
+        stage = String(localized: "Checking source and permissions")
         defer { stage = "" }
         do {
             let ready = try await InkBotPluginDeployment(client: origin.client, profile: profile).prepare(item)
@@ -678,16 +681,16 @@ private enum KitChange: Identifiable {
             pending = .plugin(ready)
         } catch {
             result = PageStates.scrubbed(error.localizedDescription)
-            InkBotExtensionNotice.send("未能核实插件来源，请查看详情", success: false)
+            InkBotExtensionNotice.send(String(localized: "Could not verify the plugin source; see details"), success: false)
         }
     }
 
     private func apply(_ change: KitChange) async {
         guard writable, let origin = store, same(origin), !AddOnUpdate.shared.busy else {
-            result = "目标或更新状态已变化，请先重新检查。"; return
+            result = String(localized: "The target or update state changed; check again first."); return
         }
         guard transfer.scope == nil, !PluginInstallState.running else {
-            result = "已有插件正在安装，请稍候。"
+            result = String(localized: "A plugin is already installing; please wait.")
             return
         }
         pending = nil
@@ -696,11 +699,11 @@ private enum KitChange: Identifiable {
         transfer.scope = historyKey
         if case .plugin(let item) = change { transfer.operation = item.title }
         else { transfer.operation = change.verb }
-        transfer.step = "正在提交"
+        transfer.step = String(localized: "Submitting")
         defer { PluginInstallState.running = false; transfer.end(); ownsTransfer = false }
         var message: String
         var acknowledged = false
-        stage = "正在执行\(change.verb)"
+        stage = String(localized: "Running \(change.verb)")
         do {
             switch change {
             case .plugin(let item):
@@ -711,29 +714,29 @@ private enum KitChange: Identifiable {
                 if same(origin), item.id == "inkbot-bridge" { (services as? AppModel)?.refreshInkBotCards() }
             case .files(let files, let restore):
                 guard verifiedProfile == profile, !files.isEmpty, files.allSatisfy({ entries.contains($0) && (restore ? $0.canRestore == true : $0.installable) })
-                else { stage = ""; result = "清单已变化，请重新选择。"; return }
-                stage = restore ? "正在核验备份并恢复技能" : "正在备份原文件并部署技能"
+                else { stage = ""; result = String(localized: "The catalog changed; please select again."); return }
+                stage = restore ? String(localized: "Verifying the backup and restoring skills") : String(localized: "Backing up originals and deploying skills")
                 transfer.step = stage
                 let payload = try KitEntry.request(files, restore: restore)
                 let data = try await PagesREST.send(origin.client, "POST", path, query: query, json: payload, timeout: 120)
                 let inventory = try JSONDecoder().decode(KitInventory.self, from: data)
                 guard inventory.profile == profile else { throw URLError(.badServerResponse) }
-                message = inventory.message ?? "已收到回执，以下为重新读取的状态。"
+                message = inventory.message ?? String(localized: "Receipt received; the state below was read back.")
             }
             acknowledged = true
         } catch let request as InkBotPluginDeployment.Review {
             stage = ""
             guard same(origin) else { clear(); return }
-            result = "Hermes 要求确认扫描结果。尚未安装。"
+            result = String(localized: "Hermes asks you to confirm the scan result. Nothing is installed yet.")
             review = request
             return
         } catch {
             let reason = error is HTTPError ? PagesREST.reason(error) : error.localizedDescription
-            message = "未确认操作结果。\(reason) 请核对最新状态后再决定是否重试。"
+            message = String(localized: "The result was not confirmed. \(reason) Check the latest state before deciding whether to retry.")
         }
         stage = ""
-        transfer.step = "正在回读结果"
-        guard same(origin) else { clear(); result = "连接已变化，操作结果待核实。"; return }
+        transfer.step = String(localized: "Reading back the result")
+        guard same(origin) else { clear(); result = String(localized: "The connection changed; the result is to be verified."); return }
         await refresh(keeping: message)
         guard same(origin) else { return }
         let outcome: String
@@ -743,33 +746,33 @@ private enum KitChange: Identifiable {
         case .plugin(let item):
             let state = plugins.first { $0.id == item.id }?.state
             if acknowledged && state == "current" && (item.id != "inkbot-bridge" || verifiedProfile == profile) {
-                outcome = "已验证"
-                notification = item.title + " 已就绪"
+                outcome = String(localized: "Verified")
+                notification = item.title + String(localized: " is ready")
                 success = true
                 result = notification
             } else if !acknowledged && state == "missing" {
-                outcome = "未安装"
-                notification = item.title + " 未安装，请查看原因"
+                outcome = String(localized: "Not installed")
+                notification = item.title + String(localized: " is not installed; see why")
             } else if acknowledged && state == "blocked" {
-                outcome = "待配置"
-                notification = item.title + " 已安装，还需设置"
+                outcome = String(localized: "Needs setup")
+                notification = item.title + String(localized: " is installed and needs setup")
             } else if acknowledged && state == "disabled" {
-                outcome = "待启用"
-                notification = item.title + " 已安装，待启用"
+                outcome = String(localized: "Needs enabling")
+                notification = item.title + String(localized: " is installed and needs enabling")
             } else if acknowledged && state == "restart" {
-                outcome = "待复查"
-                notification = item.title + " 需要重启或复查"
+                outcome = String(localized: "Needs re-check")
+                notification = item.title + String(localized: " needs a restart or re-check")
             } else {
-                outcome = "待核实"
-                notification = item.title + " 未确认就绪，请查看详情"
+                outcome = String(localized: "To verify")
+                notification = item.title + String(localized: " readiness was not confirmed; see details")
             }
         case .files(let files, let restoring):
             success = acknowledged && verifiedProfile == profile && files.allSatisfy { file in
                 guard let entry = entries.first(where: { $0.id == file.id }) else { return false }
                 return file.verified(after: entry, restore: restoring)
             }
-            outcome = success ? "已回读" : "待核实"
-            notification = success ? (restoring ? "技能已恢复" : "技能已部署") : "技能变更待核实"
+            outcome = success ? String(localized: "Read back") : String(localized: "To verify")
+            notification = success ? (restoring ? String(localized: "Skills restored") : String(localized: "Skills deployed")) : String(localized: "Skill changes to verify")
         }
         record(change, acknowledged: acknowledged, outcome: outcome)
         InkBotExtensionNotice.send(notification, success: success)
@@ -788,29 +791,29 @@ private enum KitChange: Identifiable {
         NavigationStack {
             List {
                 Section {
-                    Label("Hermes 要求额外确认", systemImage: "exclamationmark.shield")
+                    Label("Hermes asks for extra confirmation", systemImage: "exclamationmark.shield")
                         .font(Font.inkBot(.headline))
-                    Text("插件尚未安装。请先核对来源和扫描报告。继续安装会允许此插件在服务器运行。")
-                    LabeledContent("插件", value: title)
-                    LabeledContent("安装到", value: destination).privacySensitive()
+                    Text("The plugin is not installed yet. Check the source and scan report first. Continuing lets this plugin run on the server.")
+                    LabeledContent("Plugin", value: title)
+                    LabeledContent("Install to", value: destination).privacySensitive()
                 }
-                Section("安装来源与权限") {
+                Section("Install source & permissions") {
                     Text(verbatim: summary).font(Font.inkBot(.subheadline)).textSelection(.enabled)
                 }
-                Section("Hermes 扫描报告") {
+                Section("Hermes scan report") {
                     Text(verbatim: report).font(Font.inkBotMono(.footnote)).textSelection(.enabled)
                 }
                 Section {
-                    Button("接受本次风险并安装", role: .destructive, action: accept)
+                    Button("Accept this risk and install", role: .destructive, action: accept)
                         .accessibilityIdentifier("inkbot.extensions.acceptCaution")
                 } footer: {
-                    Text("只接受本次检查的版本。来源、档案或安装状态变化时会停止。")
+                    Text("Only the version checked this time is accepted. It stops if the source, profile or install state changes.")
                 }
             }
             .inkBotGroupedPage()
-            .navigationTitle("核对安装风险").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Review install risk").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
     }
@@ -829,10 +832,10 @@ private enum KitChange: Identifiable {
         NavigationStack {
             List {
                 Section {
-                    LabeledContent("安装到", value: destination).privacySensitive()
-                    LabeledContent("将部署", value: "\(approved.count) 项")
+                    LabeledContent("Install to", value: destination).privacySensitive()
+                    LabeledContent("Will deploy", value: String(localized: "\(approved.count) items"))
                 } footer: {
-                    Text("部署前会备份原文件。技能不会自动获得第三方授权，也不会自动开启设备权限。")
+                    Text("Original files are backed up before deployment. Skills do not automatically get third-party authorization or device permissions.")
                 }
                 let custom = files.filter(\.custom)
                 if !custom.isEmpty {
@@ -841,19 +844,19 @@ private enum KitChange: Identifiable {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(file.title).font(Font.inkBot(.headline))
                                 if let warning = file.warning { Text(warning).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2) }
-                                InkBotSegmentedPicker(file.title, options: [("保留我的", false), ("备份并覆盖", true)],
+                                InkBotSegmentedPicker(file.title, options: [(String(localized: "Keep mine"), false), (String(localized: "Back up & overwrite"), true)],
                                                   selection: Binding(get: { replacements.contains(file.id) }, set: { replace in
                                                       if replace { replacements.insert(file.id) } else { replacements.remove(file.id) }
                                                   }))
                             }
                         }
-                    } header: { Text("检测到个人改动") } footer: {
-                        Text("覆盖会替换整个技能目录，包括自行添加的文件。返回列表点技能名称可查看差异。")
+                    } header: { Text("Personal changes detected") } footer: {
+                        Text("Overwriting replaces the whole skill folder, including files you added. Go back and tap a skill name to see differences.")
                     }
                 }
                 let regular = files.filter { !$0.custom }
                 if !regular.isEmpty {
-                    Section("安装与更新") {
+                    Section("Install & Update") {
                         ForEach(regular) { file in
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(file.title)
@@ -866,10 +869,10 @@ private enum KitChange: Identifiable {
                 }
             }
             .inkBotGroupedPage()
-            .navigationTitle("核对部署").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
+            .navigationTitle("Review deployment").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
-                Button(replacements.isEmpty ? "部署 \(approved.count) 项" : "部署 \(approved.count) 项，含覆盖 \(replacements.count) 项") {
+                Button(replacements.isEmpty ? String(localized: "Deploy \(approved.count) items") : String(localized: "Deploy \(approved.count) items, including \(replacements.count) overwrites")) {
                     confirm(approved)
                 }.buttonStyle(.borderedProminent).disabled(approved.isEmpty).padding()
                     .frame(maxWidth: .infinity).background(.regularMaterial)

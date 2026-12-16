@@ -128,14 +128,15 @@ import Testing
         #expect(AddOnChanges.isInkBotPlugin("inkbot-future"))
         #expect(!AddOnChanges.isInkBotPlugin("web-clipper"))
 
-        #expect(AddOnChanges.displayTitle(for: "inkbot-bridge") == "InkBot Add-on")
-        #expect(AddOnChanges.displayTitle(for: "inkbot-browser") == "Browser Add-on")
-        #expect(AddOnChanges.displayTitle(for: "inkbot-proactive") == "Proactivity (Beta)")
+        #expect(AddOnChanges.displayTitle(for: "inkbot-bridge") == "Mobile Link")
+        #expect(AddOnChanges.displayTitle(for: "inkbot-browser") == "Browser")
+        #expect(AddOnChanges.displayTitle(for: "inkbot-proactive") == "Proactive")
+        #expect(AddOnChanges.displayTitle(for: "inkbot-screen") == "Screen Sharing")
         #expect(AddOnChanges.displayTitle(for: "web-clipper") == "Web Clipper")
 
         #expect(!AddOnChanges.fallbackSummary(plugin: "inkbot-bridge", from: "0.1.0", to: "0.1.0", setUp: false, botsNote: "For Finance").isEmpty)
         #expect(AddOnChanges.fallbackSummary(plugin: "inkbot-bridge", from: "0.1.0", to: "0.1.0", setUp: false, botsNote: "For Finance").contains("remaining bots"))
-        #expect(AddOnChanges.fallbackSummary(plugin: "inkbot-browser", from: nil, to: "0.1.0", setUp: true).contains("Browser Add-on"))
-        #expect(AddOnChanges.fallbackSummary(plugin: "inkbot-proactive", from: "0.0.9", to: "0.1.0", setUp: false).contains("Proactivity (Beta)"))
+        #expect(AddOnChanges.fallbackSummary(plugin: "inkbot-browser", from: nil, to: "0.1.0", setUp: true).contains("Browser"))
+        #expect(AddOnChanges.fallbackSummary(plugin: "inkbot-proactive", from: "0.0.9", to: "0.1.0", setUp: false).contains("Proactive"))
     }
 }
