@@ -314,7 +314,7 @@ def onepassword_route(method, path, body):
             return 409, {'ok': False, 'detail': 'That request isn’t waiting for a vault.', 'code': 'busy'}
         names = [v['name'] for v in OP_VAULTS if v['id'] in (body.get('vaults') or [])]
         if body.get('create'): names.append('Hermes')
-        if body.get('move_private'): names.append('Main')   # 0.9.94: the Private vault's logins go to Main first
+        if body.get('move_private'): names.append('Main')   # inkbot-bridge 0.1.0: the Private vault's logins go to Main first
         if not names:
             return 400, {'ok': False, 'detail': 'Pick a vault.', 'code': 'no-vault'}
         job.update(state='moving' if body.get('move_private') else 'making', looks=0, names=names, moved=0, total=212)
@@ -1035,9 +1035,9 @@ def handler(gateway):
                 answer = onepassword_route('GET', path, {})
                 if answer is not None:
                     return self.reply(*answer)
-                if path == '/api/plugins/hermes-hq-proactive/status' and os.environ.get('HQN_FIXTURE_PROACTIVITY') == '1':
+                if path == '/api/plugins/inkbot-proactive/status' and os.environ.get('HQN_FIXTURE_PROACTIVITY') == '1':
                     return self.reply(200, {
-                        'version': '0.9.99', 'enabled': True, 'autonomy_mode': 'prep',
+                        'version': '0.1.0', 'enabled': True, 'autonomy_mode': 'prep',
                         'settings': {
                             'morning_checkin': True, 'morning_all_clear': True, 'midday_checkin': True,
                             'live_radar_hours': 3, 'scout_tools_enabled': True, 'scan_recent_chats': True,

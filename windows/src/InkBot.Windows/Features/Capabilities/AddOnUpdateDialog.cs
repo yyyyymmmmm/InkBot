@@ -11,8 +11,8 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace InkBot.Features.Capabilities;
 
-/// Unified 4-step update sheet for first-party Hermes HQ plugins (`hermes-hq-push`, `hermes-hq-browser`,
-/// `hermes-hq-proactive`, and any future `hermes-hq-*` plugin): Check Hermes → Install → Restart Hermes
+/// Unified 4-step update sheet for first-party InkBot plugins (`inkbot-bridge`, `inkbot-browser`,
+/// `inkbot-proactive`, and any future `inkbot-*` plugin): Check Hermes → Install → Restart Hermes
 /// (with the "I’ll Restart Hermes Myself" toggle) → Check it’s on, plus live + built-in release-note cards
 /// (port of App/Notifications/AddOnUpdate.swift).
 public static class AddOnUpdateDialog

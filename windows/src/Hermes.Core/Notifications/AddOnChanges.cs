@@ -13,11 +13,11 @@ namespace Hermes.Core.Notifications;
 /// so offline or rate-limited checks still explain every InkBot add-on update, and compares semver with pre-releases.
 public static class AddOnChanges
 {
-    public const string PushPluginName = "hermes-hq-push";
-    public const string PushWantedVersion = "0.9.94";
-    public const string BrowserPluginName = "hermes-hq-browser";
+    public const string PushPluginName = "inkbot-bridge";
+    public const string PushWantedVersion = "0.1.0";
+    public const string BrowserPluginName = "inkbot-browser";
     public const string ProactivePluginName = ProactivityBeta.PluginName;
-    public const string GBrainPluginName = "hermes-hq-gbrain";
+    public const string ScreenPluginName = "inkbot-screen";
     public const string DefaultRepo = "yyyyymmmmm/hermes-plugins";
 
     public sealed record Change(string Version, string Line);
@@ -26,28 +26,23 @@ public static class AddOnChanges
 
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
 
-    /// Any first-party Hermes HQ plugin published in `yyyyymmmmm/hermes-plugins` (including future `hermes-hq-*` plugins).
+    /// Any first-party InkBot plugin published in `yyyyymmmmm/hermes-plugins` (the `inkbot-*` line).
     public static bool IsInkBotPlugin(string? plugin) =>
         !string.IsNullOrWhiteSpace(plugin)
-        && plugin.Trim().StartsWith("hermes-hq-", StringComparison.OrdinalIgnoreCase);
+        && plugin.Trim().StartsWith("inkbot-", StringComparison.OrdinalIgnoreCase);
 
     /// Friendly display name shown in update sheets and reminders.
     public static string DisplayTitle(string plugin) => plugin switch
     {
-        PushPluginName => "InkBot Add-on",
-        BrowserPluginName => "Browser Add-on",
-        ProactivePluginName => ProactivityBeta.PageLabel,
-        GBrainPluginName => "GBrain (Beta)",
+        PushPluginName => "Mobile Link",
+        BrowserPluginName => "Browser",
+        ProactivePluginName => "Proactive",
+        ScreenPluginName => "Screen Sharing",
         _ => DisplayName.Title(plugin),
     };
 
     /// Commit subject prefixes used in `yyyyymmmmm/hermes-plugins` for each plugin.
-    public static IReadOnlyList<string> CommitAliases(string plugin) => plugin switch
-    {
-        ProactivePluginName => [plugin, "Proactivity"],
-        GBrainPluginName => [plugin, "GBrain"],
-        _ => [plugin],
-    };
+    public static IReadOnlyList<string> CommitAliases(string plugin) => [plugin];
 
     /// Minimum known target version for built-in InkBot plugins when live GitHub notes are unavailable.
     public static string? DefaultTargetVersion(string plugin) => plugin switch
@@ -55,7 +50,6 @@ public static class AddOnChanges
         PushPluginName => PushWantedVersion,
         BrowserPluginName => BrowserAddOn.WantedVersion,
         ProactivePluginName => BuiltInNotes.TryGetValue(plugin, out var notes) && notes.Count > 0 ? notes[0].Version : null,
-        GBrainPluginName => BuiltInNotes.TryGetValue(plugin, out var gnotes) && gnotes.Count > 0 ? gnotes[0].Version : null,
         _ => null,
     };
 
@@ -105,7 +99,7 @@ public static class AddOnChanges
         return new ParsedVersion(core, preRelease);
     }
 
-    /// True for standard (`0.9.91`, `3.13.1`) and pre-release (`0.4.0-beta.2`) version strings.
+    /// True for standard (`0.1.0`) and pre-release (`0.1.0-beta.1`) version strings.
     public static bool IsValidVersion(string? raw) => ParseVersion(raw) != null;
 
     /// True when `raw` looks like a Git commit SHA (7–40 hex characters, no dot) rather than a version number.
@@ -121,7 +115,7 @@ public static class AddOnChanges
         return true;
     }
 
-    /// Semver comparison supporting pre-release tags (`0.4.0` > `0.4.0-beta.10` > `0.4.0-beta.2` > `0.4.0-beta.1` > `0.3.0-beta.3`).
+    /// Semver comparison supporting pre-release tags (`0.1.0` > `0.1.0-beta.10` > `0.1.0-beta.2` > `0.1.0-beta.1` > `0.0.9-beta.3`).
     /// Returns `< 0` if `lhs < rhs`, `0` if equal, `> 0` if `lhs > rhs`, or `null` if either isn't a valid version.
     public static int? CompareVersions(string lhs, string rhs)
     {
@@ -158,9 +152,20 @@ public static class AddOnChanges
         return 0;
     }
 
-    /// Semver `version >= minimum` (supports pre-release tags like `0.4.0-beta.2`).
-    public static bool VersionAtLeast(string? version, string minimum) =>
-        version != null && (CompareVersions(version, minimum) ?? -1) >= 0;
+    /// Semver `version >= minimum` (supports pre-release tags like `0.1.0-beta.1`). The 0.1.0 reset: while
+    /// the minimum is a 0.x line, only that line counts — a higher version from a retired line (0.9.x, 3.x)
+    /// is not newer, it must be redeployed, so it never hides the 0.1.0 notes or target.
+    public static bool VersionAtLeast(string? version, string minimum)
+    {
+        if (version == null || CompareVersions(version, minimum) is not { } cmp) return false;
+        var have = ParseVersion(version);
+        var need = ParseVersion(minimum);
+        if (have == null || need == null) return false;
+        if (need.Core.Length > 0 && need.Core[0] == 0
+            && (have.Core.Length < 2 || need.Core.Length < 2 || have.Core[0] != 0 || have.Core[1] != need.Core[1]))
+            return false;
+        return cmp >= 0;
+    }
 
     /// Strict weak ordering, newest version first: compares semver components including pre-release tags
     /// and breaks equivalent ties (e.g. "1.0" vs "1.0.0") deterministically by raw string order.
@@ -216,8 +221,8 @@ public static class AddOnChanges
     }
 
     /// Extracts `<version>` for `plugin` from a commit header before `:`.
-    /// Supports single headers (`hermes-hq-push 0.9.91`), aliases (`Proactivity 0.4.0-beta.2`),
-    /// and compound headers (`hermes-hq-push 0.9.89 & hermes-hq-browser 3.13.1`).
+    /// Supports single headers (`inkbot-bridge 0.1.0`) and compound headers
+    /// (`inkbot-bridge 0.1.0 & inkbot-browser 0.1.0`).
     private static string? ExtractVersion(string header, string plugin)
     {
         var aliases = CommitAliases(plugin);
@@ -285,7 +290,7 @@ public static class AddOnChanges
         return CompareVersions(live, baseline) is { } cmp ? (cmp >= 0 ? live : baseline) : live;
     }
 
-    /// "0.9.33 → 0.9.40", "0.9.40 · newer build", "New · 0.9.40", "To 0.9.40", "0.9.33 → newest", or null.
+    /// "0.0.9 → 0.1.0", "0.1.0 · newer build", "New · 0.1.0", "To 0.1.0", "0.0.9 → newest", or null.
     public static string? VersionLine(string? from, string? to, bool setUp)
     {
         var f = string.IsNullOrWhiteSpace(from) ? null : from.Trim();
@@ -307,9 +312,10 @@ public static class AddOnChanges
         {
             return plugin switch
             {
-                PushPluginName => "Installs the Hermes HQ Add-on for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.",
-                BrowserPluginName => "Installs the Browser Add-on so you can watch a bot’s browser live and take over when it needs you.",
-                ProactivePluginName => "Installs Proactivity (Beta) for open-loop tracking, quiet background checks, and daily briefs (starts off until enabled).",
+                PushPluginName => "Installs Mobile Link for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.",
+                BrowserPluginName => "Installs Browser so you can watch a bot’s browser live and take over when it needs you.",
+                ScreenPluginName => "Installs Screen Sharing so you can see and control your Mac from here (the Mac helper needs separate authorization).",
+                ProactivePluginName => "Installs Proactive for open-loop tracking, quiet background checks, and daily briefs (starts off until enabled).",
                 _ => !string.IsNullOrWhiteSpace(description) ? description.Trim() : $"Installs {title} on Hermes.",
             };
         }
@@ -321,10 +327,9 @@ public static class AddOnChanges
         }
         return plugin switch
         {
-            PushPluginName => "Upgrades the Hermes HQ Add-on with the latest fixes and features for notifications, interactive cards, tasks, and goals.",
-            BrowserPluginName => "Upgrades the Browser Add-on with the latest live browser watching, takeover, and Hermes compatibility fixes.",
-            ProactivePluginName => "Upgrades Proactivity (Beta) with the latest improvements to open-loop tracking, suggestions, and chat hand-offs.",
-            GBrainPluginName => "Upgrades GBrain (Beta) with the latest knowledge graph search, page reader, and memory recall improvements.",
+            PushPluginName => "Upgrades Mobile Link with the latest fixes and features for notifications, interactive cards, tasks, and goals.",
+            BrowserPluginName => "Upgrades Browser with the latest live browser watching, takeover, and Hermes compatibility fixes.",
+            ProactivePluginName => "Upgrades Proactive with the latest improvements to open-loop tracking, suggestions, and chat hand-offs.",
             _ => !string.IsNullOrWhiteSpace(description)
                 ? $"Updates {title} to the newest available version. {description.Trim()}"
                 : $"Updates {title} with the latest fixes and improvements.",
@@ -363,7 +368,7 @@ public static class AddOnChanges
         @"\s*\([^()]*(?:\b[A-Za-z0-9]+_\w+|\b[a-z]\w+\.[a-z]\w+\b|`[^`]*`)[^()]*\)",
         RegexOptions.Compiled);
 
-    /// A bracketed internal attribution or issue tag: `(owner 2026-11-23)`, `(issue #11)`, `(hermes-hq-app#413)`.
+    /// A bracketed internal attribution or issue tag: `(owner 2026-11-23)`, `(issue #11)`, `(inkbot#413)`.
     private static readonly Regex MetaAside = new(
         @"\s*\((?:owner\b[^()]*|issue\s+#\d+[^()]*|[a-z0-9-]+#\d+[^()]*)\)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -393,79 +398,19 @@ public static class AddOnChanges
         {
             [PushPluginName] =
             [
-                new("0.9.94", "Moves 1Password Private vault logins to a shared Main vault when you tick the option"),
-                new("0.9.93", "Requires and verifies real product and hotel photos on interactive cards"),
-                new("0.9.92", "Delivers reply alerts for local Bot Chats and lets bots tick your task steps when asked"),
-                new("0.9.91", "Shows context before clarify question cards and replies in chat when asked to explain"),
-                new("0.9.90", "Lets other add-ons send suggestions directly to Tasks › Ideas"),
-                new("0.9.89", "Fixes vault login autofill on Hermes 0.23.4 and alerts when a bot asks for your browser"),
-                new("0.9.88", "Adds Tasks › Ideas source toggles and multi-bot sweeps"),
-                new("0.9.87", "Bots show flights, hotels, and products as interactive cards instead of plain tables"),
-                new("0.9.86", "Adds travel cards, Cc and Bcc on email drafts, product links on orders, and connector ask-before-running rules"),
-                new("0.9.85", "Goal tasks carry attached files, links, and notes through when accepted"),
-                new("0.9.82", "Bots ask once before buying and tasks note when awaited items arrive"),
-                new("0.9.81", "1Password logins only fill on the exact site requested"),
-                new("0.9.80", "Restores pull request status badges on Hermes 0.23.3+"),
-                new("0.9.79", "Matches pull request badges to the right public PR after notes-only merges"),
-                new("0.9.76", "Shows public pull request numbers for merged work"),
-                new("0.9.75", "Tracks every pull request and branch per chat"),
-                new("0.9.74", "Suggests titles for new tasks without renaming existing ones, and adds Goals"),
-                new("0.9.73", "Keeps empty branches from showing as open pull request work"),
-                new("0.9.71", "Speeds up pull request status checks for coding projects"),
-                new("0.9.70", "Marks merged and closed branches immediately and links projects to repositories"),
-                new("0.9.68", "Shows each chat’s branch status (open, merged locally, or merged publicly)"),
-                new("0.9.67", "Tracks what became of pull requests opened from a chat"),
-                new("0.9.65", "Silences alerts for the chat you already have open on screen"),
-                new("0.9.64", "Shows images a bot made before asking about them, plus ask-to-act cards"),
-                new("0.9.62", "Delivers login and one-time code requests from sign-in frames inside a page"),
-                new("0.9.61", "Adds the Soft look for dashboard tiles"),
-                new("0.9.60", "Adds shopping product and order cards with payment approval safeguards"),
-                new("0.9.59", "Lets bots check for emailed/texted codes first and request a single 1Password login on approval"),
-                new("0.9.58", "Applies plugin updates only when packages, findings, and capabilities match what you approved"),
-                new("0.9.57", "Shows approval and question cards when a bot handles a scheduled job report"),
-                new("0.9.54", "Opens the parent chat when tapping a helper agent’s approval alert"),
-                new("0.9.53", "Adds task priority, tags, reminders, start dates, repeat schedules, and files"),
-                new("0.9.52", "Lets you approve and install plugin updates that add Python packages from the app"),
-                new("0.9.50", "Improves dashboard tile layout so status boards fit cleanly at every size"),
-                new("0.9.47", "Adds draft message cards so you can review, edit, or send before a bot messages anyone"),
-                new("0.9.45", "Fixes daily Task Ideas runs saving suggestions on newer Hermes gateways"),
-                new("0.9.44", "Matches login and code prompts to the exact site tab the bot asked for"),
-                new("0.9.42", "Keeps scheduled job images when a bot summarizes them in its chat"),
-                new("0.9.40", "Refreshes the task list after updates and reports the add-on’s version"),
-                new("0.9.39", "Adds Task Ideas suggestions"),
-                new("0.9.38", "Adds a dedicated Task Page for every task"),
-                new("0.9.37", "Adds per-task chats, watches, and pre-due checks"),
-                new("0.9.36", "Adds custom task sections and lets you turn Tasks off completely"),
-                new("0.9.32", "Adds shared Tasks between you and your bots"),
+                new("0.1.0", "Mobile Link for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates"),
             ],
             [BrowserPluginName] =
             [
-                new("3.13.1", "Alerts when a bot asks for your browser and improves manual checkout fallback"),
-                new("3.13.0", "Adds opt-in on-demand Chrome so browsers start only when needed"),
-                new("3.12.0", "Sends every pointer drag sample in order for smoother dragging"),
-                new("3.11.0", "Reports whether Hermes is hosted for Browser Use Cloud setup"),
-                new("3.10.0", "Adds Use for All Bots for Browser Use Cloud"),
-                new("3.9.0", "Adds Browser Use Cloud support so bots can browse in the cloud"),
-                new("3.8.1", "Shows the active site the bot is viewing in the chat’s browsing chip"),
-                new("3.8.0", "Adds compatibility with Hermes 0.22.6 and newer while supporting older gateways"),
-                new("3.7.0", "Forwards browser alerts, prompts, and sign-in account choosers to your device"),
+                new("0.1.0", "Browser watching and takeover, with alerts when a bot asks for your browser"),
             ],
             [ProactivePluginName] =
             [
-                new("0.8.0-beta.4", "Respects the GBrain opt-in for check-ins and recognizes more search results"),
-                new("0.4.0-beta.2", "Cleans up chat hand-off messages so dates are only stated once"),
-                new("0.4.0-beta.1", "Posts proactive findings and morning briefs directly in the bot’s chat"),
-                new("0.3.0-beta.3", "Automatically removes a suggestion when its open item is closed"),
-                new("0.3.0-beta.2", "Polishes the Proactivity page layout and spacing"),
-                new("0.3.0-beta.1", "Adds Tasks › Ideas integration and stability fixes for background checks"),
-                new("0.2.0-beta.2", "Filters scheduled job sessions out of chat scans for cleaner tracking"),
-                new("0.2.0-beta.1", "Adds the /proactivity command and read-only recent chat scanning"),
-                new("0.1.0-beta.1", "Introduces opt-in Proactivity (Beta) with open-loop tracking, daily briefs, and its own page"),
+                new("0.1.0", "Proactive reminders with open-loop tracking, quiet background checks, and daily briefs"),
             ],
-            [GBrainPluginName] =
+            [ScreenPluginName] =
             [
-                new("0.1.0-beta.2", "Improves GBrain setup, search, the page reader and private fact saving"),
-                new("0.1.0-beta.1", "Adds the GBrain page in Hermes HQ with hybrid search, page reader, backlinks, fact recall, and bot tools"),
+                new("0.1.0", "Screen sharing from your Mac, with separate helper authorization"),
             ],
         };
 }

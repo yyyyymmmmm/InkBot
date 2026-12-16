@@ -8,12 +8,11 @@ using Hermes.Core.Transcripts;
 
 namespace Hermes.Core.Settings;
 
-/// [proactivity-beta] Wire contract and constants for the optional `hermes-hq-proactive` Beta plugin
-/// (HermesKit/Plugins/ProactivityBeta.swift). Off by default on the gateway; toggling it calls
-/// `PATCH /api/plugins/hermes-hq-proactive/settings`.
-/// [proactivity-settings] 0.6.0: the everyday check-in settings, what is waiting, the schedule's health, and the words
-/// the Settings page shows, made here as the Swift side makes them so the tests hold both.
-/// [proactivity-080] Plugin 0.8.0-beta.1 adds keys, never renames one: the night-before heads-up, Pause Until
+/// [proactivity-beta] Wire contract and constants for the optional `inkbot-proactive` Beta plugin.
+/// Off by default on the gateway; toggling it calls `PATCH /api/plugins/inkbot-proactive/settings`.
+/// [proactivity-settings] The everyday check-in settings, what is waiting, the schedule's health, and the words
+/// the Settings page shows.
+/// [proactivity-080] Plugin 0.1.0 adds keys, never renames one: the night-before heads-up, Pause Until
 /// Tomorrow (`paused_until`), today's nudge count (reset at local midnight), a missed morning, plain schedule trouble
 /// and the first scan on turning it on. An older plugin's status still decodes; what it lacks reads as off. The seven
 /// `Has…` flags are gone: a plugin older than `MinimumVersion` gets one "Update Proactivity" state instead, and the two
@@ -21,10 +20,10 @@ namespace Hermes.Core.Settings;
 /// word for word as the Swift side says it.
 public static class ProactivityBeta
 {
-    public const string PluginName = "hermes-hq-proactive";
+    public const string PluginName = "inkbot-proactive";
     public const string PluginSource = "yyyyymmmmm/hermes-plugins/InkBot/inkbot-proactive";
     public const string PageLabel = "Proactivity (Beta)";
-    public const string Route = "/api/plugins/hermes-hq-proactive";
+    public const string Route = "/api/plugins/inkbot-proactive";
 
     /// The main pane's section headers, one question each (Apple uses the same words).
     public static class SectionTitle
@@ -55,23 +54,46 @@ public static class ProactivityBeta
 
     /// The oldest plugin this pane works with. An older one decodes as before but the pane asks for an update instead
     /// of showing settings it may not have (this replaced seven per-setting `Has…` flags).
-    public const string MinimumVersion = "0.6.0-beta.6";
-    /// The night-before heads-up arrived in 0.7.0.
-    public const string NightBeforeVersion = "0.7.0-beta.1";
-    /// Pause Until Tomorrow (`paused_until`) arrived in 0.8.0.
-    public const string PauseVersion = "0.8.0-beta.1";
-    /// "Only on the Proactivity page" posts nothing in chat (no check-in, heads-up or nudge) since 0.8.0. An older
+    public const string MinimumVersion = "0.1.0";
+    /// The night-before heads-up is in 0.1.0.
+    public const string NightBeforeVersion = "0.1.0";
+    /// Pause Until Tomorrow (`paused_until`) is in 0.1.0.
+    public const string PauseVersion = "0.1.0";
+    /// "Only on the Proactivity page" posts nothing in chat (no check-in, heads-up or nudge) in 0.1.0. An older
     /// plugin still posted check-ins with it.
-    public const string PageOnlyVersion = "0.8.0-beta.1";
-    /// Read-only GBrain knowledge base context arrived in 0.8.0-beta.3.
-    public const string GBrainVersion = "0.8.0-beta.3";
+    public const string PageOnlyVersion = "0.1.0";
+    /// Read-only GBrain knowledge base context is in 0.1.0.
+    public const string GBrainVersion = "0.1.0";
 
     /// True when the plugin is older than `MinimumVersion`. A version string that isn't a version is taken as new
     /// enough, so a development build never locks the pane.
-    public static bool NeedsUpdate(ProactivityStatus s) => (AddOnChanges.CompareVersions(s.Version, MinimumVersion) ?? 0) < 0;
+    public static bool NeedsUpdate(ProactivityStatus s) =>
+        AddOnChanges.CompareVersions(s.Version, MinimumVersion) != null && !MeetsFloor(s.Version, MinimumVersion);
 
     /// True when the plugin is at least `version` (or reports something that isn't a version).
-    public static bool Supports(ProactivityStatus s, string version) => (AddOnChanges.CompareVersions(s.Version, version) ?? 0) >= 0;
+    public static bool Supports(ProactivityStatus s, string version) =>
+        AddOnChanges.CompareVersions(s.Version, version) == null || MeetsFloor(s.Version, version);
+
+    /// The 0.1.0 reset: while the floor is a 0.x line, only that line counts — a higher version from a retired
+    /// line (0.8.0-beta.1, 3.x) is not newer, it must be redeployed (PushPolicy.versionAtLeast on the Swift side).
+    private static bool MeetsFloor(string version, string floor)
+    {
+        static int[]? Core(string text)
+        {
+            var core = text.Trim().Split('-')[0];
+            var pieces = core.Split('.');
+            var parts = new int[pieces.Length];
+            for (var i = 0; i < pieces.Length; i++)
+                if (!int.TryParse(pieces[i], out parts[i])) return null;
+            return parts;
+        }
+        var have = Core(version);
+        var need = Core(floor);
+        if (have == null || need == null) return false;
+        if (need.Length > 0 && need[0] == 0 && (have.Length < 2 || need.Length < 2 || have[0] != 0 || have[1] != need[1]))
+            return false;
+        return (AddOnChanges.CompareVersions(version, floor) ?? -1) >= 0;
+    }
 
     // ---------------------------------------------------------------- Words (one helper per phrase; Apple and the plugin's page use the same words)
 
@@ -772,7 +794,7 @@ public static class ProactivityRowCache
     }
 }
 
-/// Live status payload from `GET /api/plugins/hermes-hq-proactive/status` (`ProactivityBeta.Status`). Every field is
+/// Live status payload from `GET /api/plugins/inkbot-proactive/status` (`ProactivityBeta.Status`). Every field is
 /// optional, so a 0.1.0-beta.1 gateway still decodes.
 public sealed record ProactivityStatus(
     string Version,
@@ -962,7 +984,7 @@ public sealed record ProactivityStatus(
     }
 }
 
-/// The answer to `POST /api/plugins/hermes-hq-proactive/checkin`.
+/// The answer to `POST /api/plugins/inkbot-proactive/checkin`.
 public sealed record CheckInResult(bool Ok, string? DeliveryId, string Slot)
 {
     public static CheckInResult Parse(JsonNode? root) => new(
@@ -971,14 +993,14 @@ public sealed record CheckInResult(bool Ok, string? DeliveryId, string Slot)
         Slot: root.Text("slot") ?? "manual");
 }
 
-/// Classification after a 404 on `/api/plugins/hermes-hq-proactive/status` (commit `6bedd2ea3`).
+/// Classification after a 404 on `/api/plugins/inkbot-proactive/status` (commit `6bedd2ea3`).
 public enum ProactivityMissingState
 {
     NotInstalled,
     NeedsRestart,
 }
 
-/// REST client for `hermes-hq-proactive` (HermesKit/Plugins/ProactivityBeta.swift `ProactivityBetaAPI`).
+/// REST client for `inkbot-proactive` (`ProactivityBetaApi`).
 public sealed class ProactivityBetaApi(GatewaySession session)
 {
     /// Omits `default` or empty profiles, includes `?profile=<bot>` for named bot profiles.

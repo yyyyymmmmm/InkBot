@@ -299,7 +299,7 @@ public sealed class BrowserWireTests
     public void HealthSetupDriftAddOnVersionsAndPopupsOffer()
     {
         var ready = JsonNode.Parse("""
-            {"installed":true,"protocol":3,"version":"3.13.1","hosted":false,
+            {"installed":true,"protocol":3,"version":"0.1.0","hosted":false,
              "features":{"control":true,"choice":true,"cloud":true,"cloud_all":true,"dialogs":true,"hosted":true}}
             """)!;
         Assert.Equal(BrowserSetup.Ready, BrowserHealth.Setup(ready));
@@ -312,14 +312,14 @@ public sealed class BrowserWireTests
         Assert.True(BrowserAddOn.IsOn(ready));
 
         var oldPopups = JsonNode.Parse("""
-            {"installed":true,"protocol":3,"version":"3.6.2","features":{"control":true,"dialogs":false}}
+            {"installed":true,"protocol":3,"version":"0.0.9","features":{"control":true,"dialogs":false}}
             """)!;
-        Assert.Equal("3.6.2", BrowserHealth.PopupsUpdate(oldPopups, offered: null));
-        Assert.Null(BrowserHealth.PopupsUpdate(oldPopups, offered: "3.6.2"));
+        Assert.Equal("0.0.9", BrowserHealth.PopupsUpdate(oldPopups, offered: null));
+        Assert.Null(BrowserHealth.PopupsUpdate(oldPopups, offered: "0.0.9"));
         Assert.Equal(BrowserAddOnNeed.Outdated, BrowserAddOn.Need(oldPopups));
 
         var drift = JsonNode.Parse("""
-            {"installed":false,"protocol":3,"version":"3.9.0","drift":["CDP signature changed (AttributeError: foo)."]}
+            {"installed":false,"protocol":3,"version":"0.0.9","drift":["CDP signature changed (AttributeError: foo)."]}
             """)!;
         Assert.Equal(BrowserSetup.Drift, BrowserHealth.Setup(drift));
         Assert.Equal("CDP signature changed", BrowserHealth.DriftWords(drift));
@@ -327,6 +327,11 @@ public sealed class BrowserWireTests
         var copy = BrowserEmptyCopy.AddOnOff(drift);
         Assert.Equal(BrowserEmptyAction.Update, copy.Action);
 
+        Assert.Equal("0.1.0", BrowserAddOn.WantedVersion);
+        Assert.True(BrowserAddOn.VersionAtLeast("0.1.0", "0.1.0"));
+        Assert.False(BrowserAddOn.VersionAtLeast("0.0.9", "0.1.0"));
+        // The 0.1.0 reset: a higher version from a retired line is not newer.
+        Assert.False(BrowserAddOn.VersionAtLeast("3.13.1", "0.1.0"));
         Assert.True(BrowserAddOn.VersionAtLeast("3.10.0", "3.9.0"));
         Assert.True(BrowserAddOn.VersionAtLeast("3.10", "3.10.0"));
         Assert.False(BrowserAddOn.VersionAtLeast("3.9.9", "3.10.0"));

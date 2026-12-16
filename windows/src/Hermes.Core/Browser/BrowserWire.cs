@@ -914,9 +914,9 @@ public enum BrowserAddOnNeed { Outdated, Off }
 
 public static class BrowserAddOn
 {
-    public const string WantedVersion = "3.13.1";
+    public const string WantedVersion = "0.1.0";
 
-    /// "3.10.0" >= "3.9.0" (numbers, not text); a missing part counts as 0 and an unreadable version as too old.
+    /// "0.1.1" >= "0.1.0" (numbers, not text); a missing part counts as 0 and an unreadable version as too old.
     public static bool VersionAtLeast(string version, string minimum)
     {
         static int[]? Parts(string text)
@@ -935,6 +935,10 @@ public static class BrowserAddOn
         var have = Parts(version);
         var need = Parts(minimum);
         if (have == null || need == null) return false;
+        // The 0.1.0 reset: while the floor is a 0.x line, only that line counts — a higher version from a
+        // retired line (3.x) is not newer, it must be redeployed (PushPolicy.versionAtLeast on the Swift side).
+        if (need.Length > 0 && need[0] == 0 && (have.Length < 2 || need.Length < 2 || have[0] != 0 || have[1] != need[1]))
+            return false;
         var max = Math.Max(have.Length, need.Length);
         for (var i = 0; i < max; i++)
         {
@@ -1122,14 +1126,14 @@ public static class BrowserViewerReopenRule
 public static class BrowserSetupPrompt
 {
     public const string Source = "yyyyymmmmm/hermes-plugins/InkBot/inkbot-browser";
-    public const string InstallTitle = "Install the Hermes HQ browser add-on on this Hermes.";
-    public const string UpdateTitle = "Update the Hermes HQ browser add-on on this Hermes.";
+    public const string InstallTitle = "Install the InkBot browser add-on on this Hermes.";
+    public const string UpdateTitle = "Update the InkBot browser add-on on this Hermes.";
 
     public static string NoMainBot => $"Couldn’t find the main bot on {HostWord.Phrase}. Open Bots and try again.";
     public const string CouldNotSend = "Couldn’t send the request to the bot. Try again.";
 
     public const string Text = """
-        Please install Hermes HQ's browser plugin on this Hermes, so I can watch a bot's browser from this PC and take it over when it needs me. Do it yourself with your terminal tools; ask me only for what you can't do.
+        Please install InkBot's browser plugin (inkbot-browser) on this Hermes, so I can watch a bot's browser from this PC and take it over when it needs me. Do it yourself with your terminal tools; ask me only for what you can't do.
 
         1. This plugin used to be called dispatch-browser. If hermes plugins list shows dispatch-browser for the main profile, remove it first so two copies never both run: note which platform_toolsets lists in the main config.yaml include browser, run hermes plugins remove dispatch-browser, and if that took browser out of any of those lists, put it back. Leave its copies in other profiles alone: the new plugin switches them off itself and keeps each bot's browser.
 
@@ -1137,21 +1141,21 @@ public static class BrowserSetupPrompt
 
         3. An older test version of this plugin replaced the bots' browser tools with a Chrome extension. If any config.yaml on this computer (the main one and each profile's) has plugins.entries.dispatch-browser.granted_capabilities, remove that entry, and if its browser.backend is 'off', ask me what it was before changing it. Leave everything else in those files alone.
 
-        4. Check it: hermes plugins list --enabled must list hermes-hq-browser, version 3.4 or newer, and not dispatch-browser. Each bot's browser is a headless Google Chrome (or Chromium): if neither is installed on this computer, tell me.
+        4. Check it: hermes plugins list --enabled must list inkbot-browser, version 0.1.0 or newer, and not dispatch-browser. Each bot's browser is a headless Google Chrome (or Chromium): if neither is installed on this computer, tell me.
 
-        5. Hermes loads a plugin's web routes only when its web server starts, and its hooks when a gateway starts, so restart the server Hermes HQ connects to (hermes dashboard or hermes serve) and the messaging gateway if one runs. Find how each runs first (whether a launchd, systemd or other service manages it), then restart it the same way, keeping its arguments and profile. Restarting ends this chat's connection for a moment, so tell me before you do it, and schedule the restart in the background to start about 15 seconds after your reply, so it survives this chat (for example nohup sh -c 'sleep 15; <restart command>' >/dev/null 2>&1 &). It must run exactly once: never schedule it with launchctl submit, a LaunchAgent, cron, a systemd timer or anything else that starts it again, because a restart that repeats keeps Hermes down and locks me out. Don't restart anything else.
+        5. Hermes loads a plugin's web routes only when its web server starts, and its hooks when a gateway starts, so restart the server InkBot connects to (hermes dashboard or hermes serve) and the messaging gateway if one runs. Find how each runs first (whether a launchd, systemd or other service manages it), then restart it the same way, keeping its arguments and profile. Restarting ends this chat's connection for a moment, so tell me before you do it, and schedule the restart in the background to start about 15 seconds after your reply, so it survives this chat (for example nohup sh -c 'sleep 15; <restart command>' >/dev/null 2>&1 &). It must run exactly once: never schedule it with launchctl submit, a LaunchAgent, cron, a systemd timer or anything else that starts it again, because a restart that repeats keeps Hermes down and locks me out. Don't restart anything else.
 
         When you're done, tell me in a sentence or two what you did.
         """;
 
     public const string Update = $"""
-        Please update Hermes HQ's browser plugin (hermes-hq-browser) on this Hermes to version {BrowserAddOn.WantedVersion} or newer, so popups, sign-in windows and boxes a page shows reach this PC when I take over a bot's browser. Do it yourself with your terminal tools; ask me only for what you can't do.
+        Please update InkBot's browser plugin (inkbot-browser) on this Hermes to version {BrowserAddOn.WantedVersion} or newer, so popups, sign-in windows and boxes a page shows reach this PC when I take over a bot's browser. Do it yourself with your terminal tools; ask me only for what you can't do.
 
         1. Update it for the main profile only: run hermes plugins update inkbot-browser. If that can't update it, run hermes plugins install yyyyymmmmm/hermes-plugins/InkBot/inkbot-browser --enable --force instead. Once the server restarts, the plugin copies itself to every other bot profile, so don't update it per profile. If Hermes's security scan blocks it, stop and show me what it found. Don't work around the scan.
 
-        2. Check it: hermes plugins list --enabled must list hermes-hq-browser, version {BrowserAddOn.WantedVersion} or newer.
+        2. Check it: hermes plugins list --enabled must list inkbot-browser, version {BrowserAddOn.WantedVersion} or newer.
 
-        3. Hermes loads a plugin's web routes only when its web server starts, so restart the server Hermes HQ connects to (hermes dashboard or hermes serve). Find how it runs first (whether a launchd, systemd or other service manages it), then restart it the same way, keeping its arguments and profile. Restarting ends this chat's connection for a moment, so tell me before you do it, and schedule the restart in the background to start about 15 seconds after your reply, so it survives this chat (for example nohup sh -c 'sleep 15; <restart command>' >/dev/null 2>&1 &). It must run exactly once: never schedule it with launchctl submit, a LaunchAgent, cron, a systemd timer or anything else that starts it again, because a restart that repeats keeps Hermes down and locks me out. Don't restart anything else.
+        3. Hermes loads a plugin's web routes only when its web server starts, so restart the server InkBot connects to (hermes dashboard or hermes serve). Find how it runs first (whether a launchd, systemd or other service manages it), then restart it the same way, keeping its arguments and profile. Restarting ends this chat's connection for a moment, so tell me before you do it, and schedule the restart in the background to start about 15 seconds after your reply, so it survives this chat (for example nohup sh -c 'sleep 15; <restart command>' >/dev/null 2>&1 &). It must run exactly once: never schedule it with launchctl submit, a LaunchAgent, cron, a systemd timer or anything else that starts it again, because a restart that repeats keeps Hermes down and locks me out. Don't restart anything else.
 
         When you're done, tell me in a sentence or two what you did.
         """;

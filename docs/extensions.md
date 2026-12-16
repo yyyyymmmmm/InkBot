@@ -6,12 +6,12 @@
 
 | 插件 | 本版配套版本 | 适用场景 |
 | --- | --- | --- |
-| InkBot-Bridge | 0.9.106 | 任务、会话协作、技能与提示词部署。仅使用部署管理时先安装这一项 |
-| InkBot-Browser | 3.13.2 | 查看浏览器活动和接管已授权的会话 |
-| InkBot-Proactive | 0.8.0-beta.5 | 可选简报与主动提醒。默认关闭，使用前选择允许读取的来源 |
-| InkBot-Screen | 1.0.0 | 共享 Mac 屏幕。需要运行在 Mac 上的服务、签名助手和录屏权限，控制还需辅助功能授权 |
+| InkBot-Bridge | 0.1.0 | 任务、会话协作、技能与提示词部署。仅使用部署管理时先安装这一项 |
+| InkBot-Browser | 0.1.0 | 查看浏览器活动和接管已授权的会话 |
+| InkBot-Proactive | 0.1.0 | 可选简报与主动提醒。默认关闭，使用前选择允许读取的来源 |
+| InkBot-Screen | 0.1.0 | 共享 Mac 屏幕。需要运行在 Mac 上的服务、签名助手和录屏权限，控制还需辅助功能授权 |
 
-[配套版本清单](https://github.com/yyyyymmmmm/hermes-plugins/blob/fa4c10302521a4a80440ddd34d7f2a965bdc9439/InkBot/catalog.json) · [最新安装说明](https://github.com/yyyyymmmmm/hermes-plugins/tree/main/InkBot)
+[配套版本清单](https://github.com/yyyyymmmmm/hermes-plugins/blob/112a7d8a490637342a62616325f06b8a80d5b0ae/InkBot/catalog.json) · [最新安装说明](https://github.com/yyyyymmmmm/hermes-plugins/tree/main/InkBot)
 
 ## 首次安装
 
