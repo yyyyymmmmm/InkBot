@@ -6,7 +6,7 @@ import UIKit
 
 final class ArtifactsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating, PaneListEmptiness,
                                      UICollectionViewDragDelegate, UIGestureRecognizerDelegate {
-    private nonisolated enum Section: Hashable { case filter, library, images, showAllImages, day(String), more, unavailable, state, count }
+    private nonisolated enum Section: Hashable { case filter, library, libraryRecent, images, showAllImages, day(String), more, unavailable, state, count }
     private nonisolated enum Item: Hashable {
         case filter, image(String), showAllImages(Int), row(String), loadMore, unavailableToggle(Int), unavailableRow(String)
         case state, skeleton(Int), count(String)
@@ -211,7 +211,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         var snapshot = dataSource.snapshot()
         let sections = snapshot.sectionIdentifiers.filter { section in
             if case .day = section { return true }
-            return section == .library
+            return section == .library || section == .libraryRecent
         }
         guard !sections.isEmpty else { return }
 
@@ -546,6 +546,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let cards = BackdropCardLayout { [weak self] index, environment in   // [soft-cards] one card behind joined sections
             guard let self, let section = self.dataSource?.sectionIdentifier(for: index) else { return nil }
             switch section {
+            case .libraryRecent:
+                return ScrollBarLane.keep(self.libraryLayout(environment))
             case .day where self.isInkBotLibrary, .library:
                 let layout = self.libraryLayout(environment)
                 layout.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
@@ -881,6 +883,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                             .padding(.top, phone ? InkBotSpacing.controlGap : 0)
                         } else {
                             if phone {
+                                Text("Work Library")
+                                    .font(Font(HQFont.scaled(26, weight: .bold, like: .title1) as CTFont))
+                                    .foregroundStyle(Color.hqLabel)
+                                    .accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("inkbot.library.heading")
+                                    .inkBotColumn()
+                                    .padding(.top, InkBotSpacing.titleGap)
                                 LibraryCategoryBar(categories: categories, selected: selected) { [weak self] choice in
                                     self?.chooseCategory(choice)
                                 }
@@ -1589,9 +1598,18 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 snapshot.appendSections([.library])
                 snapshot.appendItems(pinned.map { $0.kind == .image ? .image($0.id) : .row($0.id) }, toSection: .library)
             }
-            for (name, items) in librarySections(Array(visible.prefix(fileLimit))) {
-                snapshot.appendSections([.day(name)])
-                snapshot.appendItems(items, toSection: .day(name))
+            if isPhoneLibrary {
+                if !visible.isEmpty {
+                    let recent = visible.sorted { $0.timestamp > $1.timestamp }.prefix(fileLimit)
+                    snapshot.appendSections([.libraryRecent])
+                    snapshot.appendItems(recent.map { $0.kind == .image ? .image($0.id) : .row($0.id) },
+                                         toSection: .libraryRecent)
+                }
+            } else {
+                for (name, items) in librarySections(Array(visible.prefix(fileLimit))) {
+                    snapshot.appendSections([.day(name)])
+                    snapshot.appendItems(items, toSection: .day(name))
+                }
             }
             if visible.count > fileLimit {
                 snapshot.appendSections([.more])

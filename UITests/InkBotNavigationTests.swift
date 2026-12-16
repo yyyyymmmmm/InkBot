@@ -1096,6 +1096,9 @@ final class InkBotNavigationTests: XCTestCase {
 
     @MainActor func testLibraryCategoryPills() throws {
         let app = try workDemo(library: true, files: true)
+        let heading = app.staticTexts["inkbot.library.heading"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["今天"].exists)
         let bar = app.segmentedControls["inkbot.library.categories"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         let titles = ["全部", "图片", "文件", "链接", "其他"]
