@@ -440,13 +440,13 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                     for dark in [false, true] {
                         let tokens = set.tokens(dark: dark)
                         let tag = "\(skin.id) desktop=\(desktop) dark=\(dark)"
-                        #expect(tokens.ownLook == nil && tokens.syntax == nil, tag)
-                        #expect(tokens.replyEdge.a == 0, tag)
-                        #expect(tokens.tableBody == tokens.fill4 && tokens.tableHead == tokens.fill4, tag)
+                        #expect(tokens.ownLook == nil && tokens.syntax == nil, Comment(rawValue: tag))
+                        #expect(tokens.replyEdge.a == 0, Comment(rawValue: tag))
+                        #expect(tokens.tableBody == tokens.fill4 && tokens.tableHead == tokens.fill4, Comment(rawValue: tag))
                         let ground = tokens.codeFillOnBubble.over(tokens.botBubble.over(tokens.page.over(.white)))
                         let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
                         for colour in colours {
-                            #expect(rgba(colour, traits).contrast(with: ground) >= 4.5 - 0.01, tag)
+                            #expect(rgba(colour, traits).contrast(with: ground) >= 4.5 - 0.01, Comment(rawValue: tag))
                         }
                     }
                 }
@@ -530,22 +530,22 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 let ink = seeds.foreground.alpha(0.94), accent = seeds.brand
                 let desktopPage = ThemeResolver.chrome(seeds, dark: dark)
                 let tag = "\(skin.id) \(dark ? "dark" : "light")"
-                #expect(strong.page == seeds.background && plain.page == seeds.background, tag)
-                #expect(strong.sidebar == seeds.sidebarBackground && strong.label == seeds.foreground, tag)
-                #expect(strong.meBubble == seeds.userBubble && strong.botBubble == seeds.card, tag)
-                #expect(strong.tint == seeds.primary && strong.tintText == seeds.brand, tag)
-                #expect(strong.meText == strong.label, tag)
+                #expect(strong.page == seeds.background && plain.page == seeds.background, Comment(rawValue: tag))
+                #expect(strong.sidebar == seeds.sidebarBackground && strong.label == seeds.foreground, Comment(rawValue: tag))
+                #expect(strong.meBubble == seeds.userBubble && strong.botBubble == seeds.card, Comment(rawValue: tag))
+                #expect(strong.tint == seeds.primary && strong.tintText == seeds.brand, Comment(rawValue: tag))
+                #expect(strong.meText == strong.label, Comment(rawValue: tag))
                 #expect(strong.label2.over(strong.page).contrast(with: strong.page)
-                        >= plain.label2.over(plain.page).contrast(with: plain.page) - 0.01, tag)
-                #expect(close(strong.strokePrimary, ink.faded(18)) && close(strong.strokeSecondary, ink.faded(13)), tag)
-                #expect(close(strong.separator, ink.faded(10)), tag)
-                #expect(close(strong.editor, ink.over(desktopPage).mixOklab(dark ? 10 : 5, desktopPage)), tag)
-                #expect(close(strong.cellPressed, accent.mixOklab(dark ? 22 : 14, desktopPage).over(desktopPage)), tag)
-                #expect(close(strong.meBorder, accent.mixOklab(dark ? 75 : 65, desktopPage)), tag)
-                #expect(strong.meBorder.over(strong.page).contrast(with: strong.page) >= 1.5, tag)
-                #expect(close(strong.composerBorder, ink.faded(50)), tag)
-                #expect(close(strong.tabIdle, strong.label2), tag)
-                #expect(strong.tableHead.over(strong.botBubble).labDistance(to: strong.botBubble) >= 3, tag)
+                        >= plain.label2.over(plain.page).contrast(with: plain.page) - 0.01, Comment(rawValue: tag))
+                #expect(close(strong.strokePrimary, ink.faded(18)) && close(strong.strokeSecondary, ink.faded(13)), Comment(rawValue: tag))
+                #expect(close(strong.separator, ink.faded(10)), Comment(rawValue: tag))
+                #expect(close(strong.editor, ink.over(desktopPage).mixOklab(dark ? 10 : 5, desktopPage)), Comment(rawValue: tag))
+                #expect(close(strong.cellPressed, accent.mixOklab(dark ? 22 : 14, desktopPage).over(desktopPage)), Comment(rawValue: tag))
+                #expect(close(strong.meBorder, accent.mixOklab(dark ? 75 : 65, desktopPage)), Comment(rawValue: tag))
+                #expect(strong.meBorder.over(strong.page).contrast(with: strong.page) >= 1.5, Comment(rawValue: tag))
+                #expect(close(strong.composerBorder, ink.faded(50)), Comment(rawValue: tag))
+                #expect(close(strong.tabIdle, strong.label2), Comment(rawValue: tag))
+                #expect(strong.tableHead.over(strong.botBubble).labDistance(to: strong.botBubble) >= 3, Comment(rawValue: tag))
             }
         }
     }
@@ -555,13 +555,13 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for id in ["claude", "deepseek", "notion"] {
             let tokens = ThemeResolver.resolve(ThemeState(skinID: id)).dark
             let seeds = SkinCatalog.skin(id)!.seeds(dark: true)
-            #expect(tokens.page == seeds.background && tokens.tint == seeds.primary, id)
-            #expect(tokens.page != base.page && tokens.tint != base.tint, id)
-            #expect(tokens.separator == tokens.strokeSecondary.over(tokens.page), id)
+            #expect(tokens.page == seeds.background && tokens.tint == seeds.primary, Comment(rawValue: id))
+            #expect(tokens.page != base.page && tokens.tint != base.tint, Comment(rawValue: id))
+            #expect(tokens.separator == tokens.strokeSecondary.over(tokens.page), Comment(rawValue: id))
             #expect(tokens.strokePrimary.a > tokens.strokeSecondary.a
-                    && tokens.strokeSecondary.a > tokens.strokeTertiary.a, id)
-            #expect(tokens.groupedCard == seeds.card && tokens.botBubble == seeds.card, id)
-            #expect(tokens.groupedCard.contrast(with: tokens.page) > 1.05, id)
+                    && tokens.strokeSecondary.a > tokens.strokeTertiary.a, Comment(rawValue: id))
+            #expect(tokens.groupedCard == seeds.card && tokens.botBubble == seeds.card, Comment(rawValue: id))
+            #expect(tokens.groupedCard.contrast(with: tokens.page) > 1.05, Comment(rawValue: id))
         }
         let ios = ThemeResolver.resolve(ThemeState(skinID: "ios"))
         #expect(ios.light.page == .white && ios.dark.page == .black, "true black in dark")
@@ -2286,7 +2286,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let row = SettingsSearch.appRows.first { $0.id == "app:ui-scale" }
         #expect(row?.label == "Text Size" && row?.target == .root("row:ui-scale"))
         for query in ["text size", "ui scale"] {
-            #expect(SettingsSearch.results(query, in: SettingsSearch.appRows).contains { $0.id == "app:ui-scale" }, query)
+            #expect(SettingsSearch.results(query, in: SettingsSearch.appRows).contains { $0.id == "app:ui-scale" }, Comment(rawValue: query))
         }
     }
 
@@ -2318,10 +2318,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                     }
                     let tintGround = tokens.tint.over(page)
                     #expect(tokens.onTint.over(tintGround).contrast(with: tintGround) >= 4.5 - 0.01, "\(tag) onTint")
-                    #expect(tokens.onTintFill == tokens.onTint && tokens.tintFill == tokens.tint, tag)
-                    #expect(tokens.composerRestLine == tokens.strokeSecondary, tag)
-                    #expect(tokens.detail == tokens.label2 && tokens.section == tokens.label2, tag)
-                    #expect(tokens.selectionRing == tokens.tintText, tag)
+                    #expect(tokens.onTintFill == tokens.onTint && tokens.tintFill == tokens.tint, Comment(rawValue: tag))
+                    #expect(tokens.composerRestLine == tokens.strokeSecondary, Comment(rawValue: tag))
+                    #expect(tokens.detail == tokens.label2 && tokens.section == tokens.label2, Comment(rawValue: tag))
+                    #expect(tokens.selectionRing == tokens.tintText, Comment(rawValue: tag))
 
                     if desktop {
                         let editor = tokens.editor.over(page)
