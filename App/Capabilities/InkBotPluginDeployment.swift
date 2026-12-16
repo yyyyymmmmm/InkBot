@@ -61,9 +61,25 @@ struct InkBotPluginDeployment {
         guard !client.isShutDown, !profile.isEmpty else { throw Failure(String(localized: "Reconnect and choose an agent.")) }
         do {
             return try await client.call("plugins.manage", action.params(profile: profile), timeout: action.timeout)
-        } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
-            throw Failure(String(localized: "The gateway does not support this plugin management action; check the Hermes version and admin permissions on the server."))
+        } catch let error as RPCError {
+            if Self.isUnsupportedAction(error) {
+                throw Failure(String(localized: "This version of Hermes doesn’t support pre-install checks. Update Hermes and try again."))
+            }
+            let reason = PageStates.scrubbed(error.plainReason)
+            throw Failure(reason.isEmpty ? String(localized: "The gateway did not answer the plugin check. Try again.") : reason)
         }
+    }
+
+    /// Hermes Desktop treats 4017 (unknown `plugins.manage` action) and JSON-RPC -32601 (unknown method) as a
+    /// gateway that predates the action. Both become one plain sentence instead of raw RPC wording.
+    nonisolated static func isUnsupportedAction(_ error: RPCError) -> Bool {
+        error.code == 4017 || error.code == -32601
+    }
+
+    /// A standalone gateway plugin's inspect answer names it `name` / `plugin_name`; only Hermes Desktop agent
+    /// plugins carry `agent_name` (and `agent: true`). InkBot's four plugins are `kind: standalone`.
+    nonisolated static func inspectedIdentity(_ raw: JSONValue) -> String? {
+        RosterText.trimmed(raw["agent_name"]) ?? RosterText.trimmed(raw["plugin_name"]) ?? RosterText.trimmed(raw["name"])
     }
 
     private func inventory() async throws -> [PluginInfo] {
@@ -232,7 +248,7 @@ struct InkBotPluginDeployment {
             let inspection = PluginResult.read(raw)
             try requireOK(inspection)
             guard let sha = inspection.sha, sha.count == 40, sha.allSatisfy(\.isHexDigit),
-                  raw["agent"]?.bool == true, raw["agent_name"]?.string == item.id else { throw Failure(String(localized: "Could not verify the plugin identity or Git commit; check the gateway version and source.")) }
+                  Self.inspectedIdentity(raw) == item.id else { throw Failure(String(localized: "Could not verify the plugin identity or Git commit; check the gateway version and source.")) }
             copy.summary += String(localized: "\n\(source)\nCommit \(sha)\nIt will be installed and enabled on the server and run in the target profile.")
             let extra = (inspection.capabilities?.summaryLines() ?? []) + inspection.warnings
             for line in extra { copy.summary += "\n" + PageStates.scrubbed(line) }

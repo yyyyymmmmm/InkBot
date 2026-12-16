@@ -130,6 +130,32 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
         }
     }
 
+    private var memoryTrimmed: String { memoryText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Adding a memory that already exists, or editing one to its own text, writes nothing: keep the action off.
+    private var memoryDuplicate: Bool {
+        guard choice == .apply, let entries = snapshot?.memoryEntries, !entries.isEmpty, !memoryTrimmed.isEmpty else { return false }
+        return entries.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines) == memoryTrimmed }
+    }
+
+    private var memoryUnchanged: Bool {
+        guard choice == .replace, let entries = snapshot?.memoryEntries, entries.indices.contains(entryIndex) else { return false }
+        return memoryTrimmed == entries[entryIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// A prompt choice whose target equals the current text changes nothing.
+    private var templateUnchanged: Bool {
+        guard let item = snapshot, !item.isMemory, choice != .keep, let target = item.target(choice) else { return false }
+        return target == item.current
+    }
+
+    private var noChangeHint: String? {
+        if memoryDuplicate { return String(localized: "This memory already exists; no need to add it again.") }
+        if memoryUnchanged { return String(localized: "Nothing changed; no need to save.") }
+        if templateUnchanged { return String(localized: "Content already matches; nothing to write.") }
+        return nil
+    }
+
     @State private var confirming = false
 
     init(services: any AppServices, profile: String, templateID: String, title: String,
@@ -212,7 +238,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                         Text(buttonTitle).frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).controlSize(.large)
                         .padding().background(.bar)
-                        .disabled(working || (choice != .keep && (!writable || item.target(choice, text: memoryText, index: entryIndex) == nil)))
+                        .disabled(working || noChangeHint != nil || (choice != .keep && (!writable || item.target(choice, text: memoryText, index: entryIndex) == nil)))
                         .accessibilityIdentifier("inkbot.template.submit")
                 }
             }
@@ -257,6 +283,9 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                             let used = item.current.unicodeScalars.count + memoryText.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
                             let total = used + (choice == .replace ? -entries[entryIndex].unicodeScalars.count : entries.isEmpty ? 0 : 3)
                             Text("\(total) / \(limit) characters").font(Font.inkBot(.caption)).foregroundStyle(total > limit ? Color.inkBotRed : Color.inkBotLabel2)
+                        }
+                        if let hint = noChangeHint {
+                            Text(hint).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                 }
@@ -321,6 +350,9 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                 Text("The new version will replace everything here, including your custom changes.").foregroundStyle(Color.inkBotRed)
             case .restore:
                 Text("Restores this item to before the last write. Content that did not exist before will be removed.")
+            }
+            if let hint = noChangeHint {
+                Text(hint).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
         }
         Section {

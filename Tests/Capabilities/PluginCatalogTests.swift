@@ -259,3 +259,64 @@ import Testing
         #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.0.9", target: "0.1.0"))
     }
 }
+
+@Suite struct InkBotDeploymentInspectionTests {
+    @Test func unsupportedInspectActionsBecomePlainCopy() {
+        #expect(InkBotPluginDeployment.isUnsupportedAction(RPCError(code: 4017, message: "unknown action: inspect", data: nil)))
+        #expect(InkBotPluginDeployment.isUnsupportedAction(RPCError(code: -32601, message: "method not found", data: nil)))
+        // 4000 is invalid params (not "this gateway predates inspect"); 5026 is the security scan refusal.
+        #expect(!InkBotPluginDeployment.isUnsupportedAction(RPCError(code: 4000, message: "invalid params", data: nil)))
+        #expect(!InkBotPluginDeployment.isUnsupportedAction(RPCError(code: 5026, message: "scan blocked", data: nil)))
+    }
+
+    @Test func standalonePluginIdentityDoesNotNeedAgentFields() {
+        let standalone: JSONValue = ["ok": true, "name": "inkbot-bridge",
+                                     "sha": "0123456789abcdef0123456789abcdef01234567"]
+        #expect(InkBotPluginDeployment.inspectedIdentity(standalone) == "inkbot-bridge")
+        #expect(InkBotPluginDeployment.inspectedIdentity(["plugin_name": "inkbot-browser"]) == "inkbot-browser")
+        #expect(InkBotPluginDeployment.inspectedIdentity(["agent_name": "acme"]) == "acme")
+        #expect(InkBotPluginDeployment.inspectedIdentity(["agent": true]) == nil)
+    }
+
+    @Test @MainActor func inspectErrorNeverReachesTheViewAsRawRPC() async throws {
+        let client = BotsFakeGatewayClient()
+        client.on("plugins.manage") { params in
+            guard params["action"]?.string == "list" else {
+                throw RPCError(code: 4017, message: "unknown action: inspect", data: nil)
+            }
+            return ["plugins": []]
+        }
+        let deployment = InkBotPluginDeployment(client: client, profile: "otto")
+        let items = try await deployment.check()
+        let bridge = try #require(items.first { $0.id == "inkbot-bridge" })
+        do {
+            _ = try await deployment.prepare(bridge)
+            Issue.record("prepare should fail when the gateway cannot inspect")
+        } catch {
+            #expect(!(error is RPCError))
+            #expect((error as? LocalizedError)?.errorDescription == String(localized: "This version of Hermes doesn’t support pre-install checks. Update Hermes and try again."))
+        }
+    }
+
+    @Test @MainActor func standaloneInspectWithNameAndCommitPrepares() async throws {
+        let client = BotsFakeGatewayClient()
+        let sha = String(repeating: "a", count: 40)
+        client.on("plugins.manage") { params in
+            switch params["action"]?.string {
+            case "list":
+                return ["plugins": []]
+            case "inspect":
+                return ["ok": true, "name": "inkbot-bridge", "sha": .string(sha),
+                        "capabilities": ["declared": ["network.http"], "hash": "cap-hash-1"]]
+            default:
+                throw RPCError(code: 4000, message: "invalid action", data: nil)
+            }
+        }
+        let deployment = InkBotPluginDeployment(client: client, profile: "otto")
+        let items = try await deployment.check()
+        let bridge = try #require(items.first { $0.id == "inkbot-bridge" })
+        let ready = try await deployment.prepare(bridge)
+        #expect(ready.summary.contains(sha))
+        #expect(ready.summary.contains(InkBotPluginDeployment.source("inkbot-bridge")))
+    }
+}

@@ -128,10 +128,8 @@ extension MacShots {
             tasks.show(.today)
         }
         if await open("Kanban") != nil { await snap("kanban") }
-        if let place = await open("Artifacts"), let artifacts = find(ArtifactsViewController.self, in: place) {
+        if await open("Artifacts") != nil {
             await snap("artifacts")
-            click(list(artifacts), "artifacts.unavailable")
-            await snap("artifacts-unavailable")
         }
         if shrink { window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: frame)) { _ in } }
         try? await Task.sleep(for: .seconds(1))

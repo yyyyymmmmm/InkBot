@@ -46,6 +46,13 @@ import UserNotifications
     }
 }
 
+nonisolated private struct PluginFailure: Identifiable, Sendable {
+    let id = UUID()
+    let item: InkBotPluginDeployment.Item
+    let reason: String
+    let detail: String
+}
+
 nonisolated private struct KitRecord: Codable {
     let date: Date
     let operation: String
@@ -134,6 +141,7 @@ private enum KitChange: Identifiable {
     let openMarket: (String) -> Void
     private let transfer = ExtensionTransfer.shared
     @State private var review: InkBotPluginDeployment.Review?
+    @State private var pluginFailure: PluginFailure?
     @State private var accepting: InkBotPluginDeployment.Item?
     @State private var ownsTransfer = false
     @State private var visitedCatalog = false
@@ -237,11 +245,34 @@ private enum KitChange: Identifiable {
         }
     }
 
+    /// The raw line behind Show Details and the banner's ERR code: the error's own sentence when it has one,
+    /// otherwise its description (for an RPCError: its code and message), scrubbed of tokens and paths.
+    private func failureDetail(_ error: Error) -> String {
+        PageStates.scrubbed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
+    }
+
+    /// The persistent half of a failed install: the system alert has been dismissed, the cause and its ERR code
+    /// stay here until the install succeeds or the owner closes the banner.
+    @ViewBuilder private func pluginFailureSection(_ failure: PluginFailure) -> some View {
+        Section {
+            InkBotBanner(tone: .danger,
+                         title: String(localized: "Couldn’t Install \(failure.item.title)"),
+                         message: failure.reason,
+                         detail: failure.detail,
+                         route: "extensions",
+                         actionTitle: String(localized: "Try Again"),
+                         actionIdentifier: "inkbot.extensions.retry",
+                         onAction: { Task { await prepare(failure.item) } },
+                         onDismiss: { pluginFailure = nil })
+        }
+    }
+
     // v7 (先生 2026-12-16 定版): one page, one task. Overview card, feature
     // rows, two entry rows; skills and low-frequency entries are secondary.
     private var mainList: some View {
         List {
             overview
+            if let pluginFailure { pluginFailureSection(pluginFailure) }
             firstParty
             entrySection
             if !kitNotice.isEmpty && verifiedProfile == nil {
@@ -493,6 +524,7 @@ private enum KitChange: Identifiable {
                     if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
                 }.disabled(busy)
                 if checked != nil && installAllCount > 0 {
+                    let actionablePlugins = plugins.filter { $0.action != nil }.count
                     Button { Task { await installAll() } } label: {
                         Text("Install all (\(installAllCount))")
                             .font(Font.inkBot(.body, weight: .semibold))
@@ -501,6 +533,10 @@ private enum KitChange: Identifiable {
                     .buttonStyle(.borderedProminent)
                     .disabled(!writable)
                     .accessibilityIdentifier("inkbot.deployment.installAll")
+                    Text("\(actionablePlugins) plugins + \(recommended.count) recommended skills")
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .accessibilityIdentifier("inkbot.deployment.installAll.composition")
                 }
                 if checked != nil && !busy && !writable && !AddOnUpdate.shared.busy {
                     Label("The current connection or profile is not writable; check the gateway and admin permissions.", systemImage: "lock")
@@ -679,12 +715,19 @@ private enum KitChange: Identifiable {
         }
     }
 
-    private func heading(_ title: String, _ state: String, category: String) -> some View {
+    private func heading(_ title: String, _ state: String, category: String, recommended: Bool = false) -> some View {
         let labels = ["missing": String(localized: "Not installed"), "update": String(localized: "Update available"), "current": category == "plugin" ? String(localized: "Verified") : String(localized: "Installed"),
                       "disabled": String(localized: "Not enabled"), "restart": String(localized: "Needs re-check"), "modified": String(localized: "Customized"), "blocked": String(localized: "Restricted"),
                       "readonly": String(localized: "Read-only"), "preview": String(localized: "View & manage")]
-        return HStack(alignment: .firstTextBaseline) {
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.leading)
+            if recommended {
+                Text("Recommended")
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTint)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Color.inkBotTint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
             Spacer()
             Text(labels[state] ?? String(localized: "To verify")).font(Font.inkBot(.caption, weight: .medium))
                 .foregroundStyle(state == "current" ? Color.inkBotGreen : state == "update" ? Color.inkBotTintText : Color.inkBotLabel2)
@@ -706,12 +749,22 @@ private enum KitChange: Identifiable {
 
     @ViewBuilder private func group(_ key: String, _ title: String, _ icon: String) -> some View {
         let items = entries.filter { $0.category == key && matches($0) }
+        // 24 of the 28 bundled skills are not adapted yet: keep them out of the way until asked for, unless a
+        // search is narrowing the list. A filter shows every match so search never hides one.
+        let foldsBlocked = key == "skill" && filter.isEmpty
+        let shown = foldsBlocked ? items.filter { $0.state != "blocked" } : items
+        let blocked = foldsBlocked ? items.filter { $0.state == "blocked" } : []
         if !items.isEmpty {
             Section {
                 DisclosureGroup(isExpanded: Binding(get: { expanded.contains(key) || !filter.isEmpty }, set: { show in
                     if show { expanded.insert(key) } else { expanded.remove(key) }
                 })) {
-                    ForEach(items) { item in entryRow(item) }
+                    ForEach(shown) { item in entryRow(item) }
+                    if !blocked.isEmpty {
+                        DisclosureGroup(String(localized: "Other skills not yet supported (\(blocked.count))")) {
+                            ForEach(blocked) { item in entryRow(item) }
+                        }
+                    }
                 } label: {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
@@ -734,7 +787,7 @@ private enum KitChange: Identifiable {
                 }
                 if supportsPrompt(item) { prompt = item }
                 else { Task { await open(item) } }
-            } label: { heading(item.title, state, category: item.category) }
+            } label: { heading(item.title, state, category: item.category, recommended: item.category == "skill" && recommended.contains(item.id)) }
                 .buttonStyle(.plain).disabled(busy)
             if let version = item.version {
                 let label = item.installedVersion.map { $0 == version ? String(localized: "Version \($0)") : "\($0) → \(version)" } ?? String(localized: "Version \(version)")
@@ -763,6 +816,7 @@ private enum KitChange: Identifiable {
     private func clear() {
         plugins = []; entries = []; selected = []; checked = nil; verifiedProfile = nil
         pluginNotice = ""; kitNotice = ""; result = ""; filter = ""
+        pluginFailure = nil
         pending = nil; preview = nil; prompt = nil; review = nil; accepting = nil; promptIDs = []; packVersion = nil
     }
 
@@ -845,10 +899,17 @@ private enum KitChange: Identifiable {
         do {
             let ready = try await InkBotPluginDeployment(client: origin.client, profile: profile).prepare(item)
             guard same(origin) else { clear(); return }
+            pluginFailure = nil
             pending = .plugin(ready)
         } catch {
-            result = PageStates.scrubbed(error.localizedDescription)
-            InkBotExtensionNotice.send(String(localized: "Could not verify the plugin source; see details"), success: false)
+            guard same(origin) else { return }
+            let reason = PageStates.scrubbed(CapabilitiesStore.detail(error))
+            let detail = failureDetail(error)
+            pluginFailure = PluginFailure(item: item, reason: reason, detail: detail)
+            FailureAlert.present(title: String(localized: "Couldn’t Install \(item.title)"), reason: reason, detail: detail,
+                                 from: InkBotToast.frontController()) { [item] in
+                Task { await prepare(item) }
+            }
         }
     }
 
@@ -898,8 +959,18 @@ private enum KitChange: Identifiable {
             review = request
             return
         } catch {
-            let reason = error is HTTPError ? PagesREST.reason(error) : error.localizedDescription
-            message = String(localized: "The result was not confirmed. \(reason) Check the latest state before deciding whether to retry.")
+            let reason = PageStates.scrubbed(CapabilitiesStore.detail(error))
+            if case .plugin(let item) = change {
+                let detail = failureDetail(error)
+                pluginFailure = PluginFailure(item: item, reason: reason, detail: detail)
+                FailureAlert.present(title: String(localized: "Couldn’t Install \(item.title)"), reason: reason, detail: detail,
+                                     from: InkBotToast.frontController()) { [item] in
+                    Task { await prepare(item) }
+                }
+                message = ""
+            } else {
+                message = String(localized: "The result was not confirmed. \(reason) Check the latest state before deciding whether to retry.")
+            }
         }
         stage = ""
         transfer.step = String(localized: "Reading back the result")
@@ -911,6 +982,7 @@ private enum KitChange: Identifiable {
         var success = false
         switch change {
         case .plugin(let item):
+            if acknowledged { pluginFailure = nil }
             let state = plugins.first { $0.id == item.id }?.state
             if acknowledged && state == "current" && (item.id != "inkbot-bridge" || verifiedProfile == profile) {
                 outcome = String(localized: "Verified")

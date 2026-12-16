@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>InkBot · 扩展与更新 · 整体交互原型 v3</title>
+<style>
+  :root {
+    --page: #F4F7FC;
+    --card: #FFFFFF;
+    --label: #1C2430;
+    --label2: #5B6573;
+    --label3: #8B95A3;
+    --tint: #245DE5;
+    --on-tint: #FFFFFF;
+    --fill: #E6EFFF;
+    --green: #1F8A4C;
+    --green-soft: #E8F4EC;
+    --orange: #B25E09;
+    --red: #BC3131;
+    --red-soft: #F8F2F1;
+    --red-line: #EBC9C5;
+    --hair: rgba(28, 36, 48, .12);
+    --hair-strong: rgba(28, 36, 48, .2);
+    --scrim: rgba(12, 16, 22, .42);
+    --alert: #F8F8F8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    --studio: #E8EDF5;
+    --studio-ink: #1C2430;
+    --studio-muted: #5B6573;
+    --studio-card: #FFFFFF;
+  }
+  [data-theme="dark"] {
+    --page: #14171D;
+    --card: #1A1E25;
+    --label: #E8ECF3;
+    --label2: #A8B0BC;
+    --label3: #6E7784;
+    --tint: #91B5FF;
+    --on-tint: #10203A;
+    --fill: #2A3D5D;
+    --green: #6DD7B7;
+    --green-soft: #21322C;
+    --orange: #F0A35E;
+    --red: #FF8985;
+    --red-soft: #3A2424;
+    --red-line: #6A3A38;
+    --hair: rgba(232, 236, 243, .14);
+    --hair-strong: rgba(232, 236, 243, .24);
+    --scrim: rgba(0, 0, 0, .56);
+    --alert: #2A2E36;
+    --studio: #0E1116;
+    --studio-ink: #E8ECF3;
+    --studio-muted: #A8B0BC;
+    --studio-card: #1A1E25;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: var(--sans); background: var(--studio); color: var(--studio-ink); -webkit-font-smoothing: antialiased; }
+
+  .studio { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; min-height: 100vh; }
+  @media (max-width: 920px) { .studio { grid-template-columns: 1fr; } }
+
+  .brief { padding: 28px 24px 56px; border-right: 1px solid var(--hair); background: var(--studio-card); }
+  .brief .kicker { font-size: 11px; font-weight: 650; color: var(--tint); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; }
+  .brief h1 { font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; margin: 0 0 10px; }
+  .brief p { font-size: 13px; line-height: 1.55; color: var(--studio-muted); margin: 0 0 8px; }
+  .brief h2 { font-size: 12px; font-weight: 650; letter-spacing: .02em; margin: 20px 0 8px; color: var(--studio-ink); }
+  .brief ol, .brief ul { margin: 0; padding-left: 1.2em; }
+  .brief li { font-size: 13px; line-height: 1.5; color: var(--studio-muted); margin-bottom: 6px; }
+  .brief li b { color: var(--studio-ink); font-weight: 650; }
+  .brief code { font-family: var(--mono); font-size: 11px; }
+
+  .tweaks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .tweaks button {
+    font: 600 12px/1 var(--sans); border: 1px solid var(--hair); background: var(--page); color: var(--studio-ink);
+    border-radius: 999px; padding: 0 12px; height: 32px; cursor: pointer;
+  }
+  .tweaks button[aria-pressed="true"] { background: var(--fill); color: var(--tint); border-color: transparent; }
+
+  .stage { display: flex; flex-direction: column; align-items: center; padding: 26px 20px 56px; gap: 12px; }
+  .caption { font-size: 12px; color: var(--studio-muted); text-align: center; max-width: 560px; line-height: 1.5; margin: 0; }
+
+  .phone {
+    width: 390px; height: 844px; background: var(--page); color: var(--label); border-radius: 48px;
+    position: relative; overflow: hidden; border: 1px solid var(--hair);
+    box-shadow: 0 30px 70px rgba(16, 24, 40, .22);
+  }
+  .status { height: 54px; padding: 16px 30px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+  .status .time { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+  .status .sys { display: flex; align-items: center; gap: 5px; color: var(--label); }
+  .nav { height: 50px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 0 8px; flex: none; }
+  .nav button.back { width: 44px; height: 44px; display: grid; place-items: center; color: var(--tint); background: none; border: 0; cursor: pointer; padding: 0; }
+  .nav button.back.disabled { visibility: hidden; }
+  .nav .title { font-size: 17px; font-weight: 650; text-align: center; letter-spacing: -.01em; }
+  .nav .right { width: 44px; }
+
+  .scroll { height: calc(844px - 54px - 50px); overflow: auto; padding: 4px 20px 96px; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  .card { background: var(--card); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+
+  /* Overview */
+  .ov { padding: 16px 16px 14px; }
+  .ov-top { display: flex; align-items: center; gap: 14px; }
+  .ring { width: 56px; height: 56px; flex: none; position: relative; display: grid; place-items: center; }
+  .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring b { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ov-title { font-size: 17px; font-weight: 650; letter-spacing: -.01em; line-height: 1.25; }
+  .dots { display: flex; gap: 14px; margin-top: 5px; }
+  .dot { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--label2); }
+  .dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: block; }
+  .dot i.off { background: var(--label3); }
+  .picker { margin-top: 14px; height: 40px; border-radius: 10px; background: var(--page); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 17px; color: var(--label); border: 0; width: 100%; cursor: pointer; }
+  .picker .l { color: var(--label2); font-size: 15px; }
+  .picker .v { display: flex; align-items: center; gap: 4px; }
+
+  .btn-primary { margin-top: 12px; width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--tint); color: var(--on-tint); font: 650 17px/1.2 var(--sans); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-primary:active:not(:disabled) { opacity: .82; }
+  .btn-primary:disabled { opacity: .5; cursor: default; }
+  .compose { margin-top: 6px; text-align: center; font-size: 13px; color: var(--label2); }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .sec { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 4px 6px; }
+  .sec span:first-child { font-size: 15px; font-weight: 650; color: var(--label); }
+  .sec .count { font-size: 13px; color: var(--label2); font-variant-numeric: tabular-nums; }
+  .foot { font-size: 13px; color: var(--label2); padding: 4px 4px 0; line-height: 1.45; }
+
+  /* Feature rows */
+  .feature { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; }
+  .feature + .feature { border-top: .5px solid var(--hair); }
+  .slot { width: 26px; height: 26px; flex: none; display: grid; place-items: center; color: var(--label); }
+  .slot svg { width: 22px; height: 22px; }
+  .feature .name { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
+  .feature .num { font-size: 13px; color: var(--label2); margin-top: 2px; }
+  .feature .grow { flex: 1; min-width: 0; }
+  .pill { font: 650 13px/1 var(--sans); color: var(--tint); background: var(--card); border: 1px solid var(--hair-strong); border-radius: 999px; height: 30px; padding: 0 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pill:active { background: var(--fill); }
+  .pill:disabled { opacity: .45; cursor: default; }
+  .verified { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-size: 15px; font-weight: 500; white-space: nowrap; }
+  .verified svg { width: 18px; height: 18px; }
+
+  /* Entry rows */
+  .entry { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 12px 16px; font-size: 17px; color: var(--label); background: none; border: 0; width: 100%; text-align: left; cursor: pointer; }
+  .entry + .entry { border-top: .5px solid var(--hair); }
+  .entry .icon { width: 26px; height: 26px; display: grid; place-items: center; flex: none; }
+  .entry .icon svg { width: 21px; height: 21px; }
+  .entry .grow { flex: 1; min-width: 0; }
+  .entry .sub { font-size: 13px; color: var(--label2); margin-top: 2px; }
+  .entry .chev { color: var(--label3); display: grid; flex: none; }
+  .badge-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font: 650 12px/20px var(--sans); text-align: center; }
+
+  /* Banner */
+  .banner { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 12px; background: var(--red-soft); border: .5px solid var(--red-line); margin-bottom: 12px; }
+  .banner .warn { color: var(--red); flex: none; margin-top: 1px; display: grid; }
+  .banner .warn svg { width: 20px; height: 20px; }
+  .banner .body { flex: 1; min-width: 0; }
+  .banner .bt { font-size: 15px; font-weight: 650; line-height: 1.3; color: var(--label); }
+  .banner .bm { font-size: 13px; line-height: 1.45; color: var(--label2); margin-top: 3px; }
+  .banner .chip { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--card); color: var(--label2); font: 650 12px/1 var(--mono); cursor: pointer; }
+  .banner .chip svg { width: 13px; height: 13px; }
+  .banner .close { width: 44px; height: 44px; margin: -10px -10px 0 0; display: grid; place-items: center; background: none; border: 0; color: var(--label2); cursor: pointer; flex: none; }
+  .banner .close svg { width: 16px; height: 16px; }
+
+  /* Skills page */
+  .search { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 44px; color: var(--label2); font-size: 17px; }
+  .search svg { width: 18px; height: 18px; color: var(--label2); flex: none; }
+  .search input { border: 0; background: transparent; outline: none; flex: 1; min-width: 0; font: 400 17px/1.2 var(--sans); color: var(--label); }
+  .search input::placeholder { color: var(--label3); }
+  .quick { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 0; border-top: .5px solid var(--hair); background: none; width: 100%; text-align: left; color: var(--tint); font: 400 17px/1.2 var(--sans); cursor: pointer; }
+  .quick + .quick { border-top: .5px solid var(--hair); }
+  .quick:disabled { opacity: .45; cursor: default; }
+  .quick svg { width: 20px; height: 20px; flex: none; }
+
+  .disclosure { display: flex; align-items: flex-start; gap: 12px; min-height: 52px; padding: 12px 16px; background: none; border: 0; width: 100%; text-align: left; cursor: pointer; color: var(--label); }
+  .disclosure .icon { width: 26px; height: 24px; display: grid; place-items: center; flex: none; }
+  .disclosure .icon svg { width: 20px; height: 20px; }
+  .disclosure .t { font-size: 17px; font-weight: 500; }
+  .disclosure .sub { font-size: 13px; color: var(--label2); margin-top: 2px; }
+  .disclosure .chev { margin-left: auto; color: var(--label3); display: grid; align-self: center; transition: transform .18s ease; }
+  .disclosure[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+  .row-item { padding: 12px 16px; border-top: .5px solid var(--hair); }
+  .row-top { display: flex; align-items: baseline; gap: 8px; }
+  .row-btn { background: none; border: 0; padding: 0; text-align: left; font: 500 17px/1.25 var(--sans); color: var(--label); cursor: pointer; flex: 1; min-width: 0; letter-spacing: -.01em; }
+  .rec { font: 650 11px/1 var(--sans); color: var(--tint); background: var(--fill); border-radius: 5px; padding: 3px 5px; }
+  .row-state { font-size: 12px; font-weight: 650; color: var(--label2); flex: none; }
+  .row-state.ok { color: var(--green); }
+  .row-state.warn { color: var(--tint); }
+  .row-state.muted { color: var(--label2); }
+  .row-state.blocked { color: var(--orange); }
+  .row-meta { font-size: 13px; color: var(--label2); margin-top: 4px; line-height: 1.4; }
+  .row-actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+  .linkbtn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; min-height: 32px; font: 400 15px/1.2 var(--sans); color: var(--tint); cursor: pointer; }
+  .linkbtn svg { width: 18px; height: 18px; flex: none; }
+  .linkbtn.quiet { color: var(--label2); }
+  .linkbtn:disabled { opacity: .45; cursor: default; }
+  .blocked-note { font-size: 13px; color: var(--label2); line-height: 1.45; }
+  .empty-note { font-size: 13px; color: var(--label2); padding: 12px 16px; line-height: 1.5; }
+
+  /* Bottom bar / dock */
+  .bottombar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 22px; display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--card) 90%, transparent); border-top: .5px solid var(--hair); backdrop-filter: blur(18px); }
+  .bottombar .clear { background: none; border: 0; height: 44px; padding: 0 8px; font: 400 17px/1 var(--sans); color: var(--tint); cursor: pointer; }
+  .bottombar .spacer { flex: 1; }
+  .bottombar .go { background: var(--tint); color: var(--on-tint); border: 0; border-radius: 999px; min-height: 44px; padding: 0 18px; font: 650 15px/1 var(--sans); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .bottombar .go:disabled { opacity: .5; cursor: default; }
+  .bottombar .b { font-size: 15px; font-weight: 650; display: block; }
+  .bottombar .s { font-size: 13px; color: var(--label2); }
+  .bottombar .grow { flex: 1; min-width: 0; }
+  .bottombar .spin { color: var(--tint); width: 18px; height: 18px; }
+
+  /* Sheets / overlays */
+  .sheet { position: absolute; inset: 0; background: var(--page); display: flex; flex-direction: column; z-index: 20; }
+  .sheet .nav { grid-template-columns: 84px 1fr 84px; padding: 0 8px; }
+  .sheet .nav button { background: none; border: 0; height: 44px; font: 400 17px/1 var(--sans); color: var(--tint); cursor: pointer; text-align: left; padding: 0 8px; }
+  .sheet .nav button.right { text-align: right; }
+  .sheet .nav button:disabled { opacity: .4; cursor: default; }
+  .sheet .scroll { padding-top: 4px; }
+
+  .scrim { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; padding: 24px; z-index: 30; }
+  .alert { width: 270px; background: var(--alert); border-radius: 14px; overflow: hidden; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .alert h3 { margin: 19px 16px 4px; font-size: 17px; font-weight: 650; letter-spacing: -.01em; color: var(--label); line-height: 1.3; }
+  .alert p { margin: 0 16px 17px; font-size: 13px; line-height: 1.4; color: var(--label); white-space: pre-line; }
+  .alert .acts { display: flex; flex-direction: column; border-top: .5px solid var(--hair-strong); }
+  .alert .acts button { height: 44px; border: 0; border-top: .5px solid var(--hair-strong); background: transparent; color: var(--tint); font: 400 17px/1 var(--sans); cursor: pointer; }
+  .alert .acts button:first-child { border-top: 0; }
+  .alert .acts button:active { background: var(--fill); }
+  .alert .acts button.pref { font-weight: 650; }
+  .alert .acts button.cancel { color: var(--label2); }
+  .alert .acts button.danger { color: var(--red); }
+
+  .toast { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: color-mix(in srgb, var(--label) 92%, transparent); color: var(--card); font-size: 15px; font-weight: 650; white-space: nowrap; max-width: 86%; box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 40; }
+  .toast svg { width: 16px; height: 16px; color: var(--green); }
+
+  .detail-card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .badge { display: inline-block; font: 650 12px/1 var(--mono); color: var(--red); background: var(--red-soft); border-radius: 6px; padding: 5px 7px; margin-bottom: 10px; }
+  .mono { font: 15px/1.5 var(--mono); color: var(--label); white-space: pre-wrap; word-break: break-word; user-select: text; }
+  .body-text { font: 400 17px/1.5 var(--sans); color: var(--label); white-space: pre-wrap; word-break: break-word; }
+  .diff-line { font: 15px/1.5 var(--mono); white-space: pre-wrap; }
+  .diff-add { color: var(--green); }
+  .diff-del { color: var(--red); }
+  .diff-ctx { color: var(--label2); }
+
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; font-size: 17px; min-height: 44px; align-items: center; }
+  .kv + .kv { border-top: .5px solid var(--hair); }
+  .kv .k { color: var(--label); }
+  .kv .v { color: var(--label2); text-align: right; }
+  .info-line { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--label); padding: 10px 16px; }
+  .info-line svg { width: 18px; height: 18px; color: var(--green); flex: none; }
+  .sub-note { font-size: 13px; color: var(--label2); padding: 10px 16px; line-height: 1.45; border-top: .5px solid var(--hair); }
+  .notice-ok { background: var(--green-soft); color: var(--label); font-size: 15px; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; line-height: 1.4; }
+  .notice-err { background: var(--red-soft); color: var(--label); font-size: 15px; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; line-height: 1.4; }
+
+  .segmented { display: flex; background: var(--page); border-radius: 9px; padding: 2px; gap: 2px; margin: 0 16px 12px; }
+  .segmented button { flex: 1; border: 0; background: transparent; border-radius: 7px; min-height: 30px; font: 500 13px/1.1 var(--sans); color: var(--label); cursor: pointer; padding: 4px 6px; }
+  .segmented button[aria-pressed="true"] { background: var(--card); color: var(--label); font-weight: 650; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 .5px var(--hair); }
+  .segmented.padded { margin: 0 0 12px; }
+  .choose-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; background: none; width: 100%; text-align: left; font: 400 17px/1.2 var(--sans); color: var(--label); cursor: pointer; }
+  .choose-row + .choose-row { border-top: .5px solid var(--hair); }
+  .choose-row .mark { width: 22px; display: grid; place-items: center; color: var(--tint); flex: none; }
+  .choose-row .mark svg { width: 20px; height: 20px; }
+  .choose-row .sub { display: block; font-size: 13px; color: var(--label2); margin-top: 2px; }
+  .textarea { width: 100%; min-height: 96px; border: 0; border-radius: 10px; background: var(--card); padding: 12px 14px; font: 400 17px/1.45 var(--sans); color: var(--label); resize: vertical; outline: none; }
+  .textarea::placeholder { color: var(--label3); }
+  .field-label { font-size: 13px; color: var(--label2); padding: 0 4px 6px; }
+  .memory-row { padding: 12px 16px; font-size: 15px; line-height: 1.45; color: var(--label); border-top: .5px solid var(--hair); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="studio">
+  <aside class="brief">
+    <div class="kicker">UI/UX Pro Max · InkBot · 全流程</div>
+    <h1>扩展与更新：一台手机上的完整部署流程</h1>
+    <p>覆盖主页概览、四个功能插件、技能与模板、提示词与身份、原生记忆、更多，以及安装失败的警报 / Banner / 详情。</p>
+
+    <h2>整体交互检查</h2>
+    <ol>
+      <li><b>主页只有三层</b>　概览（进度环 + 智能体 + 全部安装）、功能 4 行、两个入口行。技能和插件不混排。</li>
+      <li><b>全部安装 = 4 个插件 + 4 项推荐技能</b>　按钮下方写明构成；先逐个安装插件，再自动选中推荐技能并打开审核页，由用户确认「部署 N 项」或取消。扫描提醒会暂停流程先让用户审核。</li>
+      <li><b>入口带数量</b>　「技能与模板」右侧红点显示推荐技能数，点击进入二级页；「更多」放市场与更新检查。</li>
+      <li><b>技能页先给批量，再给逐项</b>　搜索、选择推荐技能 (4)、选择全部未改动；24 项未适配技能折叠计数，不淹没可安装项。</li>
+      <li><b>选择与预览分离</b>　点技能名看全文与差异；点「选择部署」切换选中；底部常驻显示已选数量与审核入口。</li>
+      <li><b>提示词逐项确认</b>　合并 / 覆盖 / 恢复各自的后果写在选项下，写入前系统确认，写入后回读并提示结果。</li>
+      <li><b>失败不丢上下文</b>　系统警报 + 页内 Banner + 详情页三层；关闭警报后原因仍留在主页，行状态不变。</li>
+      <li><b>覆盖前必确认</b>　提示词合并 / 覆盖 / 恢复都会弹出确认，覆盖与恢复为红色破坏性按钮，旁边有取消；内容一致时按钮禁用。记忆新增、修改、恢复同样确认，重复或未变化时禁用提交。</li>
+    </ol>
+
+    <h2>失败文案</h2>
+    <ul>
+      <li><b>网关过旧</b>　此版本 Hermes 不支持安装前检查。更新后再试。</li>
+      <li><b>下载失败</b>　网关没能下载插件源。检查这台电脑的网络后再试。</li>
+      <li><b>通用失败</b>　安装前检查没有完成。再试一次，或查看详情。</li>
+    </ul>
+
+    <h2>外观</h2>
+    <div class="tweaks" id="tweaks">
+      <button type="button" data-k="theme" data-v="light" aria-pressed="true">浅色</button>
+      <button type="button" data-k="theme" data-v="dark" aria-pressed="false">深色</button>
+      <button type="button" data-k="why" data-v="old" aria-pressed="true">网关过旧</button>
+      <button type="button" data-k="why" data-v="net" aria-pressed="false">下载失败</button>
+      <button type="button" data-k="why" data-v="generic" aria-pressed="false">通用失败</button>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <p class="caption" id="caption">从「全部安装」开始，或在技能与模板里勾选推荐技能。</p>
+
+    <div class="phone" id="phone" role="application" aria-label="InkBot 扩展与更新">
+      <div id="screen" style="display:flex;flex-direction:column;height:100%"></div>
+      <div class="scrim hidden" id="scrim"></div>
+      <div class="toast hidden" id="toast"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+  // Static demo data only: demo agent "Otto", generic skill/template text. No real user or project data.
+  // All innerHTML assignments below render static template strings and escaped static data only (no network/input).
+  const ICON = {
+    chevL: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>',
+    chevR: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
+    chevD: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+    x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 13.8a4.2 4.2 0 0 1 0-5.9l2.1-2.1a4.2 4.2 0 0 1 5.9 5.9l-1.1 1.1"/><path d="M13.8 10.2a4.2 4.2 0 0 1 0 5.9l-2.1 2.1a4.2 4.2 0 0 1-5.9-5.9l1.1-1.1"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6-2.5 8-2.5 8h17S18 14.5 18 8.5Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg>',
+    monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7"/><path d="M12 16.5v4"/></svg>',
+    wand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 11-11"/><path d="m14 4 1 2.5L17.5 7 15 8 14 10.5 13 8l-2.5-1L13 6l1-2Z"/><path d="m19 13 .7 1.6 1.8.4-1.8.7L19 17.5l-.7-1.8-1.8-.7 1.8-.4L19 13Z"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8.5 4.5 5 4.5v13c3.5 0 5.5.5 7 2 1.5-1.5 3.5-2 7-2v-13c-3.5 0-5.5.5-7 2Z"/><path d="M12 6.5v13"/></svg>',
+    checklist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 2 2 4-4"/><path d="m3 16 2 2 4-4"/><path d="M12 7h9"/><path d="M12 16h9"/></svg>',
+    checkCircle2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.7 2.8L16 9.5"/></svg>',
+    circle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/></svg>',
+    checkFill: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.2 3 3 6-6.4" stroke="var(--card)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 21.4 19.6H2.6L12 3.6Z"/><path d="M12 9.5v4.4"/><circle cx="12" cy="16.6" r="1" fill="currentColor" stroke="none"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5.5 15H4.2A2.2 2.2 0 0 1 2 12.8V4.2A2.2 2.2 0 0 1 4.2 2h8.6A2.2 2.2 0 0 1 15 4.2V5.5"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.8h7l5 5v13.4H6z"/><path d="M13 2.8v5h5"/><path d="M9 13h6M9 16.5h6"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 5v6h-6"/></svg>'
+  };
+
+  const CASES = {
+    old: { reason: '此版本 Hermes 不支持安装前检查。更新后再试。', code: 'ERR-A4F9C2', detail: 'plugins.manage · action=inspect\nidentifier  https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/inkbot-bridge\nRPC 4017  unknown action: inspect' },
+    net: { reason: '网关没能下载插件源。检查这台电脑的网络后再试。', code: 'ERR-3C11B8', detail: 'plugins.manage · action=inspect\nidentifier  https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/inkbot-bridge\nfatal: unable to access repository: Could not resolve host' },
+    generic: { reason: '安装前检查没有完成。再试一次，或查看详情。', code: 'ERR-7E20D1', detail: 'plugins.manage · action=inspect\nidentifier  https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/inkbot-bridge\nRPC -32603  Internal error' }
+  };
+  const FAIL_TITLE = '无法安装手机互联';
+
+  const PLUGINS = [
+    { id: 'inkbot-bridge', icon: 'link', name: '手机互联', desc: '任务、协作与技能提示词' },
+    { id: 'inkbot-browser', icon: 'globe', name: '浏览器', desc: '查看并接管浏览器会话' },
+    { id: 'inkbot-proactive', icon: 'bell', name: '主动提醒', desc: '可选简报与提醒，默认关闭' },
+    { id: 'inkbot-screen', icon: 'monitor', name: '屏幕共享', desc: '共享 Mac 屏幕，需助手授权' }
+  ];
+
+  const SKILLS = [
+    { id: 'research', title: '调研', desc: '信息检索、来源核对与结构化结论' },
+    { id: 'delivery', title: '交付', desc: '整理产出、生成文件与交付说明' },
+    { id: 'shopping', title: '购物', desc: '比价、清单与下单前确认' },
+    { id: 'travel', title: '旅行', desc: '行程、交通与住宿安排' }
+  ];
+  const BLOCKED_SKILLS = [
+    { title: '会议纪要', reason: '未适配：依赖会议记录与转写工具' },
+    { title: '邮件整理', reason: '未适配：需要额外的邮箱授权链路' },
+    { title: '日程规划', reason: '未适配：依赖 Hermes 内部接口，暂不可安装' }
+  ];
+
+  const PROMPTS = [
+    { id: 'SOUL.md', title: '工作风格', location: 'SOUL.md', note: '合并会保留个人内容，覆盖会替换原文' },
+    { id: 'SYSTEM_PROMPT.md', title: '系统提示词', location: 'config.yaml · agent.system_prompt', note: '只更新这个字段，配置冲突时停止' },
+    { id: 'AGENTS.md', title: '工作区规则', location: 'workspace/AGENTS.md', note: '需核对当前工作目录和优先规则' },
+    { id: 'IDENTITY.md', title: '身份说明', location: 'workspace/IDENTITY.md', note: '供工作区读取，说明当前智能体的职责' },
+    { id: 'deliverables/README.md', title: '交付说明', location: 'workspace/deliverables/README.md', note: '说明产出文件的命名与交付方式' }
+  ];
+
+  const PROMPT_TEXTS = {
+    'SOUL.md': {
+      current: '## 工作风格\n- 结论先行，给出可执行的下一步\n- 不确定时直说，不编造来源',
+      proposed: '## 工作风格\n- 结论先行，给出可执行的下一步\n- 不确定时直说，不编造来源\n- 交付前自查：事实、格式与引用',
+      target: '## 工作风格\n- 结论先行，给出可执行的下一步\n- 不确定时直说，不编造来源\n- 交付前自查：事实、格式与引用',
+      diff: '  ## 工作风格\n  - 结论先行，给出可执行的下一步\n  - 不确定时直说，不编造来源\n+ - 交付前自查：事实、格式与引用'
+    },
+    'SYSTEM_PROMPT.md': {
+      current: '你是奥托，负责调研、整理和交付。回答使用中文。',
+      proposed: '你是奥托，负责调研、整理和交付。回答使用中文。交付前列出依据与未确认项。',
+      target: '你是奥托，负责调研、整理和交付。回答使用中文。交付前列出依据与未确认项。',
+      diff: '- 你是奥托，负责调研、整理和交付。回答使用中文。\n+ 你是奥托，负责调研、整理和交付。回答使用中文。交付前列出依据与未确认项。'
+    },
+    'AGENTS.md': {
+      current: '## 工作区规则\n- 改动前先读文件\n- 保持目录整洁',
+      proposed: '## 工作区规则\n- 改动前先读文件\n- 保持目录整洁\n- 写入后在新的会话验证',
+      target: '## 工作区规则\n- 改动前先读文件\n- 保持目录整洁\n- 写入后在新的会话验证',
+      diff: '  ## 工作区规则\n  - 改动前先读文件\n  - 保持目录整洁\n+ - 写入后在新的会话验证'
+    },
+    'IDENTITY.md': {
+      current: '## 身份\n- 名称：奥托\n- 职责：调研与交付',
+      proposed: '## 身份\n- 名称：奥托\n- 职责：调研、整理与交付\n- 语气：直接、可核对',
+      target: '## 身份\n- 名称：奥托\n- 职责：调研、整理与交付\n- 语气：直接、可核对',
+      diff: '  ## 身份\n  - 名称：奥托\n- - 职责：调研与交付\n+ - 职责：调研、整理与交付\n+ - 语气：直接、可核对'
+    },
+    'deliverables/README.md': {
+      current: '# 交付\n- 文件放入本目录\n- 在回复中说明用途',
+      proposed: '# 交付\n- 文件放入本目录\n- 在回复中说明用途\n- 附上来源与生成时间',
+      target: '# 交付\n- 文件放入本目录\n- 在回复中说明用途\n- 附上来源与生成时间',
+      diff: '  # 交付\n  - 文件放入本目录\n  - 在回复中说明用途\n+ - 附上来源与生成时间'
+    }
+  };
+
+  // state
+  const state = {
+    theme: 'light', why: 'old',
+    page: 'extensions',
+    pluginPhase: 'idle',   // idle | checking | alert | banner | verified
+    pendingBulk: false,    // "全部安装" clicked: after install also open skill review
+    sheet: null,           // null | rpcDetails | preview | review | prompt | memory
+    previewSkill: null,
+    promptId: null, promptChoice: 'keep', promptTab: 0, promptConfirm: false,
+    promptNotice: '', promptSaved: {}, promptBusy: false,
+    memoryMode: 'add', memoryDraft: '', memoryConfirm: false, memoryNotice: '', memoryEntries: ['偏好先看结论，再看依据。', '周三下午留给深度工作。'],
+    selected: new Set(),
+    installed: new Set(),
+    installedPlugins: new Set(),
+    showBlocked: false,
+    search: '',
+    skillsFilter: '',
+    busy: null,            // null | { title, step }
+    toast: null,
+    confirmAlert: null     // for alert scrim on extensions
+  };
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let toastTimer = null;
+  function showToast(text, ms = 1800) {
+    clearTimeout(toastTimer);
+    state.toast = text;
+    render();
+    toastTimer = setTimeout(() => { state.toast = null; render(); }, ms);
+  }
+
+  function ringSVG(ready, total) {
+    const r = 25, c = 2 * Math.PI * r, f = total ? ready / total : 0;
+    const col = ready === total ? 'var(--green)' : 'var(--tint)';
+    const tick = ready === total
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;width:22px;height:22px;transform:none"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`
+      : `<b>${ready}/${total}</b>`;
+    return `<div class="ring" aria-label="已就绪 ${ready}/${total}">
+      <svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${r}" fill="none" stroke="var(--hair-strong)" stroke-width="5"/><circle cx="28" cy="28" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}"/></svg>${tick}</div>`;
+  }
+
+  // ---------- shared chrome ----------
+  function statusHTML() {
+    return `<div class="status"><span class="time">9:41</span><span class="sys" aria-hidden="true">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 4.5a9 9 0 0 1 13 0"/><path d="M4 7.2a5.6 5.6 0 0 1 8 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>
+      <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="0.5" y="0.5" width="22" height="11" rx="3.2" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="17" height="8" rx="1.8" fill="currentColor"/><path d="M24 4.2v3.6c1.1-.4 1.5-1 1.5-1.8s-.4-1.4-1.5-1.8Z" fill="currentColor" opacity=".5"/></svg>
+    </span></div>`;
+  }
+
+  function navHTML(title, back, right) {
+    return `<div class="nav">
+      <button class="back ${back ? '' : 'disabled'}" type="button" data-back="1" aria-label="返回">${ICON.chevL}</button>
+      <div class="title">${esc(title)}</div>
+      <div class="right">${right || ''}</div>
+    </div>`;
+  }
+
+  // ---------- page: extensions ----------
+  function bannerHTML() {
+    const c = CASES[state.why];
+    return `<div class="banner" role="alert">
+      <div class="warn" aria-hidden="true">${ICON.warn}</div>
+      <div class="body">
+        <div class="bt">${esc(FAIL_TITLE)}</div>
+        <div class="bm">${esc(c.reason)}</div>
+        <button class="chip" type="button" data-rpc-details="1" aria-label="查看详情，编号 ${c.code}">${c.code} ${ICON.copy}</button>
+      </div>
+      <button class="close" type="button" data-dismiss-banner="1" aria-label="关闭提示">${ICON.x}</button>
+    </div>`;
+  }
+
+  function extensionsHTML() {
+    const ready = state.installedPlugins.size;
+    const recommendedLeft = SKILLS.filter(s => !state.installed.has(s.id)).length;
+    const toInstall = (4 - ready) + recommendedLeft;
+    const busy = state.pluginPhase === 'checking';
+    const allDone = ready === 4 && recommendedLeft === 0;
+
+    const features = PLUGINS.map(p => {
+      const done = state.installedPlugins.has(p.id);
+      const thisBusy = busy && state.busy && state.busy.plugin === p.id;
+      return `<div class="feature">
+        <div class="slot" aria-hidden="true">${ICON[p.icon]}</div>
+        <div class="grow"><div class="name">${esc(p.name)}</div><div class="num">${esc(p.desc)}</div></div>
+        ${done ? `<span class="verified">${ICON.check}已验证</span>`
+          : `<button class="pill" type="button" data-install-plugin="${p.id}" ${busy ? 'disabled' : ''}>${thisBusy ? '<span class="spin" aria-hidden="true"></span>核对中' : '安装并启用'}</button>`}
+      </div>`;
+    }).join('');
+
+    return `
+      ${statusHTML()}
+      ${navHTML('扩展与更新', false)}
+      <div class="scroll">
+        <div class="card ov">
+          <div class="ov-top">
+            ${ringSVG(ready, 4)}
+            <div>
+              <div class="ov-title">${allDone ? '全部就绪' : (toInstall > 0 ? `还差 ${toInstall} 项可安装` : '没有待安装项')}</div>
+              <div class="dots">
+                <span class="dot"><i></i>网关</span>
+                <span class="dot"><i></i>智能体</span>
+              </div>
+            </div>
+          </div>
+          <button class="picker" type="button" ${busy ? 'disabled' : ''}><span class="l">智能体</span><span class="v">Otto ${ICON.chevD}</span></button>
+          ${!allDone ? `<button class="btn-primary" type="button" data-install-all="1" ${busy ? 'disabled' : ''}>
+            ${busy ? '<span class="spin" aria-hidden="true"></span>正在核对…' : `全部安装 (${toInstall})`}
+          </button>
+          ${!busy ? `<div class="compose">${(4 - ready)} 个插件 + ${recommendedLeft} 项推荐技能</div>` : ''}
+          ` : ''}
+        </div>
+
+        ${state.pluginPhase === 'banner' ? bannerHTML() : ''}
+
+        <div class="sec"><span>功能</span><span class="count">${ready}/4</span></div>
+        <div class="card">${features}</div>
+
+        <div class="sec"><span>内容</span></div>
+        <div class="card">
+          <button class="entry" type="button" data-nav="skills" ${busy ? 'disabled' : ''}>
+            <span class="icon" aria-hidden="true">${ICON.wand}</span>
+            <span class="grow"><span>技能与模板</span><span class="sub">28 项技能 · 5 份提示词与身份 · 原生记忆</span></span>
+            ${recommendedLeft ? `<span class="badge-count" aria-label="${recommendedLeft} 项推荐">${recommendedLeft}</span>` : ''}
+            <span class="chev" aria-hidden="true">${ICON.chevR}</span>
+          </button>
+          <button class="entry" type="button" data-nav="more" ${busy ? 'disabled' : ''}>
+            <span class="icon" aria-hidden="true">${ICON.more}</span>
+            <span class="grow"><span>更多</span></span>
+            <span class="chev" aria-hidden="true">${ICON.chevR}</span>
+          </button>
+        </div>
+        <div class="foot">上次检查完成 12月16日 18:12</div>
+      </div>
+
+      ${state.busy ? `<div class="bottombar" role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><div class="grow"><span class="b">${esc(state.busy.title)}</span><span class="s">${esc(state.busy.step)}</span></div></div>` : ''}
+    `;
+  }
+
+  // ---------- page: skills ----------
+  function filteredSkills() {
+    const q = state.skillsFilter.trim().toLowerCase();
+    if (!q) return SKILLS;
+    return SKILLS.filter(s => s.title.includes(q) || s.id.includes(q) || s.desc.includes(q));
+  }
+
+  function skillRows() {
+    const list = filteredSkills();
+    if (!list.length) return `<div class="empty-note">没有找到匹配的技能。</div>`;
+    return list.map(s => {
+      const installed = state.installed.has(s.id);
+      const selected = state.selected.has(s.id);
+      const stateLabel = installed ? '<span class="row-state ok">已安装</span>' : '<span class="row-state muted">未安装</span>';
+      return `<div class="row-item">
+        <div class="row-top">
+          <button class="row-btn" type="button" data-preview-skill="${s.id}">${esc(s.title)}</button>
+          ${installed ? '' : '<span class="rec">推荐</span>'}
+          ${stateLabel}
+        </div>
+        <div class="row-meta">版本 0.1.0 · ${esc(s.desc)}</div>
+        ${installed ? '' : `<div class="row-actions">
+          <button class="linkbtn" type="button" data-toggle-skill="${s.id}">
+            ${selected ? ICON.checkFill : ICON.circle}<span>${selected ? '已选择' : '选择部署'}</span>
+          </button>
+        </div>`}
+      </div>`;
+    }).join('');
+  }
+
+  function skillsHTML() {
+    const recommendedLeft = SKILLS.filter(s => !state.installed.has(s.id)).length;
+    const allSelected = recommendedLeft > 0 && SKILLS.filter(s => !state.installed.has(s.id)).every(s => state.selected.has(s.id));
+    const busy = state.busy && state.busy.scope === 'skills';
+    const shownSkills = filteredSkills();
+    const filtered = state.skillsFilter.trim().length > 0;
+
+    return `
+      ${statusHTML()}
+      ${navHTML('技能与模板', true)}
+      <div class="scroll">
+        <div class="card">
+          <div class="search">
+            ${ICON.search}
+            <input id="skillsSearch" type="search" placeholder="搜索技能、模板或记忆" value="${esc(state.skillsFilter)}" aria-label="搜索技能、模板或记忆" />
+          </div>
+          ${!filtered && recommendedLeft > 0 ? `<button class="quick" type="button" data-select-recommended="1" ${busy ? 'disabled' : ''}>${ICON.checklist}<span>${allSelected ? '取消选择推荐技能' : `选择推荐技能 (${recommendedLeft})`}</span></button>` : ''}
+        </div>
+
+        <div class="sec"><span>技能包</span><span class="count">v0.1.0</span></div>
+
+        <div class="card">
+          <button class="disclosure" type="button" aria-expanded="true" data-toggle-blocked-dummy="1" style="cursor:default">
+            <span class="icon" aria-hidden="true">${ICON.wand}</span>
+            <span><span class="t">技能</span><span class="sub">已安装 ${state.installed.size}/28</span></span>
+          </button>
+          ${skillRows()}
+          ${!filtered ? `<div class="row-item" style="padding-top:6px">
+            <button class="linkbtn quiet" type="button" data-toggle-blocked="1" aria-expanded="${state.showBlocked}">
+              <span>${state.showBlocked ? '收起' : '查看'}其余 24 项未适配技能</span>${ICON.chevD}
+            </button>
+            ${state.showBlocked ? BLOCKED_SKILLS.map(b => `<div class="row-item" style="border-top:0;padding-left:0;padding-right:0">
+              <div class="row-top"><span class="row-btn" style="cursor:default;color:var(--label2)">${esc(b.title)}</span><span class="row-state blocked">受限</span></div>
+              <div class="row-meta">${esc(b.reason)}</div>
+            </div>`).join('') : ''}
+          </div>` : ''}
+        </div>
+        <div class="foot" style="padding-bottom:12px">点名称查看全文与差异；个人改动需逐项确认覆盖。提示词可逐项合并、覆盖或恢复。</div>
+
+        <div class="sec"><span>提示词与身份</span><span class="count">${PROMPTS.length} 项可管理</span></div>
+        <div class="card">
+          ${PROMPTS.map(p => `<button class="entry" type="button" data-open-prompt="${p.id}" ${busy ? 'disabled' : ''}>
+            <span class="icon" aria-hidden="true">${ICON.doc}</span>
+            <span class="grow"><span>${esc(p.title)}</span><span class="sub">${esc(p.location)}</span></span>
+            <span class="chev" aria-hidden="true">${ICON.chevR}</span>
+          </button>`).join('')}
+        </div>
+
+        <div class="sec"><span>记忆</span></div>
+        <div class="card">
+          <button class="entry" type="button" data-open-memory="1" ${busy ? 'disabled' : ''}>
+            <span class="icon" aria-hidden="true">${ICON.book}</span>
+            <span class="grow"><span>Hermes 原生记忆</span><span class="sub">新增或修改一条记忆，新会话生效</span></span>
+            <span class="chev" aria-hidden="true">${ICON.chevR}</span>
+          </button>
+        </div>
+      </div>
+
+      ${busy ? `<div class="bottombar" role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><div class="grow"><span class="b">${esc(state.busy.title)}</span><span class="s">${esc(state.busy.step)}</span></div></div>`
+        : (state.selected.size > 0 ? `<div class="bottombar">
+            <button class="clear" type="button" data-clear-selected="1">清除</button>
+            <div class="spacer"></div>
+            <button class="go" type="button" data-review="1">审核 ${state.selected.size} 项所选</button>
+          </div>` : '')}
+    `;
+  }
+
+  // ---------- page: more ----------
+  function moreHTML() {
+    return `
+      ${statusHTML()}
+      ${navHTML('更多', true)}
+      <div class="scroll">
+        <div class="card">
+          <button class="entry" type="button"><span class="icon" aria-hidden="true">${ICON.wand}</span><span class="grow"><span>浏览插件市场</span></span><span class="chev" aria-hidden="true">${ICON.chevR}</span></button>
+          <button class="entry" type="button"><span class="icon" aria-hidden="true">${ICON.link}</span><span class="grow"><span>管理全部插件</span></span><span class="chev" aria-hidden="true">${ICON.chevR}</span></button>
+        </div>
+        <div class="card">
+          <button class="entry" type="button" data-check-updates="1"><span class="icon" aria-hidden="true">${ICON.refresh}</span><span class="grow"><span>检查更新</span></span></button>
+        </div>
+        <div class="foot">上次检查完成 12月16日 18:12</div>
+        <div class="sec"><span>安装与更新记录</span></div>
+        <div class="card">
+          <div class="entry" style="cursor:default">
+            <span class="icon" aria-hidden="true">${ICON.check}</span>
+            <span class="grow"><span style="font-size:15px">部署技能 · 4 项</span><span class="sub">12月16日 18:20 · 已回读</span></span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- sheets ----------
+  function sheetChrome(title, left, right, body, bottom) {
+    return `
+      ${statusHTML()}
+      <div class="nav">
+        <button type="button" data-sheet-close="1">${esc(left)}</button>
+        <div class="title">${esc(title)}</div>
+        <button type="button" class="right" ${right === '复制' ? 'data-copy="1"' : (right ? '' : 'disabled')}>${esc(right || '')}</button>
+      </div>
+      <div class="scroll">${body}</div>
+      ${bottom || ''}`;
+  }
+
+  function rpcDetailsSheet() {
+    const c = CASES[state.why];
+    return sheetChrome('详情', '关闭', '复制', `
+      <div class="sec"><span>${esc(FAIL_TITLE)}</span></div>
+      <div class="detail-card">
+        <span class="badge">${c.code}</span>
+        <div class="mono">${esc(c.detail)}</div>
+      </div>
+      <div class="card"><button class="entry" type="button" data-copy="1" style="justify-content:center"><span>复制</span></button></div>
+      <div class="foot" style="padding-top:12px">编号由报错原文生成，可用于反馈时定位。</div>
+    `);
+  }
+
+  function previewSkillSheet() {
+    const s = SKILLS.find(x => x.id === state.previewSkill);
+    if (!s) return '';
+    return sheetChrome(s.title, '关闭', '', `
+      <div class="sec"><span>新版本 0.1.0</span></div>
+      <div class="detail-card">
+        <div class="body-text"># ${esc(s.title)}
+
+## 用途
+${esc(s.desc)}
+
+## 步骤
+1. 明确目标与约束
+2. 收集信息并核对来源
+3. 产出结果与交付说明</div>
+      </div>
+      <div class="foot" style="padding-top:4px">这里展示部署后的完整内容。选择部署在页面上完成。</div>
+    `);
+  }
+
+  function reviewSheet() {
+    const chosen = SKILLS.filter(s => state.selected.has(s.id));
+    return sheetChrome('审核部署', '取消', '', `
+      <div class="sec"><span>部署目标</span></div>
+      <div class="card">
+        <div class="kv"><span class="k">智能体</span><span class="v">Otto</span></div>
+        <div class="kv"><span class="k">位置</span><span class="v">工作区 · 技能目录</span></div>
+        <div class="kv"><span class="k">数量</span><span class="v">${chosen.length} 项</span></div>
+      </div>
+      <div class="sec"><span>将部署</span></div>
+      <div class="card">
+        ${chosen.map(s => `<div class="entry" style="cursor:default"><span class="icon" aria-hidden="true">${ICON.doc}</span><span class="grow"><span>${esc(s.title)}</span><span class="sub">版本 0.1.0</span></span></div>`).join('')}
+      </div>
+      <div class="foot" style="padding:0 4px">原文件会先备份。只处理所列技能，不修改身份、记忆或定时任务。</div>
+    `, `<div class="bottombar"><button class="go" type="button" data-deploy-skills="1" style="flex:1;justify-content:center">部署 ${chosen.length} 项</button></div>`);
+  }
+
+  function promptSheet() {
+    const p = PROMPTS.find(x => x.id === state.promptId);
+    if (!p) return '';
+    const t = PROMPT_TEXTS[p.id] || null;
+    const current = (state.promptSaved[p.id] && state.promptSaved[p.id].current) || (t ? t.current : '');
+    const proposed = t ? t.proposed : '';
+    const merged = t ? t.target : current;
+
+    if (!t) {
+      return sheetChrome(p.title, '完成', '', `
+        <div class="card">
+          <div class="kv"><span class="k">智能体</span><span class="v">Otto</span></div>
+          <div class="kv"><span class="k">位置</span><span class="v">${esc(p.location)}</span></div>
+        </div>
+        <div class="info-line">${ICON.checkCircle2}<span>当前文件已核对</span></div>
+        <div class="card">
+          <div class="ent ry" style="display:block;padding:16px;font-size:17px;line-height:1.5;color:var(--label)">${esc(p.note)}</div>
+        </div>
+        <div class="foot" style="padding:8px 4px">此模板在这台网关上是只读预览；写入需要所选档案与网关版本支持。</div>
+      `);
+    }
+
+    const choice = state.promptChoice;
+    const tab = state.promptTab;
+    const showContent = tab === 0 ? t.diff : tab === 1 ? current : proposed;
+    const contentClass = tab === 0 ? 'diff-line' : 'body-text';
+    const targetText = choice === 'apply' ? t.target : choice === 'replace' ? t.proposed : choice === 'restore' ? t.current : current;
+    const same = choice !== 'keep' && targetText === current;
+
+    const diffHTML = showContent.split('\n').map(line => {
+      const cls = line.startsWith('+') ? 'diff-add' : (line.startsWith('-') ? 'diff-del' : 'diff-ctx');
+      return `<span class="${cls}">${esc(line)}</span>`;
+    }).join('\n');
+
+    const choices = [
+      ['keep', '保留我的', '当前内容不会改变'],
+      ['apply', '备份并合并', '保留你的内容并合入模板新规则，需检查冲突'],
+      ['replace', '备份并覆盖', '用新版本替换全部内容，包括个人改动'],
+      ['restore', '恢复上次备份', '回到上次写入前的状态']
+    ];
+
+    return sheetChrome(p.title, '完成', '', `
+      ${state.promptBusy ? '<div class="notice-ok"><span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:6px;color:var(--tint)"></span>正在核对并保存…</div>' : ''}
+      ${state.promptNotice ? `<div class="notice-ok">${esc(state.promptNotice)}</div>` : ''}
+      <div class="card">
+        <div class="kv"><span class="k">智能体</span><span class="v">Otto</span></div>
+        <div class="kv"><span class="k">位置</span><span class="v">${esc(p.location)}</span></div>
+        <div class="info-line">${ICON.checkCircle2}<span>当前文件已核对</span></div>
+        <div class="sub-note">${esc(p.note)}</div>
+      </div>
+
+      <div class="sec"><span>处理方式</span></div>
+      <div class="card">
+        ${choices.map(([v, title, sub]) => `<button class="choose-row" type="button" data-prompt-choice="${v}" ${state.promptBusy ? 'disabled' : ''}>
+          <span class="mark">${choice === v ? ICON.checkFill : ICON.circle}</span>
+          <span><span>${title}</span><span class="sub">${sub}</span></span>
+        </button>`).join('')}
+      </div>
+
+      <div class="sec"><span>内容</span></div>
+      <div class="card" style="padding-top:12px">
+        <div class="segmented padded" role="tablist" aria-label="查看方式">
+          <button type="button" data-prompt-tab="0" aria-pressed="${tab === 0}">差异</button>
+          <button type="button" data-prompt-tab="1" aria-pressed="${tab === 1}">当前全文</button>
+          <button type="button" data-prompt-tab="2" aria-pressed="${tab === 2}">${choice === 'restore' ? '备份全文' : '新版本全文'}</button>
+        </div>
+        <div style="padding:0 16px 16px;${tab === 0 ? 'font-family:var(--mono)' : ''}">
+          ${tab === 0 ? `<div class="diff-line">${diffHTML}</div>` : `<div class="body-text">${esc(showContent)}</div>`}
+        </div>
+      </div>
+      <div class="foot" style="padding:0 4px 12px">${same ? '内容与当前一致，无需写入。' : '写入前会确认；写入后回读目标文件，新会话才会生效。'}</div>
+    `, `<div class="bottombar">
+        <button class="go" type="button" style="flex:1;justify-content:center" data-prompt-submit="1" ${state.promptBusy || choice === 'keep' || same ? 'disabled' : ''}>${choice === 'keep' ? '保留我的' : choice === 'apply' ? '备份并合并' : choice === 'replace' ? '备份并覆盖' : '恢复上次备份'}</button>
+      </div>`);
+  }
+
+  function promptConfirmAlert() {
+    const p = PROMPTS.find(x => x.id === state.promptId);
+    const label = { apply: '备份并合并', replace: '备份并覆盖', restore: '恢复上次备份' }[state.promptChoice] || '保存';
+    return `<div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="pconf">
+      <h3 id="pconf">确认${label}？</h3>
+      <p>工作区 · Otto\n${esc(p.location)}\n只处理本次预览的内容；档案或文件变化时会停止。</p>
+      <div class="acts">
+        <button type="button" class="${state.promptChoice === 'apply' ? 'pref' : 'danger'}" data-prompt-confirm="1">${label}</button>
+        <button type="button" class="cancel" data-prompt-cancel="1">取消</button>
+      </div>
+    </div>`;
+  }
+
+  function memoryValidation() {
+    const mode = state.memoryMode;
+    const original = mode === 'edit' && state.memoryPick != null ? state.memoryEntries[state.memoryPick] : null;
+    const draft = state.memoryDraft.trim();
+    const duplicate = mode === 'add' && draft !== '' && state.memoryEntries.some(m => m.trim() === draft);
+    const unchanged = mode === 'edit' && original != null && draft === original.trim();
+    const canSubmit = mode === 'restore' ? true : (mode === 'edit' ? (state.memoryPick != null && draft !== '' && !unchanged) : (draft !== '' && !duplicate));
+    const hint = duplicate ? '已存在相同记忆，无需重复添加。' : unchanged ? '内容未变化，无需保存。' : '';
+    return { canSubmit, hint };
+  }
+
+  function memorySheet() {
+    const mode = state.memoryMode;
+    const notice = state.memoryNotice;
+    const { canSubmit, hint } = memoryValidation();
+    return sheetChrome('Hermes 原生记忆', '完成', '', `
+      ${notice ? `<div class="notice-ok">${esc(notice)}</div>` : ''}
+      <div class="card">
+        <div class="kv"><span class="k">智能体</span><span class="v">Otto</span></div>
+        <div class="kv"><span class="k">位置</span><span class="v">memories/MEMORY.md</span></div>
+      </div>
+      <div class="sec"><span>操作</span></div>
+      <div class="card" style="padding:12px 0">
+        <div class="segmented" role="tablist" aria-label="记忆操作">
+          <button type="button" data-memory-mode="add" aria-pressed="${mode === 'add'}">新增</button>
+          <button type="button" data-memory-mode="edit" aria-pressed="${mode === 'edit'}">编辑一条</button>
+          <button type="button" data-memory-mode="restore" aria-pressed="${mode === 'restore'}">恢复</button>
+        </div>
+        ${mode === 'restore'
+          ? `<div class="empty-note">恢复会把当前记忆回到上次保存前。请先确认下列内容。</div>`
+          : `<div style="padding:0 16px">
+              <div class="field-label">${mode === 'edit' ? '选择要编辑的记忆' : '输入真实信息，让智能体记住'}</div>
+              ${mode === 'edit' ? `<div class="card" style="margin-bottom:10px">${state.memoryEntries.map((m, i) => `<button class="choose-row" type="button" data-memory-pick="${i}" style="padding:0 12px"><span class="mark">${state.memoryPick === i ? ICON.checkFill : ICON.circle}</span><span style="font-size:15px">${esc(m)}</span></button>`).join('')}</div>` : ''}
+              <textarea class="textarea" id="memoryDraft" placeholder="例如：回复时先给结论，再列依据。" ${mode === 'edit' && state.memoryPick == null ? 'disabled' : ''}>${esc(state.memoryDraft)}</textarea>
+              <div class="field-label" id="memoryHint" style="padding-top:6px">${(state.memoryDraft.trim().length + 42)} / 4000 字符${hint ? ' · ' + hint : ''}</div>
+            </div>`}
+      </div>
+      <div class="foot" style="padding:0 4px">只有明确输入并确认的内容才会写入。已有记忆 ${state.memoryEntries.length} 条。</div>
+      <div class="card" style="margin-top:12px">
+        ${state.memoryEntries.map(m => `<div class="memory-row">${esc(m)}</div>`).join('')}
+      </div>
+    `, `<div class="bottombar"><button class="go" type="button" style="flex:1;justify-content:center" data-memory-submit="1" ${canSubmit ? '' : 'disabled'}>${mode === 'add' ? '添加记忆' : mode === 'edit' ? '保存修改' : '恢复备份'}</button></div>`);
+  }
+
+  function memoryConfirmAlert() {
+    const label = state.memoryMode === 'add' ? '添加记忆' : state.memoryMode === 'edit' ? '保存修改' : '恢复备份';
+    const body = state.memoryMode === 'restore'
+      ? '工作区 · Otto\n恢复后当前记忆将回到上次保存前。'
+      : `工作区 · Otto\n${state.memoryDraft.trim() || '（未输入）'}\n只写入这一条，其他记忆保留。`;
+    return `<div class="alert" role="alertdialog" aria-modal="true">
+      <h3>确认${label}？</h3>
+      <p>${esc(body)}</p>
+      <div class="acts">
+        <button type="button" class="pref" data-memory-confirm="1">${label}</button>
+        <button type="button" class="cancel" data-memory-cancel="1">取消</button>
+      </div>
+    </div>`;
+  }
+
+  // ---------- render ----------
+  function bindMemoryDraft() {
+    const draft = $('memoryDraft');
+    if (!draft) return;
+    draft.oninput = (e) => {
+      state.memoryDraft = e.target.value;
+      const v = memoryValidation();
+      const hintEl = $('memoryHint');
+      const btn = document.querySelector('[data-memory-submit]');
+      if (btn) btn.disabled = !v.canSubmit;
+      if (hintEl) hintEl.textContent = `${state.memoryDraft.trim().length + 42} / 4000 字符${v.hint ? ' · ' + v.hint : ''}`;
+    };
+  }
+
+  function render() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    $('phone').setAttribute('data-theme', state.theme);
+
+    let pageHTML;
+    if (state.page === 'skills') pageHTML = skillsHTML();
+    else if (state.page === 'more') pageHTML = moreHTML();
+    else pageHTML = extensionsHTML();
+    $('screen').innerHTML = pageHTML;
+
+    // keep search input focus / typing
+    const search = $('skillsSearch');
+    if (search) {
+      search.oninput = (e) => { state.skillsFilter = e.target.value; render(); };
+      if (state.skillsFilter) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
+    }
+    bindMemoryDraft();
+
+    // sheets
+    let sheetNode = document.querySelector('.sheet');
+    if (!state.sheet) {
+      if (sheetNode) sheetNode.remove();
+    } else {
+      if (!sheetNode) {
+        sheetNode = document.createElement('div');
+        sheetNode.className = 'sheet';
+        $('screen').appendChild(sheetNode);
+      }
+      sheetNode.innerHTML = state.sheet === 'rpcDetails' ? rpcDetailsSheet()
+        : state.sheet === 'preview' ? previewSkillSheet()
+        : state.sheet === 'review' ? reviewSheet()
+        : state.sheet === 'prompt' ? promptSheet()
+        : state.sheet === 'memory' ? memorySheet() : '';
+      bindMemoryDraft();
+    }
+
+    // scrim alert
+    const scrim = $('scrim');
+    let alertHTML = '';
+    if (state.sheet === 'prompt' && state.promptConfirm) alertHTML = promptConfirmAlert();
+    else if (state.sheet === 'memory' && state.memoryConfirm) alertHTML = memoryConfirmAlert();
+    else if (state.page === 'extensions' && state.pluginPhase === 'alert') {
+      const c = CASES[state.why];
+      alertHTML = `<div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle" aria-describedby="alertMsg">
+        <h3 id="alertTitle">${esc(FAIL_TITLE)}</h3>
+        <p id="alertMsg">${esc(c.reason)}</p>
+        <div class="acts">
+          <button type="button" data-rpc-details="1">查看详情</button>
+          <button type="button" class="pref" data-retry="1">再试一次</button>
+          <button type="button" class="cancel" data-ok="1">好</button>
+        </div>
+      </div>`;
+    }
+    if (alertHTML) { scrim.innerHTML = alertHTML; scrim.classList.remove('hidden'); }
+    else { scrim.classList.add('hidden'); scrim.innerHTML = ''; }
+
+    // toast
+    const toast = $('toast');
+    if (state.toast) {
+      toast.innerHTML = `${ICON.check}<span>${esc(state.toast)}</span>`;
+      toast.classList.remove('hidden');
+    } else toast.classList.add('hidden');
+
+    // tweaks
+    document.querySelectorAll('#tweaks [data-k]').forEach(b => b.setAttribute('aria-pressed', String(state[b.dataset.k] === b.dataset.v)));
+
+    // caption
+    $('caption').textContent = state.page === 'extensions'
+      ? '主页：概览卡、功能 4 行、技能与模板（带推荐数）、更多。'
+      : state.page === 'skills'
+        ? '技能与模板：搜索、批量选择、技能、提示词与身份、原生记忆；选中后在底部审核。'
+        : '更多：插件市场入口、检查更新、安装与更新记录。';
+  }
+
+  // ---------- actions ----------
+  function startInstall(pluginId) {
+    if (state.pluginPhase === 'checking') return;
+    state.pluginPhase = 'checking';
+    state.busy = { title: pluginId === 'inkbot-bridge' ? '手机互联' : (PLUGINS.find(p => p.id === pluginId)?.name || '插件'), step: '正在核对来源与版本…', plugin: pluginId };
+    render();
+    setTimeout(() => {
+      state.busy = null;
+      state.pluginPhase = 'alert';
+      render();
+      requestAnimationFrame(() => $('scrim').querySelector('[data-retry]')?.focus());
+    }, 850);
+  }
+
+  function retryPlugin() {
+    state.pluginPhase = 'checking';
+    state.busy = { title: '手机互联', step: '正在核对来源与版本…', plugin: 'inkbot-bridge' };
+    render();
+    setTimeout(() => {
+      state.busy = null;
+      state.pluginPhase = 'idle';
+      state.installedPlugins.add('inkbot-bridge');
+      if (state.pendingBulk) {
+        state.pendingBulk = false;
+        PLUGINS.forEach(p => state.installedPlugins.add(p.id));
+        SKILLS.filter(s => !state.installed.has(s.id)).forEach(s => state.selected.add(s.id));
+        state.page = 'extensions';
+        state.sheet = 'review';
+        render();
+        showToast('插件已安装，继续审核推荐技能');
+      } else {
+        render();
+        showToast('已安装手机互联');
+      }
+    }, 900);
+  }
+
+  function deploySkills() {
+    const count = state.selected.size;
+    if (!count) return;
+    state.sheet = null;
+    state.busy = { title: '部署技能', step: '正在备份原文件并部署技能…', scope: 'skills' };
+    render();
+    setTimeout(() => {
+      state.busy = null;
+      for (const id of state.selected) state.installed.add(id);
+      state.selected.clear();
+      render();
+      showToast(`已部署 ${count} 项技能`);
+    }, 1000);
+  }
+
+  function openPrompt(id) {
+    state.promptId = id;
+    state.promptChoice = 'keep';
+    state.promptTab = 0;
+    state.promptNotice = '';
+    state.promptConfirm = false;
+    state.promptSaved[id] = state.promptSaved[id] || {};
+    state.sheet = 'prompt';
+  }
+
+  function submitPrompt() {
+    const choice = state.promptChoice;
+    if (choice === 'keep') { state.sheet = null; return; }
+    const t = PROMPT_TEXTS[state.promptId];
+    if (t) {
+      const current = (state.promptSaved[state.promptId] && state.promptSaved[state.promptId].current) || t.current;
+      const target = choice === 'apply' ? t.target : choice === 'replace' ? t.proposed : t.current;
+      if (target === current) return;
+    }
+    state.promptConfirm = true;
+  }
+
+  function confirmPrompt() {
+    state.promptConfirm = false;
+    state.promptBusy = true;
+    const id = state.promptId;
+    const t = PROMPT_TEXTS[id];
+    setTimeout(() => {
+      state.promptBusy = false;
+      if (!t) return;
+      if (state.promptChoice === 'apply' || state.promptChoice === 'replace') {
+        state.promptSaved[id] = { current: state.promptChoice === 'apply' ? t.target : t.proposed };
+        state.promptNotice = '已保存并回读：目标文件与预览一致。';
+      } else {
+        state.promptSaved[id] = { current: t.current };
+        state.promptNotice = '已恢复上次备份并回读。';
+      }
+      state.promptChoice = 'keep';
+      state.promptTab = 1;
+      render();
+      showToast('模板已保存并回读');
+    }, 950);
+  }
+
+  function submitMemory() {
+    const mode = state.memoryMode;
+    const draft = state.memoryDraft.trim();
+    if (mode === 'restore') { state.memoryConfirm = true; return; }
+    if (mode === 'add') {
+      if (!draft || state.memoryEntries.some(m => m.trim() === draft)) return;
+    } else {
+      if (state.memoryPick == null || !draft || draft === state.memoryEntries[state.memoryPick].trim()) return;
+    }
+    state.memoryConfirm = true;
+  }
+
+  function confirmMemory() {
+    state.memoryConfirm = false;
+    const mode = state.memoryMode;
+    const text = state.memoryDraft.trim();
+    setTimeout(() => {
+      if (mode === 'add') {
+        state.memoryEntries.unshift(text);
+        state.memoryNotice = '已添加并回读。新会话生效。';
+      } else if (mode === 'edit') {
+        state.memoryEntries[state.memoryPick] = text;
+        state.memoryNotice = '已保存修改并回读。';
+      } else {
+        state.memoryNotice = '已恢复上次备份并回读。';
+      }
+      state.memoryDraft = '';
+      state.memoryPick = null;
+      state.memoryMode = 'add';
+      render();
+      showToast('记忆已保存');
+    }, 800);
+  }
+
+  document.body.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-k],[data-nav],[data-back],[data-install-plugin],[data-install-all],[data-rpc-details],[data-dismiss-banner],[data-retry],[data-ok],[data-sheet-close],[data-copy],[data-preview-skill],[data-toggle-skill],[data-select-recommended],[data-toggle-blocked],[data-clear-selected],[data-review],[data-deploy-skills],[data-open-prompt],[data-open-memory],[data-prompt-choice],[data-prompt-tab],[data-prompt-submit],[data-prompt-confirm],[data-prompt-cancel],[data-memory-mode],[data-memory-pick],[data-memory-submit],[data-memory-confirm],[data-memory-cancel],[data-check-updates]');
+    if (!t) return;
+
+    if (t.dataset.k) {
+      state[t.dataset.k] = t.dataset.v;
+      if (t.dataset.k === 'why' && ['alert', 'banner'].includes(state.pluginPhase)) state.pluginPhase = 'banner';
+      render(); return;
+    }
+    if (t.dataset.nav) { state.page = t.dataset.nav; render(); return; }
+    if (t.dataset.back) {
+      if (state.sheet) { state.sheet = null; render(); return; }
+      if (state.page !== 'extensions') { state.page = 'extensions'; render(); }
+      return;
+    }
+    if (t.dataset.installPlugin) { state.pendingBulk = false; startInstall(t.dataset.installPlugin); return; }
+    if (t.dataset.installAll) { state.pendingBulk = true; startInstall('inkbot-bridge'); return; }
+    if (t.dataset.rpcDetails) { state.pluginPhase = 'banner'; state.sheet = 'rpcDetails'; render(); return; }
+    if (t.dataset.dismissBanner) { state.pendingBulk = false; state.pluginPhase = 'idle'; render(); return; }
+    if (t.dataset.retry) { retryPlugin(); return; }
+    if (t.dataset.ok) { state.pendingBulk = false; state.pluginPhase = 'banner'; render(); return; }
+    if (t.dataset.checkUpdates) { showToast('已是最新状态'); return; }
+
+    if (t.dataset.sheetClose) {
+      if (state.promptConfirm) { state.promptConfirm = false; render(); return; }
+      if (state.memoryConfirm) { state.memoryConfirm = false; render(); return; }
+      state.sheet = null; render(); return;
+    }
+    if (t.dataset.copy) { showToast('已复制'); return; }
+    if (t.dataset.previewSkill) { state.previewSkill = t.dataset.previewSkill; state.sheet = 'preview'; render(); return; }
+    if (t.dataset.toggleSkill) {
+      const id = t.dataset.toggleSkill;
+      if (state.installed.has(id)) return;
+      if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
+      render(); return;
+    }
+    if (t.dataset.selectRecommended) {
+      const missing = SKILLS.filter(s => !state.installed.has(s.id)).map(s => s.id);
+      const all = missing.length > 0 && missing.every(id => state.selected.has(id));
+      if (all) missing.forEach(id => state.selected.delete(id)); else missing.forEach(id => state.selected.add(id));
+      render(); return;
+    }
+    if (t.dataset.toggleBlocked) { state.showBlocked = !state.showBlocked; render(); return; }
+    if (t.dataset.clearSelected) { state.selected.clear(); render(); return; }
+    if (t.dataset.review) { state.sheet = 'review'; render(); return; }
+    if (t.dataset.deploySkills) { deploySkills(); return; }
+
+    if (t.dataset.openPrompt) { openPrompt(t.dataset.openPrompt); render(); return; }
+    if (t.dataset.openMemory) {
+      state.memoryMode = 'add'; state.memoryDraft = ''; state.memoryNotice = ''; state.memoryConfirm = false; state.memoryPick = null;
+      state.sheet = 'memory'; render(); return;
+    }
+    if (t.dataset.promptChoice) { state.promptChoice = t.dataset.promptChoice; state.promptTab = 0; render(); return; }
+    if (t.dataset.promptTab) { state.promptTab = +t.dataset.promptTab; render(); return; }
+    if (t.dataset.promptSubmit) { submitPrompt(); render(); return; }
+    if (t.dataset.promptConfirm) { confirmPrompt(); return; }
+    if (t.dataset.promptCancel) { state.promptConfirm = false; render(); return; }
+
+    if (t.dataset.memoryMode) { state.memoryMode = t.dataset.memoryMode; state.memoryPick = null; state.memoryDraft = ''; render(); return; }
+    if (t.dataset.memoryPick != null) {
+      state.memoryPick = +t.dataset.memoryPick; state.memoryDraft = state.memoryEntries[state.memoryPick]; render(); return;
+    }
+    if (t.dataset.memorySubmit) { submitMemory(); render(); return; }
+    if (t.dataset.memoryConfirm) { confirmMemory(); return; }
+    if (t.dataset.memoryCancel) { state.memoryConfirm = false; render(); return; }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (state.promptConfirm || state.memoryConfirm) { state.promptConfirm = false; state.memoryConfirm = false; render(); return; }
+    if (state.sheet) { state.sheet = null; render(); return; }
+    if (state.pluginPhase === 'alert') { state.pluginPhase = 'banner'; render(); return; }
+    if (state.page !== 'extensions' && !state.busy) { state.page = 'extensions'; render(); }
+  });
+
+  render();
+</script>
+</body>
+</html>

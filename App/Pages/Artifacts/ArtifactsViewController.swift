@@ -6,9 +6,9 @@ import UIKit
 
 final class ArtifactsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating, PaneListEmptiness,
                                      UICollectionViewDragDelegate, UIGestureRecognizerDelegate {
-    private nonisolated enum Section: Hashable { case filter, library, libraryRecent, images, showAllImages, day(String), more, unavailable, state, count }
+    private nonisolated enum Section: Hashable { case filter, library, libraryRecent, images, showAllImages, day(String), more, state, count }
     private nonisolated enum Item: Hashable {
-        case filter, image(String), showAllImages(Int), row(String), loadMore, unavailableToggle(Int), unavailableRow(String)
+        case filter, image(String), showAllImages(Int), row(String), loadMore
         case state, skeleton(Int), count(String)
     }
 
@@ -112,14 +112,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private var grouping: GroupMode = UIDevice.current.userInterfaceIdiom == .phone ? .date :
         (GroupMode(rawValue: UserDefaults.standard.string(forKey: "inkbot.library.group") ?? "") ?? .date)
     private var category = Category.all
-    private var activeCollection: String?
     private var selection = Set<String>()
     private var selecting = false
-    private var collectionKey: String { "inkbot.collections." + store.account.id }
-    private var collections: [String: [String]] {
-        get { UserDefaults.standard.dictionary(forKey: collectionKey) as? [String: [String]] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: collectionKey) }
-    }
+    private var allSelected = false
     private func groupName(_ record: ArtifactRecord, projects: [String: String]) -> String {
         switch grouping {
         case .date:
@@ -182,13 +177,11 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     private func chooseCategory(_ choice: Category) {
         category = choice
-        activeCollection = nil
         PagesHaptics.selection()
         select(filter: choice == .images ? .image : choice == .links ? .link : nil)
         collectionView.setContentOffset(.init(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
     }
     private func inCategory(_ record: ArtifactRecord) -> Bool {
-        if let activeCollection { return collections[activeCollection]?.contains(record.id) == true }
         guard category != .all else { return true }
         let detail = Category.of(record)
         return detail == category || detail.tab == category
@@ -308,7 +301,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private var records: [String: ArtifactRecord] = [:]
     private var visibleImages: [ArtifactRecord] = []
     private var fileLimit = 100
-    private var unavailableOpen = false
     private var opening: (id: String, task: Task<Void, Never>)?
     private var openingRow: String?
     private lazy var slowClock: SlowLoadClock = {
@@ -598,16 +590,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                     }
                     return s
                 }
-                // [mac-ten] The Unavailable heading has no line under it, as no heading has (see `toggleCell`).
-                if DeviceWord.isMac, case .unavailable = section {
-                    config.itemSeparatorHandler = { path, separator in
-                        var s = separator
-                        s.topSeparatorVisibility = .hidden
-                        if path.item == 0 { s.bottomSeparatorVisibility = .hidden }
-                        s.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: Self.separatorLeading, bottom: 0, trailing: Self.gridInset)
-                        return s
-                    }
-                }
                 if case .day = section {
                     config.headerMode = .supplementary
                     // [pins] Swipe a file or link right to pin it (hold for the same in the menu).
@@ -632,7 +614,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 case .showAllImages where above == .images:
                     // The foot's words stand in a 44 pt row: its own room under them is enough.
                     BackdropCards.card(s, on: BackdropCards.on(self), join: .above, extraBottom: -BackdropCards.pad)
-                case .more, .unavailable:
+                case .more:
                     BackdropCards.card(s, on: BackdropCards.on(self))
                 default: break
                 }
@@ -850,33 +832,48 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             if self.isInkBotLibrary {
                 let categories = Category.tabs
                 let phone = self.isPhoneLibrary
-                let selected = self.activeCollection == nil ? self.category : nil
+                let selected = self.category
                 // The segment already shows a simple selection. Keep the clear token for extra filters.
-                let simple = self.currentScope == PagesScope.all && selected.map(categories.contains) == true
+                let simple = self.currentScope == PagesScope.all && categories.contains(selected)
                 let text = simple ? "" : self.libraryFilterSummary
                 let choosing = self.selecting
                 let count = self.selection.count
+                let allIDs = self.selectableIDs
+                let allChosen = !allIDs.isEmpty && count == allIDs.count
                 cell.contentConfiguration = UIHostingConfiguration { [weak self] in
                     VStack(alignment: .leading, spacing: 4) {
                         if choosing {
-                            let cancel = Button(String(localized: "Cancel")) { self?.toggleSelection() }
+                            let done = Button(String(localized: "Done")) { self?.toggleSelection() }
                                 .frame(minWidth: 44, minHeight: 44)
-                            let collect = Button(String(localized: "Add to Collection")) { self?.collectSelection() }
-                                .frame(minHeight: 44).disabled(count == 0).accessibilityIdentifier("library.collect")
+                                .accessibilityIdentifier("library.done")
+                            let selectAll = Button(allChosen ? String(localized: "Deselect All") : String(localized: "Select All")) {
+                                self?.toggleSelectAll()
+                            }
+                            .frame(minWidth: 44, minHeight: 44)
+                            .disabled(allIDs.isEmpty)
+                            .accessibilityIdentifier("library.selectAll")
+                            let remove = Button(role: .destructive) { self?.removeSelection() } label: {
+                                Text(String(localized: "Remove"))
+                            }
+                            .frame(minWidth: 44, minHeight: 44)
+                            .disabled(count == 0)
+                            .accessibilityIdentifier("library.remove")
                             let analyze = Button(String(localized: "Analyze")) { self?.processSelection() }
-                                .frame(minWidth: 44, minHeight: 44).disabled(count == 0).accessibilityIdentifier("library.analyze")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .disabled(count == 0)
+                            .accessibilityIdentifier("library.analyze")
                             ViewThatFits(in: .horizontal) {
                                 HStack(spacing: InkBotSpacing.controlGap) {
-                                    cancel
-                                    Spacer()
+                                    done
                                     Text(String(count))
-                                    collect
+                                    Spacer()
+                                    selectAll
                                     analyze
+                                    remove
                                 }
                                 VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
-                                    HStack { cancel; Spacer(); Text(String(count)) }
-                                    collect
-                                    analyze
+                                    HStack { done; Spacer(); Text(String(count)); analyze }
+                                    HStack(spacing: InkBotSpacing.controlGap) { selectAll; Spacer(); remove }
                                 }
                             }
                             .inkBotColumn(fallback: 16)
@@ -958,52 +955,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             guard let self, let record = self.records[id] else { return }
             self.configureRow(cell, record, missing: false)
         }
-        let missingCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
-            guard let self, let record = self.records[id] else { return }
-            self.configureRow(cell, record, missing: true)
-        }
-        let toggleCell = UICollectionView.CellRegistration<SoftCardListCell, Int> { [weak self] cell, _, count in
-            var content = UIListContentConfiguration.cell().inkBotScaled()
-            content.text = String(localized: "Unavailable (\(count))")
-            content.textProperties.color = InkBotPalette.label2
-            if DeviceWord.isMac {
-                // [mac-ten] Owner 2026-11-11 ("weird UI issues"): it folds a group, as Images, Today and Sunday name
-                // theirs, but drew as a body-size row with a line under it that started 56 pt in. The headings' type
-                // (the Desktop Look's tracked capitals), and no line (`itemSeparatorHandler`).
-                content.textProperties.font = MacType.sectionHeader
-                if Theme.isDesktop {
-                    content.attributedText = NSAttributedString(string: DesktopLayout.labelText(content.text ?? ""), attributes: DesktopLayout.labelAttributes())
-                } else {
-                    // [Mac AAA 2026-11-16] Drawn as every other folding head is (Sessions' "Recent ⌄", "Projects ⌄"):
-                    // the name on the headings' edge, its caret after it, the count after that while folded. It read
-                    // "› Unavailable (1)", the arrow first and the name 26 pt in from "Today" and "Friday" over it.
-                    content.attributedText = Self.unavailableHead(count: count, open: self?.unavailableOpen ?? false)
-                }
-            }
-            cell.contentConfiguration = content
-            if DeviceWord.isMac, !Theme.isDesktop {
-                cell.accessories = []
-                cell.accessibilityIdentifier = "artifacts.unavailable"
-                cell.accessibilityLabel = String(localized: "Unavailable, \(count)")
-                cell.accessibilityTraits = [.button]
-                cell.accessibilityValue = (self?.unavailableOpen ?? false) ? String(localized: "open") : String(localized: "closed")
-                cell.configurationUpdateHandler = actionRowBackground
-                return
-            }
-            // Mac pass round 3: an outline disclosure turns only for a section snapshot's own folding; this group folds
-            // by its own flag, so the arrow kept pointing right with the group open. Its own arrow, turned by that flag.
-            let arrow = UIImageView(image: UIImage(systemName: "chevron.right",
-                                                   withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote).applying(UIImage.SymbolConfiguration(weight: .semibold))))
-            arrow.tintColor = InkBotPalette.label3
-            arrow.isAccessibilityElement = false   // the row says open or closed
-            arrow.transform = Self.unavailableArrowTurn(open: self?.unavailableOpen ?? false)
-            cell.accessories = [.customView(configuration: .init(customView: arrow, placement: .leading(displayed: .always),
-                                                                 reservedLayoutWidth: .actual))]
-            cell.accessibilityIdentifier = "artifacts.unavailable"
-            cell.accessibilityTraits = [.button]
-            cell.accessibilityValue = (self?.unavailableOpen ?? false) ? String(localized: "open") : String(localized: "closed")
-            cell.configurationUpdateHandler = actionRowBackground
-        }
         let moreCell = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, _ in
             cell.contentConfiguration = UIHostingConfiguration { ProgressView().frame(maxWidth: .infinity).padding(.vertical, dp(12)) }.inkBotMargins()
             cell.backgroundConfiguration = .clear()
@@ -1083,8 +1034,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             case .showAllImages(let n): return cv.dequeueConfiguredReusableCell(using: showAllCell, for: path, item: n)
             case .row(let id): return cv.dequeueConfiguredReusableCell(using: rowCell, for: path, item: id)
             case .loadMore: return cv.dequeueConfiguredReusableCell(using: moreCell, for: path, item: "more")
-            case .unavailableToggle(let n): return cv.dequeueConfiguredReusableCell(using: toggleCell, for: path, item: n)
-            case .unavailableRow(let id): return cv.dequeueConfiguredReusableCell(using: missingCell, for: path, item: id)
             case .state: return cv.dequeueConfiguredReusableCell(using: stateCell, for: path, item: "state")
             case .skeleton(let n): return cv.dequeueConfiguredReusableCell(using: skeletonCell, for: path, item: n)
             case .count(let text): return cv.dequeueConfiguredReusableCell(using: countCell, for: path, item: text)
@@ -1099,13 +1048,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     private var libraryFilterSummary: String {
-        let kind = activeCollection ?? (category == .all ? nil : category.title)
+        let kind = category == .all ? nil : category.title
         let bot = currentScope == PagesScope.all ? nil : PagesNames.botName(currentScope, bots: services?.bots ?? [])
         return [kind, bot].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func clearLibraryFilters() {
-        activeCollection = nil
         category = .all
         // Scope changes notify all pages synchronously. Clear the local state first.
         filter = nil
@@ -1141,14 +1089,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if !isPhoneLibrary {
             items.append(UIMenu(title: String(localized: "Group By"), options: .singleSelection, children: groupingActions))
         }
-        if !collections.isEmpty {
-            let choices = collections.keys.sorted().map { name in
-                UIAction(title: name, state: activeCollection == name ? .on : .off) { [weak self] _ in
-                    self?.openCollection(name)
-                }
-            }
-            items.append(UIMenu(title: String(localized: "My Collections"), children: choices))
-        }
         return items
     }
 
@@ -1182,71 +1122,54 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
-    private func openCollection(_ name: String) {
-        activeCollection = name
-        category = .all
-        select(filter: nil)
+    /// Every item the list is showing now (pins first, then the filtered library), in list order.
+    private var selectableIDs: [String] {
+        var seen = Set<String>()
+        var ids: [String] = []
+        for item in dataSource.snapshot().itemIdentifiers {
+            let id: String
+            switch item {
+            case .row(let value), .image(let value): id = value
+            default: continue
+            }
+            if seen.insert(id).inserted { ids.append(id) }
+        }
+        return ids
     }
 
-    private var chosen: [ArtifactRecord] {
-        let indexed = store.artifacts.filter { selection.contains($0.id) && !store.unavailable.contains($0.id) }
-        let found = Set(indexed.map(\.id))
-        return indexed + selection.subtracting(found).sorted().compactMap { records[$0] }.filter { !store.unavailable.contains($0.id) }
+    private func toggleSelectAll() {
+        let all = selectableIDs
+        selection = Set(all).isSubset(of: selection) ? [] : Set(all)
+        PagesHaptics.selection()
+        listSelectionChanged()
     }
+
+    private var chosen: [ArtifactRecord] { selection.compactMap { records[$0] } }
 
     private func processSelection() {
         let files = chosen
-        guard Set(files.map(\.id)) == selection else {
-            InkBotToast.show(String(localized: "File unavailable"), in: self)
-            return
-        }
+        guard !files.isEmpty || selection.isEmpty else { return }
         process(files)
     }
-    private func collectSelection() { collect(chosen) }
 
-    private func collect(_ files: [ArtifactRecord]) {
+    /// Removes every chosen item from the library (never the gateway file), after one confirmation.
+    private func removeSelection() {
+        let files = chosen
         guard !files.isEmpty else { return }
-        let alert = UIAlertController(title: String(localized: "Add to Collection"), message: nil, preferredStyle: .alert)
-        alert.addTextField { $0.placeholder = String(localized: "New Collection") }
-        let save: (String) -> Void = { [weak self] name in
-            guard let self, self.services?.account?.id == self.store.account.id, !name.isEmpty else { return }
-            var folders = self.collections
-            folders[name] = Array(Set((folders[name] ?? []) + files.map(\.id))).sorted()
-            self.collections = folders
+        let title = files.count == 1 ? PinActions.removeTitle(files[0].label)
+            : String(localized: "Remove \(files.count) Artifacts?")
+        TextPrompt.confirm(title: title, message: PinActions.removeMessage, action: String(localized: "Remove"), from: self) { [weak self] in
+            guard let self else { return }
+            for record in files { self.hidden.hide(record, pins: self.pins) }
+            PagesHaptics.selection()
+            PagesHUD.show(String(localized: "Removed"), symbol: "trash", from: self)
             if self.selecting { self.toggleSelection() }
-            self.openCollection(name)
         }
-        let add = UIAlertAction(title: String(localized: "Create"), style: .default) { [weak alert] _ in
-            save(alert?.textFields?.first?.text?.pgTrim ?? "")
-        }
-        add.isEnabled = false
-        alert.textFields?.first?.addAction(UIAction { [weak alert, weak add] _ in
-            add?.isEnabled = !(alert?.textFields?.first?.text?.pgTrim ?? "").isEmpty
-        }, for: .editingChanged)
-        alert.addAction(add)
-        for name in collections.keys.sorted() {
-            alert.addAction(UIAlertAction(title: name, style: .default) { _ in save(name) })
-        }
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        present(alert, animated: true)
     }
 
     private func libraryActions(_ record: ArtifactRecord, missing: Bool) -> [UIMenuElement] {
         guard !missing else { return [] }
         var result: [UIMenuElement] = []
-        if let folder = activeCollection {
-            result.append(UIAction(title: String(localized: "Remove from Collection"), image: UIImage(systemName: "folder.badge.minus")) { [weak self] _ in
-                guard let self else { return }
-                var folders = self.collections
-                folders[folder]?.removeAll { $0 == record.id }
-                if folders[folder]?.isEmpty == true {
-                    folders[folder] = nil
-                    self.activeCollection = nil
-                }
-                self.collections = folders
-                self.reload(animated: false)
-            })
-        }
         if services?.readOnlyGateway == false {
             let ask = UIAction(title: String(localized: "Continue with Agent"), image: UIImage(systemName: "sparkles")) { [weak self] _ in
                 self?.process([record])
@@ -1313,7 +1236,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         guard let services, services.account?.id == store.account.id, let navigationController,
               !fromEditor || (editor != nil && editor?.isBeingDismissed == false) else { return failure }
         guard !services.readOnlyGateway else { return String(localized: "This gateway is read-only.") }
-        guard !files.isEmpty, files.allSatisfy({ !$0.value.pgTrim.isEmpty && !store.unavailable.contains($0.id) && !hidden.isHidden($0) }) else {
+        guard !files.isEmpty, files.allSatisfy({ !$0.value.pgTrim.isEmpty && !hidden.isHidden($0) }) else {
             return String(localized: "File unavailable")
         }
         guard let target = ArtifactDraftTarget.resolve(files, agent: agent, bots: services.bots) else {
@@ -1534,7 +1457,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private func previewUpdated(_ id: String) {
         guard let record = records[id] else { return }
         if case .failed(_, let missing, _) = previews.state(record), missing, record.kind == .image {
-            store.markUnavailable(id)
+            store.dropGone(id)
             return
         }
         // Keep even small images if the user explicitly pinned them.
@@ -1575,10 +1498,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             guard !flipped.isEmpty, let record = records[id] else { return false }
             return flipped.contains(ArtifactPin.key(profile: record.profile, value: record.value))
         }
-        let unavailable = all.filter { store.unavailable.contains($0.id) }
-        let available = all.filter { !store.unavailable.contains($0.id) }
-        let images = available.filter { $0.kind == .image && !previews.isTiny($0) }
-        let rows = available.filter { $0.kind != .image && (filter == nil || $0.kind == filter) }
+        let images = all.filter { $0.kind == .image && !previews.isTiny($0) }
+        let rows = all.filter { $0.kind != .image && (filter == nil || $0.kind == filter) }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         if barFilter == nil {
             snapshot.appendSections([.filter])
@@ -1586,9 +1507,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         } else {
             barFilter?.select([nil, .image, .file, .link].firstIndex(of: filter) ?? 0)
         }
-        let pinned = isInkBotLibrary && !pins.pins.isEmpty ? visiblePins().filter {
-            inCategory($0) && !store.unavailable.contains($0.id)
-        } : []
+        let pinned = isInkBotLibrary && !pins.pins.isEmpty ? visiblePins().filter { inCategory($0) } : []
         for record in pinned { records[record.id] = record }
         var shownCount = 0
         // Audit 863 (08b-12): the count under the list is of the artifacts it lists (pins aside), of the segment's kind.
@@ -1596,7 +1515,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if isInkBotLibrary {
             // A pinned item belongs to one section only, including in search and grid view.
             let topIDs = Set(pinned.map(\.id))
-            let visible = available.filter { !topIDs.contains($0.id) && inCategory($0) && !previews.isTiny($0) }
+            let visible = all.filter { !topIDs.contains($0.id) && inCategory($0) && !previews.isTiny($0) }
             visibleImages = (pinned + visible).filter { $0.kind == .image }
             if !pinned.isEmpty {
                 snapshot.appendSections([.library])
@@ -1650,18 +1569,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             shownCount += rows.count
             listedCount += rows.count
         }
-        let missing = unavailable.filter { isInkBotLibrary ? inCategory($0) : filter == nil || $0.kind == filter }
-        if !missing.isEmpty {
-            snapshot.appendSections([.unavailable])
-            snapshot.appendItems([.unavailableToggle(missing.count)], toSection: .unavailable)
-            if unavailableOpen { snapshot.appendItems(missing.map { .unavailableRow($0.id) }, toSection: .unavailable) }
-        }
         let kindTotal = filter.map { kind in store.artifacts.count { $0.kind == kind } } ?? store.artifacts.count
         if !isInkBotLibrary, rows.count <= fileLimit || filter == .image, let count = countText(shown: listedCount, total: kindTotal), listedCount > 0 {
             snapshot.appendSections([.count])
             snapshot.appendItems([.count(count)], toSection: .count)
         }
-        let view = ArtifactIndex.view(loaded: store.loaded, visible: shownCount + missing.count,
+        let view = ArtifactIndex.view(loaded: store.loaded, visible: shownCount,
                                       refreshing: store.refreshing, error: store.loadError)
         skeleton.update(waiting: view == .loading)
         slowClock.update(loading: view == .loading)
@@ -1676,7 +1589,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter {
             if case .state = $0 { return true }
             if case .filter = $0 { return true }
-            if case .unavailableToggle = $0 { return true }
             if case .row(let id) = $0 { return id == openingRow || id == lastOpeningRow || pinFlipped(id) }
             if case .image(let id) = $0 { return thumbnailsRounded != (filter == nil || isGrid) || pinFlipped(id) }   // the filter changed the images’ corners
             return false
@@ -1885,7 +1797,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     /// Whether an item does something when chosen (a picture, row or link; not the empty state or a count).
     private func opens(_ item: Item?) -> Bool {
         switch item {
-        case .image?, .row?, .unavailableRow?, .showAllImages?, .unavailableToggle?: return true
+        case .image?, .row?, .showAllImages?: return true
         default: return false
         }
     }
@@ -1893,31 +1805,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
         let item = dataSource.itemIdentifier(for: indexPath)
         return opens(item)
-    }
-
-    /// The Unavailable group's arrow: right when folded, down when open.
-    static func unavailableArrowTurn(open: Bool) -> CGAffineTransform {
-        open ? CGAffineTransform(rotationAngle: .pi / 2) : .identity
-    }
-
-    /// [Mac AAA 2026-11-16] The Mac's Unavailable head, as Sessions' folding captions: "Unavailable ⌄" open,
-    /// "Unavailable › 1" folded (the caret in the third grey, the count after it).
-    static func unavailableHead(count: Int, open: Bool) -> NSAttributedString {
-        let head = NSMutableAttributedString(string: String(localized: "Unavailable"), attributes: [.font: MacType.sectionHeader, .foregroundColor: InkBotPalette.label2])
-        let caretFont = InkBotFont.preferred(.caption1).pagesWeight(.semibold)
-        if let caret = UIImage(systemName: open ? "chevron.down" : "chevron.right",
-                               withConfiguration: UIImage.SymbolConfiguration(font: caretFont))?.withTintColor(InkBotPalette.label3, renderingMode: .alwaysOriginal) {
-            let attachment = NSTextAttachment(image: caret)
-            // On the words' middle, as the caret sits beside "Recent".
-            let lift = (MacType.sectionHeader.capHeight - caret.size.height) / 2
-            attachment.bounds = CGRect(x: 0, y: lift.rounded(), width: caret.size.width, height: caret.size.height)
-            head.append(NSAttributedString(string: "  "))
-            head.append(NSAttributedString(attachment: attachment))
-        }
-        if !open {
-            head.append(NSAttributedString(string: "  \(count)", attributes: [.font: InkBotFont.preferred(.subheadline), .foregroundColor: InkBotPalette.headCount(phone: InkBotPalette.label3)]))
-        }
-        return head
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -1934,16 +1821,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if isGrid { restoreMark() }
         switch dataSource.itemIdentifier(for: indexPath) {
         case .image(let id)?: if let record = records[id] { openImage(record) }
-        case .row(let id)?, .unavailableRow(let id)?: if let record = records[id] { open(record) }
+        case .row(let id)?: if let record = records[id] { open(record) }
         case .showAllImages?:
             PagesHaptics.selection()
             filter = .image
             reload(animated: false)
             collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
-        case .unavailableToggle?:
-            PagesHaptics.selection()
-            unavailableOpen.toggle()
-            reload(animated: true)   // the toggle row is drawn again there (its arrow turns)
         default: break
         }
     }
@@ -1967,7 +1850,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let record: ArtifactRecord?, missing: Bool
         switch dataSource.itemIdentifier(for: path) {
         case .image(let id)?, .row(let id)?: record = records[id]; missing = false
-        case .unavailableRow(let id)?: record = records[id]; missing = true
         default: return nil
         }
         guard let record else { return nil }
@@ -2133,7 +2015,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             try await ArtifactFiles.save(data, to: url)
             try Task.checkCancellation()
             guard self.isCurrentLibrary else { throw CancellationError() }
-            self.store.markAvailable(record.id)
             self.fileSizes[record.id] = data.count
             self.documentPictures.removeObject(forKey: (record.id + String(record.timestamp)) as NSString)
             if ["md","txt","csv","tsv","markdown"].contains(ArtifactFiles.fileExtension(record.value)) {
@@ -2200,7 +2081,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         startOpening(record) { [weak self] in
             let data = try await ArtifactFiles.download(client, record)
             guard !Task.isCancelled, let self, self.isCurrentLibrary else { return }
-            self.store.markAvailable(record.id)
             if self.isInkBotLibrary {
                 self.fileSizes[record.id] = data.count
                 self.documentPictures.removeObject(forKey: (record.id + String(record.timestamp)) as NSString)
@@ -2266,7 +2146,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let accountID = store.account.id
         viewer.libraryAsk = { [weak services, weak store] text, display in
             guard let services, services.account?.id == accountID, !services.readOnlyGateway,
-                  let store, !store.hidden.isHidden(record), !store.unavailable.contains(record.id) else { return false }
+                  let store, !store.hidden.isHidden(record) else { return false }
             let chat = services.chat(for: session)
             guard !(chat is UnavailableChat) else { return false }
             if let live = chat as? LiveChatSession { live.send(text, display: display) } else { chat.send(text) }
@@ -2286,7 +2166,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         startOpening(record, noticeFrom: presenter, verb: verb) { [weak self] in
             let data = try await ArtifactFiles.download(client, record)
             guard !Task.isCancelled, let self, self.isCurrentLibrary else { return }
-            self.store.markAvailable(record.id)
             let url = ArtifactFiles.previewURL(account: account, record: record)
             try await ArtifactFiles.save(data, to: url)
             guard !Task.isCancelled, self.isCurrentLibrary else { return }
@@ -2329,7 +2208,10 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 self.finishOpening(record.id)
                 guard self.isCurrentLibrary else { return }
                 PagesHaptics.error()
-                if ArtifactFiles.isMissing(error) { self.store.markUnavailable(record.id) }
+                if ArtifactFiles.isMissing(error) {
+                    self.store.dropGone(record.id)
+                    return
+                }
                 let alert = UIAlertController(title: String(localized: "Couldn’t \(verb) \(record.label)"), message: ArtifactFiles.failureText(error, image: false),
                                               preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))

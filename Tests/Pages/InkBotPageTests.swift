@@ -244,22 +244,18 @@ import UIKit
         let item = page.navigationItem.rightBarButtonItems?.first { $0.accessibilityIdentifier == "inkbot.library.filter" }
         #expect(item?.menu != nil)
         if UIDevice.current.userInterfaceIdiom == .phone {
+            // Collections are gone: the menu is Select and Layout, even with an old saved folder in defaults.
             let key = "inkbot.collections." + client.account.id
             let defaults = UserDefaults.standard
             let previous = defaults.object(forKey: key)
-            defer { defaults.set(previous, forKey: key) }
-            defaults.removeObject(forKey: key)
+            defer {
+                if let previous { defaults.set(previous, forKey: key) } else { defaults.removeObject(forKey: key) }
+            }
+            defaults.set(["Review": ["example.md"]], forKey: key)
             let actions = page.libraryMenu()
             #expect(actions.count == 2)
             #expect(actions.compactMap { ($0 as? UIAction)?.accessibilityIdentifier } ==
                     ["library.select", "inkbot.library.layout"])
-
-            defaults.set(["Review": ["example.md"]], forKey: key)
-            let withCollection = page.libraryMenu()
-            #expect(withCollection.count == 3)
-            let folders = withCollection.compactMap { $0 as? UIMenu }
-            #expect(folders.count == 1)
-            #expect(folders.first?.children.map { $0.title } == ["Review"])
         }
         #expect(!identifiers.contains("inkbot.library.layout"))
         #expect(!identifiers.contains("tile.new"))

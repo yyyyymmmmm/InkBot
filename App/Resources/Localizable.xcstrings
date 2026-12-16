@@ -1,6 +1,76 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This version of Hermes doesn’t support pre-install checks. Update Hermes and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本 Hermes 不支持安装前检查。更新后再试。"
+          }
+        }
+      }
+    },
+    "The gateway did not answer the plugin check. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网关没有完成插件检查，请再试一次。"
+          }
+        }
+      }
+    },
+    "%lld plugins + %lld recommended skills": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个插件 + %lld 项推荐技能"
+          }
+        }
+      }
+    },
+    "Other skills not yet supported (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其余 %lld 项未适配技能"
+          }
+        }
+      }
+    },
+    "This memory already exists; no need to add it again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存在相同记忆，无需重复添加。"
+          }
+        }
+      }
+    },
+    "Nothing changed; no need to save.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容未变化，无需保存。"
+          }
+        }
+      }
+    },
+    "Content already matches; nothing to write.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容与当前一致，无需写入。"
+          }
+        }
+      }
+    },
     "Install all (%lld)": {
       "localizations": {
         "zh-Hans": {

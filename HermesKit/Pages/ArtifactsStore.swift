@@ -32,8 +32,6 @@ final class ArtifactsStore {
     private(set) var refreshing = false
     private(set) var loadError: String?
     private(set) var lastPass: Date?
-    /// Files and images the gateway couldn't find or place this run (in memory; Refresh clears it).
-    private(set) var unavailable: Set<String> = []
     /// The scope's scheduled jobs by id, for naming a cron run's artifacts after the job's current name
     /// (`ArtifactJobNames`): read with each pass, and on its own for Bot Info's Artifacts tab.
     private(set) var jobNames = ArtifactJobNames.empty
@@ -149,9 +147,8 @@ final class ArtifactsStore {
         refresh(explicit: false)
     }
 
-    /// `explicit`: a pull to refresh (clears Unavailable, so missing files get another try).
+    /// `explicit`: a pull to refresh. Files the gateway no longer has are removed on every pass.
     func refresh(explicit: Bool) {
-        if explicit { unavailable = [] }
         guard !refreshing || explicit else { return }
         pass?.cancel()
         passGeneration += 1
@@ -229,6 +226,8 @@ final class ArtifactsStore {
                 onRead: nil)
             guard generation == passGeneration else { return }
             show(result.artifacts)
+            guard generation == passGeneration else { return }
+            await confirmPresence(generation)
             guard generation == passGeneration else { return }
             loaded = artifacts.count
             loadError = nil
@@ -328,16 +327,52 @@ final class ArtifactsStore {
                        failedNames: failed.map(displayName), perProfile: true)
     }
 
-    // MARK: Unavailable
+    // MARK: Gone files
 
-    func markUnavailable(_ id: String) {
-        guard unavailable.insert(id).inserted else { return }
-        onChange?()
+    /// A file or image the gateway says is gone (404 on `/api/fs/stat`, download or open): removed here and in
+    /// every list of this account, as the owner's Remove. The bot's file is never deleted.
+    func dropGone(_ id: String) {
+        guard let record = artifacts.first(where: { $0.id == id }) else { return }
+        AppLog.trace("pages", "artifacts: gone on the gateway, removed: \(record.value)")
+        hidden.hide(record, pins: ArtifactPins.of(accountId: account.id))
     }
 
-    func markAvailable(_ id: String) {
-        guard unavailable.remove(id) != nil else { return }
-        onChange?()
+    /// Asks the gateway whether each file and image on the list still exists (`GET /api/fs/stat`, the same
+    /// session and profile the open uses). A 404 removes it. A timeout or a refusal leaves it listed.
+    private func confirmPresence(_ generation: Int) async {
+        let targets = artifacts.filter { $0.kind != .link && ArtifactFiles.isGatewayFile($0) }
+        guard !targets.isEmpty else { return }
+        let client = self.client
+        await withTaskGroup(of: (String, Bool?).self) { group in
+            var next = targets.makeIterator()
+            var running = 0
+            func add() {
+                guard running < 3, let record = next.next() else { return }
+                running += 1
+                group.addTask {
+                    let found = await Self.fileExists(client, record)
+                    return (record.id, found)
+                }
+            }
+            add(); add(); add()
+            while let (id, found) = await group.next() {
+                running -= 1
+                if generation == passGeneration, found == false { dropGone(id) }
+                add()
+            }
+        }
+    }
+
+    /// `true` the file is there, `false` the gateway said it is not, `nil` when the check itself failed.
+    nonisolated private static func fileExists(_ client: any GatewayClient, _ record: ArtifactRecord) async -> Bool? {
+        do {
+            _ = try await PagesREST.json(client, "GET", "/api/fs/stat", query: ArtifactFiles.query(record), timeout: 20)
+            return true
+        } catch let http as HTTPError where http.status == 404 {
+            return false
+        } catch {
+            return nil
+        }
     }
 
     func reset() {

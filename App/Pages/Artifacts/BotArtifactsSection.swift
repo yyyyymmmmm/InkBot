@@ -86,7 +86,7 @@ final class BotArtifactsModel {
             guard let self else { return }
             await self.store.index.ready()
             let mine = self.store.index.entries.values.flatMap(\.artifacts).filter { ($0.profile ?? "default") == self.profile }
-            self.records = self.hidden.visible(ArtifactCollector.unique(mine)).filter { !self.store.unavailable.contains($0.id) }
+            self.records = self.hidden.visible(ArtifactCollector.unique(mine))
             self.loaded = true
             AppLog.trace("pages", "bot info artifacts: \(self.records.count) for one bot")
         }
