@@ -55,8 +55,8 @@ public delegate AuthenticodeResult AuthenticodeVerifier(string filePath);
 /// with size/entry/traversal/symlink guards, and provides a static parameterized PowerShell swap script.
 public static partial class WindowsAppUpdater
 {
-    public const string DefaultReleasesApiUrl = "https://api.github.com/repos/mrcharlesiv/hermes-hq-app/releases?per_page=20";
-    public const string ReleasesPageUrl = "https://github.com/mrcharlesiv/hermes-hq-app/releases";
+    public const string DefaultReleasesApiUrl = "https://api.github.com/repos/yyyyymmmmm/InkBot/releases?per_page=20";
+    public const string ReleasesPageUrl = "https://github.com/yyyyymmmmm/InkBot/releases";
     public const string WinTagPrefix = "win-v";
     public const string ChecksumsAssetName = "SHA256SUMS.txt";
     public const string DefaultExeName = "InkBot.exe";

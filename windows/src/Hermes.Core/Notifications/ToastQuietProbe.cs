@@ -43,7 +43,7 @@ public sealed class QuietWalkStopped : Exception
 public sealed class ToastQuietProbe(bool windows, Func<string, string?> env, ReplyWalkBinding currentWalk,
     IQuietReader reader, Action<string> note)
 {
-    private const string Mirror = "mrcharlesiv/hermes-hq-windows", Ref = "refs/heads/feat/windows";
+    private const string Mirror = "yyyyymmmmm/InkBot", Ref = "refs/heads/feat/windows";
     private const string Fixture = "http://127.0.0.1:9736", FixtureUser = "toast-fixture";
     private (string Run, string Sha)? boundPush;
     private QuietPoint? next = QuietPoint.Entry;

@@ -37,7 +37,7 @@ internal static class NarratorChatEntry
 
     internal static Seed Scope()
     {
-        const string repo = "mrcharlesiv/hermes-hq-windows", branch = "refs/heads/feat/windows";
+        const string repo = "yyyyymmmmm/InkBot", branch = "refs/heads/feat/windows";
         if (!OperatingSystem.IsWindows() || !Environment.Is64BitProcess || !Environment.UserInteractive ||
             Env("HQW_NARRATOR_CHAT") != "1" || !Automation.AppOnly || Env("GITHUB_ACTIONS") != "true" ||
             Env("RUNNER_ENVIRONMENT") != "github-hosted" || Env("RUNNER_OS") != "Windows" ||

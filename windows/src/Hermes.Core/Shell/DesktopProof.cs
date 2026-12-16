@@ -24,8 +24,8 @@ public sealed class DesktopProof
     public static DesktopProof? ForRunner(Func<string, string?> env, bool windows) =>
         windows && env("GITHUB_ACTIONS") == "true" && env("RUNNER_ENVIRONMENT") == "github-hosted" && env("RUNNER_OS") == "Windows"
         && env("GITHUB_EVENT_NAME") == "push" && env("GITHUB_REF") == "refs/heads/feat/windows"
-        && env("GITHUB_REPOSITORY") == "mrcharlesiv/hermes-hq-windows" && env("HQW_PRIVATE_MIRROR") == "true"
-        && env("GITHUB_WORKFLOW_REF") == "mrcharlesiv/hermes-hq-windows/.github/workflows/windows.yml@refs/heads/feat/windows"
+        && env("GITHUB_REPOSITORY") == "yyyyymmmmm/InkBot" && env("HQW_PRIVATE_MIRROR") == "true"
+        && env("GITHUB_WORKFLOW_REF") == "yyyyymmmmm/InkBot/.github/workflows/windows.yml@refs/heads/feat/windows"
         && env("HQW_DESKTOP_PROOF") == "1" && Number(env("GITHUB_RUN_ID")) && Number(env("GITHUB_RUN_ATTEMPT"))
         ? new(env("GITHUB_RUN_ID") + "." + env("GITHUB_RUN_ATTEMPT")) : null;
 

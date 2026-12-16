@@ -2,12 +2,12 @@
 name: Windows app proof (search, chat, keyboard and accessible names)
 on:
   push:
-    branches: [feat/windows]
+    branches: [main]
 permissions:
   contents: read
 jobs:
   app-proof:
-    if: github.repository == 'mrcharlesiv/hermes-hq-windows' && github.ref == 'refs/heads/feat/windows'
+    if: github.repository == 'yyyyymmmmm/InkBot' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:

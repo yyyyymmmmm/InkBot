@@ -42,7 +42,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         CrashCapture.install()                         // Documents/Logs: the app log and crash records (DiagnosticLog.swift)
         #if targetEnvironment(macCatalyst)
         // [perf] Defer Sparkle framework dlopen + SPUUpdater setup past the first frame.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { MacUpdater.start() }
+        // Mac auto-update offline: no appcast feed hosted yet.
         MacTrail.install()                                // [mac] sleep and wake in the log
         MacSheetEdges.install()                           // [macpass-popups] every sheet's page 20 px in from its edges
         MacEmptyMeasure.install()                         // [Mac AAA 2026-11-17] every empty state wraps at one measure

@@ -19,7 +19,7 @@ from typing import Any
 from app_proof import app_environment, require_runner, stop_owned
 
 CI = Path(__file__).resolve().parent
-MIRROR = 'mrcharlesiv/hermes-hq-windows'
+MIRROR = 'yyyyymmmmm/InkBot'
 REF = 'refs/heads/feat/windows'
 MAC_1245 = '484cd6acf574259345242ef5c4e61a74a13ca8ce'
 TARGETS = ('Inspector', 'Message', 'Send')

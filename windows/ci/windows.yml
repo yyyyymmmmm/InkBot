@@ -4,7 +4,7 @@
 name: windows
 on:
   push:
-    branches: [feat/windows]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.event_name == 'push' && github.repository == 'mrcharlesiv/hermes-hq-windows' && github.event.repository.private == true && github.ref == 'refs/heads/feat/windows'
+    if: github.event_name == 'push' && github.repository == 'yyyyymmmmm/InkBot' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -582,9 +582,9 @@ jobs:
   # broad desktop proof may be unset or exactly 1. Any other value or a nonempty Narrator disable vetoes it.
   narrator-chat:
     if: >-
-      github.event_name == 'push' && github.repository == 'mrcharlesiv/hermes-hq-windows' &&
-      github.event.repository.full_name == github.repository && toJSON(github.event.repository.private) == 'true' &&
-      github.ref == 'refs/heads/feat/windows' && github.event.ref == github.ref &&
+      github.event_name == 'push' && github.repository == 'yyyyymmmmm/InkBot' &&
+      github.event.repository.full_name == github.repository && toJSON(github.event.repository.private) == 'false' &&
+      github.ref == 'refs/heads/main' && github.event.ref == github.ref &&
       toJSON(github.event.deleted) == 'false' && github.event.after == github.sha && github.event.head_commit.id == github.sha &&
       startsWith(github.event.head_commit.message, fromJSON('"Proof: narrator-chat-only\n\nFrom feat/windows at "')) &&
       (vars.HQW_DESKTOP_PROOF == '' || vars.HQW_DESKTOP_PROOF == '1') && vars.HQW_NARRATOR_CHAT_DISABLE == ''

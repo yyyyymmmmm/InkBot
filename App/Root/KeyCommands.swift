@@ -428,7 +428,7 @@ extension MoreViewController: KeySearchable {}
         #if targetEnvironment(macCatalyst)
         SheetKeys.install()   // [macpass]
         MacWindow.trimMenus(builder)   // [mac]
-        MacUpdater.addMenuItem(builder)
+        // Mac auto-update is offline until an appcast feed is hosted; no menu entry.
         // [mac-audit K] Owner 2026-11-02: Help › Keyboard Shortcuts lists every key in a sheet (MacShortcutsSheet).
         builder.insertChild(UIMenu(title: "", options: .displayInline, children: helpItems()), atStartOfMenu: .help)
         // After Minimize and Zoom, where Safari and Terminal list their tabs: Show Previous/Next Tab walk the

@@ -57,7 +57,7 @@ CI = Path(__file__).resolve().parent
 def require_runner(env, platform):
     required = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted', 'RUNNER_OS': 'Windows',
                 'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF': 'refs/heads/feat/windows',
-                'GITHUB_REPOSITORY': 'mrcharlesiv/hermes-hq-windows'}
+                'GITHUB_REPOSITORY': 'yyyyymmmmm/InkBot'}
     if platform != 'win32' or any(env.get(k) != v for k, v in required.items()):
         raise ValueError('requires a disposable hosted Windows push runner for the private feat/windows mirror')
 
