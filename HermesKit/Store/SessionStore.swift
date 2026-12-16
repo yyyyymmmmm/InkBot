@@ -2511,6 +2511,7 @@ final class SessionStore {
             || (confirmedReplyRecency[key] == message.at && row.recency >= message.at && row.recency - message.at <= 15)),
            (message.count == nil || row.messageCount == nil || message.count == row.messageCount || confirmedReplyRecency[key] == message.at),
            !TimelineNotes.isTaskSnapshot(message.text) {
+            summary.previewFromUser = latest != nil && message.role == "user"
             summary.lastResult = message.codingResult
         } else if row.messageCount == 0 { summary.lastResult = String(localized: "No activity yet") }
         summary.pullRequest = isCodingSession(profile: row.profile, cwd: row.cwd)

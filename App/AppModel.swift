@@ -1942,7 +1942,14 @@ final class AppModel: AppServices {
     /// Keeps the Bots and Sessions list previews in sync with what `chat` actually shows (on open, turn end, tail
     /// refresh, chat switch and leave) instead of waiting for the next roster or sidebar poll.
     private func syncChatPreview(_ chat: LiveChatSession) {
-        guard !chat.isRunning, let id = chat.storedSessionId else { return }
+        guard let id = chat.storedSessionId else { return }
+        if chat.isRunning {
+            // Leaving during generation should keep the sent question, never a partial reply.
+            if let last = Self.latestSessionPreview(in: chat.messages), last.role == "user" {
+                sessionStore?.noteLatest(profile: chat.profile, sessionId: id, text: last.text, role: last.role)
+            }
+            return
+        }
         guard let lastMessage = chat.messages.last(where: { ($0.role == .assistant || $0.role == .user) && !$0.plainText.isEmpty }) else { return }
         let at = chat.seenThrough ?? lastMessage.timestamp ?? Date()
         let isBotChat = chat.menus.isBotChat || (botStore?.ownChatIds(chat.profile)?.contains(id) == true)

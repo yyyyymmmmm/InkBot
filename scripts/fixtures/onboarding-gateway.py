@@ -117,7 +117,7 @@ def handler(gateway):
             if path == '/__onboarding/status':
                 change = self.onboarding_body()
                 with LOCK:
-                    for key in ('release_date', 'version', 'can_update_hermes'):
+                    for key in ('release_date', 'version', 'can_update_hermes', 'auth_providers', 'auth_flows'):
                         if key in change:
                             if change[key] is None:
                                 O['status'].pop(key, None)

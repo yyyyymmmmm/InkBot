@@ -135,6 +135,8 @@ enum SettingsNavigator {
             }
         // [cap-pages] Capabilities, and each of its lists over it (Back goes to the four rows).
         case "capabilities": router.push(CapabilitiesHubController(services: services, settingsPage: true))
+        case "plugins" where CapabilitiesHubView.canUpdatePlugins(services as? AppModel):
+            router.push(CapabilitiesPages.deployment(router: router, settingsPage: true))
         case "skills", "connectors", "tools", "plugins":
             if let tab = CapabilitiesTab(rawValue: id) { router.push(CapabilitiesPages.pages(tab, services: services, settingsPage: true)) }
         case "auxiliary-models":   // [capabilities] 3x §17.5 g

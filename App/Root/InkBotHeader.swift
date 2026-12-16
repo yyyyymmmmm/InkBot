@@ -724,6 +724,12 @@ enum InkBotHeaderMetrics {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let compact = lastCompact else { return }
+        identity.place(in: bounds.width, compact: compact)
+    }
+
     func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?) {
         identity.configure(bot: bot, services: services)
         for button in [identity, barTarget] where button.menu !== menu {

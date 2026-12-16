@@ -43,6 +43,11 @@ private struct CloudWelcomeView: View {
         ScrollView {
             VStack(spacing: 0) {
                 CloudHero(size: 84)
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .topTrailing) {
+                        NousAccountMenu(id: "cloud-gateway.other-account", action: model.useOtherAccount)
+                            .disabled(model.phase == .signingIn)
+                    }
                 Text(CloudCopy.heading)
                     .font(Font.hq(.largeTitle, weight: .hqBold))
                     .foregroundStyle(Color.hqLabel)
@@ -83,7 +88,9 @@ private struct CloudWelcomeView: View {
         }
         .hqCloudActionBar {
             CloudActionBar {
-                GuideActionButton(title: CloudCopy.signIn, id: "cloud-gateway.sign-in", action: model.signIn)
+                Button(String(localized: "Sign in with Nous"), action: model.signIn)
+                    .buttonStyle(FeatherButtonStyle())
+                    .accessibilityIdentifier("cloud-gateway.sign-in")
                     .disabled(model.phase == .signingIn)
                 Text(model.failure.isEmpty ? CloudCopy.signInNote : model.failure)
                     .font(Font.hq(.footnote))
@@ -91,8 +98,6 @@ private struct CloudWelcomeView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("cloud-gateway.note")
-                NousOtherAccountLink(id: "cloud-gateway.other-account", action: model.useOtherAccount)
-                    .disabled(model.phase == .signingIn)
             }
         }
     }

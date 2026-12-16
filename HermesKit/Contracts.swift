@@ -535,6 +535,8 @@ nonisolated struct SessionSummary: Identifiable, Hashable, Sendable {
     var source: String?
     var unread: Bool
     var isRunning: Bool
+    /// Set only when the preview came from a current message with a known author.
+    var previewFromUser = false
     /// Sessions row actions: pinned on the gateway (the list's Pinned group), archived (the Archived view's rows).
     var pinned: Bool = false
     /// [project-pins] Pinned on its project's page alone (device-synced, never the gateway's flag): it sits in the

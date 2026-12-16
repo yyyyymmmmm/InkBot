@@ -152,8 +152,8 @@ nonisolated enum ChatMetrics {
     /// Talk's bar where it stands in for the text box in the Desktop Look: the look's field corner, [portal] or the
     /// text box's own where the desktop app's corners are drawn.
     static var talkBarRadius: CGFloat { ThemeTable.portalOwnShape ? composerRadius : HQShape.desktopRadius(.field) }
-    /// Sand prose bubble padding (7×12 pt on Mac, 8×14 pt on iOS for sleek pill proportions).
-    static let bubblePadV: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 7 : 9) : 8
+    /// Sand prose bubble padding (7×12 pt on Mac, 10×14 pt on iOS for sleek pill proportions).
+    static let bubblePadV: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 7 : 9) : 10
     /// Sand horizontal bubble padding (12 pt on Mac, 14 pt on iOS).
     static let bubblePadH: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 12 : 16) : 14
     /// [mac] 560 pt max bubble width on Mac (exact Sand `min(80%, 560px)`).
@@ -172,7 +172,7 @@ nonisolated enum ChatMetrics {
     static let replyMaxFraction: CGFloat = 0.88
     /// [type] Room between replies (owner 2026-12-07): two bubbles in a row from one side stay a group but no longer
     /// nearly touch (was 3 pt; the Mac's wider column reads them as one block at that).
-    static let runGap: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 6 : 6) : 4
+    static let runGap: CGFloat = 6
     static let turnGap: CGFloat = MacIdiom.on ? 6 : MacIdiom.pt(6)
     /// [calm-chat] Clear breathing room between speakers (Sand `--cursor-spacing-3`: 12–14 pt).
     static let speakerGap: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 14 : 18) : 14

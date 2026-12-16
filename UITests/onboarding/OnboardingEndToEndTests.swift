@@ -20,6 +20,36 @@ final class OnboardingEndToEndTests: XCTestCase {
         try a.control("/__onboarding/reset", [:])
     }
 
+    @MainActor func testWebLoginFieldsStayVisible() throws {
+        try a.control("/__onboarding/status", ["auth_providers": ["basic", "nous"], "auth_flows": ["cookie", "native_pkce"]])
+        launch(["-HQDebugSignInWebFields", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        tap("onboarding.welcome.start")
+        let address = app.textFields["sign-in-address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 8))
+        address.tap()
+        address.typeText(a.url)
+        tap("sign-in-continue")
+        XCTAssertTrue(app.buttons["sign-in-nous"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["sign-in-nous-other"].exists)
+        XCTAssertTrue(app.buttons["sign-in-account-menu"].exists)
+        shot("methods")
+        tap("sign-in-use-password")
+        XCTAssertFalse(app.buttons["sign-in-nous"].exists)
+        let username = app.webViews.textFields.firstMatch
+        let password = app.webViews.secureTextFields.firstMatch
+        XCTAssertTrue(username.waitForExistence(timeout: 12))
+        username.tap()
+        username.typeText("sample")
+        password.tap()
+        password.typeText("example")
+        shot("web-fields")
+        XCTAssertEqual(username.value as? String, "sample")
+        XCTAssertTrue(username.isHittable)
+        XCTAssertTrue(password.isHittable)
+        XCTAssertFalse((password.value as? String ?? "").isEmpty)
+        XCTAssertNotEqual(password.value as? String, "example")
+    }
+
     @MainActor func testFeatherFirstConnection() throws {
         try a.control("/__settings/desktop-edit", ["profile": "default", "key": "dispatch-head", "value": NSNull()])
         launch(["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
@@ -36,6 +66,11 @@ final class OnboardingEndToEndTests: XCTestCase {
         let password = app.secureTextFields["sign-in-password"]
         password.tap()
         password.typeText(a.password)
+        shot("native-fields")
+        XCTAssertEqual(username.value as? String, a.username)
+        XCTAssertTrue(username.isHittable)
+        XCTAssertTrue(password.isHittable)
+        XCTAssertFalse((password.value as? String ?? "").isEmpty)
         tapSignIn()
         let enter = app.buttons["onboarding.enter"]
         XCTAssertTrue(enter.waitForExistence(timeout: 30))

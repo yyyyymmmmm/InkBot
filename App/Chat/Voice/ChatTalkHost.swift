@@ -66,6 +66,7 @@ import SwiftUI
         caption.isHidden = true
         screen.view.insertSubview(caption, belowSubview: composer)
         composer.talkName = name
+        composer.onTalk = { [weak self] in self?.openCall() }
         composer.onPrimaryChange = { [weak self] in self?.voice?.talkTipCheck() }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(talkChanged), name: TalkController.didChange, object: nil)
@@ -271,12 +272,19 @@ import SwiftUI
     func questionDockChanged(_ shown: Bool) {
         guard shown != questionShown else { return }
         questionShown = shown
+        updateTalkButton()
         if shown { closeOrb() }
         controller.questionWaiting(shown, in: chat)
     }
 
+    func updateTalkButton() {
+        guard let screen, screen.isViewLoaded else { return }
+        composer?.talkAvailable = screen.traitCollection.userInterfaceIdiom == .phone && allowsTalk && !questionShown && !isLiveHere
+    }
+
     func refresh(animated: Bool) {
         guard let screen, screen.isViewLoaded else { return }
+        updateTalkButton()
         if let orb {
             if let content = orbContent() { orb.rootView = content }
             else { closeOrb() }

@@ -599,12 +599,13 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             let now = Date().timeIntervalSince1970
             let summaries = ["已汇总本周产品数据", "已整理行业动态", "已生成 3 张图片", "下午 3 点有一场产品评审",
                              "正在核对测试结果", "已整理 6 个发布节点", "已汇总 8 条修改建议", "已整理反馈清单"]
+            let transcript = UserDefaults.standard.bool(forKey: "InkBotConversationPreview")
             let count = UserDefaults.standard.bool(forKey: "InkBotShortList") ? 1 : titles.count
             for (index, title) in titles.prefix(count).enumerated() where !profiles.isEmpty {
                 let profile = profiles[index % profiles.count]
                 let delta = (index / 6) * 86400 + (index % 6 + 1) * 900
                 rows.append([
-                    "id": .string("demo-chat-\(index)"), "profile": .string(profile), "title": .string(title),
+                    "id": .string(transcript ? "demo-thread-\(index)" : "demo-chat-\(index)"), "profile": .string(profile), "title": .string(title),
                     "message_count": 4, "last_active": .number(now - Double(delta)),
                     "preview": index < summaries.count ? .string(summaries[index]) : .null,
                     "source": "cli", "unread": .bool(index == 1)
@@ -614,7 +615,9 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
                                       "messaging": ["sessions": []]]
             return try sidebar.encoded()
         }
-        if path == "/api/sessions/demo-brief-run/messages" || (path.contains("/api/sessions/") && path.hasSuffix("/history")) {
+        let conversation = UserDefaults.standard.bool(forKey: "InkBotConversationPreview")
+            && ["/api/sessions/demo-thread-0/messages", "/api/sessions/demo-thread-1/messages"].contains(path)
+        if conversation || path == "/api/sessions/demo-brief-run/messages" || (path.contains("/api/sessions/") && path.hasSuffix("/history")) {
             let comps = path.split(separator: "/")
             if let idx = comps.firstIndex(of: "sessions"), idx + 1 < comps.count {
                 let sid = String(comps[idx + 1])
@@ -666,6 +669,15 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
     }
 
     private func demoTranscript(_ sessionId: String) -> [(role: String, text: String)] {
+        if UserDefaults.standard.bool(forKey: "InkBotConversationPreview") {
+            if sessionId == "demo-thread-0" {
+                return [("user", "这周的产品数据怎么样？"),
+                        ("assistant", "本周新增 1,280 位用户，比上周多了 12%。其中，近一半来自朋友推荐。"),
+                        ("user", "整理成一份简短的周报，加上周五的测试。"),
+                        ("assistant", "**产品周报**\n\n- 新增用户 1,280 人，增长 12%\n- 次日留存率 42%，提高 3 个百分点\n- 收到 36 条反馈，主要涉及搜索\n\n**下周计划**\n\n优化会话搜索。周五邀请 5 位用户试用新版，记录找到目标文件所需的时间。")]
+            }
+            if sessionId == "demo-thread-1" { return [("user", "只保留与移动端有关的动态。")] }
+        }
         return sessionId == "demo-brief-run" ? [
             ("user", "整理项目最新进展。"),
             ("assistant", "今天优先确认设计稿，再安排版本验收。\n\n## 项目进展\n\n- 首页交互稿已更新\n- 反馈清单已整理\n\n## 今日安排\n\n**10:00** 设计评审\n\n**15:00** 版本验收"),

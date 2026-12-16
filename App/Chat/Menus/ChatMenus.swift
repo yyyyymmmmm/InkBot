@@ -202,6 +202,14 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             out.append(UIMenu(title: "", options: .displayInline, preferredElementSize: .medium, children: menu.tiles.map(menuAction)))
         }
         if let newChat = newChatRow() { out.append(newChat) }
+        if let screen, screen.traitCollection.userInterfaceIdiom == .phone, screen.voice.talk.allowsTalk {
+            let call = UIAction(title: String(localized: "Talk with \(screen.voice.talk.name)"),
+                                image: UIImage(systemName: "phone")) { [weak screen] _ in
+                screen?.voice.talk.openCall()
+            }
+            call.accessibilityIdentifier = "chat.voiceCall"
+            out.append(call)
+        }
         out += openClawRows()
         out += slotItems[.browser]?() ?? []
         if screen?.attachments == nil {

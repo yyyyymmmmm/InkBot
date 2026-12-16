@@ -143,6 +143,15 @@ final class SignedInLocalizationTests: XCTestCase {
         }
     }
 
+    @MainActor private func openInstalledPlugins(in app: XCUIApplication) {
+        tap("settings.inkbot-deployment", in: app)
+        let installed = app.buttons["inkbot.deployment.installed"].firstMatch
+        XCTAssertTrue(installed.waitForExistence(timeout: 8))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: installed)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 40), .completed)
+        installed.tap()
+    }
+
     @MainActor private func tap(_ id: String, in app: XCUIApplication) {
         let item = app.descendants(matching: .any)[id].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10), id)
@@ -332,9 +341,10 @@ final class SignedInLocalizationTests: XCTestCase {
         let app = try launchSignedIn(resetEndpoint: "/__seed", credentialsKey: "HQN_UI_PLUGIN_CREDENTIALS")
         tab("tab-more", titled: "更多", in: app)
         openMoreRow("capabilities", titled: "能力", in: app)
-        tap("capabilities.row.plugins", in: app)
+        openInstalledPlugins(in: app)
         XCTAssertTrue(app.descendants(matching: .any)["plugin-row-web-clipper"].firstMatch.waitForExistence(timeout: 10))
         shot("plugins-list")
+        app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
         openMoreRow("settings", titled: "设置", in: app)
@@ -377,7 +387,7 @@ final class SignedInLocalizationTests: XCTestCase {
         returnToMore(in: app)
 
         openMoreRow("capabilities", titled: "能力", in: app)
-        tap("capabilities.row.plugins", in: app)
+        openInstalledPlugins(in: app)
         tap("plugin-row-web-clipper", in: app)
         XCTAssertTrue(app.descendants(matching: .any)["plugin-page"].firstMatch.waitForExistence(timeout: 10))
         shot("installed-plugin-detail")

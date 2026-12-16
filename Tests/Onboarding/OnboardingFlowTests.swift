@@ -77,6 +77,25 @@ struct OnboardingGateTests {
 
     let sheet = OnboardingFlow.Mode.sheet(title: "Add Gateway", cancelIdentifier: "add-gateway.cancel")
 
+    @Test func accessReturnsToItsOriginAndForgetsOnlySecrets() {
+        for entry in [OnboardingEntry.welcome, .form] {
+            let flow = flow(entry: entry)
+            if entry == .welcome { flow.go(.start) }
+            let previous = flow.steps
+            let model = flow.formModel
+            model.editAddress("https://local.example")
+            model.onAccess?()
+            #expect(flow.steps == previous + [.access])
+            model.editAccess("sample", secret: false)
+            model.editAccess("example", secret: true)
+            flow.back()
+            #expect(flow.steps == previous)
+            #expect(model.address == "https://local.example")
+            #expect(model.accessId.isEmpty && model.accessSecret.isEmpty)
+            #expect(!model.accessOpen && !model.reviewing)
+        }
+    }
+
     @Test func startStacks() {
         #expect(flow(entry: .welcome).steps == [.welcome])
         #expect(flow(entry: .form).steps == [.welcome, .connect], "a returning start: the form, one Back from the welcome")

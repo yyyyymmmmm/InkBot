@@ -25,14 +25,19 @@ final class CapabilitiesEndToEndTests: XCTestCase {
         openMoreRow(app, "capabilities")
         XCTAssertTrue(app.navigationBars["Capabilities"].waitForExistence(timeout: 10), "More › Capabilities")
         for name in ["Skills", "Tools", "Connectors", "Plugins"] {
-            XCTAssertTrue(app.descendants(matching: .any)["capabilities.row.\(name.lowercased())"].exists, "Capabilities lists \(name)")
+            let id = name == "Plugins" ? "settings.inkbot-deployment" : "capabilities.row.\(name.lowercased())"
+            XCTAssertTrue(app.descendants(matching: .any)[id].exists, "Capabilities lists \(name)")
         }
         XCTAssertFalse(app.buttons["capabilities.tab"].exists, "no tab control")
         shot(app, "capabilities-rows")
         for name in ["Skills", "Tools", "Connectors", "Plugins"] {
             openList(app, name)
             XCTAssertFalse(app.buttons["capabilities.tab"].exists, "\(name) has no tab control")
-            if name == "Plugins" { shot(app, "capabilities-plugins-page") }
+            if name == "Plugins" {
+                shot(app, "capabilities-plugins-page")
+                app.navigationBars.buttons.firstMatch.tap()
+                XCTAssertTrue(app.buttons["inkbot.deployment.market"].waitForExistence(timeout: 8))
+            }
             app.navigationBars.buttons["Capabilities"].firstMatch.tap()
             XCTAssertTrue(app.descendants(matching: .any)["capabilities.row.skills"].waitForExistence(timeout: 5), "Back goes to the four rows")
         }
@@ -591,7 +596,9 @@ final class CapabilitiesEndToEndTests: XCTestCase {
         openCapabilities(app, tab: "Plugins")   // the list, read: Hermes says web-clipper has an update
         XCTAssertTrue(app.descendants(matching: .any)["plugin-row-web-clipper"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
-        let plugins = app.descendants(matching: .any)["capabilities.row.plugins"]
+        XCTAssertTrue(app.buttons["inkbot.deployment.installed"].waitForExistence(timeout: 8))
+        app.navigationBars.buttons.firstMatch.tap()
+        let plugins = app.descendants(matching: .any)["settings.inkbot-deployment"]
         XCTAssertTrue(plugins.waitForExistence(timeout: 8))
         XCTAssertEqual(plugins.value as? String, "1 Update", "Capabilities says so on its Plugins row")
         shot(app, "plugin-update-capabilities")
@@ -1278,9 +1285,16 @@ final class CapabilitiesEndToEndTests: XCTestCase {
 
     /// On Capabilities' four rows: that list's page.
     @MainActor func openList(_ app: XCUIApplication, _ name: String) {
-        let row = app.descendants(matching: .any)["capabilities.row.\(name.lowercased())"]
+        let id = name == "Plugins" ? "settings.inkbot-deployment" : "capabilities.row.\(name.lowercased())"
+        let row = app.descendants(matching: .any)[id]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Capabilities lists \(name)")
         row.tap()
+        if name == "Plugins" {
+            let installed = app.buttons["inkbot.deployment.installed"].firstMatch
+            XCTAssertTrue(installed.waitForExistence(timeout: 8))
+            XCTAssertTrue(waitUntil(timeout: 40) { installed.isEnabled })
+            installed.tap()
+        }
         let page = app.descendants(matching: .any)["capabilities.\(name.lowercased())"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 10), "\(name) opens as its own page")
         XCTAssertTrue(app.navigationBars.buttons["capabilities.bot"].waitForExistence(timeout: 5))

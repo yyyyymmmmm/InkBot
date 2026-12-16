@@ -1159,20 +1159,48 @@ final class InkBotNavigationTests: XCTestCase {
         taskScreenshot(app, "motion-sent")
     }
 
+    @MainActor func testFeatherConversation() throws {
+        let app = try listDemo(["-InkBotConversationPreview", "YES"])
+        let row = app.cells["session-row-demo-thread-0"].firstMatch
+        let last = row.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "新增用户")).firstMatch
+        let mine = app.cells["session-row-demo-thread-1"].descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "我：只保留")).firstMatch
+        taskScreenshot(app, "FeatherSessions")
+        XCTAssertTrue(last.waitForExistence(timeout: 5) || row.label.contains("新增用户"))
+        XCTAssertTrue(mine.waitForExistence(timeout: 5) || app.cells["session-row-demo-thread-1"].label.contains("我：只保留"))
+        row.tap()
+        XCTAssertTrue(app.textViews["composer.text"].waitForExistence(timeout: 8))
+        let identity = app.buttons["inkbot.identity"].firstMatch
+        let visible = identity.waitForExistence(timeout: 4)
+        taskScreenshot(app, "FeatherChat")
+        XCTAssertTrue(visible)
+        XCTAssertEqual(identity.frame.midX, app.frame.midX, accuracy: 2)
+        XCTAssertTrue(identity.frame.minY > 0)
+        XCTAssertLessThan(identity.frame.minY, 100)
+        XCTAssertTrue(identity.isHittable)
+        let position = XCTAttachment(string: identity.debugDescription)
+        position.name = "IdentityGeometry"
+        position.lifetime = .keepAlways
+        add(position)
+        XCTAssertTrue(app.buttons["chat.more"].exists)
+        XCTAssertFalse(app.buttons["chat.voiceCall"].exists)
+    }
+
     @MainActor func testAdaptiveChatInput() throws {
         let app = try listDemo()
         app.cells["session-row-demo-chat-0"].firstMatch.tap()
         let input = app.textViews["composer.text"].firstMatch
         XCTAssertTrue(input.waitForExistence(timeout: 8))
         // The demo restores drafts between launches, including after an interrupted test.
-        if !app.buttons["composer.mic"].exists && app.buttons["composer.send"].exists {
+        if app.buttons["composer.send"].exists {
             input.tap()
             input.typeKey("a", modifierFlags: .command)
             input.typeText(XCUIKeyboardKey.delete.rawValue)
         }
         XCTAssertTrue(app.buttons["composer.mic"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["composer.talk"].exists)
-        XCTAssertTrue(app.buttons["chat.voiceCall"].waitForExistence(timeout: 5))
+        let talk = app.buttons["composer.talk"].firstMatch
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["chat.voiceCall"].exists)
+        XCTAssertLessThanOrEqual(app.buttons["composer.mic"].frame.maxX, talk.frame.minX + 1)
         XCTAssertTrue(app.buttons["chat.intro.starter.0"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["chat.intro.talk"].exists)
         XCTAssertFalse(app.buttons["memo.tip.close"].waitForExistence(timeout: 2))
@@ -1181,7 +1209,9 @@ final class InkBotNavigationTests: XCTestCase {
         input.typeText("Draft")
         let send = app.buttons["composer.send"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["composer.mic"].exists)
+        XCTAssertTrue(app.buttons["composer.mic"].exists)
+        XCTAssertFalse(talk.exists)
+        XCTAssertLessThanOrEqual(input.frame.maxX, app.buttons["composer.mic"].frame.minX + 1)
         let single = input.frame
         taskScreenshot(app, "composer-short")
         input.typeText(" for the next meeting. Please summarize the decisions and the next steps.")
@@ -1218,6 +1248,7 @@ final class InkBotNavigationTests: XCTestCase {
         for id in ["chat.more.info", "chat.more.pin", "chat.menu.read-replies", "Tool Calls"] {
             XCTAssertFalse(app.buttons[id].exists, id)
         }
+        XCTAssertTrue(app.buttons["chat.voiceCall"].exists)
         taskScreenshot(app, "37-chat-actions")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.75)).tap()
         app.buttons["composer.plus"].firstMatch.tap()
@@ -1547,7 +1578,8 @@ final class InkBotNavigationTests: XCTestCase {
         app.launch()
         let list = app.collectionViews["sessions.list"].firstMatch
         if !list.waitForExistence(timeout: 4) { app.tabButton(id: "tab-sessions", label: "会话").tap() }
-        XCTAssertTrue(list.cells["session-row-demo-chat-0"].waitForExistence(timeout: 10))
+        let first = extra.contains("-InkBotConversationPreview") ? "session-row-demo-thread-0" : "session-row-demo-chat-0"
+        XCTAssertTrue(list.cells[first].waitForExistence(timeout: 10))
         return app
         #else
         throw XCTSkip("Isolated demo simulator only")
@@ -1723,12 +1755,14 @@ final class InkBotNavigationTests: XCTestCase {
     }
 
     @MainActor func testSessionPreviewFollowsPreference() throws {
-        let preview = "已汇总本周产品数据"
+        let preview = "已生成 3 张图片"
         for enabled in [true, false] {
             let app = try listDemo(preview: enabled)
-            let row = app.cells["session-row-demo-chat-0"].firstMatch
-            XCTAssertTrue(row.label.contains("产品周报"), row.label)
-            XCTAssertEqual(row.label.contains(preview), enabled, row.label)
+            let row = app.cells["session-row-demo-chat-2"].firstMatch
+            let title = row.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "冬日山景")).firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 4) || row.label.contains("冬日山景"))
+            let words = row.label + (title.exists ? title.label : "")
+            XCTAssertEqual(words.contains(preview), enabled, words)
             app.terminate()
         }
     }

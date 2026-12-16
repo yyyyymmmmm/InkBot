@@ -39,6 +39,42 @@ final class OnboardingLocalizationTests: XCTestCase {
         XCTAssertTrue(address.waitForExistence(timeout: 6))
     }
 
+    @MainActor func testAccessAndWelcomeSwipeBack() {
+        let app = launch()
+        let start = app.buttons["onboarding.welcome.start"]
+        start.tap()
+        let address = app.textFields["sign-in-address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 6))
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.43))
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.43))
+        edge.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(address.waitForExistence(timeout: 6))
+        let advanced = app.descendants(matching: .any)["sign-in-advanced"].firstMatch
+        XCTAssertTrue(advanced.waitForExistence(timeout: 4))
+        advanced.tap()
+        address.tap()
+        address.typeText("localhost")
+        let access = app.buttons["sign-in-access-open"]
+        if !access.isHittable { app.swipeUp() }
+        access.tap()
+        let token = app.textFields["sign-in-access-id"].firstMatch
+        XCTAssertTrue(token.waitForExistence(timeout: 6))
+        capture("Cloudflare")
+        token.tap()
+        token.typeText("sample")
+        edge.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(token.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(address.value as? String, "localhost")
+        access.tap()
+        XCTAssertTrue(token.waitForExistence(timeout: 6))
+        XCTAssertNotEqual(token.value as? String, "sample")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(token.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(address.value as? String, "localhost")
+    }
+
     @MainActor func testPairingGuide() {
         let app = launch()
         app.buttons["onboarding.welcome.guide"].tap()
