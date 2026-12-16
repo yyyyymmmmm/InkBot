@@ -2350,12 +2350,12 @@ private final class DrawerRowCell: UITableViewCell {
         trailingColumn.spacing = 3
         trailingColumn.setContentHuggingPriority(.required, for: .horizontal)
         trailingColumn.setContentCompressionResistancePriority(.required, for: .horizontal)
-        unreadDot.backgroundColor = HQPalette.red
+        unreadDot.backgroundColor = InkBotPalette.red
         unreadDot.layer.cornerRadius = 3.5
         unreadDot.translatesAutoresizingMaskIntoConstraints = false
         unreadDot.textColor = .white
         unreadDot.textAlignment = .center
-        unreadDot.font = HQFont.preferred(.caption2).pagesWeight(.semibold)
+        unreadDot.font = InkBotFont.preferred(.caption2).pagesWeight(.semibold)
         unreadDot.adjustsFontForContentSizeCategory = true
         unreadDot.clipsToBounds = true
         unreadWidth = unreadDot.widthAnchor.constraint(equalToConstant: 7)

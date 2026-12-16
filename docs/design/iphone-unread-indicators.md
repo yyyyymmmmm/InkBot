@@ -7,7 +7,7 @@
 
 - Hermes 普通会话和智能体主会话接收可选 `unread_message_count`，只承认正整数；已读及未知不显示数字。普通会话手动标记未读时不沿用旧数字。OpenClaw 仅采用明确的 `unreadCount`，不采用其为旧布尔协议兼容而合成的 1。
 - 已检查的 Hermes 客户端原始协议只显示未读标志、普通会话的阅读时间和包含工具事件的总行数；当前部署是否支持补充字段未实测，不根据最后一条消息或总行数猜数字。接入方如补字段，应只统计当前读边界之后可见的已接收消息，并按持久化消息 ID 去重。
-- DEBUG 隔离演示：`-HQDemoAllGateways -InkBotDemoSessions YES -InkBotUnreadBadgeQA YES` 在模拟网关提供普通会话 12、Otto 主会话 3。它们仅用于验证真实客户端渲染，不证明生产数据。
+- DEBUG 隔离演示：`-InkBotDemoAllGateways -InkBotDemoSessions YES -InkBotUnreadBadgeQA YES` 在模拟网关提供普通会话 12、Otto 主会话 3。它们仅用于验证真实客户端渲染，不证明生产数据。
 
 底部「智能体」入口用独立的 BotRowView / PinnedTileView，而不是会话抽屉。iPhone 普通智能体行在时间下方显示主会话角标，置顶卡片在名称旁显示同一种角标；仍可同时显示「运行中」或「待处理」。Mac 保持原样。
 

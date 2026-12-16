@@ -768,7 +768,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             setPendingBadge(pending, on: item)
             return
         }
-        item.badgeColor = barBadgesShown ? HQPalette.red : .clear
+        item.badgeColor = barBadgesShown ? InkBotPalette.red : .clear
         for state in [UIControl.State.normal, .selected] {
             item.setBadgeTextAttributes([.foregroundColor: barBadgesShown ? UIColor.white : UIColor.clear], for: state)
         }

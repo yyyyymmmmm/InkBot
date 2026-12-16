@@ -971,15 +971,15 @@ struct SessionRowView: View {
                         if let words = SessionRowWords.trailing(session, detail: detail, time: time) { trailingWords(words) }
                         if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
                             Text(count)
-                                .font(Font.hq(.caption2, weight: .semibold))
+                                .font(Font.inkBot(.caption2, weight: .semibold))
                                 .foregroundStyle(Color.white)
                                 .padding(.horizontal, dp(5))
                                 .padding(.vertical, dp(2))
                                 .frame(minWidth: dp(17), minHeight: dp(17))
-                                .background(Color.hqRed, in: Capsule())
+                                .background(Color.inkBotRed, in: Capsule())
                                 .accessibilityLabel(String(localized: "Unread messages: \(count)"))
                         } else {
-                            Circle().fill(Color.hqRed)
+                            Circle().fill(Color.inkBotRed)
                                 .frame(width: dp(7), height: dp(7))
                                 .accessibilityHidden(true)
                         }
