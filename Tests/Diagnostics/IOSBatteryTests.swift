@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Unit tests covering the iOS battery, thermal, and heat optimizations:
 /// `PowerState.isWarmOrSaving`, adaptive chat streaming layout throttling, `HQMotion` ProMotion frame-rate caps,

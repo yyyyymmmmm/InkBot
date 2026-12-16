@@ -11,7 +11,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum ShareFixture {
     static var file: String { ProcessInfo.processInfo.environment["HQN_SHARE_IT"] ?? "share-it.json" }

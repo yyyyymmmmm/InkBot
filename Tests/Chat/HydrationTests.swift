@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("History hydration (spec 03 §6, §8)")
 struct HydrationTests {

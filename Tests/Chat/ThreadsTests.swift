@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [threads] A bot chat's threads: what a thread starts out knowing, where it hangs, open or folded, and its rows.
 @MainActor

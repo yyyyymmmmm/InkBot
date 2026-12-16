@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The Sessions list: sidebar decoding, filters, row words, unread and the open-time PATCH, change throttles.
 @Suite(.serialized) struct SessionStoreTests {

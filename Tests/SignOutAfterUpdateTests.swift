@@ -8,7 +8,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Sign-out after updating: a renewal never spends what it can't save", .serialized)
 nonisolated struct SignOutAfterUpdateTests {

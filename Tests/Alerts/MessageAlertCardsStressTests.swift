@@ -8,7 +8,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Alerts: Stress-Test & Exhaustive Coverage Suite")

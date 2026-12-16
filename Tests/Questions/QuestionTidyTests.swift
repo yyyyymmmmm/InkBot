@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct QuestionTidyTests {
     private let branch = ClarifyQuestion(qid: "q0", question: "Branch?", choices: ["main (Recommended)", "staging"], multiSelect: false)

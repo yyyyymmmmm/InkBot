@@ -13,7 +13,7 @@
 #
 # Environment:
 #   HQ_OC_SIM       the simulator's udid (default: the one named "HQ OC Look"; it is booted if it is not)
-#   HQ_OC_APP       the built app (default build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app)
+#   HQ_OC_APP       the built app (default build/dd/Build/Products/Debug-iphonesimulator/InkBot.app)
 #   HQ_OC_VARIANTS  which variants, e.g. "oc-dark native-light" (default: all three)
 #   HQ_OC_SKIN      the skin of oc-dark (default oc-claw)
 #   HQ_OC_WAIT      the longest a page gets to load, seconds (default 14; a page whose reads have gone quiet is
@@ -35,7 +35,7 @@ PAGES=("$@")
   activity dashboards usage jobs sessions skills skill-workshop plugins mcp channels dreaming memory memory-import
   workboard systems worktrees portals cloud-workers custodian meetings agent-files)
 VARIANTS=(${=HQ_OC_VARIANTS:-oc-dark native-dark native-light})
-APP=${HQ_OC_APP:-build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app}
+APP=${HQ_OC_APP:-build/dd/Build/Products/Debug-iphonesimulator/InkBot.app}
 [[ -d $APP ]] || { echo "no app at $APP: run scripts/build.sh build <udid> first" >&2; exit 1 }
 U=${HQ_OC_SIM:-$(xcrun simctl list devices | sed -n 's/^ *HQ OC Look (\([0-9A-F-]*\)).*/\1/p' | head -1)}
 [[ -n $U ]] || { echo 'no simulator named "HQ OC Look": make one, or set HQ_OC_SIM' >&2; exit 1 }

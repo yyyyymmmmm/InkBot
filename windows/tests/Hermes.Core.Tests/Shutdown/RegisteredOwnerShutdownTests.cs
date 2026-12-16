@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
 using Hermes.Core.Gateways;
 using Hermes.Core.Shell;
-using HermesHQ;
-using HermesHQ.Features.Gateways;
-using HermesHQ.Features.Jobs;
-using HermesHQ.Features.Settings;
-using HermesHQ.Services;
+using InkBot;
+using InkBot.Features.Gateways;
+using InkBot.Features.Jobs;
+using InkBot.Features.Settings;
+using InkBot.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Windows.Media.Core;

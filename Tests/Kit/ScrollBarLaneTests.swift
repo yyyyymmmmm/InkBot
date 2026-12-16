@@ -1,7 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Scroll bars are hidden globally (`ScrollBarHider.install()`), so scroll views keep indicators hidden while
 /// preserving scrolling overflow and reserving zero scrollbar gutter.

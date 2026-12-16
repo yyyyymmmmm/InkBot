@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct NetAudit863Tests {
     // MARK: Transfers after a sign-out or a switch

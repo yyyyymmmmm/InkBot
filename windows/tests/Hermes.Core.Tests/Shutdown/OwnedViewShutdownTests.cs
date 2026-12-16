@@ -1,8 +1,8 @@
 using Hermes.Core.Shell;
-using HermesHQ;
-using HermesHQ.Features.Artifacts;
-using HermesHQ.Features.Attachments;
-using HermesHQ.Services;
+using InkBot;
+using InkBot.Features.Artifacts;
+using InkBot.Features.Attachments;
+using InkBot.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 

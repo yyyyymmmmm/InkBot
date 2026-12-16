@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Owner, 2026-10-31: a bot's ::preview page opens live, and its buttons message the bot (the desktop's talk-back).
 @Suite("HTML page sheet") @MainActor

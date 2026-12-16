@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Minimal activity layout", .serialized)
 struct ActivityPillLayoutTests {

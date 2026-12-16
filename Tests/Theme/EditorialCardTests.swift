@@ -2,7 +2,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct EditorialCardTests {
     private static func rgba(_ colour: UIColor, traits: UITraitCollection) -> RGBA {

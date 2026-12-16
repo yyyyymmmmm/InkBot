@@ -5,7 +5,7 @@
 import Foundation
 import QuartzCore
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func json(_ raw: String) -> JSONValue? { try? JSONValue.parse(Data(raw.utf8)) }
 

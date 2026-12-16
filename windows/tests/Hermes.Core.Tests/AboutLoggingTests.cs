@@ -66,7 +66,7 @@ public class AboutLoggingTests : IDisposable
             notices.Select(n => n.Name));
 
         // Every package the installed app carries (not the build-time SDK tools) has a notice at the version it ships.
-        var csproj = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"));
+        var csproj = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows", "InkBot.Windows.csproj"));
         var shipped = new Dictionary<string, string>
         {
             ["Markdig"] = "Markdig (formatted replies)",
@@ -115,7 +115,7 @@ public class AboutLoggingTests : IDisposable
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return dir.FullName;
         throw new InvalidOperationException("repo root not found");
     }

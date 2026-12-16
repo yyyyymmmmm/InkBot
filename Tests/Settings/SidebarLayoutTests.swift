@@ -3,7 +3,7 @@ import Testing
 #if targetEnvironment(macCatalyst)
 import UIKit
 #endif
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sidebar-separators] The Mac's sidebar as one list: separators stored beside `TabOrder`, moved and removed as any
 /// place, and the old fixed divider carried over once.

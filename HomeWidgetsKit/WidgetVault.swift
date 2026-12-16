@@ -1,6 +1,6 @@
 // [tasks-widget] Where the Home Screen widgets' data lives: generic-password items in the app's own default Keychain
 // access group, as the bot faces for pushed alerts (Shared/PushFaces.swift). The widget extension lists that group in
-// keychain-access-groups (TalkActivityWidget/HermesHQTalkActivity.entitlements), which every team profile allows, so
+// keychain-access-groups (TalkActivityWidget/InkBotTalkActivity.entitlements), which every team profile allows, so
 // this needs no App Group and no change at Apple. Readable after the first unlock, never synced, never backed up.
 //
 // Only the app contacts the gateway. The extension reads local data to avoid rotating a

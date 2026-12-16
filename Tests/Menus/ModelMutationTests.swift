@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Menus · a model pick on the session authority", .serialized)
 struct ModelMutationTests {

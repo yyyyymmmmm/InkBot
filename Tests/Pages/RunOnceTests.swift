@@ -3,7 +3,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct RunOnceTests {
     @Test func pausesAsSoonAsActivationIsObservedWhileTheWorkerIsStillRunning() async throws {

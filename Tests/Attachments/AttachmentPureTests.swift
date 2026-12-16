@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 import Testing
 import Synchronization
-@testable import HermesHQNative
+@testable import InkBot
 
 // Acceptance checks 1–4, 10–13 of docs/spec/1x-attachments.md §15.1: multipart bytes, the photo normaliser, safe
 // names, the prompt text, retention, the remote-image policy, media layout and markdown media.

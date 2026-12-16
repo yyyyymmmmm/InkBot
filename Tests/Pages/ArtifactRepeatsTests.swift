@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func row(_ id: String = "s1") -> ArtifactSessionRow {
     ArtifactSessionRow(id: id, profile: nil, title: "Session", preview: nil, messageCount: 1, lastActive: 1000,

@@ -191,8 +191,8 @@ public class QuickActionSetupDraftTests
     {
         var root = AppContext.BaseDirectory;
         for (var dir = new DirectoryInfo(root); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln"))) { root = dir.FullName; break; }
-        var source = File.ReadAllText(Path.Combine(root, "windows", "src", "HermesHQ.Windows", "Features", "QuickActions", "QuickActionDialogs.cs"))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln"))) { root = dir.FullName; break; }
+        var source = File.ReadAllText(Path.Combine(root, "windows", "src", "InkBot.Windows", "Features", "QuickActions", "QuickActionDialogs.cs"))
             .Replace("\r\n", "\n");
         var setUp = source[source.IndexOf("public static async Task<QuickTile?> SetUpAsync", StringComparison.Ordinal)..];
         Assert.Contains("var draft = new QuickActionSetupDraft(tile, isNew);", setUp);

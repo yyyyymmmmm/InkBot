@@ -1,7 +1,7 @@
 import Testing
 import SwiftUI
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) @MainActor
 struct SessionsNewChipTests {

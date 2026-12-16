@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [offline] Background reads one at a time (docs/spec/3x-offline.md §6.7): the web app's `rpc-flight.test.ts`
 /// "r2-02 single-flight background reads" cases with a hand-driven clock.

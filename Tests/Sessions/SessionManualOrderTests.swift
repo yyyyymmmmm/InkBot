@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [manual-order] Sort By Manual, Group By Bot, and the projects' and bots' hand-picked order with favorites first
 /// (tester and the owner, Nous Discord 2026-10-29).

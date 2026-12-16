@@ -38,10 +38,10 @@ if (( ${#SUITES} == 0 )); then
           ScreenshotFeedTests ToolScreenshotsTests)
 fi
 ONLY=()
-for suite in $SUITES; do ONLY+=(-only-testing:HermesHQNativeTests/$suite); done
+for suite in $SUITES; do ONLY+=(-only-testing:InkBotTests/$suite); done
 xcodegen generate -q
 TEST_RUNNER_HQN_SCREEN_FIXTURE="http://127.0.0.1:$PORT|$PWD/$CRED" \
-xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
+xcodebuild -project InkBot.xcodeproj -scheme InkBot -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath build/dd test $ONLY > build/last-screen-unit.log 2>&1
 CODE=$?
 grep -E "error:|✘|recorded an issue|Test run with|Suite .* (passed|failed)" build/last-screen-unit.log | grep -v "^note" | tail -${LINES_MAX:-60}

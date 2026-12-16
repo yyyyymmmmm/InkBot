@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UserNotifications
-@testable import HermesHQNative
+@testable import InkBot
 
 private let utc = TimeZone(identifier: "UTC")!
 private let us = Locale(identifier: "en_US")

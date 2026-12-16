@@ -2,7 +2,7 @@
 
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct PaneLayoutTests {
     @Test func thresholdsAreTheWebPhoneQuery() {

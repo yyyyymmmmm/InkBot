@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [addon-whats-new] Tester 2026-11-05: the update sheet says what it installs, from the add-ons' release commits.
 @Suite struct AddOnChangesTests {

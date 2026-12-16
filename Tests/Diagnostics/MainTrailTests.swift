@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Main-thread trail and hang frames", .serialized)
 struct MainTrailTests {
@@ -46,14 +46,14 @@ struct MainTrailTests {
           {"threadAttributed":false,"callStackRootFrames":[{"binaryName":"libsystem_kernel.dylib","binaryUUID":"AAAA","offsetIntoBinaryTextSegment":1,"sampleCount":9}]},
           {"threadAttributed":true,"callStackRootFrames":[
             {"binaryName":"CoreText","binaryUUID":"BBBBBBBB-0000","offsetIntoBinaryTextSegment":4096,"sampleCount":17,"subFrames":[
-              {"binaryName":"HermesHQNative","binaryUUID":"CCCC","offsetIntoBinaryTextSegment":512,"sampleCount":2},
+              {"binaryName":"InkBot","binaryUUID":"CCCC","offsetIntoBinaryTextSegment":512,"sampleCount":2},
               {"binaryName":"UIKitCore","binaryUUID":"DDDD","offsetIntoBinaryTextSegment":64,"sampleCount":15,"subFrames":[
-                {"binaryName":"HermesHQNative","binaryUUID":"CCCC","offsetIntoBinaryTextSegment":2048,"sampleCount":15}]}]}]}]}}]}
+                {"binaryName":"InkBot","binaryUUID":"CCCC","offsetIntoBinaryTextSegment":2048,"sampleCount":15}]}]}]}]}}]}
         """
         let root = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         let hang = try #require((root["hangDiagnostics"] as? [[String: Any]])?.first)
         let frames = LogUploader.hangFrames(hang) { uuid, _ in uuid.hasPrefix("BBBB") ? "CTLineCreateWithAttributedString" : nil }
-        #expect(frames.map(\.binary) == ["CoreText", "UIKitCore", "HermesHQNative"])
+        #expect(frames.map(\.binary) == ["CoreText", "UIKitCore", "InkBot"])
         #expect(frames.map(\.offset) == [4096, 64, 2048])
         #expect(frames.first?.symbol == "CTLineCreateWithAttributedString")
         #expect(frames.first?.uuid == "BBBBBBBB")

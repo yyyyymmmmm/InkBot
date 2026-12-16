@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [offline] The offline screen's words by reason, the gateway card, the retry ladder and its countdown
 /// (docs/spec/3x-offline.md §3.5, §3.6).

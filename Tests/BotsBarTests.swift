@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Pinned-tile order (`S/ui-bots/pinned-model.test.ts`), its persistence per account, and the Bots bar's filter rules.
 @Suite(.serialized) struct BotsBarTests {

@@ -2,7 +2,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct SettingsOrganizationTests {
     @Test func appLanguageOnlyOverridesTheAppAndCanBeCleared() throws {

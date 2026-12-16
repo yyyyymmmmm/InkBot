@@ -12,7 +12,7 @@ public class ModelSettingsFootTests
     private static string Src(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir)!;
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir)!;
         return File.ReadAllText(Path.Combine([dir, .. parts])).Replace("\r\n", "\n");
     }
 
@@ -145,7 +145,7 @@ public class ModelSettingsFootTests
     [Fact]
     public void TheWindowsFootDrawsFastYoloAndApprovalModeFromTheseRules()
     {
-        var dialog = Src("src", "HermesHQ.Windows", "Features", "Composer", "ModelsDialog.cs");
+        var dialog = Src("src", "InkBot.Windows", "Features", "Composer", "ModelsDialog.cs");
         foreach (var use in new[]
         {
             "ModelSettingsFoot.YoloId", "ModelSettingsFoot.FastId", "ModelSettingsFoot.ApprovalsId", "ModelSettingsFoot.OfflineId",

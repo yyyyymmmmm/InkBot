@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The replay bookkeeping behind lossless reconnects (spec 01 §13.3).
 @Suite struct ReplayBookTests {

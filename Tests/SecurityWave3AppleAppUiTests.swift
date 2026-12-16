@@ -8,7 +8,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Security wave 3 apple app UI", .serialized)
 struct SecurityWave3AppleAppUiTests {

@@ -1,5 +1,5 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct TaskDeliveredAlertsTests {
     private typealias Alert = (identifier: String, userInfo: [AnyHashable: Any])

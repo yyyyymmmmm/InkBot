@@ -8,7 +8,7 @@ import Foundation
 import Network
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("OpenClaw Wave 1 Foundation")
 struct OpenClawWave1Tests {

@@ -1,6 +1,6 @@
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct NaturalTitleTests {
     nonisolated static let naturalNames = [

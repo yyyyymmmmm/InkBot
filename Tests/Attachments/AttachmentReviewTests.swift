@@ -3,7 +3,7 @@ import Network
 import Synchronization
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Review round for photos and files (docs/spec/1x-attachments.md): the repros the review wrote (a slow attachment send
 // and the silence watchdog, Stop while an upload runs, a draft scope that changes under the screen, more than 64

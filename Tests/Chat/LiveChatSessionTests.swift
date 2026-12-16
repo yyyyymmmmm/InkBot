@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Drives a LiveChatSession against FakeGatewayClient with payloads captured from the stand-in gateways.
 @MainActor

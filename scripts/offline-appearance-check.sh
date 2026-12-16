@@ -17,7 +17,7 @@ FIX=build/fixtures
 SHOTS=${HQN_SHOTS_DIR:-$PWD/build/shots}
 DD=${HQN_DD:-build/dd}
 BUNDLE=${HQN_BUNDLE:-com.charlesmcdowell.hermeshq.native}
-APP=$DD/Build/Products/Debug-iphonesimulator/HermesHQNative.app
+APP=$DD/Build/Products/Debug-iphonesimulator/InkBot.app
 [[ -d $APP ]] || { echo "no built app at $APP (run scripts/build.sh build $SIM first)"; exit 1; }
 mkdir -p $FIX $SHOTS && chmod 700 $FIX
 if [[ -z "$HQN_ANY_PORT" ]] && (( PORT < 9980 || PORT + 1 > 9989 )); then echo "HQN_OFFLINE_PORT must leave two ports inside 9980-9989"; exit 1; fi

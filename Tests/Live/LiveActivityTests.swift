@@ -4,7 +4,7 @@
 import CryptoKit
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 

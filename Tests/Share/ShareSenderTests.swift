@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) struct ShareSenderTests {
     private func attachments(_ folder: URL = ShareTemp.folder("sender")) -> [ShareAttachment] {

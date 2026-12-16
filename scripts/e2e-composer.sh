@@ -39,19 +39,19 @@ echo "composer fixture on 127.0.0.1:$PORT (pid $PID)"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_COMPOSER_ONLY" ]]; then
-  for t in ${(s:,:)HQN_COMPOSER_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/$SUITE/$t); done
+  for t in ${(s:,:)HQN_COMPOSER_ONLY}; do ONLY+=(-only-testing:InkBotUITests/$SUITE/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/$SUITE)
+  ONLY=(-only-testing:InkBotUITests/$SUITE)
 fi
 xcrun simctl bootstatus $SIM -b >/dev/null 2>&1 || true
 xcrun simctl ui $SIM appearance ${${HQN_COMPOSER_DARK:+dark}:-light} >/dev/null 2>&1 || true
 FAILED=0
 for run in $(seq 1 $RUNS); do
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$CRED TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD test -test-timeouts-enabled YES \
     -default-test-execution-time-allowance 600 $ONLY > build/last-e2e-composer-$PORT-$run.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-composer-$PORT-$run.log | tail -20
   echo "e2e-composer run $run/$RUNS: xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1

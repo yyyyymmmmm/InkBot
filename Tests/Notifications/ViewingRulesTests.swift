@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [viewing] What this device tells the add-on about the chat in front of its person (a tester 2026-11-18: the iPhone
 /// alerted for a reply being read on the Mac).

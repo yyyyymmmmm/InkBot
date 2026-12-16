@@ -71,9 +71,9 @@ public sealed class ScreenSetupWireEndToEndTests
     private static string Installer()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HermesHQ.sln"))) dir = dir.Parent;
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "InkBot.sln"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        return Path.Combine(dir!.FullName, "src", "HermesHQ.Windows", "Screen", ScreenSetupBundle.Resource + ".zip");
+        return Path.Combine(dir!.FullName, "src", "InkBot.Windows", "Screen", ScreenSetupBundle.Resource + ".zip");
     }
 
     [Fact]

@@ -8,7 +8,7 @@ import Synchronization
 import Testing
 import UIKit
 import UserNotifications
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Feel and trust fixes", .serialized)
 struct FeelAndTrustTests {

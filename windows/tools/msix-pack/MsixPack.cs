@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-namespace HermesHQ.MsixPack;
+namespace InkBot.MsixPack;
 
 // [WIN-INSTALL-PACK] An opt-in, unsigned, local MSIX of an existing publish folder. It checks the inputs, writes the
 // manifest and a MakeAppx mapping file, packs, unpacks and compares the unpacked package with the plan file by file.
@@ -26,8 +26,8 @@ public static class Identity
     public const string ApplicationId = "HermesHQ";
     public const string Executable = "HermesHQ.exe";
     public const string ManagedApp = "HermesHQ.dll";
-    public const string Logo = @"Assets\HermesHQ-256.png";   // the app's own icon, already in the publish folder
-    public const string MinVersion = "10.0.17763.0";          // HermesHQ.Windows.csproj TargetPlatformMinVersion
+    public const string Logo = @"Assets\InkBot-256.png";   // the app's own icon, already in the publish folder
+    public const string MinVersion = "10.0.17763.0";          // InkBot.Windows.csproj TargetPlatformMinVersion
     public const string MaxVersionTested = "10.0.26100.0";    // the Windows SDK build tools the app references
 
     /// Required in addition to the root app resource index (published under either name below).
@@ -209,7 +209,7 @@ public static class Manifest
 
 public sealed record MsixPlan(string PublishDir, string Version, string Arch, IReadOnlyList<(string Source, string Target)> Files, string ManifestXml)
 {
-    /// The package version from HermesHQ.Windows.csproj's one <Version>.
+    /// The package version from InkBot.Windows.csproj's one <Version>.
     public static string ProjectPackageVersion(string csproj)
     {
         if (!File.Exists(csproj)) throw new PackException($"project {csproj} not found");

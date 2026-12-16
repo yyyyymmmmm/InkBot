@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A stand-in for the members' hidden sessions: `session.resume`, `session.create` and `prompt.submit` per profile.
 nonisolated final class GroupsFakeSessions: @unchecked Sendable {

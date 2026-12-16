@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum MacFixture {
     static func health(_ change: (inout [String: JSONValue]) -> Void = { _ in }) -> JSONValue {

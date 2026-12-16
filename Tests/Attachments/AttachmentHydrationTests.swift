@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Acceptance checks 5–7 of docs/spec/1x-attachments.md §15.1: every history shape the attachments fixture seeds
 // (§14.2 rows 1–16) folds to the expected words and attachments; the display key matches the local bubble, the

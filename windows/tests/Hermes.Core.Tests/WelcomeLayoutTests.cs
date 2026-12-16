@@ -12,8 +12,8 @@ public class WelcomeLayoutTests
     private static XElement View()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HermesHQ.sln"))) dir = dir.Parent;
-        return XElement.Load(Path.Combine(dir!.FullName, "src", "HermesHQ.Windows", "Features", "Onboarding", "WelcomeScreen.xaml"));
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "InkBot.sln"))) dir = dir.Parent;
+        return XElement.Load(Path.Combine(dir!.FullName, "src", "InkBot.Windows", "Features", "Onboarding", "WelcomeScreen.xaml"));
     }
     private static XElement Named(XElement root, string name) => root.Descendants().Single(e => (string?)e.Attribute(X + "Name") == name);
     private static double Number(XElement e, string key) => double.Parse((string)e.Attribute(key)!, CultureInfo.InvariantCulture);
@@ -173,7 +173,7 @@ public class WelcomeLayoutTests
             var mark = Assert.Single(dictionary.Elements());
             Assert.Equal("ImageBrush", mark.Name.LocalName);
             Assert.Equal("WelcomeMark", (string?)mark.Attribute(X + "Key"));
-            Assert.Equal(theme == "Dark" ? "ms-appx:///Assets/Onboarding/Welcome-dark.png" : "ms-appx:///Assets/HermesHQ-256.png", (string?)mark.Attribute("ImageSource"));
+            Assert.Equal(theme == "Dark" ? "ms-appx:///Assets/Onboarding/Welcome-dark.png" : "ms-appx:///Assets/InkBot-256.png", (string?)mark.Attribute("ImageSource"));
         }
         Assert.Equal("Level1", (string?)Named(page, "Heading").Attribute("AutomationProperties.HeadingLevel"));
         Assert.Equal("False", (string?)page.Attribute("IsTabStop"));

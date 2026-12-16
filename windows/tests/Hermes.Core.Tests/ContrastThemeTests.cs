@@ -13,11 +13,11 @@ public class ContrastThemeTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
-    private static string Source(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", relative));
+    private static string Source(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", relative));
 
     // The runner's Aquatic-like theme from CI run 45171524778's log (synthetic names, its six colours).
     private static readonly Dictionary<string, uint> Aquatic = new()

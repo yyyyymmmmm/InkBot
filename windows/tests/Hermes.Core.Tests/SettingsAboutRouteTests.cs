@@ -89,7 +89,7 @@ public class SettingsAboutRouteTests
     [Fact]
     public void SettingsPageOpenBuildsAboutsPagesFromTheRoute()
     {
-        var src = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows", "Features", "Settings", "SettingsPage.cs"));
+        var src = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows", "Features", "Settings", "SettingsPage.cs"));
         var open = src[src.IndexOf("public void Open(string target", StringComparison.Ordinal)..];
         Assert.Contains("SettingsAboutRoute.Pages(target)", open);
         Assert.Contains("SettingsAboutRoute.Reveal(target)", open);

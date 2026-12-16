@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Browser add-on update", .serialized) struct BrowserAddOnUpdateTests {
     private static func health(_ object: [String: Any]) throws -> JSONValue {

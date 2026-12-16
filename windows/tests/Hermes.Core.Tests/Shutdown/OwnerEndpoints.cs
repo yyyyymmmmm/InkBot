@@ -9,7 +9,7 @@ namespace Microsoft.UI.Dispatching
 {
     internal sealed class DispatcherQueue : QueuedUi
     {
-        public static DispatcherQueue GetForCurrentThread() => HermesHQ.App.Window!.DispatcherQueue;
+        public static DispatcherQueue GetForCurrentThread() => InkBot.App.Window!.DispatcherQueue;
         public List<DispatcherQueueTimer> Timers { get; } = [];
         public DispatcherQueueTimer CreateTimer() { var timer = new DispatcherQueueTimer(); Timers.Add(timer); return timer; }
     }
@@ -38,12 +38,12 @@ namespace Microsoft.UI.Xaml
         }
     }
 }
-namespace HermesHQ
+namespace InkBot
 {
     // Never construct a real HermesClient: its constructor starts a socket.
     internal sealed partial record HermesClient(string AccountId);
 }
-namespace HermesHQ.Services
+namespace InkBot.Services
 {
     internal static partial class AppState
     {
@@ -63,7 +63,7 @@ namespace HermesHQ.Services
         public Task StopNewsForQuitAsync() => Inner?.StopNewsForQuitAsync() ?? Task.CompletedTask;
     }
 }
-namespace HermesHQ.Features.Transcript
+namespace InkBot.Features.Transcript
 {
     internal sealed class FilePreferences
     {
@@ -71,8 +71,8 @@ namespace HermesHQ.Features.Transcript
         public string? Get(string key) => null;
     }
 }
-namespace HermesHQ.Shell { internal static class Places { public static void InvalidateBadges() { } } }
-namespace HermesHQ.Features.Jobs
+namespace InkBot.Shell { internal static class Places { public static void InvalidateBadges() { } } }
+namespace InkBot.Features.Jobs
 {
     internal static partial class JobsSidebarBadge { private static void RegisterAppearance() { } }
     internal static class JobsServices
@@ -94,7 +94,7 @@ namespace HermesHQ.Features.Jobs
         public Task RefreshAsync() { Refreshes++; return Task.CompletedTask; }
     }
 }
-namespace HermesHQ.Features.Settings
+namespace InkBot.Features.Settings
 {
     internal static class CompletionSoundSynth
     {

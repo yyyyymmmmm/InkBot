@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Composer · the Answering strip keeps clear of the field", .serialized)
 struct AnsweringBannerFitTests {

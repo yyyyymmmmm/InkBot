@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The context estimate, running commands and Tapback reactions (ChatGatewayExtras.swift, polish sweep 2026-10-24).
 @Suite("Chat gateway extras", .serialized)

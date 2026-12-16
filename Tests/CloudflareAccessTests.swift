@@ -6,7 +6,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Cloudflare Access: the token")
 nonisolated struct CloudflareAccessTokenTests {

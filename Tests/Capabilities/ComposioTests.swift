@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Records every request and answers from a script. Serialized: the stub's state is process-wide.
 nonisolated final class ComposioStub: URLProtocol, @unchecked Sendable {

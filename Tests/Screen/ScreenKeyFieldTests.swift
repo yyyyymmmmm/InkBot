@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [mac-audit #27] 2026-11-02: the Mac's ScreenKeyField is a plain key-reading view (no UITextField), so these iPhone
 // tests don't compile for Mac Catalyst; they run on the iPhone simulator.

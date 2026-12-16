@@ -1,9 +1,9 @@
 // The page's actual open continuation, teardown, ChatContext and shutdown plan run here. Only the
 // gateway wait, rendering/dispatcher endpoints and bot-list notification are inert; there is no connection.
 using System.ComponentModel;
-using HermesHQ.Features.Bots;
-using HermesHQ.Shell;
-using HermesHQ.ViewModels;
+using InkBot.Features.Bots;
+using InkBot.Shell;
+using InkBot.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -51,7 +51,7 @@ namespace Microsoft.UI.Dispatching
         internal void Drain() { while (_work.TryDequeue(out var run)) run(); }
     }
 }
-namespace HermesHQ.Features.Bots
+namespace InkBot.Features.Bots
 {
     internal sealed class ListsHub
     {
@@ -64,7 +64,7 @@ namespace HermesHQ.Features.Bots
         internal BotList Bots { get; } = new();
     }
 }
-namespace HermesHQ.ViewModels
+namespace InkBot.ViewModels
 {
     internal sealed class PendingSession
     {
@@ -97,7 +97,7 @@ namespace HermesHQ.ViewModels
         internal Func<Task> Dispose { init => Session.Dispose = value; }
     }
 }
-namespace HermesHQ.Pages
+namespace InkBot.Pages
 {
     public sealed partial class ChatPage : Page, IDisposable
     {

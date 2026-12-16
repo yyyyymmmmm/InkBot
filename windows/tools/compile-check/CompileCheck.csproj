@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Type-checks HermesHQ.Windows's C# on any OS (tools/compile-check/check.sh). Not the real build. -->
+  <!-- Type-checks InkBot.Windows's C# on any OS (tools/compile-check/check.sh). Not the real build. -->
   <PropertyGroup>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -14,7 +14,7 @@
     <WindowsPackageType>None</WindowsPackageType>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <RootNamespace>HermesHQ</RootNamespace>
+    <RootNamespace>InkBot</RootNamespace>
     <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- __XamlChecks is never called; it only has to compile. -->
@@ -24,8 +24,8 @@
     <DefineConstants>$(DefineConstants);HERMES_SHIP_RELEASE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/HermesHQ.Windows/**/*.cs" Exclude="../../src/HermesHQ.Windows/obj/**;../../src/HermesHQ.Windows/bin/**" />
-    <Compile Remove="../../src/HermesHQ.Windows/Services/ProofWalks*.cs;../../src/HermesHQ.Windows/Services/ReplyQuietReadback*.cs;../../src/HermesHQ.Windows/Features/Kanban/KanbanWalks.cs" Condition="'$(HermesShipRelease)' == 'true'" />
+    <Compile Include="../../src/InkBot.Windows/**/*.cs" Exclude="../../src/InkBot.Windows/obj/**;../../src/InkBot.Windows/bin/**" />
+    <Compile Remove="../../src/InkBot.Windows/Services/ProofWalks*.cs;../../src/InkBot.Windows/Services/ReplyQuietReadback*.cs;../../src/InkBot.Windows/Features/Kanban/KanbanWalks.cs" Condition="'$(HermesShipRelease)' == 'true'" />
     <Compile Include="obj/XamlStubs.g.cs" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9457" />

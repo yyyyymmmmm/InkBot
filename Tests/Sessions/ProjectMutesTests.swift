@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ProjectMutesTests {
     private let levels: ProjectMutes.Levels = ["acct": ["s-needs": .needsMe, "s-mute": .mute]]

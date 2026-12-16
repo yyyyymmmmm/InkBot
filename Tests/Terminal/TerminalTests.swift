@@ -5,7 +5,7 @@ import CoreText
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Terminal wire")
 struct TerminalWireTests {

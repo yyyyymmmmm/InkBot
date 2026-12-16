@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [taborder] Settings › Tabs: what is stored, how a bad or partial list reads, which tabs can be turned off, and how
 /// tabs are arranged. [customtabs] Hidden tabs and More pages as tabs.

@@ -6,7 +6,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct GoalBotsTests {
     private static let calendar: Calendar = {

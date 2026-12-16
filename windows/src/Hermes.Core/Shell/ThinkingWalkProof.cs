@@ -1,4 +1,4 @@
-// [WIN-THINKING-WALK] What the chat-thinking walk (HermesHQ.Windows/Services/ProofWalks.Thinking.cs) asks the stand-in
+// [WIN-THINKING-WALK] What the chat-thinking walk (InkBot.Windows/Services/ProofWalks.Thinking.cs) asks the stand-in
 // for and checks on the real chat, against windows/ci/fixtures/settings-gateway.py (a turn held on one step with
 // /__settings/hold until /__settings/release). The intent is the Mac's UI tests at 93f984bb1
 // UITests/activity/ActivityEndToEndTests.swift:

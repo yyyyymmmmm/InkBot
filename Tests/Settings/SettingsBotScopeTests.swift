@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct SettingsBotScopeTests {
     private final class Base: GatewaySettingsServices {

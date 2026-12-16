@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A scripted gateway that keeps each profile's `ui_meta` and revisions, with Hermes' compare-and-swap.
 nonisolated final class MetaGateway: @unchecked Sendable {

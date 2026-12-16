@@ -2,7 +2,7 @@
 // ordinary exit when the test says it is finished, and turns the test harness's own SIGTERM into an ordinary exit.
 //
 // Why (stress round 3, read from the simulator's log): every time the a11y UI suite failed with "Critical process
-// HermesHQNative crashed in (null)", the app had not crashed. launchd recorded "exited due to SIGTERM | sent by
+// InkBot crashed in (null)", the app had not crashed. launchd recorded "exited due to SIGTERM | sent by
 // xcodebuild": the next test's launch asked the harness to end the previous instance, as it does between every two
 // tests, and on a badly loaded Mac the harness then booked its own signal as a crash of the test that had just
 // finished. A process that leaves through exit(0) did not die of a signal, so there is nothing to misread.

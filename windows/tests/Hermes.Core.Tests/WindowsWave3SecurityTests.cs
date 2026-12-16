@@ -444,7 +444,7 @@ public class WindowsWave3SecurityTests
     public void Wuw10_ShippingReleaseGatesAutomationHarnessWithoutBreakingCiDefaults()
     {
         var repoWindows = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var csproj = File.ReadAllText(Path.Combine(repoWindows, "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"));
+        var csproj = File.ReadAllText(Path.Combine(repoWindows, "src", "InkBot.Windows", "InkBot.Windows.csproj"));
         Assert.Contains("HermesShipRelease", csproj);
         Assert.Contains("HERMES_SHIP_RELEASE", csproj);
         Assert.Contains(@"Compile Remove=""Services\ProofWalks*.cs""", csproj);

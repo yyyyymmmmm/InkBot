@@ -1,7 +1,7 @@
 import Synchronization
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct SessionNameLimitTests {
     @Test func sessionNamesHaveNoCharacterBudget() {

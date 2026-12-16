@@ -19,12 +19,12 @@ fi
 # HQ_IDENTITY=original builds the legacy distribution identity (project-original.yml); default: native.
 [[ ${HQ_IDENTITY:-native} == original ]] && export HQ_ORIGINAL=YES || unset HQ_ORIGINAL
 xcodegen generate -q
-mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 mkdir -p build
 # HQ_NICE=0 runs at full priority.
 NICE=(nice -n ${HQ_NICE:-10}); [[ ${HQ_NICE:-10} == 0 ]] && NICE=()
-$NICE xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
+$NICE xcodebuild -project InkBot.xcodeproj -scheme InkBot -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath build/dd $ACTION -quiet > build/last-$ACTION.log 2>&1 && STATUS=0 || STATUS=$?
 grep -v -E '^(note:|\s*$)|appintentsmetadataprocessor' build/last-$ACTION.log | tail -80
 echo "xcodebuild $ACTION exit $STATUS"; exit $STATUS

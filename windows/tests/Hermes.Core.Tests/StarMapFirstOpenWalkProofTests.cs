@@ -27,9 +27,9 @@ public class StarMapFirstOpenWalkProofTests
     public void FirstOpenIsRegisteredAndRequestedOnAFreshFixtureWithEveryPicture()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HermesHQ.sln"))) dir = dir.Parent;
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "InkBot.sln"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        var services = Path.Combine(dir.FullName, "src", "HermesHQ.Windows", "Services");
+        var services = Path.Combine(dir.FullName, "src", "InkBot.Windows", "Services");
         Assert.Contains("RegisterStarMapFirstOpenWalks();", File.ReadAllText(Path.Combine(services, "ProofWalks.cs")));
         var workflow = File.ReadAllLines(Path.Combine(dir.FullName, "ci", "windows.yml"));
         var fixture = Assert.Single(workflow, line => line.Contains($"walks = @(\"{Proof.Walk}\")", StringComparison.Ordinal));

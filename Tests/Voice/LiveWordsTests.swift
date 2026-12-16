@@ -7,7 +7,7 @@ import QuartzCore
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A listener that counts what it's fed and settles on fixed words.
 nonisolated final class CountingListener: LiveWordsListening, Sendable {

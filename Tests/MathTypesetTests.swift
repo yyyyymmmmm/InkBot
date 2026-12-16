@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [transcript] Typeset formulas (`MathTypeset`): the TeX a tester named (2026-11-09: inline, display, aligned, cases,
 /// matrices) is set, not shown as source.

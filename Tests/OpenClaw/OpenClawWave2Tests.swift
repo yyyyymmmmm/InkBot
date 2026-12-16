@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("OpenClaw Wave 2 Core Bridged Pages")
 struct OpenClawWave2Tests {

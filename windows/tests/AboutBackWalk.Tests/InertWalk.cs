@@ -1,4 +1,4 @@
-using HermesHQ.Features.Settings;
+using InkBot.Features.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -34,7 +34,7 @@ namespace Microsoft.UI.Xaml.Media
         public static IReadOnlyList<Popup> GetOpenPopupsForXamlRoot(XamlRoot root) => root.Popups;
     }
 }
-namespace HermesHQ.Features.Settings
+namespace InkBot.Features.Settings
 {
     internal sealed class Queue { public bool HasThreadAccess { get; set; } = true; }
     internal sealed class SettingsPage : FrameworkElement
@@ -57,7 +57,7 @@ namespace HermesHQ.Features.Settings
         }
     }
 }
-namespace HermesHQ.Services
+namespace InkBot.Services
 {
     internal sealed class Client { public Session Session { get; } = new(); }
     internal sealed class Session { public string Address { get; set; } = "http://127.0.0.1:9830"; }

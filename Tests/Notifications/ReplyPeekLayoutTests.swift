@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct ReplyPeekLayoutTests {
     private func label(_ id: String, in view: UIView) -> UILabel? {

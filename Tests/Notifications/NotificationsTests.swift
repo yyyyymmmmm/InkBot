@@ -7,7 +7,7 @@ import Security
 import Testing
 import UIKit
 import UserNotifications
-@testable import HermesHQNative
+@testable import InkBot
 
 private enum Vectors {
     static let doc: [String: Any] = {

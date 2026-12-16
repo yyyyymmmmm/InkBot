@@ -13,7 +13,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Single Sign-On (self-hosted OIDC) auto sign-out regressions & stress", .serialized)
 nonisolated struct SSOAutoSignOutTests {

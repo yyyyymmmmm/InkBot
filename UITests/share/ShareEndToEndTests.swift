@@ -438,7 +438,7 @@ final class ShareEndToEndTests: XCTestCase {
         XCTAssertEqual(since.map(label), ["GET /api/auth/me", "POST /api/auth/ws-ticket", "UPGRADE /api/ws", "client.capabilities",
                                          "session.resume", "prompt.submit"])
         let agents = Set(since.compactMap { $0["ua"] as? String })
-        XCTAssertTrue(!agents.isEmpty && agents.allSatisfy { $0.hasPrefix("HermesHQShare/") }, "the extension's own user agent: \(agents)")
+        XCTAssertTrue(!agents.isEmpty && agents.allSatisfy { $0.hasPrefix("InkBotShare/") }, "the extension's own user agent: \(agents)")
         XCTAssertTrue(since.allSatisfy { $0["error"] == nil || $0["error"] is NSNull }, "no call was refused")
         let key = account.url + "\n" + account.username
         let note = json("last-sent.json")
@@ -925,10 +925,10 @@ final class ShareEndToEndTests: XCTestCase {
     /// What the extension itself sent: its HTTP calls and upgrades (by user agent) and the calls on its sockets.
     private func extensionLedger() -> [[String: Any]] {
         let all = ledger()
-        let own = all.filter { ($0["ua"] as? String)?.hasPrefix("HermesHQShare/") == true }
+        let own = all.filter { ($0["ua"] as? String)?.hasPrefix("InkBotShare/") == true }
         let sockets = Set(own.compactMap { $0["socket"] as? Int })
         return all.filter { entry in
-            if let agent = entry["ua"] as? String { return agent.hasPrefix("HermesHQShare/") }
+            if let agent = entry["ua"] as? String { return agent.hasPrefix("InkBotShare/") }
             return (entry["socket"] as? Int).map(sockets.contains) ?? false
         }
     }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // [authority] A gateway-hosted Hermes answers /api/ws from its session authority, which admits a `prompt.submit` only
 // with a request id; the plain sidecar refuses that key (tester log 2026-11-06: every send "Invalid_params").

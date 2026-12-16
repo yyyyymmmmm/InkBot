@@ -7,7 +7,7 @@ import CryptoKit
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Alerts: rich incoming Slack and channel notification cards")

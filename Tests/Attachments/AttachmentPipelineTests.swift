@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // Acceptance checks 6, 8 and 9 of docs/spec/1x-attachments.md §15.1: the upload queue against a scripted transfers
 // client, and the send pipeline (attach order and exact params, stale-runtime recovery, Stop, refusal, leaving the

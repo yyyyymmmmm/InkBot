@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("A turn started by a helper's note", .serialized)
 @MainActor

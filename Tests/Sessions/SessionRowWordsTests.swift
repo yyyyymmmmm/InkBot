@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-m9] The row's figures, second line and VoiceOver label (docs/spec/3x-sessions.md §9).
 @Suite struct SessionRowWordsTests {

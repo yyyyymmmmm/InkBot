@@ -16,9 +16,9 @@ export HQ_ORIGINAL=YES
 xcodegen generate -q
 STATUS=0
 TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_ISLAND_SPECS=$HQN_ISLAND_SPECS \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet \
-  -only-testing:HermesHQNativeUITests/IslandFitTests > build/last-island-shots.log 2>&1 || STATUS=$?
+  -only-testing:InkBotUITests/IslandFitTests > build/last-island-shots.log 2>&1 || STATUS=$?
 grep -E "error:|failed" build/last-island-shots.log | tail -20
 # Each shot's top strip, with nothing else to look at.
 python3 - "$SHOTS" <<'PY'

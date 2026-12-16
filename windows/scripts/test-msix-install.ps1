@@ -133,8 +133,8 @@ try {
 
     # Step 2: Install v1
     Add-AppxPackage -Path $signedV1
-    $pkgV1 = Get-AppxPackage -Name 'HermesHQ.Windows' | Select-Object -First 1
-    if (-not $pkgV1) { throw 'MSIX v1 did not register HermesHQ.Windows' }
+    $pkgV1 = Get-AppxPackage -Name 'InkBot.Windows' | Select-Object -First 1
+    if (-not $pkgV1) { throw 'MSIX v1 did not register InkBot.Windows' }
     $installedPkgName = $pkgV1.PackageFullName
     Write-Host "Installed MSIX v1: $($pkgV1.PackageFullName) ($($pkgV1.Version))"
 
@@ -160,7 +160,7 @@ try {
 
     # Step 4: Upgrade v1 -> v2 in place
     Add-AppxPackage -Path $signedV2
-    $pkgV2 = Get-AppxPackage -Name 'HermesHQ.Windows' | Select-Object -First 1
+    $pkgV2 = Get-AppxPackage -Name 'InkBot.Windows' | Select-Object -First 1
     if (-not $pkgV2 -or $pkgV2.Version -ne $v2Version) {
         throw "MSIX upgrade verification failed: expected $v2Version, got $($pkgV2.Version)"
     }

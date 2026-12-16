@@ -18,7 +18,7 @@ resolves to:
 It also fails when the word "Dispatch" shows in anything the owner can see or hear (titles, descriptions, phrases,
 type names shown in the Shortcuts app). Identifiers may keep it.
 
-  python3 scripts/fixture-support/compare-intents-metadata.py build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app
+  python3 scripts/fixture-support/compare-intents-metadata.py build/dd/Build/Products/Debug-iphonesimulator/InkBot.app
       [--ref /Users/me/Projects/hermes-hq-native-ref240-archive/Dispatch.xcarchive/Products/Applications/App.app]
 Reads two files; contacts nothing. Exit 0 when they match.
 """

@@ -1,7 +1,7 @@
 #if targetEnvironment(macCatalyst)
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct MacChatStartersTests {
     @Test func cardRowTracksTheBoxAndFitsSmallWindows() throws {

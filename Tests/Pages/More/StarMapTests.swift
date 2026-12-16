@@ -5,7 +5,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func skill(_ id: String, _ category: String = "coding", used: Int = 0, by: String? = "agent", pinned: Bool = false) -> StarMapNode {
     StarMapNode(id: id, category: category, useCount: used, createdBy: by, pinned: pinned)

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The roster pipeline, unread across rosters, and the Bot Chat lookup with a scripted gateway.
 @Suite(.serialized) struct BotStoreTests {

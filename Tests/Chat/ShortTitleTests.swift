@@ -1,5 +1,5 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShortTitleTests {
     let hue = "I just added another Philips hue ceiling light in the bonus/play room. Set it up."

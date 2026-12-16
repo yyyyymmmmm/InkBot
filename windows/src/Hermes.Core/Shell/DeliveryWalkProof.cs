@@ -1,4 +1,4 @@
-// [WIN-DELIVERY-WALK] What the chat-delivery walk (HermesHQ.Windows/Services/ProofWalks.Delivery.cs) sends, presses and
+// [WIN-DELIVERY-WALK] What the chat-delivery walk (InkBot.Windows/Services/ProofWalks.Delivery.cs) sends, presses and
 // checks over the real wire against windows/ci/fixtures/performance-fixture-gateway.py (build47-fixture-gateway.py's
 // plans: a prompt.submit refused with JSON-RPC error data {reason}, the add-on's sessions/working ledger, a stored prompt
 // another app wrote). The words are the Mac's, written out (93f984bb1):

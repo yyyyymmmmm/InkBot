@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Enforce NuGet lockfile verification (exact transitive versions + SHA-512 content hashes) for every project
-         that commits a packages.lock.json. Windows-only self-contained WinUI/WPF projects (HermesHQ.Windows,
+         that commits a packages.lock.json. Windows-only self-contained WinUI/WPF projects (InkBot.Windows,
          ReplyProbe) depend on host/SDK-patch-specific runtime packs and invoke `dotnet restore/publish -r win-x64`,
          which propagates RuntimeIdentifier/RuntimeIdentifiers globally onto RID-less class libraries (Hermes.Core,
          Hermes.Math). In that inherited-RID case (when locked mode was not explicitly requested), disable lockfile

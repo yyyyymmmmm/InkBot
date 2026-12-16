@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The pure rows behind Settings › About › Diagnostics and Copy Diagnostics: the cases of the web app's
 /// `src/diagnostics-sheet.test.ts` that apply to native (docs/spec/3x-diagnostics.md §2–§4, §6).
@@ -296,14 +296,14 @@ import Testing
             "callStackTree": ["callStacks": [
                 ["threadAttributed": false, "callStackRootFrames": [["binaryName": "Other", "offsetIntoBinaryTextSegment": 1]]],
                 ["threadAttributed": true, "callStackRootFrames": [
-                    ["binaryName": "HermesHQNative", "offsetIntoBinaryTextSegment": 4096, "sampleCount": 9,
+                    ["binaryName": "InkBot", "offsetIntoBinaryTextSegment": 4096, "sampleCount": 9,
                      "subFrames": [["binaryName": "UIKitCore", "offsetIntoBinaryTextSegment": 255, "sampleCount": 2],
                                    ["binaryName": "libswiftCore.dylib", "offsetIntoBinaryTextSegment": 16, "sampleCount": 7]]],
                     ["binaryName": "Light", "offsetIntoBinaryTextSegment": 2, "sampleCount": 1]]],
             ]],
         ]
         let entry = CrashLog.summary(kind: "Crash", json: try JSONSerialization.data(withJSONObject: json), at: utc(4, 3))
-        #expect(entry.text == "Crash\n  build: 251\n  exception type: 1\n  iOS: iPhone OS 27.0\n  signal: 11\n  Thread (attributed of 2):\n    0 HermesHQNative +0x1000\n    1 libswiftCore.dylib +0x10")
+        #expect(entry.text == "Crash\n  build: 251\n  exception type: 1\n  iOS: iPhone OS 27.0\n  signal: 11\n  Thread (attributed of 2):\n    0 InkBot +0x1000\n    1 libswiftCore.dylib +0x10")
         #expect(!entry.text.contains("x.y"), "only the named fields are kept")
         for index in 0..<5 { CrashLog.keep([.init(kind: "Hang", at: utc(5, index), text: "Hang\n  n: \(index)")], build: "251", file: file) }
         #expect(CrashLog.saved(build: "251", file: file).map(\.text) == ["Hang\n  n: 2", "Hang\n  n: 3", "Hang\n  n: 4"])
@@ -328,8 +328,8 @@ import Testing
 
     @Test func copiesWhatEarlierLaunchesKeptAndTheReportsFromIOS() {
         let text = R.text(sections: [], errors: [], earlier: [.init(message: "load: timed out · on open chat", count: 2, at: utc(3, 0))],
-                          reports: [.init(kind: "Crash", at: utc(2, 10), text: "Crash\n  build: 251\n  Thread:\n    0 HermesHQNative +0x1000")])
-        #expect(text.hasSuffix("Recent errors (0)\n  None since launch\n\nBefore the last launch (2)\n  load: timed out · on open chat (×2 · last 2026-09-27T03:00:00.000Z)\n\niOS report: Crash, 2026-09-27T02:10:00.000Z\n    build: 251\n    Thread:\n      0 HermesHQNative +0x1000"))
+                          reports: [.init(kind: "Crash", at: utc(2, 10), text: "Crash\n  build: 251\n  Thread:\n    0 InkBot +0x1000")])
+        #expect(text.hasSuffix("Recent errors (0)\n  None since launch\n\nBefore the last launch (2)\n  load: timed out · on open chat (×2 · last 2026-09-27T03:00:00.000Z)\n\niOS report: Crash, 2026-09-27T02:10:00.000Z\n    build: 251\n    Thread:\n      0 InkBot +0x1000"))
     }
 
     @Test func guardsEveryFieldOfTheCopiedText() {

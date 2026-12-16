@@ -904,5 +904,5 @@ extension SettingsEndToEndTests {
         shot(app, "subagents-8-profile-routes")
     }
 
-    func same(_ a: Any?, _ b: Any?) -> Bool { HermesHQNativeUITests.same(a, b) }
+    func same(_ a: Any?, _ b: Any?) -> Bool { InkBotUITests.same(a, b) }
 }

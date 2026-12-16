@@ -2,7 +2,7 @@
 // §17, docs/spec/3x-jobs.md §12). `LiveActivityPlanner` (HermesKit/Live) decides; this hands its commands to ActivityKit
 // through `LiveActivityDriver`, a seam the unit tests fill with a recorder.
 //
-// Shown only in a build that carries the widget extension (HermesHQTalkActivity — the same one that already draws
+// Shown only in a build that carries the widget extension (InkBotTalkActivity — the same one that already draws
 // Talk's own Live Activity, docs/spec/3x-talk-background.md, embedded only in the original identity's build). Reusing
 // it is the point: no App ID of its own, nothing to turn on. Without that extension — the native identity's build, and
 // the Mac — `isOffered` is false: nothing starts and Settings shows no switch.

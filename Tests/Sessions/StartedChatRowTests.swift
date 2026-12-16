@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [#440] A new chat shows under its bot (and in Sessions) as its first message goes out, not with the next list read,
 /// which waits up to 150 s while a chat is on screen beside the Bots page (a tester, Mac).

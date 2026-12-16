@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct MorePinningTests {
     private func plan(_ id: String, saved: [TabChoice] = TabOrder.defaultTabs, workspace: String = "kanban",

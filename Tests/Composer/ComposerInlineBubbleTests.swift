@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Composer · inline reply snippet and attachments inside the bubble", .serialized)
 struct ComposerInlineBubbleTests {

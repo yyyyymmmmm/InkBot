@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The vault against the real Keychain (a test-only service name, never the app's item).
 @Suite(.serialized) struct KeychainVaultTests {

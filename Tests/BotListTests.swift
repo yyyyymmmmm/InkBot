@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct BotListTests {
     private func bot(_ id: String, minutes: Double? = nil, pinned: Bool = false, pinOrder: Int? = nil,

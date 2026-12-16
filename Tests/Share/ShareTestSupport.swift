@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A Keychain item in memory: what `SystemShareKeychain` is to the extension, with counters and hooks for the
 /// compare-and-swap tests.

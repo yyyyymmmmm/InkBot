@@ -6,7 +6,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct BackdropLinesTests {
     private func pair() -> (app: Backdrop, chats: Backdrop, suite: UserDefaults) {

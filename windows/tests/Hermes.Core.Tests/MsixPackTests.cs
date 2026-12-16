@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using System.Xml.Linq;
-using HermesHQ.MsixPack;
+using InkBot.MsixPack;
 
 namespace Hermes.Core.Tests;
 
@@ -20,12 +20,12 @@ public class MsixPackTests : IDisposable
     private static string WindowsDir()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "windows", "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"))) return Path.Combine(d.FullName, "windows");
+            if (File.Exists(Path.Combine(d.FullName, "windows", "src", "InkBot.Windows", "InkBot.Windows.csproj"))) return Path.Combine(d.FullName, "windows");
         throw new InvalidOperationException("windows/ not found above the test folder");
     }
 
-    private static string AppProject => Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj");
-    private static string AppIcon => Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Assets", "HermesHQ-256.png");
+    private static string AppProject => Path.Combine(WindowsDir(), "src", "InkBot.Windows", "InkBot.Windows.csproj");
+    private static string AppIcon => Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Assets", "InkBot-256.png");
 
     // ---------------------------------------------------------------- synthetic inputs
 
@@ -67,7 +67,7 @@ public class MsixPackTests : IDisposable
         return b;
     }
 
-    /// A made-up publish folder shaped like `dotnet publish -r win-x64` of HermesHQ.Windows (apphost, managed dll,
+    /// A made-up publish folder shaped like `dotnet publish -r win-x64` of InkBot.Windows (apphost, managed dll,
     /// runtimeconfig, resources.pri, the app's own icon PNG and a nested runtime folder).
     private string Publish(string arch = "x64", Version? version = null)
     {
@@ -78,7 +78,7 @@ public class MsixPackTests : IDisposable
         ManagedDll(Path.Combine(p, "HermesHQ.dll"), version ?? Version.Parse(CurrentPackageVersion));
         File.WriteAllText(Path.Combine(p, "HermesHQ.runtimeconfig.json"), "{\"runtimeOptions\":{}}");
         File.WriteAllBytes(Path.Combine(p, "resources.pri"), [1, 2, 3]);
-        File.Copy(AppIcon, Path.Combine(p, "Assets", "HermesHQ-256.png"));
+        File.Copy(AppIcon, Path.Combine(p, "Assets", "InkBot-256.png"));
         File.WriteAllText(Path.Combine(p, "runtimes", "win-" + arch, "native", "Example Native.dll"), "native");
         return p;
     }
@@ -94,7 +94,7 @@ public class MsixPackTests : IDisposable
         Assert.Equal("None", doc.Descendants("WindowsPackageType").Single().Value);
         Assert.Equal("0.1.9", doc.Descendants("Version").Single().Value);
         Assert.Equal(CurrentPackageVersion, MsixPlan.ProjectPackageVersion(AppProject));
-        Assert.False(File.Exists(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Package.appxmanifest")));
+        Assert.False(File.Exists(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Package.appxmanifest")));
         // The logos are the app's existing icon: a square PNG at least 150 px.
         Assert.Equal((256, 256), Inputs.PngSize(AppIcon));
     }
@@ -152,20 +152,20 @@ public class MsixPackTests : IDisposable
         Assert.Equal(packageVersion, (string?)id.Attribute("Version"));
         Assert.Equal("x64", (string?)id.Attribute("ProcessorArchitecture"));
         Assert.Equal("Hermes HQ", m.Root.Element(f + "Properties")!.Element(f + "DisplayName")!.Value);
-        Assert.Equal(@"Assets\HermesHQ-256.png", m.Root.Element(f + "Properties")!.Element(f + "Logo")!.Value);
+        Assert.Equal(@"Assets\InkBot-256.png", m.Root.Element(f + "Properties")!.Element(f + "Logo")!.Value);
         var app = m.Root.Element(f + "Applications")!.Element(f + "Application")!;
         Assert.Equal("HermesHQ", (string?)app.Attribute("Id"));
         Assert.Equal("HermesHQ.exe", (string?)app.Attribute("Executable"));
         Assert.Equal("Windows.FullTrustApplication", (string?)app.Attribute("EntryPoint"));
         var ve = app.Element(uap + "VisualElements")!;
-        Assert.Equal(@"Assets\HermesHQ-256.png", (string?)ve.Attribute("Square150x150Logo"));
-        Assert.Equal(@"Assets\HermesHQ-256.png", (string?)ve.Attribute("Square44x44Logo"));
+        Assert.Equal(@"Assets\InkBot-256.png", (string?)ve.Attribute("Square150x150Logo"));
+        Assert.Equal(@"Assets\InkBot-256.png", (string?)ve.Attribute("Square44x44Logo"));
         var tdf = m.Root.Element(f + "Dependencies")!.Element(f + "TargetDeviceFamily")!;
         Assert.Equal("Windows.Desktop", (string?)tdf.Attribute("Name"));
         Assert.Equal("10.0.17763.0", (string?)tdf.Attribute("MinVersion"));
         Assert.Equal("runFullTrust", (string?)m.Root.Element(f + "Capabilities")!.Element(rescap + "Capability")!.Attribute("Name"));
         // Every published file, in order, mapped to its own relative path with Windows separators.
-        Assert.Equal(["Assets\\HermesHQ-256.png", "HermesHQ.dll", "HermesHQ.exe", "HermesHQ.runtimeconfig.json", "resources.pri", "runtimes\\win-x64\\native\\Example Native.dll"],
+        Assert.Equal(["Assets\\InkBot-256.png", "HermesHQ.dll", "HermesHQ.exe", "HermesHQ.runtimeconfig.json", "resources.pri", "runtimes\\win-x64\\native\\Example Native.dll"],
                      plan.Files.Select(x => x.Target).ToArray());
         Assert.All(plan.Files, x => Assert.StartsWith(Path.GetFullPath(p), x.Source));
         Assert.Empty(Manifest.Problems(m, packageVersion, "x64", t => plan.Files.Any(x => x.Target == t)));
@@ -243,7 +243,7 @@ public class MsixPackTests : IDisposable
         Assert.Contains(Manifest.Problems(other, CurrentPackageVersion, "x64", Has), s => s.Contains("Executable"));
         Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), CurrentPackageVersion, "arm64", Has), s => s.Contains("ProcessorArchitecture"));
         Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), "0.2.0.0", "x64", Has), s => s.Contains("Version"));
-        Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), CurrentPackageVersion, "x64", t => t != @"Assets\HermesHQ-256.png" && Has(t)), s => s.Contains("logo"));
+        Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), CurrentPackageVersion, "x64", t => t != @"Assets\InkBot-256.png" && Has(t)), s => s.Contains("logo"));
     }
 
     // ---------------------------------------------------------------- failing early
@@ -253,7 +253,7 @@ public class MsixPackTests : IDisposable
     [InlineData("HermesHQ.dll")]
     [InlineData("HermesHQ.runtimeconfig.json")]
     [InlineData("resources.pri")]
-    [InlineData("Assets/HermesHQ-256.png")]
+    [InlineData("Assets/InkBot-256.png")]
     public void AMissingPayloadFileStopsThePlan(string file)
     {
         var p = Publish();
@@ -285,7 +285,7 @@ public class MsixPackTests : IDisposable
     public void ALogoThatIsNotASquarePngOfAtLeast150PxStopsThePlan()
     {
         var p = Publish();
-        var logo = Path.Combine(p, "Assets", "HermesHQ-256.png");
+        var logo = Path.Combine(p, "Assets", "InkBot-256.png");
         File.WriteAllBytes(logo, Png(256, 128));
         Assert.Throws<PackException>(() => MsixPlan.Create(p, AppProject, "x64"));
         File.WriteAllBytes(logo, Png(64, 64));

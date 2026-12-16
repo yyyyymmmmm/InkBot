@@ -1,6 +1,6 @@
 // 3x-morepages §9 (U8): hardware Escape after the chat's own ladder.
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct EscapeRuleTests {
     @Test func theTable() {

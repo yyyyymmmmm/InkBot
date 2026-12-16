@@ -4,7 +4,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("iPad panes", .serialized) @MainActor struct PaneRouterTests {
     final class Folder: UIViewController, ListPaneContent {}

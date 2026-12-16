@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // Regression tests for Mac/chat performance fixes:
 // - LiftClock timing (ProMotion 120 Hz, 60 Hz warm cadence, early hitch absorption, wall-clock cap)

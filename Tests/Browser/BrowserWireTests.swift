@@ -7,7 +7,7 @@ import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 private let id = "0123456789abcdef01234567"
 

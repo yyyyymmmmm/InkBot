@@ -238,7 +238,7 @@ public class MathRunPlanTests
     [Fact]
     public void CodeLooksBrushesUpInTheModeOnShowNotTheApplicationsTheme()
     {
-        var app = Path.Combine(WindowsDir(), "src", "HermesHQ.Windows");
+        var app = Path.Combine(WindowsDir(), "src", "InkBot.Windows");
         var brushLookup = new System.Text.RegularExpressions.Regex(@"\((?:Microsoft\.UI\.Xaml\.Media\.)?(?:Solid(?:Color)?)?Brush\)Application\.Current\.Resources\[|\(T\)Application\.Current\.Resources\[|Resources\.TryGetValue\(""[A-Za-z]*Brush""");
         var offenders = Directory.EnumerateFiles(app, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.EndsWith("ThemeBrushes.cs", StringComparison.Ordinal))
@@ -247,12 +247,12 @@ public class MathRunPlanTests
             .Select(x => $"{Path.GetRelativePath(app, x.f)}:{x.i + 1}")
             .ToList();
         Assert.Empty(offenders);
-        var pictures = Read("src", "HermesHQ.Windows", "Controls", "MathPictures.cs");
+        var pictures = Read("src", "InkBot.Windows", "Controls", "MathPictures.cs");
         Assert.Contains("Of(image)?.Container is { } container && TextInk(container)", pictures);
         Assert.Contains("ThemeService.Changed += Repainted;", pictures);
-        Assert.Contains("made = MathPictures.Inline(run);", Read("src", "HermesHQ.Windows", "Controls", "MarkdownRenderer.cs"));
-        Assert.Contains("if (Automation.Enabled) Automation.PaintShotGround(Dark);", Read("src", "HermesHQ.Windows", "Features", "Settings", "ThemeService.cs"));
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Math.cs");
+        Assert.Contains("made = MathPictures.Inline(run);", Read("src", "InkBot.Windows", "Controls", "MarkdownRenderer.cs"));
+        Assert.Contains("if (Automation.Enabled) Automation.PaintShotGround(Dark);", Read("src", "InkBot.Windows", "Features", "Settings", "ThemeService.cs"));
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.Math.cs");
         Assert.DoesNotContain("shown.Ink == MathPictures.InkOf(image)", walk);
         Assert.Contains("MathWalkProof.Theme(dark,", walk);
     }
@@ -262,7 +262,7 @@ public class MathRunPlanTests
     private static string WindowsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln"))) return Path.Combine(dir.FullName, "windows");
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln"))) return Path.Combine(dir.FullName, "windows");
         throw new InvalidOperationException("repo root not found");
     }
 
@@ -271,14 +271,14 @@ public class MathRunPlanTests
     [Fact]
     public void TheAppReferencesTheTypesetterAndTheRendererDrawsThePlan()
     {
-        Assert.Contains(@"<ProjectReference Include=""..\Hermes.Math\Hermes.Math.csproj"" />", Read("src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"));
-        var renderer = Read("src", "HermesHQ.Windows", "Controls", "MarkdownRenderer.cs");
+        Assert.Contains(@"<ProjectReference Include=""..\Hermes.Math\Hermes.Math.csproj"" />", Read("src", "InkBot.Windows", "InkBot.Windows.csproj"));
+        var renderer = Read("src", "InkBot.Windows", "Controls", "MarkdownRenderer.cs");
         Assert.Contains("MathRunPlan.Inline(", renderer);
         Assert.Contains("MathRunPlan.Display(", renderer);
         Assert.Contains("prose.PreviewKeyDown += CopyFormulasAsSource;", renderer);
         Assert.Contains("MathCopy.Plain(", renderer);
         Assert.DoesNotContain("Text = formulas[i].Source, FontStyle", renderer);   // no longer the source in italics
-        var pictures = Read("src", "HermesHQ.Windows", "Controls", "MathPictures.cs");
+        var pictures = Read("src", "InkBot.Windows", "Controls", "MathPictures.cs");
         Assert.Contains("RasterizationScale", pictures);
         Assert.Contains("ActualThemeChanged", pictures);
         Assert.Contains("MathEngine.Draw(", pictures);
@@ -288,10 +288,10 @@ public class MathRunPlanTests
     [Fact]
     public void TheWalkIsRegisteredAskedForAndItsFixtureHoldsTheReply()
     {
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Math.cs");
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.Math.cs");
         Assert.Contains("Automation.NamedWalks[\"chat-math\"] = ChatMathAsync;", walk);
         Assert.Contains("shot(\"chat-math\")", walk);
-        Assert.Contains("RegisterMathWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
+        Assert.Contains("RegisterMathWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
         var yml = Read("ci", "windows.yml");
         Assert.Matches(@"tag = ""chat-math""; args = @\(""-X"",""utf8"",""windows/ci/fixtures/pages-fixture-gateway.py""[^\n]*""--chat-math""[^\n]*walks = @\(""chat-math""\)", yml);
         var fixture = Read("ci", "fixtures", "pages-fixture-gateway.py");

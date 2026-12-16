@@ -19,7 +19,7 @@ import Synchronization
 import Testing
 import UIKit
 import WebKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: - Private samplehost URLProtocol Stub (isolated from PhoneCallsTests.samplehostStub)
 

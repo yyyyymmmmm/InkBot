@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 extension ComposioTests {
     nonisolated static func answer(_ data: String, successful: Bool = true) -> JSONValue {

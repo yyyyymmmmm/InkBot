@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private nonisolated func json(_ text: String) -> JSONValue { try! JSONValue.parse(Data(text.utf8)) }
 

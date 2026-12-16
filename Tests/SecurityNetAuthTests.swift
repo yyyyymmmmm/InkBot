@@ -7,7 +7,7 @@ import CryptoKit
 import Foundation
 import Network
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: - SEC-H05 / ANA-01: SSH local loopback hop auth, ephemeral port, fail-closed ownership
 

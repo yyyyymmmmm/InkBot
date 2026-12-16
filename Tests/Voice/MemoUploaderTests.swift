@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Memo uploader and send pipeline (A-U4)", .serialized)
 @MainActor

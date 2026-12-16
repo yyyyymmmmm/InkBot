@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private let ivyKey = "ios-direct::ivy"
 private let defaultKey = "ios-direct::default"

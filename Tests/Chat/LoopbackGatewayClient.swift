@@ -4,7 +4,7 @@
 
 import Foundation
 import Synchronization
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated final class LoopbackGatewayClient: GatewayClient, Sendable {
     struct Failure: Error, CustomStringConvertible { var description: String }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [exchange] Once the bot starts talking with another bot after your message, its replies to you fold into the run's
 /// line with the bots' messages while the talk goes on (owner, 2026-10-29: "the entire exchange needs to be in the

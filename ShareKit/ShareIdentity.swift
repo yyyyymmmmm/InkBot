@@ -1,6 +1,6 @@
 // [share] Share extension ("InkBot" in other apps' share sheets), docs/spec/3x-share.md.
 //
-// ShareKit is compiled into the app AND the Share extension (target HermesHQShare). It is self-contained on purpose:
+// ShareKit is compiled into the app AND the Share extension (target InkBotShare). It is self-contained on purpose:
 // Foundation, Security, CryptoKit, ImageIO, AVFoundation and UniformTypeIdentifiers only; no UIKit, no HermesKit
 // (spec D2). Where HermesKit has the same rule, ShareKit carries its own copy and a parity unit test in Tests/Share
 // keeps the two from drifting. Every declaration is `nonisolated`, so it means the same under the app's MainActor

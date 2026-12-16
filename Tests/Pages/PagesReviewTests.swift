@@ -6,7 +6,7 @@ import Darwin
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A synchronous probe (`pthread_main_np` is not an async-unsafe API).
 nonisolated private func onMainThread() -> Bool { pthread_main_np() != 0 }

@@ -6,7 +6,7 @@ import Foundation
 import Security
 import Testing
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) struct SecurityWave3AppleNetExtTests {
     private static var repoRoot: URL {

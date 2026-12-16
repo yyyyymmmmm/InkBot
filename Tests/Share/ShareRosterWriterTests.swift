@@ -6,7 +6,7 @@ import Foundation
 import os
 import ImageIO
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The account the Keychain names as signed in, changed by the test.
 nonisolated final class ShareCurrentAccount: @unchecked Sendable {

@@ -3,7 +3,7 @@
 // (`-HQDebugLiveProbe YES`) says what is on show. Two builds:
 //   HQ_ORIGINAL=YES TEST_RUNNER_HQN_LIVE=1 HQN_E2E_ONLY="testLA1_…" scripts/e2e-settings.sh <SIM>   the widget extension is in
 //   HQN_E2E_ONLY="testLA1_…" scripts/e2e-settings.sh <SIM>                                       a shipping-like (native identity) build
-// The widget extension is HermesHQTalkActivity (shared with Talk's own Live Activity, docs/spec/3x-talk-background.md):
+// The widget extension is InkBotTalkActivity (shared with Talk's own Live Activity, docs/spec/3x-talk-background.md):
 // the original identity is what carries it, same as Talk — no HQ_LIVE_ACTIVITY flag of this feature's own.
 // Without it the switch must not show and leaving the app must start nothing.
 // Screens: live-settings-<look>-<appearance>-<size>.png, live-turn-island.png, live-turn-lock.png and (the widget build)

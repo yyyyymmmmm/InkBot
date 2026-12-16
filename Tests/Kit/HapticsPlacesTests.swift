@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct HapticsPlacesTests {
     /// Runs `body` with the switch on and every cue recorded; gives back what played.

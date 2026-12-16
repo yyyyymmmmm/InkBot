@@ -1,6 +1,6 @@
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Owner 2026-11-19: flinging a photo away closes the viewer (`PhotoFling`).
 @MainActor struct PhotoFlingTests {

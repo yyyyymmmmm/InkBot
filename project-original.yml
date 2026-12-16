@@ -5,9 +5,9 @@ settings:
   base:
     HQ_IDENTITY_CHOICE: original
 targets:
-  HermesHQNative:
+  InkBot:
     dependencies:
-      - target: HermesHQNotifications
-      - target: HermesHQShare          # [share]
-      - target: HermesHQTalkActivity   # [talk-background] iPhone and iPad only: no Live Activities on the Mac
+      - target: InkBotNotifications
+      - target: InkBotShare          # [share]
+      - target: InkBotTalkActivity   # [talk-background] iPhone and iPad only: no Live Activities on the Mac
         destinationFilters: [iOS]

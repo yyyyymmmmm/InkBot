@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func page(_ url: String? = "https://shop.example.com/washers", session: String? = "chat-1",
                   at: Date = Date(), bytes: Int = 64) -> BrowserLastPage {

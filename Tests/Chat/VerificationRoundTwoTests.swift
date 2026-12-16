@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A stored chat the fake gateway pages like Hermes does (`order=latest`: `offset` rows back from the newest end).
 nonisolated final class RowBackend: Sendable {

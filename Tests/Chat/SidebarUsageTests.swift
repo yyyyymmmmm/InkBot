@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sidebar-usage] Owner 2026-11-28: "make it so that usage bars can show up on the bottom" of the Mac's sidebar. What
 /// the foot lists (`SidebarUsage`): one clean entry per provider (rolling up pooled logins), crisp short provider names,

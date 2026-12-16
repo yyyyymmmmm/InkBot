@@ -6,7 +6,7 @@ import AVFoundation
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor final class FakeDictationRecorder: DictationCapturing {
     var beginError: DictationCaptureError?

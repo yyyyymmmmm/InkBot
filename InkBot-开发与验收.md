@@ -5,7 +5,7 @@
 本指南用于准备开发环境和复核版本行为。下列检查项是验收目标。记录结果时注明设备、系统版本、构建提交、网关类型及权限。未连接真实服务的场景单列为待验证。
 
 - [变更范围](docs/updates/2026-12-16.md) · [视觉规范](docs/InkBot-视觉设计规范.md) · [iPhone 任务页](docs/design/iphone-tasks.md) · [屏幕来源](docs/design/computer-targets.md)
-- 工程和模块沿用 `HermesHQNative`，保留协议与存储标识以支持升级。许可和第三方声明见[项目说明](README.md)。
+- 工程和模块沿用 `InkBot`，保留协议与存储标识以支持升级。许可和第三方声明见[项目说明](README.md)。
 
 ## 运行
 
@@ -13,12 +13,12 @@
 
 ```sh
 xcodegen generate
-mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-open HermesHQNative.xcodeproj
+mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+open InkBot.xcodeproj
 ```
 
-选取 `HermesHQNative` 方案，使用 iOS 或 iPadOS 26 及以上模拟器。Mac Catalyst 见 [Mac 开发说明](docs/mac.md)。未签名 IPA 需签名后才能安装到真机。真机使用自己的开发团队和独立应用标识进行签名。源码保留原能力声明。个人测试配置不具备的能力需按签名配置处理。安装同一签名和应用标识的更新时无需先卸载。
+选取 `InkBot` 方案，使用 iOS 或 iPadOS 26 及以上模拟器。Mac Catalyst 见 [Mac 开发说明](docs/mac.md)。未签名 IPA 需签名后才能安装到真机。真机使用自己的开发团队和独立应用标识进行签名。源码保留原能力声明。个人测试配置不具备的能力需按签名配置处理。安装同一签名和应用标识的更新时无需先卸载。
 
 ## 反馈服务与验收
 
@@ -103,7 +103,7 @@ InkBot 自有推送使用 `app.inkbot.ios`。配置好 APNs 签名、通知扩�
 
 ## 开发验证
 
-使用独立模拟器和 `HermesHQNativeUI` 方案的 `InkBotNavigationTests` 运行演示测试。测试用的网关和会话只在 DEBUG 明确传入演示参数时加载。正常启动不注入示例账号、会话或头像。真机上不要设置演示参数。
+使用独立模拟器和 `InkBotUI` 方案的 `InkBotNavigationTests` 运行演示测试。测试用的网关和会话只在 DEBUG 明确传入演示参数时加载。正常启动不注入示例账号、会话或头像。真机上不要设置演示参数。
 
 - 共享页头和抽屉在 `App/Root/InkBotHeader.swift`、`App/Root/InkBotDrawer.swift`。
 - 分栏切换在 `App/Root/RootSplitController.swift`。底栏标签保留旧路由值，顺序由 `HermesKit/Settings/TabOrder.swift` 管理。

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [botdm] A bot messaging another reads as two bots talking: "To Hermes: …" for the call, Hermes's reply for the
 /// runner's note, nothing for a delivery with no reply. Texts as Hermes 0.22 writes them (an Inbox → Hermes DM).

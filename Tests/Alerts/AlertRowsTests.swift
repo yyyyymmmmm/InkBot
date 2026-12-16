@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Alerts: rows, times, brand sites and echoes")

@@ -13,7 +13,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Nous auto sign-out regressions", .serialized)
 nonisolated struct NousAutoSignOutTests {

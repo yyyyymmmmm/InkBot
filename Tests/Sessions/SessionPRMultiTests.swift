@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [pr-multi] A chat with more than one pull request or branch (add-on 0.9.75): the list is read, kept, counted and
 /// worded; a chat being opened asks fresh.

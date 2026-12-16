@@ -1,7 +1,7 @@
 // Stand-ins for the live-voice tests: a chat that records what a conversation asks of it, and a speaker with no audio.
 
 import Foundation
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor final class FakeTalkChat: ChatVoiceTurns {
     var allowsTalk = true

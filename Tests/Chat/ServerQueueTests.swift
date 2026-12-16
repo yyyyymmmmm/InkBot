@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Busy messages · authority queue", .serialized)
 struct ServerQueueTests {

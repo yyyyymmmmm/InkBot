@@ -7,7 +7,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Password cookie persistence", .serialized)
 struct PasswordCookiePersistenceTests {

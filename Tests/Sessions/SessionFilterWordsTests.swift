@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-m9] The Filter & Sort menu's words, the button and the strip (docs/spec/3x-sessions.md §5, §6).
 @Suite struct SessionFilterWordsTests {

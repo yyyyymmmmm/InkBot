@@ -15,7 +15,7 @@ public sealed record CutText(string Area, string Key, bool Wraps, int MaxLines, 
 /// [WIN-60] Larger text on Windows, judged against the Mac. The Mac follows the system's text size (Dynamic Type,
 /// `adjustsFontForContentSizeCategory`, `preferredContentSizeCategory`); WinUI follows Settings › Accessibility › Text
 /// size (UISettings.TextScaleFactor) in every TextBlock and TextBox unless IsTextScaleFactorEnabled is turned off (the
-/// source test TextScaleWalkTests.NoTextTurnsWindowsTextScalingOff keeps it on). The "text-scale" walk (HermesHQ.Windows
+/// source test TextScaleWalkTests.NoTextTurnsWindowsTextScalingOff keeps it on). The "text-scale" walk (InkBot.Windows
 /// Services/ProofWalks.TextScale.cs) runs with TextScaleFactor=150 set on the CI runner, opens Chats, Tasks and Settings
 /// and judges every TextBlock cut short by these rules: one-line words cut short where the Mac cuts them too pass;
 /// running words cut short (a fixed size clipping them) fail, as the Mac wraps them whole.
@@ -111,7 +111,7 @@ public static class TextScaleWalkProof
 /// App/Chat/Cells/ChatCells.swift: its bubbles' tint is taken to a 7:1 ratio); Windows' counterpart is a contrast theme
 /// (Settings › Accessibility › Contrast themes), under which WinUI draws its own controls in the theme's eight colours from
 /// the "HighContrast" theme dictionary. The app's own brushes (ThemeService's "HQ…Brush" keys) must be in that dictionary
-/// too, each one of those colours, and no text may keep a colour of its own. The "high-contrast" walk (HermesHQ.Windows
+/// too, each one of those colours, and no text may keep a colour of its own. The "high-contrast" walk (InkBot.Windows
 /// Services/ProofWalks.TextScale.cs) checks both on Chats, Tasks and Settings while the CI runner has a contrast theme on.
 public static class HighContrastWalkProof
 {

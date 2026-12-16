@@ -18,11 +18,11 @@ public class GatewayFootTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
-    private static string AppSource(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", relative));
+    private static string AppSource(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", relative));
 
     [Fact]
     public void TheMacsGaps()

@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct GoalTeamTests {
     private static let now = Date(timeIntervalSince1970: 1_797_000_000)

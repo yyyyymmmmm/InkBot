@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Row-building, preview cleaning, list time, sort, tiles and sections (spec 02 §6–7).
 @Suite struct RosterRulesTests {

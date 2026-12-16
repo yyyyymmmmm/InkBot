@@ -1,7 +1,7 @@
 // 3x-morepages §1 (L852) and §9 (U8) against a real tab controller.
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct TabChromeTests {
     private func tabs() -> MainTabController {

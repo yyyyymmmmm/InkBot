@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func key(_ name: String, set: Bool, provider: String? = nil, primary: Bool = false, password: Bool = true) -> EnvVarInfo {
     EnvVarInfo(key: name, category: "provider", isPassword: password, isSet: set, provider: provider, providerPrimary: primary)

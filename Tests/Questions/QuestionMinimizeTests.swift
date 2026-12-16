@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func questionControl<T: UIView>(_ id: String, in view: UIView, as type: T.Type = T.self) -> T? {
     if view.accessibilityIdentifier == id, let hit = view as? T { return hit }

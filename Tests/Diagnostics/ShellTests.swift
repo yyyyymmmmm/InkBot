@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Background modes (parity L1025, docs/spec/3x-diagnostics.md §14, acceptance G1). The unit tests are hosted by the
 /// built app, so `Bundle.main` is the app's own bundle: run under both identities

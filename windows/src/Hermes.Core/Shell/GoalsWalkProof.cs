@@ -3,7 +3,7 @@ using Hermes.Core.Tasks;
 
 namespace Hermes.Core.Shell;
 
-/// [WIN-42] What the tasks-goals walk (HermesHQ.Windows Services/ProofWalks.Goals.cs) checks, against the pages stand-in
+/// [WIN-42] What the tasks-goals walk (InkBot.Windows Services/ProofWalks.Goals.cs) checks, against the pages stand-in
 /// with --task-goals --task-lists (ci/fixtures/pages-fixture-gateway.py `seed_task_goals`, every name made up). Kept apart
 /// from WalkProof.cs so lanes don't collide; proved against the stand-in by GoalsEndToEndTests.
 public static class GoalsWalkProof

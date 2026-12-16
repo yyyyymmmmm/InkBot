@@ -37,14 +37,14 @@ done
 xcrun simctl boot $SIM 2>/dev/null || true
 xcrun simctl bootstatus $SIM -b >/dev/null
 BUNDLE=$([[ ${HQ_IDENTITY:-native} == original ]] && echo com.charlesmcdowell.dispatch || echo com.charlesmcdowell.hermeshq.native)
-APP_PATH=${HQN_BOTSPOP_APP:-${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/HermesHQNative.app}
+APP_PATH=${HQN_BOTSPOP_APP:-${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app}
 
 # Samples the app once `$1` shows in the uploaded lines.
 trace_from() {
   [[ -n "$HQN_BOTSPOP_TRACE" ]] || return 0
   rm -f "$HQN_BOTSPOP_TRACE"
   ( until grep -q "$1" $UPLOADS 2>/dev/null; do sleep 0.2; done
-    APP=$(pgrep -f "$SIM/.*/HermesHQNative.app/HermesHQNative" | head -1)
+    APP=$(pgrep -f "$SIM/.*/InkBot.app/InkBot" | head -1)
     if [[ $HQN_BOTSPOP_TRACE == *.trace ]]; then
       xcrun xctrace record --template 'Time Profiler' --device $SIM --attach $APP --time-limit ${HQN_BOTSPOP_SECONDS:-40}s \
         --output "$HQN_BOTSPOP_TRACE" > build/last-perf-botspop-trace.log 2>&1
@@ -75,9 +75,9 @@ else
   [[ -n "$HQN_BOTSPOP_NOBUILD" ]] && ACTION=test-without-building
   TEST_RUNNER_HQN_BOTSPOP_PAUSE=${HQN_BOTSPOP_TRACE:+3} TEST_RUNNER_HQN_SETTINGS_A=$PWD/$FIX/botspop.json \
   TEST_RUNNER_HQN_BOTSPOP=1 TEST_RUNNER_HQN_SHOTS=$SHOTS \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
     -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never $ACTION -quiet \
-    -only-testing:HermesHQNativeUITests/SettingsEndToEndTests/testP01_BackToBotsFrames > build/last-perf-botspop.log 2>&1 || STATUS=$?
+    -only-testing:InkBotUITests/SettingsEndToEndTests/testP01_BackToBotsFrames > build/last-perf-botspop.log 2>&1 || STATUS=$?
   grep -E "error:|failed|passed" build/last-perf-botspop.log | tail -8
   sleep 2   # the last upload lands
 fi

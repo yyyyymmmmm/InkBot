@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("1Password: allow in its own app", .serialized)

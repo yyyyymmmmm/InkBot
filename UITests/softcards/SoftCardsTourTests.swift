@@ -3,7 +3,7 @@
 // folded), then every row of More and of Settings, one level deep, with a picture of each page at rest and scrolled.
 // Run against any stand-in gateway:
 //   TEST_RUNNER_HQN_UI_CREDENTIALS=<creds.json> TEST_RUNNER_HQN_SHOTS_DIR=<dir> xcodebuild … test
-//     -only-testing:HermesHQNativeUITests/SoftCardsTourTests
+//     -only-testing:InkBotUITests/SoftCardsTourTests
 // TEST_RUNNER_HQN_SOFT_MODE (dark|light), _PIC (a picture id), _SKIN, _CARDS (YES|NO), _ONLY (a word a row must hold).
 
 import XCTest

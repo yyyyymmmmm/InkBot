@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [coding-pr-review] Owner 2026-11-21 (option B of artifacts/coding-pr-review/mock1.html).
 @Suite struct CodingPRReviewTests {

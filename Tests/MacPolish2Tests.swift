@@ -1,7 +1,7 @@
 // Mac polish audit (6–7 Nov 2026), batch 2: keyboard, menu bar, pop-ups and Open Quickly. The pure rules behind its
 // fixes: Escape's ladder (#7, #13), the ⌘1…⌘9 numbers (#18) and the ☰ Commands pop-up's search order (#23).
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct MacPolish2EscapeTests {
     typealias State = EscapeAction.State

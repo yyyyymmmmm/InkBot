@@ -318,7 +318,7 @@ nonisolated enum SidebarUsage {
 }
 
 /// Platform-agnostic state machine backing `SidebarUsageStore` on Mac Catalyst so profile switching, caching,
-/// `ModelCatalogCache` piggybacking, and gateway warm-up retries are directly testable in `HermesHQNativeTests`.
+/// `ModelCatalogCache` piggybacking, and gateway warm-up retries are directly testable in `InkBotTests`.
 @MainActor
 final class SidebarUsageEngine {
     enum RefreshReason: Sendable {

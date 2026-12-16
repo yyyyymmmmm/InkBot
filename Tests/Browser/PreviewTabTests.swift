@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import WebKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct PreviewTabTests {

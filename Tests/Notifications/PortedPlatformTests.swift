@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum PushFixtures {
     static func url(_ name: String) -> URL {

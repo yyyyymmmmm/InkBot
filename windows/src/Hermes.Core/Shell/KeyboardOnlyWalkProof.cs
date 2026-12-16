@@ -1,6 +1,6 @@
 namespace Hermes.Core.Shell;
 
-/// One stop in the Mac's key loop the "keyboard-only" walk (HermesHQ.Windows Services/ProofWalks.KeyboardOnly.cs) must
+/// One stop in the Mac's key loop the "keyboard-only" walk (InkBot.Windows Services/ProofWalks.KeyboardOnly.cs) must
 /// reach, in order: the Windows key it is found by (automation id, else x:Name; a trailing "*" matches a prefix), what a
 /// person sees there, and the Swift the Mac's place for it comes from.
 public sealed record KeyStop(string Key, string What, string Swift);

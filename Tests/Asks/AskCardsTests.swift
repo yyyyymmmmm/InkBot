@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Asks: the ask-to-act card and its answers")

@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 struct LicenseNoticesTests {
     /// The repository's own files (the tests run on the Mac that built them).
@@ -28,7 +28,7 @@ struct LicenseNoticesTests {
 
     @Test func everyResolvedPackageIsListedAtItsVersion() async throws {
         let notices = try await bundled()
-        let resolved = Self.root.appending(path: "HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+        let resolved = Self.root.appending(path: "InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
         guard let data = try? Data(contentsOf: resolved) else { return }   // not on this machine (a device run): nothing to compare
         let pins = try #require((try JSONValue.parse(data))["pins"]?.array)
         #expect(!pins.isEmpty)

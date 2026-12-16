@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated func shareTestBot(_ id: String, name: String? = nil, session: String? = "20260929_120000_aabbcc02", active: Double? = nil,
                               hidden: Bool = false, head: JSONValue? = nil, preview: String? = "a secret preview") -> Bot {

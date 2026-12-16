@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// One member's hidden session: busy until `finish`, which adds the reply. `dropBusy`: light reads leave out the
 /// busy fields (a gateway that strips them with `omit_messages`).

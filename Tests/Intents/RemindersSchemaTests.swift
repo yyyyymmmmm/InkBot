@@ -4,7 +4,7 @@
 import AppIntents
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct RemindersSchemaTests {
     private var chicago: Calendar {

@@ -94,9 +94,9 @@ public sealed class ScreenWalkProofTests
     private static string Source(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "HermesHQ.Windows"))) dir = dir.Parent;
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "InkBot.Windows"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine([dir!.FullName, "src", "HermesHQ.Windows", .. parts])).ReplaceLineEndings("\n");
+        return File.ReadAllText(Path.Combine([dir!.FullName, "src", "InkBot.Windows", .. parts])).ReplaceLineEndings("\n");
     }
 
     [Fact]

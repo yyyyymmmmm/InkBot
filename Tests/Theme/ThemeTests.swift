@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func defaults(_ name: String = UUID().uuidString) -> UserDefaults {
     let suite = UserDefaults(suiteName: "hqn.theme.tests.\(name)")!

@@ -6,7 +6,7 @@ namespace Hermes.Core.Tests;
 /// Regression guards for the Windows stability and bug-sweep fixes:
 /// - Shutdown teardown (all secondary windows closed + active ProgressRings deactivated before ShutdownQueue).
 /// - Audio native memory safety (WinMM worker join before freeing WaveHdrs; ReadAloud source detached before stream disposal).
-/// - Picker safety (no legacy UWP Windows.Storage.Pickers anywhere in HermesHQ.Windows).
+/// - Picker safety (no legacy UWP Windows.Storage.Pickers anywhere in InkBot.Windows).
 /// - Safe WebView2 environment creation (never permanently caching a faulted task).
 /// - Chat, Inspector, Diff viewer, Phone Call, Link Dialog, Markdown, Voice Talk, and Notifications bug fixes.
 public sealed class WindowsBugSweepSourceTests
@@ -14,10 +14,10 @@ public sealed class WindowsBugSweepSourceTests
     private static string WinRoot()
     {
         var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "HermesHQ.sln")))
+        while (dir != null && !File.Exists(Path.Combine(dir, "InkBot.sln")))
             dir = Directory.GetParent(dir)?.FullName;
         Assert.NotNull(dir);
-        return Path.Combine(dir!, "src", "HermesHQ.Windows");
+        return Path.Combine(dir!, "src", "InkBot.Windows");
     }
 
     private static string WinSource(params string[] parts) =>

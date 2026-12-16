@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [transcript] §4.2: "Show earlier messages" alone is one button tall. Build 434 left the hidden words' 40 pt row in
 /// the pill, so the button sat under an empty band twice its height (owner screenshot, 2026-10-28).

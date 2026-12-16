@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct A11yRepairRoundOneTests {
     private func hostedChat() -> (UIWindow, UINavigationController, ChatViewController)? {

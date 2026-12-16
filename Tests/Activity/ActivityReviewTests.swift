@@ -7,7 +7,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Activity · review round", .serialized)

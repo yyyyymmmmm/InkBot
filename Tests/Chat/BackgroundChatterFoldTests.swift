@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [quiet] A bot that runs its builds and tests in the background wakes on each one finishing and writes you a bubble:
 /// "UI gate passed, unit suite still running", "that notice is for a run I already reported". Between two of your

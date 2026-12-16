@@ -23,7 +23,7 @@ if [[ -n "$WHOLE" ]]; then
 else
   echo "waiting for the test's app launch…"
   until [[ -f "$SHOTS/catchup-start.marker" ]]; do sleep 0.5; done
-  # (By pid: `--attach HermesHQNative` picks the UI-test runner.)
+  # (By pid: `--attach InkBot` picks the UI-test runner.)
   PID=""
   for _ in {1..40}; do
     PID=$(xcrun simctl spawn "$SIM" launchctl list | awk '/UIKitApplication:com\.charlesmcdowell\.hermeshq\.native\[/ && $1 != "-" {print $1}' | tail -1)

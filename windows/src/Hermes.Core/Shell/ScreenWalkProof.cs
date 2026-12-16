@@ -1,4 +1,4 @@
-// [WIN-SCREEN-PAGE] What the bot-screen walk (HermesHQ.Windows/Services/ProofWalks.Screen.cs) opens and checks: the Bot
+// [WIN-SCREEN-PAGE] What the bot-screen walk (InkBot.Windows/Services/ProofWalks.Screen.cs) opens and checks: the Bot
 // Screen viewer over an in-process stand-in of a gateway's display side (ScreenStandIn below), so the walk needs no new
 // fixture server, no port and no windows.yml stand-in of its own. The stand-in answers display.status / start / observe /
 // lease.acquire / lease.release as Hermes does (the rules of Tests/Screen/FakeDisplay.swift at 93f984bb1, trimmed to what
@@ -305,7 +305,7 @@ public sealed class ScreenStandIn : IScreenGateway, IScreenshotGateway
     }
 }
 
-/// [WIN-SCREEN-WALK] What the bot-screen-wire walk (HermesHQ.Windows/Services/ProofWalks.Screen.cs) opens and checks over
+/// [WIN-SCREEN-WALK] What the bot-screen-wire walk (InkBot.Windows/Services/ProofWalks.Screen.cs) opens and checks over
 /// the REAL wire: the signed-in client's ScreenService against windows/ci/fixtures/screen-gateway.py (display.* over the
 /// gateway's JSON-RPC, the display socket's RFB 3.8 in binary WebSocket messages, the Mac plugin's health route). The
 /// stand-in's picture is generated (no desktop is read) and its socket only records what the client sends. The walk

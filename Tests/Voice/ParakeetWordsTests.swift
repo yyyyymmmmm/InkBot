@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// "Hears" a stretch as its length: 3.2 s of sound is "w w w" (and counts the passes).
 nonisolated final class SecondsHearing: ParakeetHearing {

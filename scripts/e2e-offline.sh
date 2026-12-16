@@ -4,7 +4,7 @@
 # Usage: scripts/e2e-offline.sh SIM_UDID
 #   Starts stand-in A on 127.0.0.1:${HQN_OFFLINE_PORT:-9980} with its control port one above, and B two above with its
 #   control port three above (9980-9989 only; refuses a busy port). Credentials go to build/fixtures/e2e-offline.json and
-#   e2e-offline-b.json (0600, never printed). Runs -only-testing:HermesHQNativeUITests/OfflineEndToEndTests
+#   e2e-offline-b.json (0600, never printed). Runs -only-testing:InkBotUITests/OfflineEndToEndTests
 #   (HQN_OFFLINE_ONLY="testO1_…,…" narrows it) and stops what it started. Screens go to build/shots (HQN_SHOTS_DIR).
 #   Two passes: everything with the simulator light, then testO18_DarkScreens with the simulator dark from before its
 #   test session starts (an app a UI test launches keeps the appearance the simulator had when the session began, so
@@ -40,9 +40,9 @@ echo "offline stand-ins on 127.0.0.1:$PORT and :$((PORT + 2)) (pids $PID_A $PID_
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_OFFLINE_ONLY" ]]; then
-  for t in ${(s:,:)HQN_OFFLINE_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/OfflineEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_OFFLINE_ONLY}; do ONLY+=(-only-testing:InkBotUITests/OfflineEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/OfflineEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/OfflineEndToEndTests)
 fi
 STATUS=0
 pass() {   # light|dark, then the -only-testing arguments
@@ -58,11 +58,11 @@ pass() {   # light|dark, then the -only-testing arguments
   TEST_RUNNER_HQN_UI_START_DARK=$([[ $mode == dark ]] && echo 1 || echo 0) TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$A \
     TEST_RUNNER_HQN_UI_CREDENTIALS_B=$PWD/$B TEST_RUNNER_HQN_UI_OFFLINE=1 \
     TEST_RUNNER_HQN_OFFLINE_CONTROL=http://127.0.0.1:$((PORT + 1)) TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD -parallel-testing-enabled NO \
     -collect-test-diagnostics never test -quiet "$@" \
     > build/last-e2e-offline-$mode.log 2>&1 || code=$?
-  local result=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  local result=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   echo "== $mode pass =="
   python3 scripts/e2e-summary.py "$result" || grep -E "error:|failed" build/last-e2e-offline-$mode.log | tail -20
   echo "offline e2e ($mode pass): xcodebuild exit $code"
@@ -74,7 +74,7 @@ case "${HQN_OFFLINE_APPEARANCE:-both}" in
   *)     pass light $ONLY
          # The dark pass is the dark-screens test alone (it skips itself in the light pass).
          if [[ -z "$HQN_OFFLINE_ONLY" || "$HQN_OFFLINE_ONLY" == *testO18_DarkScreens* ]]; then
-           pass dark -only-testing:HermesHQNativeUITests/OfflineEndToEndTests/testO18_DarkScreens
+           pass dark -only-testing:InkBotUITests/OfflineEndToEndTests/testO18_DarkScreens
          fi ;;
 esac
 echo "offline e2e: exit $STATUS"

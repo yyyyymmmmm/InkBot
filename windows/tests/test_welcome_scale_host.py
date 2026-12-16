@@ -9,7 +9,7 @@ import unittest
 from xml.etree import ElementTree as XML
 
 WINDOWS = Path(__file__).resolve().parents[1]
-UI = WINDOWS / 'src/HermesHQ.Windows'
+UI = WINDOWS / 'src/InkBot.Windows'
 
 
 class WelcomeScaleHostTest(unittest.TestCase):
@@ -23,7 +23,7 @@ class WelcomeScaleHostTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / 'Frame.g.cs').write_text('using Microsoft.UI.Xaml; using Microsoft.UI.Xaml.Controls; '
-                'using Microsoft.UI.Xaml.Media; namespace HermesHQ.Features.Settings; '
+                'using Microsoft.UI.Xaml.Media; namespace InkBot.Features.Settings; '
                 'static partial class ThemeService {\n' + method[0] + '\n}', encoding='utf-8')
             project = XML.fromstring('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
                 '<TargetFramework>net9.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>'

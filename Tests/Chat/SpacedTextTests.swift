@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [updates] A message written with its spaces gone reads with them back; normal text, names and code never change.
 struct SpacedTextTests {

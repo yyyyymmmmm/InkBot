@@ -1,6 +1,6 @@
 // Unread failure results belong to a bound chat, not to a particular screen or live roster.
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Activity · unread helper failures", .serialized)

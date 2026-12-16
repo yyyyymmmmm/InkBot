@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func texts(_ m: ChatMessage) -> String {
     m.parts.compactMap { if case .text(let t) = $0 { return t } else { return nil } }.joined()

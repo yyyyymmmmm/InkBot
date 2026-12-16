@@ -7,7 +7,7 @@ import AVFAudio
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("iPhone voice", .serialized)
 @MainActor

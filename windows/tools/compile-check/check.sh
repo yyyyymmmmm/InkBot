@@ -3,6 +3,6 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p obj
-python3 gen-stubs.py ../../src/HermesHQ.Windows obj/XamlStubs.g.cs
+python3 gen-stubs.py ../../src/InkBot.Windows obj/XamlStubs.g.cs
 DOTNET=${DOTNET:-$(command -v dotnet || echo $HOME/.dotnet/dotnet)}
 DOTNET_CLI_TELEMETRY_OPTOUT=1 $DOTNET build -p:Platform=x64 -v q -nologo "$@"

@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct PageZoomTests {
     init() { PageZoom.percent = 100 }

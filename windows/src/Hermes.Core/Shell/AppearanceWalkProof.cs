@@ -2,7 +2,7 @@ using Hermes.Core.Settings;
 
 namespace Hermes.Core.Shell;
 
-/// [WIN-APPEARANCE-WALK] What the appearance-pages walk (HermesHQ.Windows Services/ProofWalks.Appearance.cs; windows.yml
+/// [WIN-APPEARANCE-WALK] What the appearance-pages walk (InkBot.Windows Services/ProofWalks.Appearance.cs; windows.yml
 /// asks for it on the settings stand-in) checks as it drives Settings › Appearance's newer pages with the app's own
 /// controls: Chat Bubbles (Corners and its preview, Tinted, the notes; the Desktop Look's own Corners), Density's Compact
 /// on the sidebar's and Sessions' rows, the Sidebar page (a switch turned on, Move Up, Use Default Tabs appearing and

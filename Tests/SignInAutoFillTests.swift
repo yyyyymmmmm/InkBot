@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Sign-in AutoFill & Associated Domains")
@@ -154,10 +154,10 @@ struct SignInAutoFillTests {
 
     @Test func entitlementsAdvertiseWebcredentialsForGetHermesHQ() throws {
         let names = [
-            "HermesHQ-original.entitlements",
-            "HermesHQ-native.entitlements",
-            "HermesHQ-original-mac.entitlements",
-            "HermesHQ-native-mac.entitlements",
+            "InkBot-original.entitlements",
+            "InkBot-native.entitlements",
+            "InkBot-original-mac.entitlements",
+            "InkBot-native-mac.entitlements",
         ]
         for name in names {
             let url = Self.repo.appendingPathComponent("App/Identity/\(name)")

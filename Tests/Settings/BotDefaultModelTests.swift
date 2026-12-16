@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A scripted gateway that keeps each profile's model, as `profiles.list` and `POST /api/model/set?profile=` see it.
 nonisolated final class ModelGateway: @unchecked Sendable {

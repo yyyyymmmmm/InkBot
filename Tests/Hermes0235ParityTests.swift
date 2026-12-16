@@ -7,7 +7,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Minimal fake GatewayClient + ServerRequestAnswering for parity tests.
 nonisolated final class ParityFakeClient: GatewayClient, ServerRequestAnswering, @unchecked Sendable {

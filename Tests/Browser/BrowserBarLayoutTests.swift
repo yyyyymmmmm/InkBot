@@ -1,6 +1,6 @@
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #84: Give Back takes its own row whenever the one row would not fit, not only at AX sizes.
 @Suite struct BrowserBarLayoutTests {

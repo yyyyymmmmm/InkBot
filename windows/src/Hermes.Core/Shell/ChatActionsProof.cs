@@ -4,7 +4,7 @@ using Hermes.Core.Transcripts;
 
 namespace Hermes.Core.Shell;
 
-/// [WIN-43] What the chat-actions walk (HermesHQ.Windows/Services/ProofWalks.ChatActions.cs) checks, on the composer
+/// [WIN-43] What the chat-actions walk (InkBot.Windows/Services/ProofWalks.ChatActions.cs) checks, on the composer
 /// stand-in's Trip planning chat (menus-gateway.py `TRIP`): the reply's right-click menu in the Mac's order, and that
 /// Branch in New Chat went over the wire as `session.branch {count}` and opened the branch with the Mac's notice. Each
 /// check answers null when right, otherwise the words of what is wrong.

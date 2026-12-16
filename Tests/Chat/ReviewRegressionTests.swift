@@ -4,7 +4,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func joinedText(_ m: ChatMessage?) -> String {
     (m?.parts ?? []).compactMap { if case .text(let t) = $0 { return t } else { return nil } }.joined()

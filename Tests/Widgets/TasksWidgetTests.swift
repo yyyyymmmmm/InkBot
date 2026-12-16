@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private let calendar: Calendar = {
     var c = Calendar(identifier: .gregorian)

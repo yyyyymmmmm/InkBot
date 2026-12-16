@@ -2,7 +2,7 @@
 // the network. The key is the synthetic "KEYTEST".
 import Security
 import XCTest
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Records every request and answers it from `route`.
 nonisolated final class samplehostStub: URLProtocol, @unchecked Sendable {

@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct CronDeliveryTests {
     let roster = [DeliveryMessages.Seat(profile: "default", name: "Hermes", head: nil),

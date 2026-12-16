@@ -1,4 +1,4 @@
-// [WIN-SCREEN-SETUP-SEND-WALK] What the bot-screen-setup-send walk (HermesHQ.Windows/Services/ProofWalks.ScreenSetup.cs)
+// [WIN-SCREEN-SETUP-SEND-WALK] What the bot-screen-setup-send walk (InkBot.Windows/Services/ProofWalks.ScreenSetup.cs)
 // presses and checks: Set Up with Hermes on otto's setup card, over the real wire against
 // windows/ci/fixtures/screen-gateway.py. On the Mac (93f984bb1 App/Screen/AppModel+Screen.swift `runScreenSetup`,
 // HermesKit/Chat/LiveChatSession+ScreenSetup.swift) the press closes the Screen, opens the bot's own chat, attaches the

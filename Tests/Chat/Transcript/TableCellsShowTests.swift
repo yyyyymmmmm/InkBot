@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Owner 2026-11-17: a table in a reply showed its header band and row lines with no words in them,
 /// and its Expand page showed every cell. A bubble reused from a reply taller than the screen kept that reply's

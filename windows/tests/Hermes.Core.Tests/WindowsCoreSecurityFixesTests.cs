@@ -27,7 +27,7 @@ public sealed class WindowsCoreSecurityFixesTests
     private static string RepoWindowsRoot()
     {
         var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "HermesHQ.sln")))
+        while (dir != null && !File.Exists(Path.Combine(dir, "InkBot.sln")))
             dir = Directory.GetParent(dir)?.FullName;
         Assert.NotNull(dir);
         return dir!;
@@ -196,7 +196,7 @@ public sealed class WindowsCoreSecurityFixesTests
     [Fact]
     public void PluginUpdateFlowNeverAutoAcceptsOrAutoForcesWithoutUserConfirmation()
     {
-        var src = ReadRepoFile("src", "HermesHQ.Windows", "Features", "Capabilities", "PluginUpdateFlow.cs");
+        var src = ReadRepoFile("src", "InkBot.Windows", "Features", "Capabilities", "PluginUpdateFlow.cs");
         Assert.DoesNotContain("Accept: true, Force: true", src);
         Assert.DoesNotContain("acceptCapabilities: true,\n                            force: true", src);
         Assert.Contains("new PluginAction.Update(plugin.Name, Accept: accept, Force: force)", src);
@@ -292,7 +292,7 @@ public sealed class WindowsCoreSecurityFixesTests
     [Fact]
     public void WindowsLiveVoiceTransportValidatesEndpointsBeforeSendingBearerToken()
     {
-        var src = ReadRepoFile("src", "HermesHQ.Windows", "Features", "Voice", "WindowsVoiceAudio.cs");
+        var src = ReadRepoFile("src", "InkBot.Windows", "Features", "Voice", "WindowsVoiceAudio.cs");
         Assert.Contains("LiveVoiceEndpoints.IsAllowedGrok(endpoint)", src);
         Assert.Contains("LiveVoiceEndpoints.IsAllowedOpenAi(endpoint)", src);
     }
@@ -530,7 +530,7 @@ public sealed class WindowsCoreSecurityFixesTests
     [Fact]
     public void WindowsUpdateServiceAndInstallScriptEnforceHardenedUpdaterControls()
     {
-        var svc = ReadRepoFile("src", "HermesHQ.Windows", "Services", "WindowsUpdateService.cs");
+        var svc = ReadRepoFile("src", "InkBot.Windows", "Services", "WindowsUpdateService.cs");
         Assert.Contains("AllowAutoRedirect = false", svc);
         Assert.Contains("VerifyAuthenticodeSignature", svc);
         Assert.Contains("ResolveWindowsPowerShellPath()", svc);
@@ -658,17 +658,17 @@ public sealed class WindowsCoreSecurityFixesTests
             Directory.Delete(tempRoot, recursive: true);
         }
 
-        var feature = ReadRepoFile("src", "HermesHQ.Windows", "Features", "PhoneCalls", "PhoneCallsFeature.cs");
+        var feature = ReadRepoFile("src", "InkBot.Windows", "Features", "PhoneCalls", "PhoneCallsFeature.cs");
         Assert.Contains("public static void SignedOut(string accountId)", feature);
         Assert.Contains("old.PurgeAndEndAsync();", feature);
         Assert.Contains("SharedKeys.DeleteKey(accountId);", feature);
         Assert.Contains("SharedHistory.Clear(accountId);", feature);
         Assert.Contains("SharedSetupStore.Set(\"phone.setup.\" + accountId, null);", feature);
 
-        var appState = ReadRepoFile("src", "HermesHQ.Windows", "Services", "AppState.cs");
+        var appState = ReadRepoFile("src", "InkBot.Windows", "Services", "AppState.cs");
         Assert.Contains("Features.PhoneCalls.PhoneCallsFeature.SignedOut(key);", appState);
 
-        var manage = ReadRepoFile("src", "HermesHQ.Windows", "Features", "Gateways", "ManageGatewaysView.cs");
+        var manage = ReadRepoFile("src", "InkBot.Windows", "Features", "Gateways", "ManageGatewaysView.cs");
         Assert.Contains("AppState.Gateways.RemoveAsync(row.Key, AppState.Purge)", manage);
     }
 

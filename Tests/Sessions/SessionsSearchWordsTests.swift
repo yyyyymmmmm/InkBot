@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #28, #36: the Sessions search names its scope, and a failed gateway search is not "No Results".
 @Suite struct SessionsSearchWordsTests {

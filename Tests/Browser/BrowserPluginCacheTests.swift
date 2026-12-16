@@ -6,7 +6,7 @@ import Network
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private let cacheReadyHealth: JSONValue = ["installed": true, "protocol": 3, "features": ["control": true, "watch": true]]
 

@@ -2,7 +2,7 @@
 // block, the event log, repeated questions, Tell the assistant, voicemail, the result message, alerts and history.
 // XCTest like PhoneCallsTests, because samplehostStub's script is shared by the whole class.
 import XCTest
-@testable import HermesHQNative
+@testable import InkBot
 
 extension PhoneCallsTests {
     /// list-call-events rows as samplehost writes them (`occurred_at` with a space and microseconds, UTC).

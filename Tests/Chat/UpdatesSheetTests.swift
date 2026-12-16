@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [updates] A group's line opens a sheet (UpdatesSheet.swift): the chat's rows never change for it, and what the
 /// sheet shows comes from `UpdateGroups.opened` (its name, how much it holds and when, its members oldest first).

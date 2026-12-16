@@ -3,7 +3,7 @@
 import AVFAudio
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Drives the reducer with a clock the test owns.
 struct LoopHarness {

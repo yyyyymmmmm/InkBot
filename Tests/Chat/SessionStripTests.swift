@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [session-strip] Which of a bot's chats the strip under a chat's bar shows, in what order, and what each pill says.
 

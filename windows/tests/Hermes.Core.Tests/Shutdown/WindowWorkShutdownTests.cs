@@ -6,12 +6,12 @@ using Hermes.Core.Bots;
 using Hermes.Core.Gateways;
 using Hermes.Core.Net;
 using Hermes.Core.Sessions;
-using HermesHQ;
-using HermesHQ.Features.Gateways;
-using HermesHQ.Features.Jobs;
-using HermesHQ.Features.Onboarding;
-using HermesHQ.Features.Settings;
-using HermesHQ.Services;
+using InkBot;
+using InkBot.Features.Gateways;
+using InkBot.Features.Jobs;
+using InkBot.Features.Onboarding;
+using InkBot.Features.Settings;
+using InkBot.Services;
 
 namespace Hermes.Core.Tests;
 

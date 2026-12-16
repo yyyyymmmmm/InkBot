@@ -3,7 +3,7 @@
 // drawn at once by that page's cards and by the tabs' lists, with no relaunch.
 // Run against any stand-in gateway:
 //   TEST_RUNNER_HQN_UI_CREDENTIALS=<creds.json> TEST_RUNNER_HQN_SHOTS_DIR=<dir> xcodebuild … test
-//     -only-testing:HermesHQNativeUITests/SoftCardStyleTests
+//     -only-testing:InkBotUITests/SoftCardStyleTests
 // TEST_RUNNER_HQN_SOFT_MODE (dark|light), _PIC (a picture id), _SKIN.
 
 import XCTest

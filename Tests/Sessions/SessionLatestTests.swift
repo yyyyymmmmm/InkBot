@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The Sessions row's second line is the chat's newest message, not the sidebar's first-message preview.
 @Suite(.serialized) struct SessionLatestTests {

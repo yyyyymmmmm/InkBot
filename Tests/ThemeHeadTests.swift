@@ -2,7 +2,7 @@ import CoreGraphics
 import CryptoKit
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The Robot, Dots, Orb, Pixel and Emoji heads: ThemeHeadSVG must write exactly the recorded markup (ids normalised),
 /// SVGMini must draw it, and Describe it must read words as `describe.ts` does. The record began as the web's

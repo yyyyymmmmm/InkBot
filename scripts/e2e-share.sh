@@ -8,7 +8,7 @@
 #   (9910-9919 only; refuses a busy port), writes their invented credentials to build/fixtures/share*.json (0600, never
 #   printed), makes the invented media, builds for testing, checks the built extension
 #   (scripts/check-share-target.sh), installs the app and the test-only host app HQShareProbe on SIM_UDID, runs
-#   -only-testing:HermesHQNativeUITests/ShareEndToEndTests RUNS times and stops what it started.
+#   -only-testing:InkBotUITests/ShareEndToEndTests RUNS times and stops what it started.
 #
 #   HQN_SHARE_ONLY="testS03_PhotoLosesItsLocation,…"  narrows the run
 #   HQN_SHARE_NOUS=1         also starts the reference Nous fixture on ${HQN_SHARE_NOUS_PORT:-9912} with its stand-in
@@ -83,15 +83,15 @@ echo "share fixtures on 127.0.0.1:$PORT and :$PORT_B (pids $PIDS)"
 
 if [[ -z "$HQN_SKIP_BUILD" ]]; then
   [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
     -derivedDataPath $DD build-for-testing -quiet > build/last-e2e-share-build.log 2>&1 \
     || { grep -E "error:" build/last-e2e-share-build.log | cut -c1-300 | sort -u | head -30; echo "share e2e: the build failed (build/last-e2e-share-build.log)"; exit 1; }
 fi
 PRODUCTS=$DD/Build/Products/Debug-iphonesimulator
-scripts/check-share-target.sh $PRODUCTS/HermesHQNative.app
+scripts/check-share-target.sh $PRODUCTS/InkBot.app
 
 xcrun simctl bootstatus $SIM -b > /dev/null
-xcrun simctl install $SIM $PRODUCTS/HermesHQNative.app
+xcrun simctl install $SIM $PRODUCTS/InkBot.app
 xcrun simctl install $SIM $PRODUCTS/HQShareProbe.app
 # The opt-in Photos test needs one photo in the library (an invented one, with a location to lose).
 [[ -n "$HQN_SHARE_REAL_HOSTS" ]] && xcrun simctl addmedia $SIM $MEDIA/photo-gps.jpg
@@ -111,9 +111,9 @@ sim_ui() {
 
 ONLY=()
 if [[ -n "$HQN_SHARE_ONLY" ]]; then
-  for t in ${(s:,:)HQN_SHARE_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/ShareEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_SHARE_ONLY}; do ONLY+=(-only-testing:InkBotUITests/ShareEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/ShareEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/ShareEndToEndTests)
 fi
 STATUS=0
 for run in {1..$RUNS}; do
@@ -122,10 +122,10 @@ for run in {1..$RUNS}; do
   TEST_RUNNER_HQN_SHARE_GROUP=$GROUP TEST_RUNNER_HQN_SHARE_FILES=$PWD/$A-files TEST_RUNNER_HQN_UI_SHOTS=$PWD/build/shots \
   TEST_RUNNER_HQN_SHARE_NOUS=${HQN_SHARE_NOUS:+$PWD/$FIX/share-nous$SUFFIX.json} \
   TEST_RUNNER_HQN_SHARE_REAL_HOSTS=${HQN_SHARE_REAL_HOSTS:-} TEST_RUNNER_HQN_UI_DARK=${HQN_SHARE_DARK:-0} \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
     -derivedDataPath $DD -parallel-testing-enabled NO test-without-building -quiet $ONLY \
     > build/last-e2e-share.log 2>&1 && ONE=0 || ONE=$?
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-share.log | cut -c1-300 | tail -20
   echo "share e2e run $run of $RUNS: xcodebuild exit $ONE"
   (( ONE == 0 )) || STATUS=$ONE

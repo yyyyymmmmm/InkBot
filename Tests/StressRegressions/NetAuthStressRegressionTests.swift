@@ -7,7 +7,7 @@ import Network
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: - Helpers
 

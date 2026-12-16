@@ -170,8 +170,8 @@ public class KanbanSearchStateTests
     private static string PageSource()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Features", "Kanban", "KanbanPage.cs"));
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Features", "Kanban", "KanbanPage.cs"));
     }
 
     private static string Method(string source, string signature)

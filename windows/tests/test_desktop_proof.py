@@ -5,7 +5,7 @@ import unittest
 
 WIN = Path(__file__).resolve().parents[1]
 CI = WIN / 'ci'
-SERVICES = WIN / 'src/HermesHQ.Windows/Services'
+SERVICES = WIN / 'src/InkBot.Windows/Services'
 
 
 class DesktopProofTests(unittest.TestCase):
@@ -35,8 +35,8 @@ class DesktopProofTests(unittest.TestCase):
         self.assertLess(full.index('Refusing a pre-existing screenshot directory.'), full.index('New-Item'))
         self.assertIn('Remove-Item -Force $dmp.FullName', full)
         self.assertIn('!windows/build/shots/**/*.dmp', workflow)
-        self.assertIn('dotnet publish windows/src/HermesHQ.Windows', workflow)
-        self.assertIn('dotnet test windows/HermesHQ.sln', workflow)
+        self.assertIn('dotnet publish windows/src/InkBot.Windows', workflow)
+        self.assertIn('dotnet test windows/InkBot.sln', workflow)
         for forbidden in ('workflow_dispatch', 'medium-integrity', 'icacls', 'executionpolicy', 'scheduledtask',
                           'start-process -verb runas', 'hqw_toast_click', 'hqw_app_proof', 'toast-approval'):
             self.assertNotIn(forbidden, workflow.lower())
@@ -136,7 +136,7 @@ class DesktopProofTests(unittest.TestCase):
                      'GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(target)',
                      'GetAncestor(WindowFromPoint(point), RootAncestor) != under'):
             self.assertIn(gate, keys)
-        app = (WIN/'src/HermesHQ.Windows/Features/Notifications/NotificationsFeature.cs').read_text()
+        app = (WIN/'src/InkBot.Windows/Features/Notifications/NotificationsFeature.cs').read_text()
         self.assertLess(app.index('_fixtureLaunch = true'), app.index('manager.NotificationInvoked +='))
         self.assertIn('if (_fixtureLaunch || Automation.Enabled || arguments.ContainsKey(DesktopProof.Marker))', app)
         self.assertIn('if (!Automation.Enabled && !_fixtureLaunch) Answers.Ready', app)

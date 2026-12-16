@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct BotsListTests {
     // MARK: [keys] Mac full pass round 3

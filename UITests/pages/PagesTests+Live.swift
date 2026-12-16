@@ -2,7 +2,7 @@
 // against the pages fixture. The app's "debug.live" probe (`-HQDebugLiveProbe YES`) says what is on show. Two builds:
 //   HQ_ORIGINAL=YES TEST_RUNNER_HQN_LIVE=1 HQN_PAGES_ONLY="testJob13_…" scripts/e2e-pages.sh <SIM>   the widget extension is in
 //   HQN_PAGES_ONLY="testJob13_…" scripts/e2e-pages.sh <SIM>                                       a shipping-like (native identity) build
-// The widget extension is HermesHQTalkActivity — the same one Talk's own Live Activity already ships in — so the
+// The widget extension is InkBotTalkActivity — the same one Talk's own Live Activity already ships in — so the
 // original identity is what carries it now, not a separate HQ_LIVE_ACTIVITY flag.
 // Screens: e2e-live-job-lock.png, e2e-live-job-island.png (HQN_SHOTS_DIR; LiveGlance, SettingsEndToEndTests+Live.swift).
 

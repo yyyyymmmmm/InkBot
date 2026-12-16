@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func set(look: Bool) -> ThemeSet {
     ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: look, highContrast: false, uiScalePercent: 100))

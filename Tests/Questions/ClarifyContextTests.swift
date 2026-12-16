@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [clarify-context] A clarify call's optional `context` (Markdown and MEDIA, like a reply) is read from the call's own
 // arguments and drawn as an ordinary bot bubble right above the question: live (`tool.start` args) and from history

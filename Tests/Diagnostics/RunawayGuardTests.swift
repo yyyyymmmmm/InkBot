@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [diagnostics] A tester (2026-11-14, Mac 970): a main-thread layout loop grew the app to 111 GB over 90 minutes.
 /// The Mac's guard stops the app once the main thread has been silent 30 s while its memory grew 1.5 GB.

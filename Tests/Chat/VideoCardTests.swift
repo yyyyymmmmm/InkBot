@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Inline video cards & native playback")
 struct VideoCardTests {

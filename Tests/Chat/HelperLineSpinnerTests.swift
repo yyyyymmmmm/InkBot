@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The centred helper line ("1 helper working · 2 dispatched") runs its spinner in the lead mark's place, clear of its
 /// words. It used to stay in a tool row's glyph slot at the press area's edge, half under the robot mark (owner, 2026-11-18).

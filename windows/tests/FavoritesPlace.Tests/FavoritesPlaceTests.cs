@@ -1,9 +1,9 @@
 using Hermes.Core.BotPages;
 using Hermes.Core.Bots;
 using Hermes.Core.Shell;
-using HermesHQ.Features.QuickActions;
-using HermesHQ.Services;
-using HermesHQ.Shell;
+using InkBot.Features.QuickActions;
+using InkBot.Services;
+using InkBot.Shell;
 using Xunit;
 
 namespace Hermes.Tests;

@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct VoiceChatRecordTests {
     private func fragment(_ user: Bool, _ text: String) -> LiveTranscriptFragment {

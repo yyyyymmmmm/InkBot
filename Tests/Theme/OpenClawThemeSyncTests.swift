@@ -1,7 +1,7 @@
 // Only the built-in OpenClaw palettes have a matching local skin.
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct OpenClawThemeSyncTests {
     private var openClaw: ThemeSet { ThemeResolver.resolve(ThemeState(skinID: "codex", side: .openClaw)) }

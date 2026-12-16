@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func defaults() -> UserDefaults {
     let name = "hqn.theme.openclaw.tests.\(UUID().uuidString)"

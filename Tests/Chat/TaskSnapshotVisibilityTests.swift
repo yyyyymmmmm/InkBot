@@ -1,7 +1,7 @@
 // Runtime task snapshots are context for the agent, not a second message from the person.
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Internal task snapshots stay out of the conversation")
 @MainActor

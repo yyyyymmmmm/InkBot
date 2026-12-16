@@ -7,7 +7,7 @@ import Foundation
 import Intents
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// (`Thread.isMainThread` cannot be read in an async function.)
 nonisolated private func intentsOnMainThread() -> Bool { Thread.isMainThread }

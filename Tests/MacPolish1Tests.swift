@@ -4,7 +4,7 @@
 
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct MacPolish1Tests {
     // MARK: #1 The inspector never decides one pane or two

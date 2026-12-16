@@ -4,7 +4,7 @@
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ScaleTests {
     private static func scriptSteps(_ name: String) throws -> [CGFloat] {

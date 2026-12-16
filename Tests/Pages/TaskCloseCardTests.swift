@@ -6,7 +6,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Tasks · a bot's offer to close a task, in the chat")
 @MainActor

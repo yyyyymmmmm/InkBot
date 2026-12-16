@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private let together: JSONValue = [
     "id": "together", "name": "Together AI", "base_url": "https://api.together.ai/v1", "model": "deepseek-ai/DeepSeek-V4.1-Flash",

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Queued message · Send in a Thread", .serialized)
 struct QueueThreadTests {

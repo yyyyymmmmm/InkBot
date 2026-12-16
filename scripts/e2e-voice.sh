@@ -33,17 +33,17 @@ echo "voice fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q   # integration: parallel suites share one project
 ONLY=()
 if [[ -n "$HQN_VOICE_ONLY" ]]; then
-  for t in ${(s:,:)HQN_VOICE_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/VoiceMemoEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_VOICE_ONLY}; do ONLY+=(-only-testing:InkBotUITests/VoiceMemoEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/VoiceMemoEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/VoiceMemoEndToEndTests)
 fi
 FAILED=0
 for run in $(seq 1 $RUNS); do
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/voice-e2e.json \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet $ONLY \
     > build/last-e2e-voice-$run.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-voice-$run.log | tail -20
   VSHOTS=${HQN_UI_SHOTS:-.build/shots/e2e}
   rm -rf .build/shots/e2e.tmp && mkdir -p $VSHOTS .build/shots/e2e.tmp

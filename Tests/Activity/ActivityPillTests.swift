@@ -1,5 +1,5 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Minimal activity composition")
 struct ActivityPillTests {

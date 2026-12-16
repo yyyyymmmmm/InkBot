@@ -3,8 +3,8 @@
 using System.Xml.Linq;
 using Hermes.Core.Settings;
 using Hermes.Core.Transcripts;
-using HermesHQ.Features.Onboarding;
-using HermesHQ.Features.Settings;
+using InkBot.Features.Onboarding;
+using InkBot.Features.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -83,7 +83,7 @@ sealed class MemoryPreferences : IPreferences
     public void Set(string key, string? value) { if (value == null) _values.Remove(key); else _values[key] = value; }
 }
 
-namespace HermesHQ.Features.Settings
+namespace InkBot.Features.Settings
 {
     static partial class ThemeService
     {

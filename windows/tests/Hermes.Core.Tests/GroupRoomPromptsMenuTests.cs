@@ -63,8 +63,8 @@ public class GroupRoomPromptsMenuTests
     private static string Source(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine([dir, "src", "HermesHQ.Windows", .. parts])).Replace("\r\n", "\n");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine([dir, "src", "InkBot.Windows", .. parts])).Replace("\r\n", "\n");
     }
 
     private static string Body(string source, string signature)

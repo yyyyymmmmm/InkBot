@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: 1 · Model names
 

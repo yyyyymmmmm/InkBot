@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Mac polish round, batch 4 (the sidebar and the bots, 2026-11-07): the rules behind its fixes that hold without a
 /// window. The sidebar's measures are `SidebarRules`, so they run on the iPhone simulator with the rest.

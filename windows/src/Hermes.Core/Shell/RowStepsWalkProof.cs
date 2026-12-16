@@ -1,4 +1,4 @@
-// [WIN-ROWS-STEP-WALK] What the row-steps walk (HermesHQ.Windows/Services/ProofWalks.RowSteps.cs) asks the stand-in for
+// [WIN-ROWS-STEP-WALK] What the row-steps walk (InkBot.Windows/Services/ProofWalks.RowSteps.cs) asks the stand-in for
 // and checks on the real rows, against windows/ci/fixtures/settings-gateway.py (its turns held on one step with
 // /__settings/hold until /__settings/release; one bot's session.resume slowed with /__settings/fail mode slow). The
 // words are the Mac's (93f984bb1):

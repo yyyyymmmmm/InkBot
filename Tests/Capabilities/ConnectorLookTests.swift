@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct ConnectorLookTests {
     private func entry(_ name: String, _ description: String) -> McpCatalogEntry {

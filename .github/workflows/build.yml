@@ -35,8 +35,8 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
-          mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-          cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+          mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
       - name: Pick a simulator
         run: |
           SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')
@@ -45,11 +45,11 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
+          xcodebuild -project InkBot.xcodeproj -scheme InkBot -destination "platform=iOS Simulator,id=$SIM" \
             -derivedDataPath build/dd CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build-for-testing -quiet 2>&1 | grep -v '^note:' | tail -200
       - name: Unit tests
         run: |
           set -o pipefail
-          xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
-            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- -only-testing:HermesHQNativeTests test-without-building \
+          xcodebuild -project InkBot.xcodeproj -scheme InkBot -destination "platform=iOS Simulator,id=$SIM" \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- -only-testing:InkBotTests test-without-building \
             -quiet 2>&1 | grep -v '^note:' | tail -200

@@ -6,12 +6,12 @@ param([ValidateSet('x64', 'arm64')] [string] $Arch = 'x64')
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
-dotnet test HermesHQ.sln --filter "Category!=E2E"
+dotnet test InkBot.sln --filter "Category!=E2E"
 if ($LASTEXITCODE) { throw 'Core tests failed' }
 
 $out = "build/HermesHQ-$Arch"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-dotnet publish src/HermesHQ.Windows -c Release -r "win-$Arch" -p:Platform=$Arch -p:HermesShipRelease=true -o $out
+dotnet publish src/InkBot.Windows -c Release -r "win-$Arch" -p:Platform=$Arch -p:HermesShipRelease=true -o $out
 if ($LASTEXITCODE) { throw 'Publish failed' }
 
 $zip = "build/HermesHQ-$Arch.zip"

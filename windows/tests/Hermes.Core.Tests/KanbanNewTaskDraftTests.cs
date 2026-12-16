@@ -205,8 +205,8 @@ public class KanbanNewTaskDraftTests
     {
         string root = AppContext.BaseDirectory;
         for (var dir = new DirectoryInfo(root); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln"))) { root = dir.FullName; break; }
-        var source = File.ReadAllText(Path.Combine(root, "windows", "src", "HermesHQ.Windows", "Features", "Kanban", "KanbanDialogs.cs"));
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln"))) { root = dir.FullName; break; }
+        var source = File.ReadAllText(Path.Combine(root, "windows", "src", "InkBot.Windows", "Features", "Kanban", "KanbanDialogs.cs"));
         Assert.DoesNotContain("if (!pendingOther) return;", source);
         Assert.Contains("new KanbanNewTaskDraft(store.Slug", source);
         Assert.Contains("dialog.Closing +=", source);

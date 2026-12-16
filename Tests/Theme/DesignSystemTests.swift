@@ -5,7 +5,7 @@
 import Foundation
 import SwiftUI
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct DesignSystemTests {
     @Test func overlayLayersAscendStrictly() {

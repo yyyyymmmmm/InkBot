@@ -38,10 +38,10 @@ jobs:
           python-version: '3.12'
 
       - name: Restore Core solution (locked)
-        run: dotnet restore windows/HermesHQ.sln --locked-mode
+        run: dotnet restore windows/InkBot.sln --locked-mode
 
       - name: Core tests
-        run: dotnet test windows/HermesHQ.sln --no-restore --filter "Category!=E2E" --logger "console;verbosity=minimal"
+        run: dotnet test windows/InkBot.sln --no-restore --filter "Category!=E2E" --logger "console;verbosity=minimal"
 
       - name: End-to-end against the stand-in gateways
         shell: pwsh
@@ -118,14 +118,14 @@ jobs:
           $env:HQW_E2E_INSIGHTS_SPAWN = (Resolve-Path "$fix/e2e-insights-1.json").Path
           $env:HQW_E2E_INSIGHTS_STARMAP = (Resolve-Path "$fix/e2e-insights-2.json").Path
           $env:HQW_E2E_INSIGHTS_TILES = (Resolve-Path "$fix/e2e-insights-3.json").Path
-          dotnet test windows/HermesHQ.sln --filter "Category=E2E" --logger "console;verbosity=normal"
+          dotnet test windows/InkBot.sln --filter "Category=E2E" --logger "console;verbosity=normal"
           $code = $LASTEXITCODE
           Stop-Process -Id $perf.Id, $nous.Id, $questions.Id, $attach.Id, $gwa.Id, $gwb.Id, $composer.Id, $botslist.Id, $sessions.Id, $jobs.Id, $settings.Id, $groups.Id, $groupmanage.Id, $groupactivity.Id, $groupmentions.Id, $rowsteps.Id, $workspace.Id, $pages.Id, $tasks.Id, $goals.Id, $boards9.Id, $boards13.Id, $artifacts.Id, $botpages.Id, $capabilities.Id -Force -ErrorAction SilentlyContinue
           $insights | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
           exit $code
 
       - name: Build the app
-        run: dotnet publish windows/src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 -o windows/build/app
+        run: dotnet publish windows/src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 -o windows/build/app
 
       - name: Compile the reply-only shell probe
         run: dotnet publish windows/tools/reply-probe -c Release -r win-x64 --self-contained false -o windows/build/reply-probe
@@ -609,10 +609,10 @@ jobs:
         run: python -B ci/narrator_chat_job.py admit
       - name: Publish the separate x64 chat fixture
         run: |
-          dotnet restore src/HermesHQ.Windows -r win-x64 -p:Platform=x64 -p:Configuration=Release
+          dotnet restore src/InkBot.Windows -r win-x64 -p:Platform=x64 -p:Configuration=Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $targets = (Resolve-Path ci/narrator-chat/Fixture.targets).Path
-          dotnet publish src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app
+          dotnet publish src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (Test-Path -LiteralPath build/narrator-chat) { throw 'Refusing pre-existing Narrator evidence.' }
       - name: Observe the chat with the reviewed Narrator fixture

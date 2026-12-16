@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Verification round 3: how far a chat was seen when it is left (unread baselines), a first history read that
 /// stalls, the error card's Retry, an edit step's empty output, "Sending…", and the roster row patched from a chat.

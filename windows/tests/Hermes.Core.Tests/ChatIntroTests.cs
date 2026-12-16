@@ -127,20 +127,20 @@ public class ChatIntroTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
     [Fact]
     public void TheChatPageReportsItsPhaseAndRowsToTheIntro()
     {
-        var page = File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Pages", "ChatPage.xaml.cs"));
+        var page = File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Pages", "ChatPage.xaml.cs"));
         // OpenChatShutdownTests executes both outcomes and the row/phase notifications on the real ChatContext.
         Assert.Contains("AttachOpening(opening, vm, args)", page);
         Assert.Contains("await FinishOpeningAsync(opening, vm, args)", page);
-        var xaml = File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Pages", "ChatPage.xaml"));
+        var xaml = File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Pages", "ChatPage.xaml"));
         Assert.Contains("x:Name=\"TranscriptEmpty\"", xaml);
-        var registry = File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Shell", "FeatureRegistry.cs"));
+        var registry = File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Shell", "FeatureRegistry.cs"));
         Assert.Contains("ChatIntroFeature.Register()", registry);
     }
 

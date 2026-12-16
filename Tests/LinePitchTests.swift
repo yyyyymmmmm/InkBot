@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Verification round 2: bubble lines were 24.7 pt apart (TextKit 1 adds the font's leading under each fixed-height
 /// line); the web's Body is 17 pt at line-height 1.3 (spec 06 §2.1).

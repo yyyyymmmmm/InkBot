@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Tester reports of 2026-10-26 (docs/briefs/agent-images-markdown.md): a bot's picture showed as its path (ivy), and
 // your own messages drew markdown as raw characters (a tester).

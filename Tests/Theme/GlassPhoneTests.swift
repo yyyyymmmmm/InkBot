@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func set(look: Bool, composer: DesktopComposer = .box) -> ThemeSet {
     // [desktop-composer] Text Box › Desktop: the look's flat composer pieces (the glass default keeps the iOS look's).

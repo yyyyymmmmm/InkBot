@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ChangedFilesCardTests {
     func edit(_ id: String, _ path: String, _ name: String = "patch", state: ToolCall.State = .done) -> ToolCall {

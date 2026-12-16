@@ -78,7 +78,7 @@ SHOTS=(
 )
 for r in 0 1 2 3 4 5 6; do for i in 0 1 2 3 4 5 6 7 8 9; do SHOTS+=("7$r-morepage-$r-$i|morepage|p|-HQDebugTourItem $r,$i"); done; done
 
-APP=build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app
+APP=build/dd/Build/Products/Debug-iphonesimulator/InkBot.app
 BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
 xcrun simctl install $U "$APP"   # once: reinstalling 200+ MB per shot made each picture take a minute
 shot() {   # out.png credentials.json launch-arguments…

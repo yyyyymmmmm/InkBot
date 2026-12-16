@@ -72,17 +72,17 @@ done
 [[ ${HQ_IDENTITY:-native} == original ]] && export HQ_ORIGINAL=YES || unset HQ_ORIGINAL
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
-for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/PhotoHeadsEndToEndTests/$t); done
-[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:HermesHQNativeUITests/PhotoHeadsEndToEndTests)
+for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:InkBotUITests/PhotoHeadsEndToEndTests/$t); done
+[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:InkBotUITests/PhotoHeadsEndToEndTests)
 [[ -n "$HQN_E2E_ITERATIONS" ]] && ONLY+=(-test-iterations $HQN_E2E_ITERATIONS)
 STATUS=0
 TEST_RUNNER_HQN_PHOTOHEADS_A=$PWD/$FIX/photoheads-a.json TEST_RUNNER_HQN_PHOTOHEADS_B=$PWD/$FIX/photoheads-b.json \
 TEST_RUNNER_HQN_PHOTOHEADS_OLD=$PWD/$FIX/photoheads-old.json TEST_RUNNER_HQN_PHOTOHEADS_MEDIA=$MEDIA \
 TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} TEST_RUNNER_HQN_UI_DESKTOPLOOK=${HQN_UI_DESKTOPLOOK:-0} TEST_RUNNER_HQN_IDENTITY=${HQ_IDENTITY:-native} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet $ONLY \
   > build/last-e2e-photoheads.log 2>&1 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-photoheads.log | tail -30
 echo "photoheads e2e: xcodebuild exit $STATUS"
 exit $STATUS

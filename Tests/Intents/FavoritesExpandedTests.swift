@@ -6,7 +6,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct FavoritesExpandedModelTests {
     @Test func newKindsRoundTripThroughStore() throws {

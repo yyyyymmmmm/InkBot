@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: - Addresses (spec 01 §2.2, §2.5)
 

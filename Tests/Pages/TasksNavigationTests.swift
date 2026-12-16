@@ -3,7 +3,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct TasksNavigationTests {
     @Test func macSidebarShowsWhenWideAndLoaded() {

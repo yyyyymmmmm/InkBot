@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Decoding real captured payloads (Tests/Fixtures) and the spec's real-gateway shape.
 @Suite struct RosterDecodeTests {

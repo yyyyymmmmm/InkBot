@@ -6,7 +6,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Ids as providers send them: hosted APIs, aggregators, clouds, local servers, fine-tunes, and nonsense.
 private let corpus: [(id: String, provider: String, providerName: String?)] = [

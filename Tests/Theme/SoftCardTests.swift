@@ -4,7 +4,7 @@
 import CoreGraphics
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct SoftCardTests {
     /// The contrast the rule itself promises, worked out the same way.

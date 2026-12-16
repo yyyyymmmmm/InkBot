@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Exhaustive audit regression tests")
 @MainActor struct AuditRegressionsTests {

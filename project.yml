@@ -1,4 +1,4 @@
-name: HermesHQNative
+name: InkBot
 # Default to native. Preserve the original bundle, Keychain and URL scheme for compatible builds.
 #   HQ_IDENTITY=original scripts/build.sh      (sets HQ_ORIGINAL=YES for xcodegen; project-original.yml is included)
 include:
@@ -116,7 +116,7 @@ packages:
     url: https://github.com/apple/swift-nio
     exactVersion: 2.106.0
 targets:
-  HermesHQNative:
+  InkBot:
     type: application
     platform: iOS
     sources:
@@ -150,8 +150,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID)
-        CODE_SIGN_ENTITLEMENTS: App/Identity/HermesHQ-$(HQ_IDENTITY).entitlements
-        PRODUCT_NAME: HermesHQNative
+        CODE_SIGN_ENTITLEMENTS: App/Identity/InkBot-$(HQ_IDENTITY).entitlements
+        PRODUCT_NAME: InkBot
         TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] iPhone and iPad (docs/spec/3x-ipad.md §4.1)
         INFOPLIST_FILE: App/Info.plist
         # [mac-layout] The Mac opens Settings in a window of its own (MacSettingsWindow), so it may have more than one
@@ -169,10 +169,10 @@ targets:
         SUPPORTS_MACCATALYST: YES
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
-        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Identity/HermesHQ-$(HQ_IDENTITY)-mac.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Identity/InkBot-$(HQ_IDENTITY)-mac.entitlements
         # Keep the Swift module stable for test imports and the scene delegate.
         "PRODUCT_NAME[sdk=macosx*]": InkBot
-        PRODUCT_MODULE_NAME: HermesHQNative
+        PRODUCT_MODULE_NAME: InkBot
         # Use the same display name for both identities.
         HQ_BUNDLE_DISPLAY_NAME: $(HQ_DISPLAY_NAME)
         "HQ_BUNDLE_DISPLAY_NAME[sdk=macosx*]": InkBot
@@ -183,7 +183,7 @@ targets:
   # (project-original.yml): only that topic gets pushes. Built for the unit tests in both (its logic lives in Shared/).
   # [live] Also carries LiveKit, so a "reply finished" push can try to end the matching Live Activity there and then
   # (NotificationService.swift) instead of waiting for the app to reopen.
-  HermesHQNotifications:
+  InkBotNotifications:
     type: app-extension
     platform: iOS
     sources:
@@ -193,7 +193,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID).notifications
-        PRODUCT_NAME: HermesHQNotifications
+        PRODUCT_NAME: InkBotNotifications
         INFOPLIST_FILE: NotificationService/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
@@ -207,7 +207,7 @@ targets:
         SKIP_INSTALL: YES
   # [share] InkBot in other apps' share sheets (docs/spec/3x-share.md). Embedded only in the original identity
   # (project-original.yml): only that record has the App Group and the .share App ID. Built for the tests in both.
-  HermesHQShare:
+  InkBotShare:
     type: app-extension
     platform: iOS
     sources:
@@ -216,7 +216,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID).share
-        PRODUCT_NAME: HermesHQShare
+        PRODUCT_NAME: InkBotShare
         INFOPLIST_FILE: ShareExtension/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
@@ -234,7 +234,7 @@ targets:
   # that feature needs no App ID or profile of its own (docs/owner-todo/live-activity.md).
   # [live-steps] Plus the push seal (Shared/PushSeal.swift, LiveStepsSeal.swift) and its keychain group: a reply's card
   # opens the steps the add-on pushes sealed with this phone's key.
-  HermesHQTalkActivity:
+  InkBotTalkActivity:
     type: app-extension
     platform: iOS
     sources:
@@ -249,10 +249,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID).talk
-        PRODUCT_NAME: HermesHQTalkActivity
+        PRODUCT_NAME: InkBotTalkActivity
         INFOPLIST_FILE: TalkActivityWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_ENTITLEMENTS: TalkActivityWidget/HermesHQTalkActivity.entitlements
+        CODE_SIGN_ENTITLEMENTS: TalkActivityWidget/InkBotTalkActivity.entitlements
         SUPPORTS_MACCATALYST: NO
         TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # must match the app
         APPLICATION_EXTENSION_API_ONLY: YES
@@ -271,49 +271,49 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Share Probe
         TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] must match the app
         SKIP_INSTALL: YES
-  HermesHQNativeTests:
+  InkBotTests:
     type: bundle.unit-test
     platform: iOS
     sources: [Tests]
     dependencies:
-      - target: HermesHQNative
+      - target: InkBot
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         SUPPORTS_MACCATALYST: YES
         "MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]": "26.0"
         BUNDLE_LOADER: $(TEST_HOST)
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/HermesHQNative.app/HermesHQNative
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/InkBot.app/InkBot
         "TEST_HOST[sdk=macosx*]": $(BUILT_PRODUCTS_DIR)/InkBot.app/Contents/MacOS/InkBot
   # End-to-end UI tests against the performance fixture (scripts/e2e.sh starts it and passes the credentials file
   # as TEST_RUNNER_HQN_UI_CREDENTIALS). Without it every test skips.
-  HermesHQNativeUITests:
+  InkBotUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [UITests]
     dependencies:
-      - target: HermesHQNative
+      - target: InkBot
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: HermesHQNative
+        TEST_TARGET_NAME: InkBot
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
 schemes:
-  HermesHQNative:
+  InkBot:
     build:
       targets:
-        HermesHQNative: all
-        HermesHQNotifications: [test]
-        HermesHQShare: [test]          # [share]
-        HermesHQNativeTests: [test]
+        InkBot: all
+        InkBotNotifications: [test]
+        InkBotShare: [test]          # [share]
+        InkBotTests: [test]
     test:
-      targets: [HermesHQNativeTests]
-  HermesHQNativeUI:
+      targets: [InkBotTests]
+  InkBotUI:
     build:
       targets:
-        HermesHQNative: all
-        HermesHQShare: [test]          # [share]
+        InkBot: all
+        InkBotShare: [test]          # [share]
         HQShareProbe: [test]           # [share]
-        HermesHQNativeUITests: [test]
+        InkBotUITests: [test]
     test:
-      targets: [HermesHQNativeUITests]
+      targets: [InkBotUITests]

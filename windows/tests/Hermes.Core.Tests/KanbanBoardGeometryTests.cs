@@ -213,8 +213,8 @@ public class KanbanBoardGeometryTests
     private static string PageSource()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Features", "Kanban", "KanbanPage.cs"));
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Features", "Kanban", "KanbanPage.cs"));
     }
 
     private static string Method(string source, string signature)
@@ -254,7 +254,7 @@ public class KanbanBoardGeometryTests
         Assert.Contains("Spacing = KanbanBoardGeometry.Gap", row.Groups[1].Value);
         Assert.Contains("Padding = new Thickness(KanbanBoardGeometry.Side, KanbanBoardGeometry.Top, KanbanBoardGeometry.Side, KanbanBoardGeometry.Side)", row.Groups[1].Value);
         // The bar's title starts at DesktopLook.PageSide (Shell/PageBar.Padding), the side the geometry uses.
-        Assert.Contains("HermesHQ.Shell.PageBar.Padding(", source);
+        Assert.Contains("InkBot.Shell.PageBar.Padding(", source);
     }
 
     [Fact]

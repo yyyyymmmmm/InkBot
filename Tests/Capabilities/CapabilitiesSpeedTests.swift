@@ -6,7 +6,7 @@ import Observation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Just enough of the app for a Capabilities page: a store over a scripted gateway.
 @MainActor final class CapabilitiesFakeServices: AppServices, SettingsServices {

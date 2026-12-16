@@ -18,8 +18,8 @@ SUITES=("$@")
 xcodegen generate -q
 mkdir -p build
 ONLY=()
-for suite in $SUITES; do ONLY+=("-only-testing:HermesHQNativeTests/$suite"); done
-xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
+for suite in $SUITES; do ONLY+=("-only-testing:InkBotTests/$suite"); done
+xcodebuild -project InkBot.xcodeproj -scheme InkBot -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath build/dd test $ONLY ${HQN_SHARE_IT:+TEST_RUNNER_HQN_SHARE_IT=$HQN_SHARE_IT} \
   > build/last-share-test.log 2>&1 && STATUS=0 || STATUS=$?
 grep -E "error:|✘|recorded an issue|Test run with|Suite .* (passed|failed)|\*\* TEST" build/last-share-test.log | cut -c1-400 | tail -120

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The rows' "waits for you" and "working" cues for chats this device isn't attached to, and for requests that were
 /// already open when it attached (a tester, 2026-11-15: "a bot waiting for an action approval sometimes has no

@@ -8,7 +8,7 @@
 set -e
 cd "$(dirname "$0")/.."
 U=$1; OUT=$2; CRED=$3; shift 3
-APP=build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app
+APP=build/dd/Build/Products/Debug-iphonesimulator/InkBot.app
 if [[ $1 != -- ]]; then APP=$1; shift; fi
 shift
 BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")

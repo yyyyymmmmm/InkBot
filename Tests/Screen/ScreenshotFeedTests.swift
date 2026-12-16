@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func saved(_ name: String) -> String { "capture mode=som 1920x1080\n  (shareable screenshot saved to /h/.hermes/cache/images/\(name))" }
 nonisolated private func toolRow(_ id: String, at: Double = 1) -> JSONValue {

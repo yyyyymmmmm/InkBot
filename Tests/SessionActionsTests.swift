@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Sessions search (snippets, ranking, merging) and the row actions' writes (SessionSearch.swift,
 /// SessionStore+Actions.swift).

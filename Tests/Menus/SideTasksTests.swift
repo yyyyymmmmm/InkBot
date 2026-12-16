@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Composer · /btw and /bg (spec 3x §8.4)", .serialized)
 struct SideTasksTests {

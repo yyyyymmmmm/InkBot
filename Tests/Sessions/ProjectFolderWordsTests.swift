@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [new-project-folder] New Project › Choose Folder…: where the browser opens, what it lists, the name it offers.
 @Suite struct ProjectFolderWordsTests {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Settings › About › Share Logs reads what these write (HermesKit/Diagnostics/DiagnosticLog.swift).
 @Suite(.serialized) struct DiagnosticLogTests {

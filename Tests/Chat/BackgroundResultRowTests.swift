@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A finished subagent draws as one line that opens on its report (the desktop's BackgroundResult).
 @MainActor

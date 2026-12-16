@@ -6,7 +6,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ArtifactTextModeStripTests {
     private static func theme(desktop: Bool, skin: String = SkinCatalog.defaultID) -> ThemeSet {

@@ -7,7 +7,7 @@ import Security
 import Testing
 import UniformTypeIdentifiers
 import UserNotifications
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Simulates cross-process Share Extension IPC where a host app cannot stage a file inside the extension's own
 /// private container via `loadFileRepresentation`/`loadDataRepresentation` and instead hands a raw `file://` NSURL
@@ -112,10 +112,10 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
         let widgetsGroup = "$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).widgets"
         let shareGroup = "$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).share"
 
-        for appEnt in ["App/Identity/HermesHQ-native.entitlements",
-                       "App/Identity/HermesHQ-original.entitlements",
-                       "App/Identity/HermesHQ-native-mac.entitlements",
-                       "App/Identity/HermesHQ-original-mac.entitlements"] {
+        for appEnt in ["App/Identity/InkBot-native.entitlements",
+                       "App/Identity/InkBot-original.entitlements",
+                       "App/Identity/InkBot-native-mac.entitlements",
+                       "App/Identity/InkBot-original-mac.entitlements"] {
             let plist = try Self.readPlist(appEnt)
             let groups = try #require(plist["keychain-access-groups"] as? [String], "\(appEnt)")
             #expect(groups.first == appGroup, "\(appEnt) must keep primary app group first")
@@ -142,7 +142,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
             #expect(!groups.contains(pushGroup))
         }
 
-        let widgetPlist = try Self.readPlist("TalkActivityWidget/HermesHQTalkActivity.entitlements")
+        let widgetPlist = try Self.readPlist("TalkActivityWidget/InkBotTalkActivity.entitlements")
         let widgetGroups = try #require(widgetPlist["keychain-access-groups"] as? [String])
         #expect(Set(widgetGroups) == Set([widgetsGroup, pushGroup]))
         #expect(!widgetGroups.contains(appGroup))

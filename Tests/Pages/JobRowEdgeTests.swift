@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct JobRowEdgeTests {
     /// Sunday 2026-09-27 10:04 in Chicago is the stored next run.

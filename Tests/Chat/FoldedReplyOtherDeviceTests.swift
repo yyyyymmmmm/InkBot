@@ -6,7 +6,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("A folded stored reply takes the place of its live bubble", .serialized)
 @MainActor

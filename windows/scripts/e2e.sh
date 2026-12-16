@@ -309,6 +309,6 @@ DOTNET=${DOTNET:-$(command -v dotnet || echo $HOME/.dotnet/dotnet)}
 # The tests run as a registered child too, so a signal to this script reaches its trap at once (zsh holds a trap until a
 # foreground command ends) and stops them along with the fixtures. Their exit status is the script's.
 HQW_E2E_CREDENTIALS=$PWD/$FIX/e2e-perf.json DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-  $DOTNET test HermesHQ.sln --filter Category=E2E --logger "console;verbosity=normal" &
+  $DOTNET test InkBot.sln --filter Category=E2E --logger "console;verbosity=normal" &
 CHILDREN+=($!)
 wait $!

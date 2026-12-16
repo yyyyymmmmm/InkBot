@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ManagedConnectorsTests {
     func json(_ text: String) throws -> JSONValue { try JSONValue.parse(Data(text.utf8)) }

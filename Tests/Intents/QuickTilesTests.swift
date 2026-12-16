@@ -2,7 +2,7 @@
 // DECISION I22): the stored list, the starter set, missing targets, where each tile goes, and the grid's rows.
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func tile(_ kind: QuickTileKind, id: String = UUID().uuidString, bot: String? = nil, wide: Bool = false) -> QuickTile {
     var tile = QuickTile(id: id, kind: kind, wide: wide)

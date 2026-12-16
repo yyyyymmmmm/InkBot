@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The pure rules of group chats (docs/spec/3x-groups.md §3.2, §6.3–§6.5, §7.1): keys, membership patches, marks,
 /// @mentions, stop / resume directives, the member prompt and the list row's words.

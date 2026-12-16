@@ -62,7 +62,7 @@ extension XCTestCase {
     /// Asks the app to end itself with an ordinary exit and waits until it is gone (DEBUG hook `HQTestQuit`, armed by
     /// `-HQUITestCleanQuit YES`). Called from the suite's tear-down so that the next test's launch has nothing left to
     /// terminate: stress round 3 showed the harness booking its own SIGTERM of the previous test's app as "Critical
-    /// process HermesHQNative crashed in (null)" on a loaded Mac. The wait is long because the simulator can take ten
+    /// process InkBot crashed in (null)" on a loaded Mac. The wait is long because the simulator can take ten
     /// seconds and more to tell the harness that a process has gone. Returns whether the app is gone.
     @MainActor @discardableResult func a11yQuit(_ app: XCUIApplication = XCUIApplication(), timeout: TimeInterval = 30) -> Bool {
         guard app.state != .notRunning && app.state != .unknown else { return true }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [favorites-retired] Owner 2026-11-22: the Favorites page is gone and Quick Actions replaces it. A stored Favorites
 /// tab (by key or saved tag) is the Quick Actions tab, the other pages keep their tags, More search's "favorites" finds

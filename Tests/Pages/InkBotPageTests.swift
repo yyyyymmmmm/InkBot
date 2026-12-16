@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor private final class InkBotPageFixture: PagesServices {
     let client = PagesFakeClient()

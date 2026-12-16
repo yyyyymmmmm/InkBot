@@ -2,7 +2,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func theme(look: Bool, scale: Int) -> ThemeSet {
     ThemeResolver.resolve(ThemeState(skinID: "ios", desktopLook: look, highContrast: false, uiScalePercent: scale))

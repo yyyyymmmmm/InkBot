@@ -22,7 +22,7 @@ From the mirror's `windows` directory in that job (PowerShell):
 
 ```powershell
 $targets = (Resolve-Path ci/narrator-chat/Fixture.targets).Path
-dotnet publish src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app
+dotnet publish src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python -B ci/narrator_chat.py --disposable-narrator-chat
 exit $LASTEXITCODE

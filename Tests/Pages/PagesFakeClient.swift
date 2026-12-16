@@ -3,7 +3,7 @@
 
 import Foundation
 import Synchronization
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated final class PagesFakeClient: GatewayClient, Sendable {
     struct Request: Sendable, CustomStringConvertible {

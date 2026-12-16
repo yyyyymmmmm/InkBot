@@ -6,7 +6,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("A long turn that finished while the link was down shows once", .serialized)
 @MainActor

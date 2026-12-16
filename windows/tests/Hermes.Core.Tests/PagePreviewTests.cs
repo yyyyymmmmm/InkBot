@@ -233,7 +233,7 @@ public class PagePreviewTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
@@ -241,7 +241,7 @@ public class PagePreviewTests
 
     private static string HtmlView()
     {
-        var all = Read("src", "HermesHQ.Windows", "Features", "Artifacts", "ArtifactViewers.cs");
+        var all = Read("src", "InkBot.Windows", "Features", "Artifacts", "ArtifactViewers.cs");
         var at = all.IndexOf("internal sealed class ArtifactHtmlView", StringComparison.Ordinal);
         var end = all.IndexOf("internal sealed class PdfPagesView", StringComparison.Ordinal);
         Assert.True(at > 0 && end > at, "ArtifactHtmlView not found");
@@ -280,7 +280,7 @@ public class PagePreviewTests
     [Fact]
     public void TheGuardStillKeepsThePageInItsOwnFile()
     {
-        var all = Read("src", "HermesHQ.Windows", "Features", "Artifacts", "ArtifactViewers.cs");
+        var all = Read("src", "InkBot.Windows", "Features", "Artifacts", "ArtifactViewers.cs");
         var guard = all[all.IndexOf("public static void Guard(", StringComparison.Ordinal)..all.IndexOf("internal abstract class ArtifactViewer", StringComparison.Ordinal)];
         Assert.Contains("e.Cancel = true;", guard);
         Assert.Contains("if (e.IsUserInitiated) ArtifactActions.OpenOutside(e.Uri);", guard);
@@ -297,13 +297,13 @@ public class PagePreviewTests
     [Fact]
     public void AFileWindowClosesItsPageViewWhenReplacedOrClosedAndTheWalkWaitsForADrawnPage()
     {
-        var windows = Read("src", "HermesHQ.Windows", "Features", "Artifacts", "ArtifactWindows.cs");
+        var windows = Read("src", "InkBot.Windows", "Features", "Artifacts", "ArtifactWindows.cs");
         var show = windows[windows.IndexOf("private void ShowContent(", StringComparison.Ordinal)..];
         Assert.Contains("(_body as ArtifactHtmlView)?.Close();", show[..show.IndexOf("_body = body;", StringComparison.Ordinal)]);
         var closed = windows[windows.IndexOf("Closed += (_, _) =>", StringComparison.Ordinal)..];
         Assert.True(closed.IndexOf("(_body as ArtifactHtmlView)?.Close();", StringComparison.Ordinal) is >= 0 and < 200);
 
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Windows.cs");
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.Windows.cs");
         var drawn = walk.IndexOf("await PageDrawnAsync(pageWindow, \"the page's window\");", StringComparison.Ordinal);
         var shotAt = walk.IndexOf("shot(\"file-windows-page\")", StringComparison.Ordinal);
         Assert.True(drawn > 0 && shotAt > drawn, "the walk shoots the page's window before its page drew");

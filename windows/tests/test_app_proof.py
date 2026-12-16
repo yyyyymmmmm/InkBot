@@ -131,7 +131,7 @@ class AppProofTests(unittest.TestCase):
                 with self.assertRaises(ValueError): proof.check_evidence(out, (s,))
 
     def test_app_only_neither_registers_desktop_alerts_nor_sends_input_outside_its_window(self):
-        app = CI.parent / 'src/HermesHQ.Windows'
+        app = CI.parent / 'src/InkBot.Windows'
         run = (CI / 'app_proof.py').read_text(encoding='utf-8')
         automation = (app / 'Services/Automation.cs').read_text(encoding='utf-8')
         notify = (app / 'Features/Notifications/NotificationsFeature.cs').read_text(encoding='utf-8')

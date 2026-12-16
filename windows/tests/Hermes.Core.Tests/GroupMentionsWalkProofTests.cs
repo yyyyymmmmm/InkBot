@@ -53,7 +53,7 @@ public class GroupMentionsWalkProofTests
     public void TheWalkAndItsEndToEndTestRunOnTheirOwnGroupRoomsStandIns()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "windows", "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("repo root not found");
+        while (!File.Exists(Path.Combine(dir, "windows", "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("repo root not found");
         var yml = File.ReadAllText(Path.Combine(dir, "windows", "ci", "windows.yml"));
         var extra = Regex.Match(yml, """@\{ tag = "group-mentions"; args = @\((?<args>[^)]*)\);(?<rest>[^\n]*)\}""");
         Assert.True(extra.Success);

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) @MainActor struct ThreadAuthorityTests {
     private let seed = [ThreadSeed.Row(role: .user, text: "The demo plan uses a blue kite."),

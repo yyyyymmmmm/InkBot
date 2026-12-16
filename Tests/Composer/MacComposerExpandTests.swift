@@ -2,7 +2,7 @@
 
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct MacComposerExpandTests {
     @Test func offersExpandOnlyForLongerDraftsOrWhenExpanded() {

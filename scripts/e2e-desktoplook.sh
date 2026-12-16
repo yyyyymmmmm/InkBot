@@ -33,15 +33,15 @@ echo "desktoplook fixtures on 127.0.0.1:$PA and :$PB (pids $PIDS)"
 
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
-for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/DesktopLookEndToEndTests/$t); done
-[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:HermesHQNativeUITests/DesktopLookEndToEndTests)
+for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:InkBotUITests/DesktopLookEndToEndTests/$t); done
+[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:InkBotUITests/DesktopLookEndToEndTests)
 STATUS=0
 TEST_RUNNER_HQN_LOOK_A=$PWD/$FIX/desktoplook-a.json TEST_RUNNER_HQN_LOOK_B=$PWD/$FIX/desktoplook-b.json \
 TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet $ONLY \
   > build/last-e2e-desktoplook.log 2>&1 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-desktoplook.log | tail -30
 echo "desktoplook e2e: xcodebuild exit $STATUS"
 exit $STATUS

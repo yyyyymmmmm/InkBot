@@ -1,4 +1,4 @@
-using HermesHQ.MsixPack;
+using InkBot.MsixPack;
 
 // Usage (from windows/):
 //   dotnet run --project tools/msix-pack -- plan --publish build/app --arch x64 --work build/msix/work
@@ -22,7 +22,7 @@ TimeSpan? Timeout() => !a.TryGetValue("timeout", out var t) ? null
 
 try
 {
-    var project = Arg("project", Path.Combine("src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"));
+    var project = Arg("project", Path.Combine("src", "InkBot.Windows", "InkBot.Windows.csproj"));
     var publish = Arg("publish");
     var arch = Arg("arch", "x64");
     var work = Arg("work");

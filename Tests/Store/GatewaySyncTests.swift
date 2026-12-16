@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The default bot's `ui_meta` with per-key revisions, as `profiles.list` / `profiles.configure` keep it.
 nonisolated final class SyncFakeServer: @unchecked Sendable {

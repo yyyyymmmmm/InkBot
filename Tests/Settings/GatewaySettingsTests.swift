@@ -6,7 +6,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func schemaFixture() -> [String: ConfigFieldSchema] {
     ConfigFieldSchema.fields([

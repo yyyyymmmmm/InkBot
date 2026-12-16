@@ -2,7 +2,7 @@ import CoreText
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct HackPreparationTests {
     @Test func coldFailureIsSharedButRetryable() async throws {

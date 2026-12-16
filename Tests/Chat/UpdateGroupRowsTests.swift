@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [updates] Row-level groups (docs/briefs/chat-extras-v2.md): the small rows between the real ones fold into one
 /// centred line, wherever they come from (a reply's work line, another bot's message, a note), and open as a sheet

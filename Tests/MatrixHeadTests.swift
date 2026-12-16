@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The dot-matrix head (MatrixHead.swift): every bot's head until it is given another, one of thirteen outlines drawn
 /// LED by LED with nothing sticking out of it. Its default is picked from the profile name, so a bot wears the same

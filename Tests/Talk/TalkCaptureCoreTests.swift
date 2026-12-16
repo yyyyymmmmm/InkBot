@@ -4,7 +4,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct TalkCaptureCoreTests {
     /// What the emit closure saw: each finished take, and whether its file was already on disk at that moment.

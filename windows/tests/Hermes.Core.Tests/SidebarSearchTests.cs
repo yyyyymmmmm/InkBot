@@ -57,7 +57,7 @@ public class SidebarSearchTests
     [Fact]
     public void TheShellsSearchOpensOpenQuickly()
     {
-        var src = Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows");
+        var src = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows");
         var xaml = File.ReadAllText(Path.Combine(src, "Pages", "ShellPage.xaml"));
         var shell = File.ReadAllText(Path.Combine(src, "Pages", "ShellPage.xaml.cs"));
         Assert.DoesNotContain("AutoSuggestBox", xaml);

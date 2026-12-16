@@ -1,5 +1,5 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Retired add-ons in Settings")
 struct ProactivityBetaTests {

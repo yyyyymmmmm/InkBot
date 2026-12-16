@@ -7,7 +7,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Every string a screen shows, as plain words, by the web's step name.
 enum NativeGuideStrings {

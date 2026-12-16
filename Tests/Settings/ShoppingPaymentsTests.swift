@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [shopping-payments] Settings › Shopping & Payments: Shop Pay state resolution, vault summary, and discoverability.
 @MainActor @Suite struct ShoppingPaymentsTests {

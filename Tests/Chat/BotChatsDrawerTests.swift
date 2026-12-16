@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Bot chats right-edge drawer rules")
 struct BotChatsDrawerTests {

@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Plugin updates", .serialized) struct PluginUpdatesTests {
     private static func plugin(_ name: String, version: String = "1.0.0", update: Bool = true, to: String? = "1.1.0") -> PluginInfo {

@@ -1,6 +1,6 @@
 using Hermes.Core.Settings;
-using HermesHQ.Features.Settings;
-using HermesHQ.Features.Transcript;
+using InkBot.Features.Settings;
+using InkBot.Features.Transcript;
 using Microsoft.UI.System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -237,7 +237,7 @@ public sealed class SettingsColumnWindowTests : IDisposable
         var standalone = Page;
         Page.ShowCategory(SettingsCategory.About);
         var main = new Frame();
-        main.Navigate(typeof(SettingsPage), new HermesHQ.Shell.PlaceArgs(null, "keys")); // the main frame's Open Keys route
+        main.Navigate(typeof(SettingsPage), new InkBot.Shell.PlaceArgs(null, "keys")); // the main frame's Open Keys route
         var other = (SettingsPage)main.Content!;
         try
         {
@@ -307,7 +307,7 @@ public sealed class SettingsColumnWindowTests : IDisposable
 
     private static void WithMainSettings(Action<SettingsPage> exercise)
     {
-        var frame = new Frame(); frame.Navigate(typeof(SettingsPage), new HermesHQ.Shell.PlaceArgs(null, "keys"));
+        var frame = new Frame(); frame.Navigate(typeof(SettingsPage), new InkBot.Shell.PlaceArgs(null, "keys"));
         var other = (SettingsPage)frame.Content!;
         try { exercise(other); }
         finally { other.Leaving(); other.Unload(); }
@@ -391,7 +391,7 @@ public sealed class SettingsColumnWindowTests : IDisposable
     public void OpeningTheMainFrameAfterAGestureDoesNotStealItsFocusOrLoseTheWindowMark()
     {
         Page.ShowCategory(SettingsCategory.About); Secondary(SettingsCategory.About);
-        var main = new Frame(); main.Navigate(typeof(SettingsPage), new HermesHQ.Shell.PlaceArgs(null, "keys"));
+        var main = new Frame(); main.Navigate(typeof(SettingsPage), new InkBot.Shell.PlaceArgs(null, "keys"));
         var other = (SettingsPage)main.Content!;
         try
         {

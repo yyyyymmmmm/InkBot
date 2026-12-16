@@ -9,7 +9,7 @@ import Foundation
 import HealthKit
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct DeviceAccessHealthTests {
     private let id = String(repeating: "a", count: 32)

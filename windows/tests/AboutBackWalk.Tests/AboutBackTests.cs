@@ -1,6 +1,6 @@
 using Hermes.Core.Settings;
-using HermesHQ.Features.Settings;
-using HermesHQ.Services;
+using InkBot.Features.Settings;
+using InkBot.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Xunit;

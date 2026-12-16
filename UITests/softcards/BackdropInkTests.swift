@@ -8,7 +8,7 @@
 // off the screen: the ink against what is around it must measure 4.5:1.
 // Run against any stand-in gateway:
 //   TEST_RUNNER_HQN_UI_CREDENTIALS=<creds.json> TEST_RUNNER_HQN_SHOTS_DIR=<dir> xcodebuild … test
-//     -only-testing:HermesHQNativeUITests/BackdropInkTests
+//     -only-testing:InkBotUITests/BackdropInkTests
 
 import UIKit
 import XCTest

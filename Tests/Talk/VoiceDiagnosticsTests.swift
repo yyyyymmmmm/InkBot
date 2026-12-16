@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Voice diagnostics wording")
 struct VoiceDiagnosticsWordingTests {

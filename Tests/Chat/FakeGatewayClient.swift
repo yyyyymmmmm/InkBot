@@ -3,7 +3,7 @@
 
 import Foundation
 import Synchronization
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated final class FakeGatewayClient: GatewayClient, Sendable {
     typealias RestResponder = @Sendable (_ path: String, _ query: [URLQueryItem]) throws -> Data

@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func toolParts(_ m: ChatMessage?) -> [ToolCall] {
     (m?.parts ?? []).compactMap { if case .tool(let c) = $0 { return c } else { return nil } }

@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// SplitMix64: small, fast, and the same numbers every run.
 nonisolated struct StressRNG: RandomNumberGenerator {

@@ -5,7 +5,7 @@ import ImageIO
 import Testing
 import UIKit
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) struct ShareItemLoaderTests {
     private func staging() -> URL { ShareItemLoader.newFolder(in: ShareTemp.folder("loader")) }

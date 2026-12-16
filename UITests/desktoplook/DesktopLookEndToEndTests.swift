@@ -21,7 +21,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     }
 
     /// Stops the app and lets its exit settle before anything launches it again. On this shared Mac the harness
-    /// reported the test's own stop as "Critical process HermesHQNative crashed in (null)" when the next launch began
+    /// reported the test's own stop as "Critical process InkBot crashed in (null)" when the next launch began
     /// within a second of it (stress round 1, repair run 1: the simulator's log shows that exit as SIGTERM from the
     /// test's terminate, and no crash log was written). No assertion depends on this.
     @MainActor func stop(_ app: XCUIApplication) { Self.stopNow(app) }

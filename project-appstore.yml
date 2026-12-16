@@ -3,11 +3,11 @@ settings:
   base:
     HQ_DEVICES_CHOICE: universal
 targets:
-  # [app-store-review] `#if APP_STORE` (App Review 3.1.1 and 5.1.2(i)): the HermesHQNative target's sources also
+  # [app-store-review] `#if APP_STORE` (App Review 3.1.1 and 5.1.2(i)): the InkBot target's sources also
   # compile HermesKit, Shared, ShareKit and the rest of its `sources:` list (project.yml), so this one condition
   # reaches all of it. `$(inherited)` keeps DEBUG in Debug builds; TestFlight/internal/simulator builds never include
   # this file, so APP_STORE is never set there.
-  HermesHQNative:
+  InkBot:
     settings:
       base:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_STORE"

@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct BackdropTests {
     private func fresh() -> (UserDefaults, URL) {

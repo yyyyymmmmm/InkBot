@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShareInboxTests {
     private func store() -> ShareStore { ShareStore(folder: ShareTemp.folder("inbox")) }

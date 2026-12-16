@@ -155,7 +155,7 @@ extension AppModel {
     /// When each quick-action target was last opened in this run (seconds since 1970, by target id).
     var visits: [String: Double] = [:]
     /// Instruments › os_signpost "intents lists": the cost of one list change on the main thread (S3).
-    let signposts = OSSignposter(subsystem: Bundle.main.bundleIdentifier ?? "HermesHQ", category: "intents")
+    let signposts = OSSignposter(subsystem: Bundle.main.bundleIdentifier ?? "InkBot", category: "intents")
     private var host: LiveIntentsHost?
     private var activeObserver: (any NSObjectProtocol)?
     private weak var model: AppModel?

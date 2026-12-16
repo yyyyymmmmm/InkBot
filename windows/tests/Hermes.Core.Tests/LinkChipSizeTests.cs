@@ -17,7 +17,7 @@ namespace Hermes.Core.Tests;
 /// screen at these scales still needs a Windows run.
 public class LinkChipSizeTests
 {
-    private const string View = "HermesHQ.Windows/Features/Transcript/LinkChipView.cs";
+    private const string View = "InkBot.Windows/Features/Transcript/LinkChipView.cs";
 
     [Fact]
     public void TheMacsMetrics()
@@ -193,7 +193,7 @@ public class LinkChipSizeTests
     private static string Source(string relative)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return File.ReadAllText(Path.Combine(dir, "src", relative)).Replace("\r\n", "\n");
     }
 }

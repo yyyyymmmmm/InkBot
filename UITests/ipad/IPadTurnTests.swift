@@ -1,8 +1,8 @@
 // [ipad-polish] Turns the simulator's iPad sideways or upright and leaves it that way, for screenshot tours of the
 // two-pane layout in landscape (simctl has no rotate command, and iPadOS refuses an app's own request while its
 // windows are resizable). Nothing is launched or checked:
-//   xcodebuild … test -only-testing:HermesHQNativeUITests/IPadTurnTests/testTurnLandscape
-//   xcodebuild … test -only-testing:HermesHQNativeUITests/IPadTurnTests/testTurnPortrait
+//   xcodebuild … test -only-testing:InkBotUITests/IPadTurnTests/testTurnLandscape
+//   xcodebuild … test -only-testing:InkBotUITests/IPadTurnTests/testTurnPortrait
 
 import XCTest
 

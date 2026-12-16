@@ -8,7 +8,7 @@
 // [live-steps] A turn's card names its bot's steps (owner, 2026-10-31: "Right now it just shows working… it needs to show
 // the live tool calls"): the running one ("Running npm test…"), the two before it, how many so far. The app's own
 // updates carry them plainly; the add-on's pushes carry them sealed, opened here with this phone's push keys
-// (Shared/LiveStepsSeal.swift, through the keychain group in HermesHQTalkActivity.entitlements).
+// (Shared/LiveStepsSeal.swift, through the keychain group in InkBotTalkActivity.entitlements).
 
 import ActivityKit
 import SwiftUI

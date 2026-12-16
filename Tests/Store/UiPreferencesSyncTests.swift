@@ -8,7 +8,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: - 1. Cross-Bot Favorites & Recents Consistency Repro Tests
 

@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct JobsBadgeTests {
     /// Noon on 2026-11-20 in UTC.

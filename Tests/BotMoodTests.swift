@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [moods] What a bot's face acts out: the tool rules, the hub's timing (a step held long enough to see, "done" and
 /// "failed" once, waiting for you first, replays ignored) and every act's faces fitting every head.

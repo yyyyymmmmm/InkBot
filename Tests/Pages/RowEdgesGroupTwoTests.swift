@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct RowEdgesGroupTwoTests {
     /// [kanban-edge] The age and the comments are marked for the edges; who and why stay in the flow.

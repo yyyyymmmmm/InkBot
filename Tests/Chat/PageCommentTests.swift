@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Owner, 2026-11-17: a page a bot made is commented on by pointing at the part (as Grok Bot's pages are).
 @Suite("Page comment") @MainActor

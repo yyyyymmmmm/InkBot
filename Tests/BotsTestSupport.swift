@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A scripted `GatewayClient`: per-method RPC handlers, one REST handler, every call recorded, events and connection
 /// states pushed by the test. Unknown RPC methods answer -32601 like real Hermes.

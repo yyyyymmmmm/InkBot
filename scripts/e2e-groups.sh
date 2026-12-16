@@ -7,15 +7,15 @@
 #   gateway labelled "Studio" on $HQN_GROUPS_B_PORT (default 9961) and an old gateway without revisions on
 #   $HQN_GROUPS_OLD_PORT (default 9962). Their invented credentials go to build/fixtures (0600, never printed) and reach
 #   the runner as TEST_RUNNER_HQN_UI_CREDENTIALS / _B_CREDENTIALS / _OLD_CREDENTIALS; screenshots land in
-#   TEST_RUNNER_HQN_UI_SHOTS (default build/shots). Runs the HermesHQNativeUI scheme with
-#   -only-testing:HermesHQNativeUITests/GroupsEndToEndTests and stops only the three fixtures it started.
+#   TEST_RUNNER_HQN_UI_SHOTS (default build/shots). Runs the InkBotUI scheme with
+#   -only-testing:InkBotUITests/GroupsEndToEndTests and stops only the three fixtures it started.
 #   HQN_GROUPS_ONLY="testA1_…,testC2_…" runs only those tests; HQN_GROUPS_DARK=1 runs in dark appearance; HQN_GROUPS_DESKTOP=1 with Desktop Look on;
 #   HQN_GROUPS_AX=accessibility-extra-extra-extra-large runs the app at that text size (each test signs in at the
 #   standard size, then relaunches the app with the size; the simulator's own setting is not touched).
 #   The simulator is always passed by UDID (this stream's: HQN-m9-groups; the stress tester's: HQN-m9-groups-s with
 #   HQN_GROUPS_PORT=9965 HQN_GROUPS_B_PORT=9966 HQN_GROUPS_OLD_PORT=9967 HQN_DD=build/dd-stress).
 #
-# "Critical process HermesHQNative crashed in (null)" is usually NOT this app crashing (see scripts/e2e-menus.sh):
+# "Critical process InkBot crashed in (null)" is usually NOT this app crashing (see scripts/e2e-menus.sh):
 # another stream's app crashing on its own simulator fails this run. Look at how the app exited (printed below after
 # such a failure) and rerun before calling it a failure.
 set -e
@@ -55,9 +55,9 @@ echo "groups fixture on 127.0.0.1:$PORT (pid $MAIN_PID), second gateway on $B_PO
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q   # integration: parallel suites share one project
 ONLY=()
 if [[ -n "$HQN_GROUPS_ONLY" ]]; then
-  for t in ${(s:,:)HQN_GROUPS_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/GroupsEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_GROUPS_ONLY}; do ONLY+=(-only-testing:InkBotUITests/GroupsEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/GroupsEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/GroupsEndToEndTests)
 fi
 # The appearance below is set on a booted simulator (it is shut down between this stream's runs).
 if [[ "$HQN_GROUPS_DARK" == "1" ]]; then xcrun simctl bootstatus $SIM -b > /dev/null 2>&1 || true; fi
@@ -73,15 +73,15 @@ for run in $(seq 1 $RUNS); do
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/groups.json TEST_RUNNER_HQN_UI_B_CREDENTIALS=$PWD/$FIX/groups-b.json \
   TEST_RUNNER_HQN_UI_OLD_CREDENTIALS=$PWD/$FIX/groups-old.json TEST_RUNNER_HQN_UI_SHOTS=$SHOTS \
   TEST_RUNNER_HQN_UI_DARK=${HQN_GROUPS_DARK:-0} TEST_RUNNER_HQN_UI_DESKTOP=${HQN_GROUPS_DESKTOP:-0} TEST_RUNNER_HQN_UI_AX=${HQN_GROUPS_AX:-} \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD test -test-timeouts-enabled YES -default-test-execution-time-allowance ${HQN_GROUPS_ALLOWANCE:-420} -maximum-test-execution-time-allowance ${HQN_GROUPS_ALLOWANCE:-420} $ONLY \
     > build/last-e2e-groups-$run.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-groups-$run.log | tail -20
   if grep -q "crashed in (null)" build/last-e2e-groups-$run.log; then
-    echo "a 'crashed in (null)' failure: how HermesHQNative processes exited on $SIM (SIGTERM sent by xcodebuild = not our crash):"
+    echo "a 'crashed in (null)' failure: how InkBot processes exited on $SIM (SIGTERM sent by xcodebuild = not our crash):"
     xcrun simctl spawn $SIM log show --last 15m --style compact \
-      --predicate 'process == "launchd_sim" AND eventMessage CONTAINS "exited due" AND eventMessage CONTAINS "HermesHQNative"' 2>/dev/null | tail -8
+      --predicate 'process == "launchd_sim" AND eventMessage CONTAINS "exited due" AND eventMessage CONTAINS "InkBot"' 2>/dev/null | tail -8
   fi
   echo "e2e-groups run $run/$RUNS: xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1

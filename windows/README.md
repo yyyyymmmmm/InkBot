@@ -15,7 +15,7 @@ pwsh windows/scripts/build.ps1 -Arch x64
 若只需验证核心逻辑，运行以下命令。
 
 ```powershell
-dotnet test windows/HermesHQ.sln --filter "Category!=E2E"
+dotnet test windows/InkBot.sln --filter "Category!=E2E"
 ```
 
 ## 可选的打包检查

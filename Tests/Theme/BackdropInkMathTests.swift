@@ -5,7 +5,7 @@
 import CoreGraphics
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct BackdropInkMathTests {
     /// Light's label (near black) and Dark's (near white), linear.

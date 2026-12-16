@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Regression tests for the review of the Net module (2026-10-09): both URLSession pools of one transport in flight
 // together, the RPCError-only `call` contract, the restore budget that never waits on a renewal, one ticket per

@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import WebKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Owner, 2026-11-21: a page written for a white ground (navy headings, dark blue links, no background of its own)
 // was navy on near-black in the dark app. Words a page leaves unreadable get an ink that reads.

@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct MacPolish9Tests {
     // MARK: #11 The way back to a refused permission

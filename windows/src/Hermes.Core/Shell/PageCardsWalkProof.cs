@@ -2,7 +2,7 @@ using Hermes.Core.Transcripts;
 
 namespace Hermes.Core.Shell;
 
-/// [page-cards] What the page-cards walk (HermesHQ.Windows/Services/ProofWalks.PageCards.cs) checks on the pages stand-in
+/// [page-cards] What the page-cards walk (InkBot.Windows/Services/ProofWalks.PageCards.cs) checks on the pages stand-in
 /// run with `--page-cards` (pages-fixture-gateway.py's s-page-cards: the release page handed over by `::preview`, then
 /// again by `MEDIA:` after a change). Each check answers null when right, otherwise the words of what is wrong.
 public static class PageCardsWalkProof

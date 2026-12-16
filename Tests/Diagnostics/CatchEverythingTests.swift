@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct CrashRecordEventTests {
     private func decoded(_ lines: [String]) -> [[String: Any]] {
@@ -20,7 +20,7 @@ import UIKit
         Backtrace of the thread that died:
         signal
         0   libsystem_platform.dylib            0x0000000181c497a4 _sigtramp + 56
-        1   InkBot                           0x0000000104a8c123 $s14HermesHQNative4ChatC4openyyF + 40
+        1   InkBot                           0x0000000104a8c123 $s14InkBot4ChatC4openyyF + 40
         2   UIKitCore                           0x00000001ba4fb634 -[UICollectionView _setNeedsVisibleCellsUpdate:withLayoutAttributes:] + 400
         Crash message (libswiftCore.dylib): Swift/ContiguousArrayBuffer.swift:690: Fatal error: Index out of range |
         """

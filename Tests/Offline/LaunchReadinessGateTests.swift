@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Cold-launch fresh-content readiness gate (`HermesKit/Offline/LaunchReadinessGate.swift`): verifies that a returning
 /// launch with cached content catches up its opening chat or list behind the launch cover before revealing, releases

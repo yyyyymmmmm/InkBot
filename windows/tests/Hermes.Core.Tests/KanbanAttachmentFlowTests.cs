@@ -293,8 +293,8 @@ public class KanbanAttachmentFlowTests
     private static string PanelSource()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Features", "Kanban", "KanbanTaskPanel.cs"));
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Features", "Kanban", "KanbanTaskPanel.cs"));
     }
 
     // A Windows checkout (core.autocrlf) hands us CRLF; the method boundary below is written in LF.

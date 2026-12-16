@@ -3,16 +3,16 @@ using Hermes.Core.Groups;
 using Hermes.Core.Model;
 using Hermes.Core.Settings;
 using Hermes.Core.Transcripts;
-using HermesHQ.Controls;
-using HermesHQ.Features.Settings;
-using HermesHQ.ViewModels;
+using InkBot.Controls;
+using InkBot.Features.Settings;
+using InkBot.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
 using Xunit;
 using Tail = Microsoft.UI.Xaml.Shapes.Path;
 
-namespace HermesHQ.ChatBubbleRows.Tests;
+namespace InkBot.ChatBubbleRows.Tests;
 
 // Nothing launches the app: real ReplyLayout, MessageRuns, MessageView drawing methods, ChatBubbleLane and palette picks.
 public class ReplyRowTests

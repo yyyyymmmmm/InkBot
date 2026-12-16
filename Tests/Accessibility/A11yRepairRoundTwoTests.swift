@@ -4,7 +4,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct A11yRepairRoundTwoTests {
     private func traits(_ category: UIContentSizeCategory) -> UITraitCollection {

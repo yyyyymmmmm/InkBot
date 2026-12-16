@@ -1,7 +1,7 @@
 #if DEBUG && targetEnvironment(macCatalyst)
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct MacSidebarResizeTests {

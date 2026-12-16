@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct ProfileRowContentTests {
     @Test(arguments: ["claude-sonnet-5-5", "claude-opus-5-5"])

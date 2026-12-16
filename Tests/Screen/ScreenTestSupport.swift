@@ -7,7 +7,7 @@ import ImageIO
 import Synchronization
 import UniformTypeIdentifiers
 import zlib
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum RFBBuild {
     static func be16(_ value: Int) -> [UInt8] { [UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)] }

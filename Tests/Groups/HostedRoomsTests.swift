@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A stand-in gateway with one room "Otto & Ivy" owned by `default`, seated otto and ivy.
 nonisolated final class HostedFakeGateway: @unchecked Sendable {

@@ -24,9 +24,9 @@ selectors = section(palette, '    private static readonly (string Key, Func<Them
 projection = section(model, '    private List<MessageDisplay> Displays(', '\n}')
 output.write_text('#nullable enable\nusing Hermes.Core.Attachments;\nusing Hermes.Core.Briefs;\nusing Hermes.Core.Chat;\nusing Hermes.Core.Model;\n'
                   'using Hermes.Core.Settings;\nusing Hermes.Core.Transcripts;\n'
-                  'using HermesHQ.Features.Settings;\nusing HermesHQ.ViewModels;\nusing Microsoft.UI.Xaml;\n'
+                  'using InkBot.Features.Settings;\nusing InkBot.ViewModels;\nusing Microsoft.UI.Xaml;\n'
                   'using Microsoft.UI.Xaml.Controls;\nusing Microsoft.UI.Xaml.Media;\nusing Microsoft.UI.Text;\n'
-                  'namespace HermesHQ.Controls { partial class MessageView {\n' + members + '\n} }\n'
-                  'namespace HermesHQ.ViewModels { partial class ChatViewModel {\n' + projection + '\n} }\n'
-                  'namespace HermesHQ.Features.Settings { static partial class ThemeService {\n'
+                  'namespace InkBot.Controls { partial class MessageView {\n' + members + '\n} }\n'
+                  'namespace InkBot.ViewModels { partial class ChatViewModel {\n' + projection + '\n} }\n'
+                  'namespace InkBot.Features.Settings { static partial class ThemeService {\n'
                   + selectors + '\n} }\n', encoding='utf-8')

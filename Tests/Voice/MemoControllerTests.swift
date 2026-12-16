@@ -5,7 +5,7 @@ import Foundation
 import QuartzCore
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor final class FakeCapture: MemoCapturing {
     var onEvent: ((MemoCaptureEvent) -> Void)?

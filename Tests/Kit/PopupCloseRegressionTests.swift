@@ -5,7 +5,7 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct PopupCloseRegressionTests {
     @Test func cameraNavigatesInsideTheSameSheetAndCaptureDismissesIt() async throws {

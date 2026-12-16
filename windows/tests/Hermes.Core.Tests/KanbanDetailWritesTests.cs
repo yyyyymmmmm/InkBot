@@ -311,8 +311,8 @@ public class KanbanDetailWritesTests
     private static string Source(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine([dir, "src", "HermesHQ.Windows", "Features", "Kanban", .. parts])).ReplaceLineEndings("\n");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine([dir, "src", "InkBot.Windows", "Features", "Kanban", .. parts])).ReplaceLineEndings("\n");
     }
 
     private static string Method(string source, string signature)

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Invented requests, tools and reports. Helper disclosure ownership follows the user's request, including later
 /// batches and helper-triggered continuations; another person's delivery or another request is never that request.

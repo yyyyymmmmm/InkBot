@@ -1,7 +1,7 @@
 // 3x-morepages §6 (U5): what the Bots list says when it has no rows.
 
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct BotListEmptyTests {
     @Test func theTable() {

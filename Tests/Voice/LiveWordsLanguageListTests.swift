@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [language list] Settings › Voice › Language offers every language the device's speech models hear, not only the
 /// phone's own (a tester 2026-11-18: Portuguese spoken on a phone set to English was written as English, and the row

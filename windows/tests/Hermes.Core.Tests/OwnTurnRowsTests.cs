@@ -158,8 +158,8 @@ public class OwnTurnRowsTests
     public void TheAppResetsTheMarksWhenItMovesToAnotherGateway()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        var source = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Features", "Bots", "ChatRowsWorking.cs")).ReplaceLineEndings("\n");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        var source = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Features", "Bots", "ChatRowsWorking.cs")).ReplaceLineEndings("\n");
         // [WIN-OFFSCREEN-END-REST] The app moves its socket through TurnRows.UseSocket (which unlistens the old one and
         // resets), when a chat opens and at the moment the client changes (a sign-out, another gateway).
         Assert.Matches(@"Rows\.UseSocket\(client\.Rpc\)", source);
@@ -297,8 +297,8 @@ public class OwnTurnRowsTests
     public void TheTranscriptHandsTheExternalTailToTheLastRowOnly()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        var source = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "ViewModels", "ChatViewModel.cs")).ReplaceLineEndings("\n");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        var source = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "ViewModels", "ChatViewModel.cs")).ReplaceLineEndings("\n");
         Assert.Contains("ExternalTail = turn.ExternalTail(i, messages.Count),", source);
     }
 }

@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct TabBadgeLayoutTests {
     @Test func badgeDigitsStayReadableAcrossThemes() {

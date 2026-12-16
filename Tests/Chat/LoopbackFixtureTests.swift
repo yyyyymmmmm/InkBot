@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum LoopbackFixture {
     static var config: (base: URL, username: String, password: String)? {

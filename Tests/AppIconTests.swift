@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 import ImageIO
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct AppIconTests {
     static let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

@@ -110,15 +110,15 @@ public class DesktopLookTests
     public void TheWalkIsAskedForOnThePagesStandInWithItsThreePictures()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         var yml = File.ReadAllText(Path.Combine(dir, "ci", "windows.yml"));
         var line = yml.Split('\n').Single(l => l.Contains("\"selection-and-bars\"") && l.Contains("tag = "));
         Assert.Contains("windows/ci/fixtures/pages-fixture-gateway.py", line);
         Assert.Contains("\"selection-and-bars-sessions\"", line);
         Assert.Contains("\"selection-and-bars-tasks\"", line);
-        var walk = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Services", "ProofWalks.SelectionAndBars.cs"));
+        var walk = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Services", "ProofWalks.SelectionAndBars.cs"));
         Assert.Contains("Automation.NamedWalks[\"selection-and-bars\"]", walk);
-        var registry = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
+        var registry = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Services", "ProofWalks.cs"));
         Assert.Contains("RegisterSelectionAndBarsWalks();", registry);
     }
 
@@ -127,7 +127,7 @@ public class DesktopLookTests
     static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
@@ -160,7 +160,7 @@ public class DesktopLookTests
     [Fact]
     public void EveryConvertedPageDrawsItsTitleAndSideThroughPageBar()
     {
-        var app = Path.Combine(WindowsDir(), "src", "HermesHQ.Windows");
+        var app = Path.Combine(WindowsDir(), "src", "InkBot.Windows");
         foreach (var (place, file) in DesktopLook.PageBarSources)
         {
             var source = File.ReadAllText(Path.Combine([app, .. file.Split('/')]));
@@ -182,7 +182,7 @@ public class DesktopLookTests
         Assert.Contains("\"selection-and-bars-jobs\"", line);
         Assert.Contains("\"selection-and-bars-kanban\"", line);
         Assert.DoesNotContain("--no-kanban", line);   // the pages stand-in serves Kanban and Jobs unless told not to
-        var walk = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Services", "ProofWalks.SelectionAndBars.cs"));
+        var walk = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Services", "ProofWalks.SelectionAndBars.cs"));
         Assert.Contains("SelectionAndBarsWalkProof.JobsBar", walk);
         Assert.Contains("SelectionAndBarsWalkProof.KanbanBar", walk);
         Assert.Contains("shot(\"selection-and-bars-jobs\")", walk);

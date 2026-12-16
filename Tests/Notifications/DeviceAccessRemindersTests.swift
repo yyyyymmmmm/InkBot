@@ -5,7 +5,7 @@
 import EventKit
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct DeviceAccessRemindersTests {
     private let id = String(repeating: "a", count: 32)

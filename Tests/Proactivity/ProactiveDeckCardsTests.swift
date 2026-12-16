@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [proactive-deck] The swipeable task deck is drawn from what the plugin ADMITTED (the finished call's result, with
 // the plugin's own card ids), never from what the bot proposed. Every name, place and figure here is made up.

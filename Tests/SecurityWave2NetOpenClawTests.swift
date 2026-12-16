@@ -11,7 +11,7 @@ import Network
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Security Wave 2: Net, OpenClaw, Terminal", .serialized)
 struct SecurityWave2NetOpenClawTests {

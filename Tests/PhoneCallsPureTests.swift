@@ -3,7 +3,7 @@
 // proposal link and Check my setup. Numbers are 212 555 01xx stand-ins; the owner is "Alex".
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct PhoneOutcomeTests {
     nonisolated static let t0 = Date(timeIntervalSince1970: 1_000_000)

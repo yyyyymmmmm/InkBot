@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShortcutsRoundTwoTests {
     private let account = "http://127.0.0.1:9920\nfixture"

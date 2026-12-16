@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated extension Fixtures {
     /// `HQ_QUESTIONS_PORT` (TEST_RUNNER_HQ_QUESTIONS_PORT) moves it (integration runs on its own ports).

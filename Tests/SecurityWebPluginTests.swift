@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Security: WebView, OpenClaw WebSurface, Plugin Bridge & Fallback Commands")
 struct SecurityWebPluginTests {

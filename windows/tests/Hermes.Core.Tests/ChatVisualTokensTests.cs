@@ -169,8 +169,8 @@ public class ChatVisualTokensTests
     public void TheViewsUseTheResolvedGroundsAndTheSameRunDecisions()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new DirectoryNotFoundException();
-        string FileAt(string path) => File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", path));
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new DirectoryNotFoundException();
+        string FileAt(string path) => File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", path));
         var shell = System.Xml.Linq.XDocument.Parse(FileAt("Pages/ShellPage.xaml"));
         var panel = shell.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == "SidebarPane"));
         Assert.Equal("{ThemeResource HQSidebarPanelBrush}", (string?)panel.Attribute("Background"));

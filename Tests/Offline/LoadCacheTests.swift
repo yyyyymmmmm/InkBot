@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Load cache", .serialized) struct LoadCacheTests {
     private static func tempRoot() -> URL {

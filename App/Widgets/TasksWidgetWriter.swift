@@ -32,7 +32,7 @@ final class TasksWidgetWriter {
         if UserDefaults.standard.bool(forKey: "HQDebugTasksWidgetOff") { return false }
         #endif
         guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
-        return FileManager.default.fileExists(atPath: plugins.appending(path: "HermesHQTalkActivity.appex").path)
+        return FileManager.default.fileExists(atPath: plugins.appending(path: "InkBotTalkActivity.appex").path)
         #endif
     }()
 

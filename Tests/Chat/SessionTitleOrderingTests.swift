@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) @MainActor struct SessionTitleOrderingTests {
     @Test func sessionsListRenameWinsOverLiveAutomaticSave() async throws {

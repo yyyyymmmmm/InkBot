@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) @MainActor struct NamedAccountsTests {
     nonisolated static func row(_ id: String, alias: String?, label: String, status: String = "active", created: String,

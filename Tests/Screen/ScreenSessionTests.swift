@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ScreenSessionTests {
     private func keys(_ call: FakeGatewayClient.Call?) -> [String] { (call?.params.object?.keys.sorted()) ?? ["<no call>"] }

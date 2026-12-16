@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Transcript cache (spec 03 §7.2.1)")
 struct TranscriptCacheTests {

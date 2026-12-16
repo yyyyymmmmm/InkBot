@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [offline] Which unexpected errors stop startup (docs/spec/3x-offline.md §3.4): `connection-startup.test.ts` 393–405.
 @Suite struct StartupProblemsTests {

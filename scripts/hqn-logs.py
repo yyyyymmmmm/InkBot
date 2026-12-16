@@ -24,7 +24,7 @@ events (HermesKit/Diagnostics/FrameMeter.swift): per moment kind and screen, the
 timings from the log lines, `main.hang` stalls by screen and iOS's own daily numbers (`mk.day`).
 
 Crashes are rebuilt from their events, with the message a library left for the crash report ("Fatal error: …") when
-the record has one. The app's own frames (HermesHQNative on the iPhone, InkBot on the Mac) in crash records,
+the record has one. The app's own frames (InkBot on the iPhone, InkBot on the Mac) in crash records,
 iOS's hang reports and the app's sampled stalls (`main.hang.frame`) are symbolicated with atos against the build's
 archive (legacy .build/HQOriginal[-mac]-<build>.xcarchive or HQNative[-mac]-…) in this checkout, the main checkout,
 or any worktree beside them, when one is there. The system's own errors for the Mac app are `system` log lines.
@@ -129,7 +129,7 @@ def stamp(ms):
     return time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ms / 1000))
 
 
-APP_BINARIES = ('HermesHQNative', 'InkBot', 'HQ', 'Hermes HQ')  # Includes old Mac crash logs.
+APP_BINARIES = ('InkBot', 'InkBot', 'HQ', 'Hermes HQ')  # Includes old Mac crash logs.
 
 
 def is_mac(device):

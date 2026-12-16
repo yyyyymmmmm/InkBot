@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Answers Portal's endpoints from a script; records each JSON-RPC method seen.
 nonisolated final class PortalStub: URLProtocol, @unchecked Sendable {

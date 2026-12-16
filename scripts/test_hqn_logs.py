@@ -116,7 +116,7 @@ class PerfSummaryTests(unittest.TestCase):
 
 
 HEADER = 0x10447c000
-APP_FRAME = '1 Hermes HQ 0x0000000104a8c123 $s14HermesHQNative4ChatC4openyyF + 40'
+APP_FRAME = '1 Hermes HQ 0x0000000104a8c123 $s14InkBot4ChatC4openyyF + 40'
 MAC_CRASH = [
     {'t': NOW - 30_000, 'k': 'note.launch', 's': 'n', 'm': 'Hermes HQ 1.0 (9999), macOS 26.1, Mac16,10 arm64'},
     {'t': NOW - 20_000, 'k': 'crash.sig', 's': 'n', 'rec': '20261029-073055', 'bld': ''},
@@ -137,7 +137,7 @@ MAC_CRASH = [
 class MacRecordTests(unittest.TestCase):
     def test_the_apps_frames_are_found_by_both_names(self):
         self.assertEqual(hqn.app_offsets([APP_FRAME, '0 UIKitCore 0x00000001ba4fb634 x + 4'], HEADER), [0x610123])
-        self.assertEqual(hqn.app_offsets([APP_FRAME.replace('Hermes HQ', 'HermesHQNative')], HEADER), [0x610123])
+        self.assertEqual(hqn.app_offsets([APP_FRAME.replace('Hermes HQ', 'InkBot')], HEADER), [0x610123])
         self.assertEqual(hqn.app_offsets([APP_FRAME], None), [])
         named = hqn.frame_line(APP_FRAME, HEADER, {0x610123: 'Chat.open() (in Hermes HQ) (Chat.swift:12)'})
         self.assertEqual(named, '1 Hermes HQ 0x0000000104a8c123 Chat.open() (in Hermes HQ) (Chat.swift:12)')
@@ -154,7 +154,7 @@ class MacRecordTests(unittest.TestCase):
                 path.write_text('')
                 return path
             mac = archive(main, 'HQOriginal-mac-447.xcarchive', 'Hermes HQ')
-            phone = archive(pathlib.Path(root) / 'hermes-hq-native-wt' / 'ship', 'HQNative-455.xcarchive', 'HermesHQNative')
+            phone = archive(pathlib.Path(root) / 'hermes-hq-native-wt' / 'ship', 'HQNative-455.xcarchive', 'InkBot')
             self.assertEqual(hqn.dsym('447', True, repo=here), mac)
             self.assertIsNone(hqn.dsym('447', False, repo=here))
             self.assertEqual(hqn.dsym('455', False, repo=here), phone)

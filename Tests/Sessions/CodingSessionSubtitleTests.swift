@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct CodingSessionSubtitleTests {
     private func row() -> SessionSummary {

@@ -203,8 +203,8 @@ public class ChatFindTests
     [Fact]
     public void TheBarIsRegisteredWithItsAutomationIdsAndNames()
     {
-        var app = Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows");
-        Assert.Contains("HermesHQ.Features.ChatFind.ChatFindFeature.Register();", File.ReadAllText(Path.Combine(app, "Shell", "FeatureRegistry.cs")));
+        var app = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows");
+        Assert.Contains("InkBot.Features.ChatFind.ChatFindFeature.Register();", File.ReadAllText(Path.Combine(app, "Shell", "FeatureRegistry.cs")));
         var bar = File.ReadAllText(Path.Combine(app, "Features", "ChatFind", "ChatFindFeature.cs"));
         foreach (var id in new[] { "chatfind.bar", "chatfind.field", "chatfind.count", "chatfind.previous", "chatfind.next", "chatfind.done", "chatfind.earlier" })
             Assert.Contains($"\"{id}\"", bar);
@@ -224,7 +224,7 @@ public class ChatFindTests
     [Fact]
     public void TheLeadingMagnifierDecoratesTheNativeEditWithoutTakingInput()
     {
-        var dir = Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows", "Features", "ChatFind");
+        var dir = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows", "Features", "ChatFind");
         var rows = File.ReadAllText(Path.Combine(dir, "ChatFindRows.cs"));
         var mark = System.Text.RegularExpressions.Regex.Match(rows, @"FontIcon _magnifier = new\(\)\s*\{([^}]+)\}");
         Assert.True(mark.Success, "Find has no leading FontIcon");
@@ -251,7 +251,7 @@ public class ChatFindTests
     [Fact]
     public void TheRowDecisionExcludesBothTheMeasuredIconInsetAndTheNativeClearAction()
     {
-        var rows = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows", "Features", "ChatFind", "ChatFindRows.cs"));
+        var rows = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows", "Features", "ChatFind", "ChatFindRows.cs"));
         Assert.Matches(@"_magnifier\.Measure\(free\);\s*var leading = _magnifier\.DesiredSize\.Width;", rows);
         Assert.Contains("_field.Padding = new Thickness(leading, padding.Top, padding.Right, padding.Bottom)", rows);
         Assert.Contains("const double ClearButtonWidth = 30;", rows); // the pinned WinUI DeleteButton when visible
@@ -277,7 +277,7 @@ public class ChatFindTests
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return dir.FullName;
         throw new InvalidOperationException("repo root not found");
     }

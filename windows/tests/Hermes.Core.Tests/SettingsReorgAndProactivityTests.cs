@@ -395,9 +395,9 @@ public sealed class SettingsReorgAndProactivityTests
             "Dashboard Only", "Last Looked", "Last looked", "Extra Messages", "Open Proactivity Dashboard", "Sent Today",
             "Daytime Looks", "Messages Today", "Morning check-in days"];
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "HermesHQ.Windows"))) dir = dir.Parent;
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "InkBot.Windows"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        foreach (var file in new[] { "src/HermesHQ.Windows/Features/Settings/ProactivityBetaPane.cs", "src/Hermes.Core/Settings/ProactivityBeta.cs" })
+        foreach (var file in new[] { "src/InkBot.Windows/Features/Settings/ProactivityBetaPane.cs", "src/Hermes.Core/Settings/ProactivityBeta.cs" })
         {
             var text = File.ReadAllText(Path.Combine(dir!.FullName, file));
             foreach (var phrase in banned) Assert.DoesNotContain(phrase, text);

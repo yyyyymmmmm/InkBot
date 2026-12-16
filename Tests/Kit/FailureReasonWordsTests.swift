@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #99 and #138: failure alerts say what happened in plain words, never Swift's debug text.
 @Suite struct FailureReasonWordsTests {

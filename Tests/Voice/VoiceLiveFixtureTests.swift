@@ -6,7 +6,7 @@
 import AVFAudio
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum VoiceFixture {
     static var config: (base: URL, username: String, password: String)? {

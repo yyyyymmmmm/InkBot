@@ -7,7 +7,7 @@
 #   Makes the fixture's frames once (scripts/fixtures/make-screen-frames.swift → build/fixtures/screen-frames), starts
 #   the fixture on 127.0.0.1:${HQN_SCREEN_PORT:-9940} (9940-9949 only; refuses a busy port), writes its invented
 #   credentials to build/fixtures/e2e-screen.json (0600, never printed), runs
-#   -only-testing:HermesHQNativeUITests/ScreenEndToEndTests and stops the fixture it started.
+#   -only-testing:InkBotUITests/ScreenEndToEndTests and stops the fixture it started.
 #   HQN_SCREEN_ONLY="test04_takeOverPointerClicks,…"  narrows the run.
 #   HQN_SCREEN_APPEARANCE=dark                       runs in dark (screenshots get the suffix -dark).
 #   HQN_SCREEN_DARK=1                                after the light run, runs the screenshot tests again in dark.
@@ -56,16 +56,16 @@ run_suite() {   # $1 = appearance, $2 = comma-separated tests (empty = all)
   local appearance=$1 only=$2 args=()
   xcrun simctl ui $SIM appearance $appearance >/dev/null 2>&1 || true
   if [[ -n $only ]]; then
-    for t in ${(s:,:)only}; do args+=(-only-testing:HermesHQNativeUITests/$CLASS/$t); done
+    for t in ${(s:,:)only}; do args+=(-only-testing:InkBotUITests/$CLASS/$t); done
   else
-    args=(-only-testing:HermesHQNativeUITests/$CLASS)
+    args=(-only-testing:InkBotUITests/$CLASS)
   fi
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$CRED TEST_RUNNER_HQN_UI_SCREEN=1 TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS \
   TEST_RUNNER_HQN_SHOTS_SUFFIX=$appearance TEST_RUNNER_HQN_UI_SCREEN_STRESS=${HQN_SCREEN_STRESS:-0} \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet $args \
     > build/last-e2e-screen-$appearance.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-screen-$appearance.log | tail -20
   echo "screen e2e ($appearance): xcodebuild exit $STATUS"
   return $STATUS

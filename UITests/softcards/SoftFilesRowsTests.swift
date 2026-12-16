@@ -3,7 +3,7 @@
 // the skin's card colour, the rest the soft card's, one list in two colours). Pictures of the root list and a long
 // folder, at rest and scrolled, for looking at. Run against the morepages stand-in:
 //   TEST_RUNNER_HQN_UI_CREDENTIALS=<creds.json> TEST_RUNNER_HQN_SHOTS_DIR=<dir> xcodebuild … test
-//     -only-testing:HermesHQNativeUITests/SoftFilesRowsTests
+//     -only-testing:InkBotUITests/SoftFilesRowsTests
 // TEST_RUNNER_HQN_SOFT_SKIN (default ember), _PIC (default aurora), _STYLE (default solid), _MODE (dark|light).
 
 import XCTest

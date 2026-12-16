@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct SettingsWordsTests {
     @Test func kanbanFooterSaysWhatAutomaticChose() {

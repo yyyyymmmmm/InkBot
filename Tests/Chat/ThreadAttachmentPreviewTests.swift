@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct ThreadAttachmentPreviewTests {
     private func thread(_ attachments: [MessageAttachment]) -> ChatThread {

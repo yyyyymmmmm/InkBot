@@ -114,9 +114,9 @@ public sealed class KanbanCommentDictationTests : IDisposable
     private static string WinSource(params string[] relative)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln")))
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln")))
             dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine([dir, "src", "HermesHQ.Windows", .. relative]));
+        return File.ReadAllText(Path.Combine([dir, "src", "InkBot.Windows", .. relative]));
     }
 
     [Fact]

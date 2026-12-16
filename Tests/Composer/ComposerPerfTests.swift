@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [perf] The composer stream's fixes (app optimization #31–#35): work that ran with nothing to show for it.
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [botunread] A bot's unread dot is for something written to you. A chat that only moved because another bot wrote
 /// to this one and it answered that bot gets none (a tester, 2026-11-14: one bot wrote to all the others and every one

@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct VoicePlainWordsTests {
     static let edge = "TTS chunk 1 failed (edge): No TTS provider available. Install one with: hermes pm install --extra edge-tts"

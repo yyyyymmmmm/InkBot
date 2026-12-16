@@ -5,7 +5,7 @@ import Foundation
 import Testing
 import ObjectiveC
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct VerificationRoundTwoScreenTests {

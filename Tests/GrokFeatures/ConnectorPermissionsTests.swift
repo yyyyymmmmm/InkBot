@@ -3,7 +3,7 @@
 
 import Testing
 import Foundation
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ConnectorPermissionsTests {
 

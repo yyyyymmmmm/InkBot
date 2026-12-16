@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Activity · tool lines (R:src/ui-chat/tool-line.test.ts)")
 struct ToolLineTests {

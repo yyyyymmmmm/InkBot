@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Every tab icon should animate on tap. Each page Settings › Tabs offers
 /// (`TabChoice.pageIDs`) and each fixed tab is tried as the system bar draws it (the filled symbol) and as the app's own

@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor private final class Board {
     var owners: [String: String] = ["r-ivy": "ivy", "r-main": "default", "r-side": "ivy"]

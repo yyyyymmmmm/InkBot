@@ -4,7 +4,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func session(_ id: String = "session-1", lastActive: Double? = 1000, startedAt: Double? = 1000, cwd: String? = nil,
                      cwdPresent: Bool = false) -> ArtifactSessionRow {

@@ -168,7 +168,7 @@ public sealed class ScreenSetupWalkProofTests
     private static string Read(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "HermesHQ.Windows"))) dir = dir.Parent;
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "InkBot.Windows"))) dir = dir.Parent;
         Assert.NotNull(dir);
         return File.ReadAllText(Path.Combine([dir!.FullName, .. parts])).ReplaceLineEndings("\n");
     }
@@ -192,11 +192,11 @@ public sealed class ScreenSetupWalkProofTests
     [Fact]
     public void BothScreenWalksCheckTheButtonIsInViewBeforeThePress()
     {
-        var send = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.ScreenSetup.cs");
+        var send = Read("src", "InkBot.Windows", "Services", "ProofWalks.ScreenSetup.cs");
         var check = send.IndexOf("await ButtonInViewAsync(window, button, page.Fallback!);", StringComparison.Ordinal);
         Assert.True(check > 0, "bot-screen-setup-send never checks the button is in view");
         Assert.True(check < send.IndexOf("Invoke(button);", StringComparison.Ordinal), "the check comes after the press");
-        var wire = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Screen.cs");
+        var wire = Read("src", "InkBot.Windows", "Services", "ProofWalks.Screen.cs");
         var inWire = wire.IndexOf("await ButtonInViewAsync(window, primary, page.Fallback!);", StringComparison.Ordinal);
         Assert.True(inWire > 0, "bot-screen-wire never checks the button is in view");
         Assert.True(inWire < wire.IndexOf("shot(\"bot-screen-setup-card\")", StringComparison.Ordinal), "the check comes after the setup card's shot");
@@ -213,7 +213,7 @@ public sealed class ScreenSetupWalkProofTests
     {
         Assert.Equal("bot-screen-setup-send", Proof.Walk);
         Assert.Equal(["bot-screen-setup-sent"], Proof.Shots);
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.ScreenSetup.cs");
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.ScreenSetup.cs");
         Assert.Contains($"Automation.NamedWalks[\"{Proof.Walk}\"] = BotScreenSetupSendAsync;", walk);
         foreach (var shot in Proof.Shots.Append(Proof.FinalShot)) Assert.Contains($"shot(\"{shot}\")", walk);
         // Pressed through the card's own button (its automation peer), not OS input and not the requester directly.
@@ -221,7 +221,7 @@ public sealed class ScreenSetupWalkProofTests
         Assert.Contains("Invoke(button);", walk);
         foreach (var never in new[] { "Keys.Send", "Keys.Press", "SendInput", "SetCursorPos", "Requester.RunAsync", "SetupAsync()" })
             Assert.DoesNotContain(never, walk);
-        Assert.Contains("RegisterScreenSetupWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
+        Assert.Contains("RegisterScreenSetupWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
 
         var standIn = Read("ci", "fixtures", "screen-gateway.py");
         Assert.Contains("voice.SIDS[BOT] = BOT_SESSION", standIn);

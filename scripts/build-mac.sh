@@ -4,7 +4,7 @@
 # Signs with the team's development certificate and a Mac Catalyst development profile, which the Keychain needs
 # (-allowProvisioningUpdates with the App Store Connect key in ~/.appstoreconnect/dispatch.env, lets Xcode
 # make it). The app lands in $DD/Build/Products/<config>-maccatalyst/InkBot.app (the iPhone build stays
-# HermesHQNative.app).
+# InkBot.app).
 # HQ_IDENTITY=original builds the legacy distribution identity, as scripts/build.sh.
 # `run` in Debug passes HQN_SIGNIN_URL / HQN_SIGNIN_USERNAME / HQN_SIGNIN_PASSWORD through from this shell, so a signed-out
 # app signs in to a fixture by itself (SignInService.debugSignInFromEnvironment).
@@ -20,8 +20,8 @@ trap 'rm -f "$ENT_TMP"' EXIT
 xcodegen generate -q
 RESOLVED_FLAGS=()
 if [[ -f Package.resolved ]]; then
-  mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-  cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+  mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+  cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
   RESOLVED_FLAGS=(-onlyUsePackageVersionsFromResolvedFile)
 fi
 mkdir -p build
@@ -42,7 +42,7 @@ fi
 # HQ_NICE=0 runs at full priority.
 NICE=(nice -n ${HQ_NICE:-10}); [[ ${HQ_NICE:-10} == 0 ]] && NICE=()
 set +e
-$NICE xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -configuration $CONFIG \
+$NICE xcodebuild -project InkBot.xcodeproj -scheme InkBot -configuration $CONFIG \
   -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath $DD $RESOLVED_FLAGS -allowProvisioningUpdates $AUTH \
   build -quiet 2>&1 | HQ_REDACT_1="${KEYS[1]:-}" HQ_REDACT_2="${KEYS[2]:-}" HQ_REDACT_3="${KEYS[3]:-}" python3 -c '
 import os, sys

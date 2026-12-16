@@ -3,8 +3,8 @@
 // own chat receives. The web's `bot-screen-setup.ts` and `bot-screen-setup-view.tsx`. The app never unpacks or runs
 // the installer: it is opaque data handed to the owner's own gateway, exactly as the web app handed it over.
 //
-// The installer itself (App/Resources/Screen/HermesHQScreenSetup.zip on the Mac, 550,200 bytes) ships beside the
-// Windows app as `Screen/HermesHQScreenSetup.zip` ([WIN-SCREEN-SETUP-SEND]: src/HermesHQ.Windows/Screen, a Content item).
+// The installer itself (App/Resources/Screen/InkBotScreenSetup.zip on the Mac, 550,200 bytes) ships beside the
+// Windows app as `Screen/InkBotScreenSetup.zip` ([WIN-SCREEN-SETUP-SEND]: src/InkBot.Windows/Screen, a Content item).
 // `ScreenSetupBundle.Load()` refuses anything that is not the reviewed bytes, so a missing or altered copy stops the
 // request with the installer error rather than sending something unreviewed.
 
@@ -76,7 +76,7 @@ public sealed class ScreenSetupError(ScreenSetupFailure failure, string? said = 
 public sealed record ScreenSetupBundle(string File, string DataUrl, string Sha256, string HelperApp)
 {
     public const string Filename = "hermes-hq-screen-setup.zip";
-    public const string Resource = "HermesHQScreenSetup";
+    public const string Resource = "InkBotScreenSetup";
     public const int ByteCount = 550_200;
     public const string ExpectedSha256 = "71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09";
     public const string HelperAppPath = "hermes-hq-screen-setup/Hermes HQ Screen.app";
@@ -92,7 +92,7 @@ public sealed record ScreenSetupBundle(string File, string DataUrl, string Sha25
         return new ScreenSetupBundle(Filename, "data:application/zip;base64," + Convert.ToBase64String(data), hash, HelperAppPath);
     }
 
-    /// Where the app keeps the installer: `Screen/HermesHQScreenSetup.zip` beside it (the Mac's `Bundle.main` resource).
+    /// Where the app keeps the installer: `Screen/InkBotScreenSetup.zip` beside it (the Mac's `Bundle.main` resource).
     public static string DefaultPath => System.IO.Path.Combine(AppContext.BaseDirectory, "Screen", Resource + ".zip");
 
     /// Reads and checks the installer off the calling thread.

@@ -109,10 +109,10 @@ class Workflow(unittest.TestCase):
         self.assertTrue(all('if' not in s for s in self.steps[:6]))
         self.assertEqual(self.steps[3]['run'], 'python -B ci/narrator_chat_job.py admit')
         self.assertEqual(self.steps[4]['run'].strip().splitlines(), [
-            'dotnet restore src/HermesHQ.Windows -r win-x64 -p:Platform=x64 -p:Configuration=Release',
+            'dotnet restore src/InkBot.Windows -r win-x64 -p:Platform=x64 -p:Configuration=Release',
             'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
             '$targets = (Resolve-Path ci/narrator-chat/Fixture.targets).Path',
-            'dotnet publish src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app',
+            'dotnet publish src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app',
             'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
             "if (Test-Path -LiteralPath build/narrator-chat) { throw 'Refusing pre-existing Narrator evidence.' }"])
         self.assertEqual(self.steps[5]['id'], 'walk')

@@ -3,7 +3,7 @@
 # (scripts/fixtures/push-gateway.py: a stand-in hermes-hq-push plugin; deliveries go through `xcrun simctl push`).
 # Usage: scripts/e2e-push.sh SIM_UDID
 #   Starts the fixture on 127.0.0.1:${HQN_PUSH_PORT:-9810} (9810-9819 only; refuses a busy port), writes its invented
-#   credentials to build/fixtures/e2e-push.json (0600, never printed), runs -only-testing:HermesHQNativeUITests/
+#   credentials to build/fixtures/e2e-push.json (0600, never printed), runs -only-testing:InkBotUITests/
 #   PushEndToEndTests (HQN_PUSH_ONLY="test1_…,…" narrows it) and stops the fixture. HQ_IDENTITY=original tests the
 #   original record's build. Use your own simulator, never one signed in to a real gateway.
 set -e
@@ -32,15 +32,15 @@ echo "push fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID), app $BUNDLE"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_PUSH_ONLY" ]]; then
-  for t in ${(s:,:)HQN_PUSH_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/PushEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_PUSH_ONLY}; do ONLY+=(-only-testing:InkBotUITests/PushEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/PushEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/PushEndToEndTests)
 fi
 TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-push.json TEST_RUNNER_HQN_UI_PUSH=1 \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO test -quiet $ONLY \
   > build/last-e2e-push.log 2>&1 && STATUS=0 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-push.log | tail -20
 echo "push e2e: xcodebuild exit $STATUS"
 exit $STATUS

@@ -22,8 +22,8 @@ namespace Microsoft.UI.Xaml.Media
         public static IEnumerable<Popup> GetOpenPopupsForXamlRoot(XamlRoot root) => root.Popups;
     }
 }
-namespace HermesHQ { internal static class App { public static Window? Window { get; set; } } }
-namespace HermesHQ.Features.Artifacts
+namespace InkBot { internal static class App { public static Window? Window { get; set; } } }
+namespace InkBot.Features.Artifacts
 {
     internal static class ArtifactImageWindow { public static void CloseOpen() { } }
     internal sealed partial class ArtifactFileWindow
@@ -35,7 +35,7 @@ namespace HermesHQ.Features.Artifacts
         public void ForgetFixture() => Registry.Closed(this);
     }
 }
-namespace HermesHQ.Features.Attachments
+namespace InkBot.Features.Attachments
 {
     internal sealed record ViewerItem;
     internal sealed partial class MediaViewerWindow
@@ -49,7 +49,7 @@ namespace HermesHQ.Features.Attachments
     }
 }
 // Other registered steps never touch a real timer, socket, player, window or notification service.
-namespace HermesHQ.Services
+namespace InkBot.Services
 {
     internal static class AppLog
     {
@@ -61,19 +61,19 @@ namespace HermesHQ.Services
     internal static class UiTree { public static void DeactivateProgressRings(DependencyObject? root) { } }
 }
 
-namespace HermesHQ.Pages { internal static class ShellPage { internal static void StopForQuit() { } } }
-namespace HermesHQ.Features.Voice
+namespace InkBot.Pages { internal static class ShellPage { internal static void StopForQuit() { } } }
+namespace InkBot.Features.Voice
 {
     internal sealed class FixturePlayer { public void Stop() { } }
     internal static class ReadAloudFeature { public static FixturePlayer Center { get; } = new(); }
 }
-namespace HermesHQ.Features.Composer { internal static class MemoApp { public static Voice.FixturePlayer? Player => null; internal static void StopForQuit() { } } }
-namespace HermesHQ.Features.Settings { internal static class SettingsWindow { public static void CloseOpen() { } } }
-namespace HermesHQ.Features.Screen { internal static class ScreenWindow { public static void CloseOpen() { } } }
-namespace HermesHQ.Features.Browser
+namespace InkBot.Features.Composer { internal static class MemoApp { public static Voice.FixturePlayer? Player => null; internal static void StopForQuit() { } } }
+namespace InkBot.Features.Settings { internal static class SettingsWindow { public static void CloseOpen() { } } }
+namespace InkBot.Features.Screen { internal static class ScreenWindow { public static void CloseOpen() { } } }
+namespace InkBot.Features.Browser
 {
     internal static class BrowserWindow { public static void CloseOpen() { } }
     internal static class PreviewTabWindow { public static void CloseOpen() { } }
 }
-namespace HermesHQ.Features.PhoneCalls { internal static class PhoneCallsFeature { public static void CloseForQuit() { } } }
-namespace HermesHQ.Features.Notifications { internal static class NotificationsFeature { public static string UnregisterForQuit() => "not registered"; } }
+namespace InkBot.Features.PhoneCalls { internal static class PhoneCallsFeature { public static void CloseForQuit() { } } }
+namespace InkBot.Features.Notifications { internal static class NotificationsFeature { public static string UnregisterForQuit() => "not registered"; } }

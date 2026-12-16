@@ -7,7 +7,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Security wave 2 approvals and data", .serialized)
 struct SecurityWave2ApprovalsDataTests {

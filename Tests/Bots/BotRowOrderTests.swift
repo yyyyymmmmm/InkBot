@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [manualorder] Filter › Sort By › Manual: the rows' own order (`D/app/chat/sidebar/order.test.ts`), how each block
 /// follows it, the store keeping it per account across launches, and Recent Activity dropping it.

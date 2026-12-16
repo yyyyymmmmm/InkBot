@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [openclaw-chat] "Replying to …" shows only over a reply that answers something other than the message right above
 /// it; the source line only under a message from another channel; a reply's work line on an OpenClaw gateway names

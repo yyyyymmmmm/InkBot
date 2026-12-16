@@ -6,7 +6,7 @@ import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 struct BotPictureTests {
     // MARK: each row of the table

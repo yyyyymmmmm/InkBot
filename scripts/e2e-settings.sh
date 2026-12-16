@@ -47,16 +47,16 @@ echo "settings fixtures on 127.0.0.1:$PA and :$PB (config $CONFIG; pids $PIDS)"
 
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q   # integration: parallel suites share one project
 ONLY=()
-for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/SettingsEndToEndTests/$t); done
-[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:HermesHQNativeUITests/SettingsEndToEndTests)
+for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:InkBotUITests/SettingsEndToEndTests/$t); done
+[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:InkBotUITests/SettingsEndToEndTests)
 STATUS=0
 TEST_RUNNER_HQN_SETTINGS_A=$PWD/$FIX/settings-a.json TEST_RUNNER_HQN_SETTINGS_B=$PWD/$FIX/settings-b.json \
 TEST_RUNNER_HQN_SETTINGS_CONFIG=$CONFIG TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} \
 TEST_RUNNER_HQN_UI_DESKTOPLOOK=${HQN_SETTINGS_DESKTOPLOOK:-0} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet $ONLY \
   > build/last-e2e-settings.log 2>&1 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-settings.log | tail -30
 echo "settings e2e: xcodebuild exit $STATUS"
 exit $STATUS

@@ -5,7 +5,7 @@ import Foundation
 import SafariServices
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor final class ActionLog {
     var copied: [String] = [], shared: [String] = [], opened: [URL] = [], said: [String] = []
