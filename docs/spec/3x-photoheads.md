@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Photo heads
 
 Implementation spec for the "photoheads" stream of HQ Native's m9 run: a bot can wear a photo instead of its head.

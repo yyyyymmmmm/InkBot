@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 02 — Bots list, Sessions list, and robot heads
 
 Implementation spec for the native rebuild of the Bots tab, the basic Sessions tab and the bot heads, mapped from

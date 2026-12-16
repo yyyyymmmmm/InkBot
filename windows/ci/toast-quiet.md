@@ -1,5 +1,7 @@
 # Quiet-state readback for the reply-only desktop walk
 
+This procedure covers a supervised test desktop. See the [Windows guide](../README.md) for standard builds. Historical revision IDs identify the upstream test harness. Record fresh observations for each candidate.
+
 This is a **read-only observer, not a command**. `AppNotificationManager.Setting` is a getter for this app. Neither it nor `SHQueryUserNotificationState` offers a per-test setter. Do not substitute a system toggle: **zero settings writes; no restoration needed**. Windows can still change state between readings. No result here grants permission to send input or proves a banner was visible.
 
 ## Full desktop walk integration

@@ -1,10 +1,14 @@
 # 浏览器配置与兼容参考
 
-下文记录不同版本的浏览器配置、用户授权和网关行为。具体功能取决于现有插件及浏览器环境。当前界面见 `App/Browser`。
+在「智能体详情 → 电脑」查看智能体的浏览器。只有网关成功返回配置选项才显示「个人资料与窗口」。如果只想在客户端打开开发预览，参阅[浏览器工作区](browser-workspace.md)。
+
+InkBot 1.0.8 优先使用 `inkbot-browser`，兼容 `hermes-hq-browser` 和 `dispatch-browser`。插件地址与数据格式分别判断，旧版协议字段不能直接改名。检查[入口显示条件](../App/Presence/ComputerInfoSection.swift)、[选项与授权](../App/Browser/BrowserChoiceController.swift)和[协议解析](../HermesKit/Browser/BrowserWire.swift)。
+
+下文保留历史版本的设计决策。旧菜单名、云服务配置及插件版本只适用于对应环境。
 
 ## What you get
 
-In the app, **Bot Info › Browser** for each bot:
+For each bot, open **Bot Info → Computer → Profile and Window** when available.
 
 - **Profile**
   - **Its Own** (default, today's behaviour): the bot's own Chrome profile. It is signed in to whatever the bot signed

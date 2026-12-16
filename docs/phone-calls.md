@@ -2,6 +2,10 @@
 
 当前源码使用 `.invalid` 占位服务地址。只用隔离模拟器和本地测试服务验证流程，勿输入真实密钥或拨打真实号码。下列条目描述接口和验证目标，运营商通话、计费、后台回调与生产服务尚需另行验证。
 
+## 验证范围
+
+InkBot 1.0.8 的电话功能按模拟流程验收。先用合成数据检查凭据替换失败时是否保留原配置，再核对通话结束、应用切到后台、历史记录恢复与聊天回传。只有目标会话接受了结果，才可将回传标为成功。下列清单覆盖 Apple 与 Windows 的实现边界。
+
 ## What to check at each step
 
 | Step | Expected behavior | What can go wrong |
@@ -33,7 +37,7 @@
 | Chat proposals and results | `PhoneChatLinks.swift`, `PhoneChatChip.swift` | `PhoneChatLinks.cs`, `Features/PhoneCalls/PhoneCallsFeature.cs` |
 | Review and call UI | `PhoneCallView.swift`, `PhoneCallScreen.swift` | `Features/PhoneCalls/PhoneCallWindow.cs`, `PhoneHistoryPage.cs` |
 
-The account controller owns the call while the UI is dismissed. The review captures the selected call details. The API client translates them into the [samplehost dial request](https://developers.samplehost.invalid/api-reference/call-commands/dial). Check provider command fields and event shapes against the [samplehost API schema](https://raw.githubusercontent.com/team-samplehost/openapi/master/openapi/spec3.json) when updating fixtures.
+关闭界面后，账号控制器继续管理通话。审核页记录用户确认的选项。更新模拟数据时对照 [Apple 请求实现](../App/PhoneCalls/samplehostClient.swift) 和 [Windows 请求实现](../windows/src/Hermes.Core/PhoneCalls/samplehostClient.cs)，核对请求字段和事件结构。
 
 ## How to verify changes
 

@@ -1,3 +1,5 @@
+> 历史规格 · 语音与通话。v1.0.8 请先查阅[通话机制](../phone-calls.md)。原始设计与协议示例保留供追溯。
+
 # 3x — GPT-Live voice engine
 
 Status: built on branch `feat/gpt-live` (2026-10-26), not merged, not in a build. Research and the decision to build it:

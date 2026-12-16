@@ -1,0 +1,25 @@
+# InkBot 文档中心
+
+适用于 [v1.0.8](https://github.com/yyyyymmmmm/InkBot/releases/tag/v1.0.8) · Apple 构建 5 · 2026 年 12 月 16 日
+
+## 使用与管理
+
+| 我想做什么 | 阅读 |
+| --- | --- |
+| 校验文件、安装、连接或换机 | [首次使用与升级](getting-started.md) |
+| 判断某项能力是否需要插件 | [扩展与更新](extensions.md) |
+| 确认智能体正在查看的桌面 | [电脑与屏幕来源](design/computer-targets.md) |
+| 理解定时任务分组和状态 | [iPhone 任务页](design/iphone-tasks.md) |
+| 了解版本变化和验证范围 | [版本记录](../CHANGELOG.md) · [本次更新](updates/2026-12-16.md) |
+
+## 开发与维护
+
+| 领域 | 文档 |
+| --- | --- |
+| 工程与平台 | [开发与验收](../InkBot-开发与验收.md) · [架构](ARCHITECTURE.md) · [Mac](mac.md) · [Windows](../windows/README.md) |
+| 交互与视觉 | [视觉设计规范](InkBot-视觉设计规范.md) · [浏览器工作区](browser-workspace.md) · [浏览器选择](browser-choice-decision.md) |
+| 执行与权限 | [设备访问](device-access.md) · [目标](goals.md) · [电话](phone-calls.md) · [授权上下文](authority-compression.md) |
+| 维护与审核 | [上游兼容](hermes-upstream-parity.md) · [贡献指南](../CONTRIBUTING.md) · [安全反馈](../SECURITY.md) · [发布流程](releasing.md) |
+| 历史与来源 | [历史规格索引](spec/README.md) · [图形与许可](third-party/README.md) |
+
+若文档与设备表现有差异，先记录客户端版本、网关类型、插件版本和授权状态。不同网关提供的功能可能不同。反馈前移除聊天原文、主机名、凭据和个人资料。

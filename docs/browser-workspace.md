@@ -2,6 +2,12 @@
 
 Click the globe in the chat header to open Browser. On Mac the shortcut is **⌥⌘B**. On Windows use **Ctrl+Alt+B**. The chat menu also has a **Browser** action. **Watch Browser** opens the separate Chromium session running on the bot’s computer.
 
+## 适用范围
+
+下文介绍 Mac 与 Windows 的聊天旁网页预览。iPhone 和 iPad 可从智能体详情的「电脑」分组进入[远端浏览器](browser-choice-decision.md)。网页预览、远端浏览器和[共享桌面](design/computer-targets.md)分别管理会话，登录状态与控制权限不能相互推断。
+
+排查地址重复、标签恢复或远程端口转发时，先检查 [PreviewWorkspace](../App/Browser/PreviewWorkspace.swift) 和 [PreviewReach](../App/Browser/PreviewReach.swift)。还原后重新确认页面地址与共享状态，再提交内容。
+
 ## Try a project
 
 1. Open the project’s chat and ask Hermes to start the development server and print the full URL.

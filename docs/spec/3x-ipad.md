@@ -1,3 +1,5 @@
+> 历史规格 · 界面与平台。v1.0.8 请先查阅[视觉规范](../InkBot-视觉设计规范.md)。原始设计与协议示例保留供追溯。
+
 # 3x · iPad layout and hardware keyboard (stream `ipad`, run m9)
 
 Worktree `/Users/me/Projects/hermes-hq-native-wt/m9-ipad`, branch `m9/ipad`. Builder ports 10110-10114, stress

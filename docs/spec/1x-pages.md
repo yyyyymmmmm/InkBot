@@ -1,3 +1,5 @@
+> 历史规格 · 工具、任务与设备。v1.0.8 请先查阅[扩展与权限](../extensions.md)。原始设计与协议示例保留供追溯。
+
 # 1x · Pages: Jobs, Kanban, Artifacts (and the tabs that reach them)
 
 Implementation spec for the "pages" stream of the parity round after build 2: native Jobs (cron), Kanban and Artifacts

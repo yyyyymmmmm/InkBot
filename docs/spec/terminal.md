@@ -1,3 +1,5 @@
+> 历史规格 · 工具、任务与设备。v1.0.8 请先查阅[扩展与权限](../extensions.md)。原始设计与协议示例保留供追溯。
+
 # Terminal
 
 A shell on the Hermes computer, typed into from the app, with copy and paste both ways. Asked for by a tester on

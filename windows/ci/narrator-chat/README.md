@@ -1,5 +1,7 @@
 # Chat focus with Windows Narrator
 
+Use the [Windows guide](../../README.md) for standard builds. This supervised walk requires a separate fixture build. Historical run IDs below identify upstream reference material and do not certify the current InkBot build.
+
 This opt-in proof covers three controls in the real WinUI chat. It is not a registered screenshot walk, a replacement for the keyboard suite, or an audio recording. Windows run `45171524778` is **not** a spoken result: its app log records accessible names and “doing what it does (Send)” rather than delivery of that key.
 
 New receipts compare with the Mac 1245 archive, `484cd6acf574259345242ef5c4e61a74a13ca8ce`. The historical comparator is Mac 1240, `784f6c222cf04b5b09e631ea3b467a48d21ad556`. The Inspector function is identical at the two revisions (1240 lines 1824–1832; 1245 lines 1835–1843); the entire composer source is unchanged. These are accessibility labels in shipping Swift, not recorded Mac or Windows speech.

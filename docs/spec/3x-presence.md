@@ -1,3 +1,5 @@
+> 历史规格 · 工具、任务与设备。v1.0.8 请先查阅[扩展与权限](../extensions.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Presence: a bot's browser and screen use, outside the viewer
 
 Stream `presence` of run m9. Branch `m9/presence`, worktree `/Users/me/Projects/hermes-hq-native-wt/m9-presence`.

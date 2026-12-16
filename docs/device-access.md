@@ -1,12 +1,18 @@
-# Device Access
+# 设备访问与请求生命周期
+
+在设置中搜索「设备访问」。此处管理智能体可请求的手机能力。若要查看智能体所在电脑，请转到[屏幕来源](design/computer-targets.md)。
+
+InkBot 1.0.8 的默认未签名包没有可用的 APNs 推送配置。后台唤醒依赖有效签名、推送注册和网关支持。接入 `inkbot-bridge` 后，先在[设备访问设置](../App/DeviceAccess/DeviceAccessSettingsView.swift)检查服务、设备开关和系统权限，再通过[请求处理器](../App/DeviceAccess/DeviceAccessCenter.swift)核对请求结果。超时后先用原请求标识查询，尤其不要重复创建提醒或日历事件。
+
+以下协议说明保留旧版插件引入各项能力时的版本号。
 
 Settings › Device Access lets the owner's bots use things on this phone: contacts, location, reminders, calendar,
 alarms and timers, photos, Health, motion, music, and email or text drafts. Everything starts off.
 
 ## How a request travels
 
-1. A bot calls a tool. The tools come from the hermes-hq-push add-on's `device_access.py`: Contacts since 0.9.19, every
-   other kind since 0.9.21. A bot sees a kind's tool only while some phone shares that kind.
+1. A bot calls a tool. The tools come from InkBot-Bridge's `device_access.py`. The original HQ plugin introduced Contacts in 0.9.19 and every
+   other kind in 0.9.21. A bot sees a kind's tool only while some phone shares that kind.
 2. The add-on saves the request and wakes the phone with a silent push (`kind: "device"`).
 3. The add-on waits 25 seconds. If nothing has come back, the bot gets `waiting` with a `request_id` it can check later
    with `device_request_result`.

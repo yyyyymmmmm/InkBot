@@ -1,6 +1,6 @@
 # InkBot: rules for AI coding agents
 
-This repository is public. `AGENTS.md` points here.
+This InkBot repository is private. Apply the same privacy checks to all branches, release assets and documentation. `AGENTS.md` points here.
 
 ## No personal information, ever
 

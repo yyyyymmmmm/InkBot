@@ -1,5 +1,7 @@
 # Local gateway fixtures
 
+Use this directory for development tests only. Check the selected script’s port and data paths before launching. The job definitions mentioned below live in `windows/ci/windows.yml`. See the [Windows guide](../../README.md) for the release build and its separate test scope.
+
 These loopback servers use invented credentials. Keep the Windows adaptations when syncing with `scripts/fixtures/`. Some Apple test drivers also load the base gateways from this directory.
 
 - Jobs uses ports 9800–9809. Keep the local imports and the fallback for machines without `lsof`.

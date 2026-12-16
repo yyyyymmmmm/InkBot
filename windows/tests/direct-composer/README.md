@@ -1,5 +1,7 @@
 # Direct-chat message hint: verification
 
+Run the managed checks from the repository root. For native verification, follow the [Windows guide](../../README.md) and record the actual commit and architecture alongside the new captures. The frozen results below are historical comparison data.
+
 `python3 windows/tests/test_direct_composer_fit.py -v` links the production fitter, both model entry points and both direct-page key handlers to inert receivers. It needs .NET 9 and the app's pinned WinUI package in the local NuGet cache. The replay lays out the actual XAML track/spacing declarations with the Commands, Attach and Send controls, using controlled proportional font measurements. It checks the default TextBox placeholder's span, padding and border against the installed SDK template. All editor, selection and focus results from this command are **managed receiver results**, not Windows measurements or key delivery.
 
 ## Native acceptance — supervisor, exact candidate only

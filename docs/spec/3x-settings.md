@@ -1,3 +1,5 @@
+> 历史规格 · 配置、诊断与系统集成。v1.0.8 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
+
 # 3x · Settings, haptics and notification leftovers (m9 stream "settings")
 
 Status: spec **revision 2** (re-audited after merging `m9/train` at bd25418, which brought in talk, share, intents, presence, screen, photoheads, groups, sessions, offline, desktoplook, a11y, ipad and capabilities). Nothing of this stream is built yet. Section 0.1 lists what the merge changed; every section below is already corrected for it. Branch `m9/settings`, worktree `/Users/me/Projects/hermes-hq-native-wt/m9-settings`.

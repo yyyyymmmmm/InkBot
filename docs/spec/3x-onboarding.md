@@ -1,3 +1,5 @@
+> 历史规格 · 配置、诊断与系统集成。v1.0.8 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
+
 # 接入、登录与网关兼容参考
 
 当前欢迎与连接流程见 [OnboardingFlow](../../App/Onboarding/OnboardingFlow.swift)、[WelcomeView](../../App/Onboarding/WelcomeView.swift) 和 [界面测试](../../UITests/onboarding/OnboardingLocalizationTests.swift)。下文保留旧版协议差异、状态规则和测试场景，章节号供代码引用。W、HA、NAT 分别表示旧 Web 客户端、Hermes Agent 和当时的原生实现。

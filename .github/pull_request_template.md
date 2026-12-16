@@ -1,16 +1,22 @@
-## What changes
+## 用户可见变化
 
-<!-- One or two sentences: what someone using the app will notice. -->
+<!-- 谁会受到影响，旧行为如何，新行为如何，关联哪项需求？ -->
 
-## Why
+## 兼容与回退
 
-<!-- The problem, or a link to the issue (Fixes #123). -->
+<!-- 涉及的平台、服务版本、权限、数据和迁移。说明如何撤销，或注明无影响。 -->
 
-## How it was checked
+## 验证记录
 
-<!-- Tests run, devices or simulators tried, screenshots for anything you can see. -->
+| 场景 | 设备、系统及配置 | 结果及证据 |
+| --- | --- | --- |
+| 正常路径 | | |
+| 失败或取消 | | |
 
-## Before you send it
+未验证项目及原因
 
-- [ ] No real names, email addresses, chat text, addresses, hosts or keys. Use made-up stand-ins (example.com, `/Users/me`, `tail1234`, 555-01xx numbers).
-- [ ] Screenshots show only demo data.
+## 提交检查
+
+- [ ] 已同步受影响的使用说明、测试与版本记录。
+- [ ] 已执行 `python3 .github/scripts/leak_check.py` 和 `git diff --check`。
+- [ ] 只使用虚构示例。截图、附件、日志和元数据不含真实姓名、账号、主机、地址、密钥、聊天原文或设备标识。

@@ -1,5 +1,7 @@
 # Plugin icons
 
+[资源来源索引](README.md) · [InkBot 文档中心](../README.md)
+
 These marks identify plugins in the [Hermes plugin directory](https://hermes-agent.nousresearch.com/docs/api/plugins.json). Each entry uses artwork from the project or its published brand kit. SVG originals are rasterized to 256 px PNGs for consistent gradient and clipping support. InkBot renders the assets in their original colors.
 
 | Plugin | Catalog ID | Artwork source |

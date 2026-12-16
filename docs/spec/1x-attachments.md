@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 1x — Attachments: photos and files
 
 Spec for the HQ Native "attachments" stream (milestone 2/3, branch `m2/attachments`). It covers sending photos and

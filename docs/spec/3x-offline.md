@@ -1,3 +1,5 @@
+> 历史规格 · 配置、诊断与系统集成。v1.0.8 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Offline screen, launch screen and reconnect behaviour (m9 stream `offline`)
 
 Written 2026-10-11 by the m9 spec writer for stream `offline`. Branch `m9/offline`, worktree

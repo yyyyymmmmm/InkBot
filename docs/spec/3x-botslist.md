@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 3x · Bots list leftovers (run m9, stream `botslist`)
 
 Branch `m9/botslist` · worktree `/Users/me/Projects/hermes-hq-native-wt/m9-botslist` · ports 10040–10044 (builders),

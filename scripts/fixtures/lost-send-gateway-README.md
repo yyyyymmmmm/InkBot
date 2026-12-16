@@ -1,5 +1,7 @@
 # Lost send after compaction (demo only)
 
+Run from the repository root on a disposable simulator. The reset flags clear local account and session data. Choose an unused loopback port and a private credentials file outside the checkout.
+
 `lost-send-gateway.py` uses the vendored performance gateway; no external reference
 checkout is required. All conversations are invented. Credentials and screenshots
 belong outside the repository.

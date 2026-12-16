@@ -1,3 +1,5 @@
+> 历史规格 · 界面与平台。v1.0.8 请先查阅[视觉规范](../InkBot-视觉设计规范.md)。原始设计与协议示例保留供追溯。
+
 # 1x — Menus: Model menu, favourite models, commands sheet, chat ⋯, message hold menus
 
 Status: implementation spec for the "menus" stream (round after milestone 1). Written 2026-10-10 from the web app at

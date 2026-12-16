@@ -1,8 +1,23 @@
 # InkBot 视觉设计规范 v1.0
 
-2026-12-15 定稿 · Apple 平台
+适用版本 v1.0.8 · 构建 5 · Apple 平台
 
 适用于全部层级的页面、浮层、弹窗、空状态、错误状态和扩展。本文规定设计目标，具体界面的落地情况需逐项验收。除特别说明外，数值以 pt 为单位，按 iOS 默认动态字号 Large 标注。
+
+## 默认外观与品牌
+
+默认主题为羽迹蓝（`featherBlue`），默认图标为 InkBot 羽迹。应用图标与主题选择彼此独立。欢迎页、连接页和缺少自定义头像的页头共用羽迹视觉。已设置的智能体头像优先，切换档案不得遗留上一个智能体的图像。减弱动态效果时使用简化过渡。
+
+| 语义 | 浅色 | 深色 |
+|---|---|---|
+| 页面 | `#FFFFFF` | `#14171D` |
+| 侧边栏 | `#F4F7FC` | `#1A1E25` |
+| 正文 | `#1C2430` | `#E8ECF3` |
+| 用户气泡 | `#E6EFFF` | `#2A3D5D` |
+| 助手气泡 | `#F4F5F8` | `#232830` |
+| 发送与链接 | `#245DE5` | `#91B5FF` |
+
+表中数值来自[主题源色](../HermesKit/Theme/InkBotPalettes.swift)。页面使用语义色，验收以实际渲染的对比度为准。切换主题时保持气泡限宽、头像尺寸和图标选择不变。
 
 ## 01 字体与层级
 
@@ -67,7 +82,7 @@
 
 ## 04 实现与验收
 
-复用 [HQFont](../App/Theme/ThemeFonts.swift)、[HQSpace](../App/Theme/HQScale.swift)、[分组标题](../App/Kit/HQSectionHeader.swift) 和 [通用空状态](../App/Kit/HQEmptyState.swift)。HQSpace 提供可用数值，具体场景按本文取值。旧代码注释中的 16 点页面边距、2 点标题间距不作为新页面默认值。
+复用 [HQFont](../App/Theme/ThemeFonts.swift)、[InkBotSpacing 与 HQSpace](../App/Theme/HQScale.swift)、[分组标题](../App/Kit/HQSectionHeader.swift) 和 [通用空状态](../App/Kit/HQEmptyState.swift)。HQSpace 提供可用数值，具体场景按本文取值。旧代码注释中的 16 点页面边距、2 点标题间距不作为新页面默认值。
 
 - [ ] 在 320、369、370、390、430 pt 内容宽度检查左右边距、标题起点和窄栏切换。
 - [ ] 默认字号 → 最大辅助字号 → 默认字号，确认无截断关键内容、残留空白、文字重叠或滚动位置异常。

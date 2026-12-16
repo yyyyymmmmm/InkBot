@@ -1,3 +1,5 @@
+> 历史规格 · 界面与平台。v1.0.8 请先查阅[视觉规范](../InkBot-视觉设计规范.md)。原始设计与协议示例保留供追溯。
+
 # iPhone Duo (stream `duo`, 2026-11-03)
 
 Apple's first foldable iPhone (announced 2026-09-09, on sale 2026-10-23, iOS 27.1). Owner: "Can you add support for

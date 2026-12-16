@@ -1,3 +1,5 @@
+> 历史规格 · 工具、任务与设备。v1.0.8 请先查阅[扩展与权限](../extensions.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Jobs editor (m9 stream `jobs`)
 
 Implementation-ready spec for the 10 rows of `docs/parity-240.md` §15 assigned to this stream (`docs/briefs/m9/assignment.md`, section "jobs"; outcomes in `docs/briefs/m9/jobs-rows.md`). It builds on `docs/spec/1x-pages.md` (the Jobs page as shipped) and replaces its decision D-P5 ("New Job / Edit Job are not built this round, and no control for them is shown").

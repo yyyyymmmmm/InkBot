@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Sessions: Filter & Sort, bot chips, pending line, Session Info, reconnect probe
 
 Milestone 9, stream **sessions**. Branch `m9/sessions`, worktree `/Users/me/Projects/hermes-hq-native-wt/m9-sessions`.

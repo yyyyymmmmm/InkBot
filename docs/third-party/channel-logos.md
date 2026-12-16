@@ -1,5 +1,7 @@
 # Messaging channel logos
 
+[资源来源索引](README.md) · [InkBot 文档中心](../README.md)
+
 The following service icons in the ChannelLogos asset catalog
 come from the OneDay app asset catalog. Brand marks belong to their respective
 owners and are used to identify the service. Other channels reuse

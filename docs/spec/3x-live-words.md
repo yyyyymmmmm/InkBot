@@ -1,3 +1,5 @@
+> 历史规格 · 语音与通话。v1.0.8 请先查阅[通话机制](../phone-calls.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Live Words: words as you speak, in voice memos and Talk
 
 Branch `feat/live-speech-text`, worktree `/Users/me/Projects/hermes-hq-native-wt/live-stt`. Builds on voice memos

@@ -1,3 +1,5 @@
+> 历史规格 · 界面与平台。v1.0.8 请先查阅[视觉规范](../InkBot-视觉设计规范.md)。原始设计与协议示例保留供追溯。
+
 # Menu & Settings Row Uniformity
 
 Hermes HQ uses native Apple `UIMenu` / `UIAction` menus and grouped SwiftUI Settings cards. Because UIKit draws any `UIAction.subtitle` or `UIMenu.subtitle` on a second line (growing a row from ~24 pt to ~36 pt on Mac and ~44 pt to ~60 pt on iPhone), selective subtitles create uneven, ragged menus and push actions off-screen.

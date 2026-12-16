@@ -1,3 +1,5 @@
+> 历史规格 · 配置、诊断与系统集成。v1.0.8 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Share extension ("Hermes HQ" in other apps' share sheets)
 
 Spec for the m9 stream `share` (branch `m9/share`, worktree `/Users/me/Projects/hermes-hq-native-wt/m9-share`).

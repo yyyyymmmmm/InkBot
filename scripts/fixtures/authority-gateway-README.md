@@ -1,15 +1,11 @@
 # Authority gateway test fixture (Hermes v0.23.0)
 
-A real Hermes gateway, built from the `v0.23.0` tag, configured to host its own
-dashboard/webapp listener with a **session authority** -- the exact shape the
-tester's gateway-hosted Hermes was in when the app got `4001 invalid_params` on
-`prompt.submit`/`session.redirect` and `-32601 unknown_method` on
-`session.activate`.
+This historical regression uses a real Hermes v0.23.0 gateway to reproduce session authority errors on `prompt.submit`, `session.redirect`, and `session.activate`. The pinned gateway version does not specify the minimum server version for InkBot.
 
 ## Run recipe
 
-- Hermes checkout: `git -C ~/.hermes/hermes-agent worktree add
-  /Users/me/Projects/hermes-agent-v023 v0.23.0` (already created).
+Use a disposable test account. Inspect both shell scripts before running. The start script contains a placeholder checkout path, a fixed test home and a loopback port. Prepare an isolated checkout of the Hermes `v0.23.0` tag and set `HERMES_WORKTREE` in a private copy of the launcher to its absolute path. Verify the Python interpreter, confirm that the test home contains no personal data, and keep the listener local.
+
 - Python: the shared `~/.hermes/hermes-agent/venv` interpreter, but imports are
   forced to resolve from the v0.23.0 worktree via `PYTHONPATH`. Verified with
   `gateway.run_api.__file__` etc. pointing at
@@ -24,15 +20,15 @@ tester's gateway-hosted Hermes was in when the app got `4001 invalid_params` on
   the same coroutine (`gateway.run_bootstrap.start_gateway`) without any of
   the CLI dispatch layer's supervisor/relaunch logic.
 - Isolated home: `/tmp/hermes-authority-home` (`HERMES_HOME`), with its own
-  `config.yaml` (see below). Never touches `~/.hermes`.
-- Port: `9321` (free at the time of testing; confirmed via `lsof` that 9119
-  and everything else already listening were avoided).
+  `config.yaml` (see below). The Python interpreter still comes from the configured virtual environment.
+- Check that port `9321` is free before starting.
 
-Start / stop:
+Run from the directory containing the reviewed launcher copies. Stop the fixture after testing.
 
 ```
-./start-authority-gateway.sh
-./stop-authority-gateway.sh
+bash start-authority-gateway.sh
+# Run the isolated regression here.
+bash stop-authority-gateway.sh
 ```
 
 Credentials: `tester` / `testpass123`.

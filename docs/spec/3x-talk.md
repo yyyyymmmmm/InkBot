@@ -1,3 +1,5 @@
+> 历史规格 · 语音与通话。v1.0.8 请先查阅[通话机制](../phone-calls.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Talk: live voice, Read Aloud, dictation and voice settings (m9 stream `talk`)
 
 Scope: the 32 parity rows assigned to stream `talk` in `docs/briefs/m9/assignment.md` (copied verbatim in

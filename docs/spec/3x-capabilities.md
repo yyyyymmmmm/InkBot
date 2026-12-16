@@ -1,3 +1,5 @@
+> 历史规格 · 工具、任务与设备。v1.0.8 请先查阅[扩展与权限](../extensions.md)。原始设计与协议示例保留供追溯。
+
 # 3x · Capabilities: Tools, Connectors (MCP), Plugins and Connect Apps
 
 Stream `capabilities`, run m9. 20 rows (16 ❌, 4 🟡): §18 L711, L714, L715, L716, L718, L719, L720, L721, L722,

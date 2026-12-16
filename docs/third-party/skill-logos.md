@@ -1,5 +1,7 @@
 # Skill icons
 
+[资源来源索引](README.md) · [InkBot 文档中心](../README.md)
+
 The original-color assets in `App/Resources/Assets.xcassets/SkillLogos` identify
 the products that individual skills interact with. The marks belong to their
 respective owners and imply no endorsement of a skill or its publisher.

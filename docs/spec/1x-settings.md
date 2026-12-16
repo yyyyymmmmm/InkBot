@@ -1,3 +1,5 @@
+> 历史规格 · 配置、诊断与系统集成。v1.0.8 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
+
 # 1x — Settings, gateways, bot editing, Skills and Connectors
 
 Implementation spec for the "settings" stream of HQ Native's second milestone: the Settings screen, more than one

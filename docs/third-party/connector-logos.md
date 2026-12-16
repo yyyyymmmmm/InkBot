@@ -1,5 +1,7 @@
 # Connector logos
 
+[资源来源索引](README.md) · [InkBot 文档中心](../README.md)
+
 The images in `App/Resources/Assets.xcassets/ConnectorLogos` identify services in
 the connector directory, installed list, managed apps and tool settings. The marks belong to
 their respective owners. They do not indicate sponsorship or affiliation.

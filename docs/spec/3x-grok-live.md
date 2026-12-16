@@ -1,3 +1,5 @@
+> 历史规格 · 语音与通话。v1.0.8 请先查阅[通话机制](../phone-calls.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Grok Live voice engine
 
 Status: built on branch `feat/grok-live` (2026-11-02), not merged, not in a build. Needs the hermes-hq-push add-on

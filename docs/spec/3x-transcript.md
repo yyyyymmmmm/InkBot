@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Chat transcript extras (m9 stream "transcript")
 
 Spec for the 30 rows in `docs/briefs/m9/assignment.md` § transcript (17 not started, 13 partial when the run

@@ -1,3 +1,5 @@
+> 历史规格 · 界面与平台。v1.0.8 请先查阅[视觉规范](../InkBot-视觉设计规范.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Theme skins, Desktop Look, High Contrast, UI Scale and the desktop theme installer (stream `desktoplook`, run m9)
 
 Status: spec, written 2026-10-12 with the owner asleep. Every choice the web app or the owner's notes did not settle

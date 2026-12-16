@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Composer, commands and queue extras (m9 stream "composer")
 
 Status: implementation spec for the m9 "composer" stream, **revision 2 (2026-10-13)**. First written 2026-10-12 from

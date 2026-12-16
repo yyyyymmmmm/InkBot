@@ -1,3 +1,5 @@
+> 历史规格 · 界面与平台。v1.0.8 请先查阅[视觉规范](../InkBot-视觉设计规范.md)。原始设计与协议示例保留供追溯。
+
 # 06 — Native feel and design (milestone 1)
 
 > **Historical reference for milestone 1.** Use the [current interface guide](design.md) and [menu rules](menu-uniformity.md) for new work. The precedence notes, measurements and rejected alternatives below describe the original build. Later choices include optional plain replies, configurable corners, composer modes, send feedback and the shared sheet close control.

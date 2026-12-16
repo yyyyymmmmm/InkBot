@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 1x · Questions: approvals, bot questions and password prompts (stream "questions")
 
 Implementation-ready spec for the "Approvals and password prompts" line of `NAT:docs/parity.md:22`. It turns on what

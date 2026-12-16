@@ -1,3 +1,5 @@
+> 历史规格 · 连接、会话与消息。v1.0.8 请先查阅[连接与使用](../getting-started.md)。原始设计与协议示例保留供追溯。
+
 # 04 — Send a message, stream the reply, Stop
 
 Status: mapping of release-build238 (web app) + Hermes gateway source, for the native Swift rebuild (M1).

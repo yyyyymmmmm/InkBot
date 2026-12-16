@@ -1,3 +1,5 @@
+> 历史规格 · 语音与通话。v1.0.8 请先查阅[通话机制](../phone-calls.md)。原始设计与协议示例保留供追溯。
+
 # 3x Talk in the background (Live Activity)
 
 2026-10-27. The owner: "Also need for the voice chat to continue working when the app is closed. Make it live in a

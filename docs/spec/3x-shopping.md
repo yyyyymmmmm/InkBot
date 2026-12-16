@@ -1,3 +1,5 @@
+> 历史规格 · 工具、任务与设备。v1.0.8 请先查阅[扩展与权限](../extensions.md)。原始设计与协议示例保留供追溯。
+
 # 3x — Shopping: product cards, the product page, Notify Me and the order card
 
 Owner, 2026-11-17, after a look at Grok Bot: "Let's pick some of those that we can build in. I like the shopping one."

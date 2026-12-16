@@ -1,5 +1,7 @@
 # LobeHub Icons
 
+[资源来源索引](README.md) · [InkBot 文档中心](../README.md)
+
 The model-provider logos in `App/Resources/Assets.xcassets/ProviderLogos` come from
 [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg`), imported with
 `scripts/import-provider-logos.py`. The logos themselves are trademarks of their owners and are used only to show

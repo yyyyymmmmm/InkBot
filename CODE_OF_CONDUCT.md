@@ -1,6 +1,6 @@
 # Code of conduct
 
-InkBot is built in the open, and everyone who takes part (in issues, pull requests, discussions and reviews)
+Everyone who takes part (in issues, pull requests, discussions and reviews)
 is expected to keep it a good place to work.
 
 **Do**
@@ -19,8 +19,7 @@ is expected to keep it a good place to work.
 
 **If something goes wrong**
 
-Report it privately through the repository's **Security** tab (Report a vulnerability works for conduct reports too),
-or ask the maintainer to get in touch on the issue without giving details. Reports are kept confidential.
+Contact a maintainer privately. If you need a private contact channel, request one without sharing incident details. Reports are kept confidential.
 
 The maintainer may edit or remove comments, close issues and pull requests, and block people who break these rules.
 Serious or repeated cases lead to a permanent ban from the project.
