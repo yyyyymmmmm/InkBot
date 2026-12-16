@@ -53,7 +53,7 @@ import UIKit
                         let tag = "\(skin.id) dark=\(dark) look=\(look) highContrast=\(strong)"
                         let page = t.page.over(.white), grouped = t.grouped.over(.white)
                         #expect(Self.reads(t.meTime, on: t.meBubble.over(page)) >= 4.5, "\(tag) attachment details")
-                        #expect(set.groupedPageIsSystem == (!look && skin.id == SkinCatalog.iosID), tag)
+                        #expect(set.groupedPageIsSystem == (!look && skin.id == SkinCatalog.iosID), Comment(rawValue: tag))
                         let surfaces = [page, grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page),
                                         t.botBubble.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
                         func check(_ role: String, _ ink: RGBA, on grounds: [RGBA], minimum: Double = 4.5) {
