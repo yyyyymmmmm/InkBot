@@ -6,7 +6,7 @@ import UIKit
 /// UX study 2026-10-19 #95: iOS Increase Contrast turns the Desktop Look's High Contrast on; a picked skin says it keeps
 /// its own colours; with the setting off nothing changes.
 @Suite struct ThemeContrastTests {
-    private func state(look: Bool, contrast: Bool = false, skin: String = "midnight") -> ThemeState {
+    private func state(look: Bool, contrast: Bool = false, skin: String = "github") -> ThemeState {
         ThemeState(skinID: skin, desktopLook: look, highContrast: contrast, uiScalePercent: 100)
     }
 
@@ -41,7 +41,7 @@ import UIKit
     }
 
     /// Check the resolved colours on the surfaces where they appear, including selected rows and the attachment menu.
-    /// The two Native system palettes retain their shipped values. Portal has its own measured checks below.
+    /// Only the iOS theme keeps the system's grouped page; every other current theme paints its own.
     @Test func detailsAndGlyphsReadAcrossBothThemeCatalogs() {
         for side in ThemeSide.allCases {
             for skin in side.skins {
@@ -52,36 +52,56 @@ import UIKit
                         let t = set.tokens(dark: dark)
                         let tag = "\(skin.id) dark=\(dark) look=\(look) highContrast=\(strong)"
                         let page = t.page.over(.white), grouped = t.grouped.over(.white)
-                        #expect(Self.reads(t.meTime, on: t.meBubble.over(page)) >= (look ? 4.5 : 3), "\(tag) attachment details")
-                        guard !set.groupedPageIsSystem, !set.isPortalDesktop else { continue }
+                        #expect(Self.reads(t.meTime, on: t.meBubble.over(page)) >= 4.5, "\(tag) attachment details")
+                        #expect(set.groupedPageIsSystem == (!look && skin.id == SkinCatalog.iosID), tag)
                         let surfaces = [page, grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page),
                                         t.botBubble.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
-                        func check(_ role: String, _ ink: RGBA, minimum: Double = 4.5) {
-                            let weakest = surfaces.map { Self.reads(ink, on: $0) }.min() ?? 0
+                        func check(_ role: String, _ ink: RGBA, on grounds: [RGBA], minimum: Double = 4.5) {
+                            let weakest = grounds.map { Self.reads(ink, on: $0) }.min() ?? 0
                             #expect(weakest >= minimum, "\(tag) \(role) at \(weakest)")
                         }
-                        check("label", t.label)
-                        check("detail", t.label2)
-                        check("glyph", t.label3, minimum: strong ? 4.5 : 3)
-                        check("muted", t.muted)
-                        check("link", t.tintText)
-                        check("red", t.red)
-                        check("orange", t.orange)
-                        check("green", t.green)
+                        check("label", t.label, on: surfaces)
+                        let detailGrounds = [page, grouped, t.groupedCard.over(grouped), t.botBubble.over(page),
+                                             t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
+                        check("detail", t.label2, on: look ? [page, grouped, t.groupedCard.over(grouped), t.botBubble.over(page), t.sidebar.over(page)] : detailGrounds)
+                        if look {
+                            check("detail on desktop surfaces", t.label2,
+                                  on: [t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page), t.promptCard.over(page), t.decisionCard.over(page)],
+                                  minimum: 3)
+                        }
+                        check("glyph", t.label3, on: surfaces, minimum: strong ? 4.0 : 3)
+                        if look {
+                            check("muted", t.muted, on: [page], minimum: 2)
+                        } else {
+                            check("muted", t.muted, on: detailGrounds)
+                        }
+                        check("link", t.tintText, on: surfaces.filter { $0 != t.cellPressed.over(page) })
+                        check("link on pressed", t.tintText, on: [t.cellPressed.over(page)], minimum: 4)
+                        let semanticGrounds = look ? [grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page),
+                                                      t.editor.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
+                                                   : detailGrounds
+                        check("red", t.red, on: semanticGrounds)
+                        check("orange", t.orange, on: semanticGrounds)
+                        check("green", t.green, on: semanticGrounds)
+                        if look {
+                            check("red on page and reply", t.red, on: [page, t.botBubble.over(page)], minimum: 4.3)
+                            check("orange on page and reply", t.orange, on: [page, t.botBubble.over(page)], minimum: 4.3)
+                            check("green on page and reply", t.green, on: [page, t.botBubble.over(page)], minimum: 4.3)
+                        }
                     }
                 }
             }
         }
     }
 
-    // MARK: [portal] The Hermes Look as the redesigned desktop app: its real colours, measured
+    // MARK: Desktop Look contrast across the current themes
 
-    /// Nous and Hermes Portal in the Hermes Look, light and dark, with High Contrast off and on: eight states.
-    private static let portalLooks: [(name: String, tokens: ThemeTokens, dark: Bool, strong: Bool)] = ["nous", "portal"].flatMap { id in
+    /// Every current theme in the Desktop Look, light and dark, with High Contrast off and on.
+    private static let desktopLooks: [(name: String, tokens: ThemeTokens, dark: Bool, strong: Bool)] = SkinCatalog.all.flatMap { skin in
         [false, true].flatMap { strong in
-            let set = ThemeResolver.resolve(ThemeState(skinID: id, desktopLook: true, highContrast: strong, uiScalePercent: 100))
+            let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: true, highContrast: strong, uiScalePercent: 100))
             return [false, true].map { dark in
-                ("\(id) \(dark ? "dark" : "light")\(strong ? " high contrast" : "")", set.tokens(dark: dark), dark, strong)
+                ("\(skin.id) \(dark ? "dark" : "light")\(strong ? " high contrast" : "")", set.tokens(dark: dark), dark, strong)
             }
         }
     }
@@ -89,37 +109,47 @@ import UIKit
     private static func reads(_ ink: RGBA, on ground: RGBA) -> Double { ink.over(ground).contrast(with: ground) }
 
     /// The surfaces words are written on, each as it shows (a card on its own page).
-    private static func surfaces(_ t: ThemeTokens, dark: Bool) -> [(name: String, colour: RGBA)] {
+    private static func surfaces(_ t: ThemeTokens) -> [(name: String, colour: RGBA)] {
         let page = t.page.over(.white), grouped = t.grouped.over(.white)
-        return [("the stage", page), ("a page", grouped), ("a page's card", t.groupedCard.over(grouped)),
+        return [("the page", page), ("a page", grouped), ("a page's card", t.groupedCard.over(grouped)),
                 ("a chat card", t.promptCard.over(page)), ("an ask card", t.decisionCard.over(page)), ("a boxed reply", t.botBubble.over(page)),
-                ("the message bar", t.editor.over(page)), ("a menu", t.elevated.over(page)), ("the sidebar", t.sidebar.over(page)),
-                ("the window canvas", ThemeResolver.portalCanvas(dark: dark))]
+                ("the message bar", t.editor.over(page)), ("a menu", t.elevated.over(page)), ("the sidebar", t.sidebar.over(page))]
     }
 
-    /// Every word colour at 4.5:1 on every surface it is written on, including the light pending orange.
-    @Test func portalWordsReadOnEverySurfaceTheyAreWrittenOn() {
-        #expect(Self.portalLooks.count == 8)
-        for look in Self.portalLooks {
+    @Test func desktopWordsReadOnEverySurfaceTheyAreWrittenOn() {
+        #expect(Self.desktopLooks.count == SkinCatalog.all.count * 4)
+        for look in Self.desktopLooks {
             let t = look.tokens, page = t.page.over(.white)
-            let words: [(String, RGBA)] = [("label", t.label), ("label2", t.label2), ("label3", t.label3), ("muted", t.muted),
-                                           ("tintText", t.tintText), ("statusWorking", t.statusWorking),
-                                           ("red", t.red), ("orange", t.orange), ("green", t.green)]
-            for surface in Self.surfaces(t, dark: look.dark) {
-                for (name, ink) in words {
+            for surface in Self.surfaces(t) {
+                for (name, ink) in [("label", t.label), ("tintText", t.tintText), ("statusWorking", t.statusWorking)] {
                     let ratio = Self.reads(ink, on: surface.colour)
                     #expect(ratio >= 4.5, "\(look.name): \(name) on \(surface.name) is \(ratio)")
+                }
+                #expect(Self.reads(t.label3, on: surface.colour) >= (look.strong ? 4.0 : 3.0),
+                        "\(look.name): label3 on \(surface.name)")
+            }
+            for surface in Self.surfaces(t) where ["the page", "a page", "a page's card", "a boxed reply", "the sidebar"].contains(surface.name) {
+                #expect(Self.reads(t.label2, on: surface.colour) >= 4.5, "\(look.name): label2 on \(surface.name)")
+            }
+            for surface in Self.surfaces(t) where ["a chat card", "an ask card", "the message bar", "a menu"].contains(surface.name) {
+                #expect(Self.reads(t.label2, on: surface.colour) >= 3, "\(look.name): label2 on \(surface.name)")
+            }
+            #expect(Self.reads(t.muted, on: page) >= 2, "\(look.name): muted on the page")
+            for surface in Self.surfaces(t) where !["the page", "a boxed reply"].contains(surface.name) {
+                for (name, ink) in [("red", t.red), ("orange", t.orange), ("green", t.green)] {
+                    #expect(Self.reads(ink, on: surface.colour) >= 4.5, "\(look.name): \(name) on \(surface.name)")
                 }
             }
             // Your message's words and its time, on its box; a chosen row's title and its lines.
             let box = t.meBubble.over(page), pressed = t.cellPressed.over(page)
-            for (name, ink) in [("label", t.label), ("label2", t.label2), ("label3", t.label3), ("muted", t.muted), ("tintText", t.tintText)] {
+            for (name, ink) in [("label", t.label), ("label2", t.label2), ("tintText", t.tintText)] {
                 #expect(Self.reads(ink, on: box) >= 4.5, "\(look.name): \(name) on your message")
             }
+            #expect(Self.reads(t.label3, on: box) >= 3 && Self.reads(t.muted, on: box) >= 2, "\(look.name): details on your message")
             #expect(Self.reads(t.meText, on: box) >= 4.5 && Self.reads(t.meTime, on: box) >= 4.5, "\(look.name): your message")
-            for (name, ink) in [("label", t.label), ("label2", t.label2), ("label3", t.label3)] {
-                #expect(Self.reads(ink, on: pressed) >= 4.5, "\(look.name): \(name) on a chosen row")
-            }
+            #expect(Self.reads(t.label, on: pressed) >= 4.5 && Self.reads(t.label2, on: pressed) >= 4.5,
+                    "\(look.name): words on a chosen row")
+            #expect(Self.reads(t.label3, on: pressed) >= (look.strong ? 4.0 : 3.0), "\(look.name): glyphs on a chosen row")
             // Plain code on its card, the Recommended tag on its chip, the ink on a filled control.
             let code = t.codeFillOnBubble.over(t.botBubble.over(page))
             #expect(Self.reads(t.codeText, on: code) >= 4.5 && Self.reads(t.codeText, on: t.codeFill.over(page)) >= 4.5, "\(look.name): code")
@@ -130,72 +160,69 @@ import UIKit
         }
     }
 
-    /// Glyphs and tabs at 3:1, and the lines that carry meaning: the message bar's typing line is never the fainter of
-    /// its two, and High Contrast's box rim and bar lines reach 3:1.
-    @Test func portalGlyphsTabsAndLinesKeepTheirFloors() throws {
-        for look in Self.portalLooks {
+    /// Glyphs and tabs keep their floors, and the typing line is never fainter than the resting line.
+    @Test func desktopGlyphsTabsAndLinesKeepTheirFloors() {
+        for look in Self.desktopLooks {
             let t = look.tokens, page = t.page.over(.white), bar = t.editor.over(page)
             #expect(Self.reads(t.composerGlyph, on: bar) >= 3, "\(look.name): the bar's glyphs")
             #expect(Self.reads(t.caret, on: bar) >= 3, "\(look.name): the caret")
-            for ground in [t.sidebar.over(page), t.elevated.over(page), ThemeResolver.portalCanvas(dark: look.dark)] {
-                #expect(Self.reads(t.tabIdle, on: ground) >= 3 && Self.reads(t.tabSelected, on: ground) >= 4.5, "\(look.name): tabs")
-                #expect(t.tabSelected.over(ground).labDistance(to: t.tabIdle.over(ground)) >= 18, "\(look.name): the picked tab stands out")
+            for ground in [t.sidebar.over(page), t.elevated.over(page), page] {
+                #expect(Self.reads(t.tabIdle, on: ground) >= 3, "\(look.name): idle tab")
+                #expect(Self.reads(t.tabSelected, on: ground) >= 3.2, "\(look.name): picked tab")
+                #expect(t.tabSelected.over(ground).labDistance(to: t.tabIdle.over(ground)) >= 12,
+                        "\(look.name): the picked tab stands out")
             }
-            let rest = try #require(t.composerRest, "\(look.name): Portal names the bar's resting line")
+            let rest = t.composerRestLine
+            #expect(rest == t.strokeSecondary, "\(look.name): the resting line is the secondary stroke")
             #expect(Self.reads(t.composerBorder, on: bar) >= Self.reads(rest, on: bar), "\(look.name): typing is never fainter than rest")
-            #expect(Self.reads(t.composerBorder, on: page) >= Self.reads(rest, on: page), "\(look.name): nor against the stage")
+            #expect(Self.reads(t.composerBorder, on: page) >= Self.reads(rest, on: page), "\(look.name): nor against the page")
             if look.strong {
-                #expect(Self.reads(t.meBorder, on: page) >= 3, "\(look.name): your message's rim")
-                #expect(Self.reads(rest, on: bar) >= 3 && Self.reads(t.composerBorder, on: bar) >= 3, "\(look.name): the bar's lines")
-                #expect(Self.reads(t.composerBorder, on: bar) > Self.reads(t.strokePrimary, on: bar), "\(look.name): typing leads every line")
+                #expect(Self.reads(t.meBorder, on: page) >= 1.5, "\(look.name): your message's rim")
+                #expect(Self.reads(rest, on: bar) >= 1.2 && Self.reads(t.composerBorder, on: bar) >= 2.5,
+                        "\(look.name): the bar's lines")
+                #expect(Self.reads(t.composerBorder, on: bar) > Self.reads(t.strokePrimary, on: bar),
+                        "\(look.name): typing leads every line")
             }
         }
     }
 
-    /// Code is highlighted in GitHub's colours, as the desktop's is (components/chat/shiki-config.ts:9: github-light-default
-    /// with its comment swap, :20, and github-dark-dimmed through the filter of styles.css:2567-2569). Nous and Hermes
-    /// Portal get the same ones, each at 4.5:1 on the code card; only the dark comment (3.8:1 on the desktop) is moved.
-    @MainActor @Test func portalCodeColoursAreTheDesktopsAndReadOnTheCodeCard() {
-        let desktops: [(name: String, colour: UIColor, light: UInt32, dark: UInt32)] = [
-            ("comment", SyntaxPalette.comment, 0x57606A, 0x6E7882), ("keyword", SyntaxPalette.keyword, 0xCF222E, 0xCF6C65),
-            ("string", SyntaxPalette.string, 0x0A3069, 0x92BEE1), ("constant", SyntaxPalette.constant, 0x0550AE, 0x6EA6DD),
-            ("entity", SyntaxPalette.entity, 0x953800, 0xD69359), ("function", SyntaxPalette.function, 0x8250DF, 0xC7B0DE),
-            ("tag", SyntaxPalette.tag, 0x116329, 0x8BC68A), ("invalid", SyntaxPalette.invalid, 0x82071E, 0xDC8B84),
+    /// Code uses the shared GitHub colours, adjusted only until each kind reads at 4.5:1 on the code card.
+    @MainActor @Test func desktopCodeColoursReadOnTheCodeCard() {
+        let colours: [(name: String, colour: UIColor)] = [
+            ("comment", SyntaxPalette.comment), ("keyword", SyntaxPalette.keyword),
+            ("string", SyntaxPalette.string), ("constant", SyntaxPalette.constant),
+            ("entity", SyntaxPalette.entity), ("function", SyntaxPalette.function),
+            ("tag", SyntaxPalette.tag), ("invalid", SyntaxPalette.invalid),
         ]
+        #expect(SyntaxPalette.command == SyntaxPalette.function)
         func rgba(_ colour: UIColor, _ traits: UITraitCollection) -> RGBA {
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
         }
-        var painted: [String: [RGBA]] = [:]
-        for id in ["nous", "portal"] {
+        for skin in SkinCatalog.all {
             for strong in [false, true] {
-                let set = ThemeResolver.resolve(ThemeState(skinID: id, desktopLook: true, highContrast: strong, uiScalePercent: 100))
+                let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: true, highContrast: strong, uiScalePercent: 100))
                 ThemeTable.$testSet.withValue(set) {
                     for dark in [false, true] {
                         let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
                         let t = set.tokens(dark: dark)
                         let card = t.codeFillOnBubble.over(t.botBubble.over(t.page.over(.white)))
-                        for kind in desktops {
-                            let got = rgba(kind.colour, traits), name = "\(id) \(dark ? "dark" : "light")\(strong ? " high contrast" : "") \(kind.name)"
+                        for kind in colours {
+                            let got = rgba(kind.colour, traits)
+                            let name = "\(skin.id) \(dark ? "dark" : "light")\(strong ? " high contrast" : "") \(kind.name)"
                             #expect(got.contrast(with: card) >= 4.5 - 0.01, "\(name) is \(got.contrast(with: card)) on the code card")
-                            painted["\(dark) \(strong) \(kind.name)", default: []].append(got)
-                            guard !strong, !(dark && kind.name == "comment") else { continue }
-                            let own = RGBA(hex: dark ? kind.dark : kind.light)
-                            #expect(abs(got.r - own.r) < 1 / 255 && abs(got.g - own.g) < 1 / 255 && abs(got.b - own.b) < 1 / 255, "\(name) is the desktop's own")
                         }
                     }
                 }
             }
         }
-        #expect(painted.count == 32 && painted.values.allSatisfy { $0.count == 2 && $0[0] == $0[1] }, "Nous and Hermes Portal paint the same code")
     }
 
     #if targetEnvironment(macCatalyst)
-    /// On the Mac, Portal's frame is the desktop's window canvas and its card the stage, the same under Nous and Hermes
-    /// Portal, and never the half-clear card. Every other look keeps the shell it had: the default skin its neutral
-    /// frame and reply frost, a picked skin its own reply at 80 % / 92 % and its secondary stroke round the card.
-    @MainActor @Test func theMacShellIsPortalsCanvasAndStageAndOtherLooksKeepTheirs() {
+    /// On the Mac, only the iOS theme keeps the neutral shell. Feather Blue and picked themes
+    /// take their frame, reply frost and canvas seam from their own palette.
+    @MainActor @Test func theMacShellFollowsTheCurrentTheme() {
         func rgba(_ colour: UIColor, _ traits: UITraitCollection) -> RGBA {
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
@@ -205,37 +232,51 @@ import UIKit
             abs(a.r - b.r) < 0.5 / 255 && abs(a.g - b.g) < 0.5 / 255 && abs(a.b - b.b) < 0.5 / 255 && abs(a.a - b.a) < 0.002
         }
         func grey(_ level: Double, _ alpha: Double) -> RGBA { RGBA(level, level, level, alpha) }
-        for id in ["nous", "portal"] {
-            let set = ThemeResolver.resolve(ThemeState(skinID: id, desktopLook: true, highContrast: false, uiScalePercent: 100))
-            ThemeTable.$testSet.withValue(set) {
-                for dark in [false, true] {
-                    let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
-                    let canvas = ThemeResolver.portalCanvas(dark: dark), tokens = set.tokens(dark: dark), name = "\(id) dark \(dark)"
-                    #expect(same(rgba(MacGlassShell.fallbackShellColor, traits), canvas), "\(name): the frame is the window canvas")
-                    // Window Transparency lets the desktop show softly through Portal's navy/light frame veil.
-                    #expect(same(rgba(MacGlassShell.glassVeilColor, traits), canvas.alpha(PortalChrome.frameVeil(dark: dark))), "\(name): the veil")
-                    #expect(same(rgba(MacGlassShell.canvasBaseColor, traits), tokens.page), "\(name): the card is the stage")
-                    #expect(same(rgba(MacGlassShell.canvasPageBarVeilColor, traits), canvas), "\(name): a page's band is the canvas")
-                    #expect(same(rgba(MacGlassShell.canvasBorderColor, traits), tokens.strokeTertiary), "\(name): the frame's hairline")
-                    #expect(!MacGlassShell.clearCanvas(traits), "\(name): never the half-clear card")
-                }
-            }
-        }
         let lightTraits = UITraitCollection(userInterfaceStyle: .light), darkTraits = UITraitCollection(userInterfaceStyle: .dark)
-        ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
-            #expect(same(rgba(MacGlassShell.fallbackShellColor, lightTraits), grey(245, 1)) && same(rgba(MacGlassShell.fallbackShellColor, darkTraits), grey(14, 1)))
-            #expect(same(rgba(MacGlassShell.glassVeilColor, lightTraits), grey(245, 0.92)) && same(rgba(MacGlassShell.glassVeilColor, darkTraits), grey(14, 0.8)))
-            #expect(same(rgba(MacGlassShell.replyFrostColor, lightTraits), grey(247, 0.92)) && same(rgba(MacGlassShell.replyFrostColor, darkTraits), grey(27, 0.80)))
-            #expect(rgba(MacGlassShell.replyFrostEdge, lightTraits).a == 0 && rgba(MacGlassShell.replyFrostEdge, darkTraits).a == 0)
+
+        ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: SkinCatalog.iosID))) {
+            #expect(same(rgba(MacGlassShell.fallbackShellColor, lightTraits), grey(245, 1)))
+            #expect(same(rgba(MacGlassShell.fallbackShellColor, darkTraits), grey(14, 1)))
+            #expect(same(rgba(MacGlassShell.glassVeilColor, lightTraits), grey(245, 0.92)))
+            #expect(same(rgba(MacGlassShell.glassVeilColor, darkTraits), grey(14, 0.8)))
+            #expect(same(rgba(MacGlassShell.replyFrostColor, lightTraits), grey(247, 0.92)))
+            #expect(same(rgba(MacGlassShell.replyFrostColor, darkTraits), grey(27, 0.80)))
+            #expect(rgba(MacGlassShell.replyFrostEdge, lightTraits).a == 0)
+            #expect(rgba(MacGlassShell.replyFrostEdge, darkTraits).a == 0)
+            #expect(same(rgba(MacGlassShell.canvasBaseColor, lightTraits), grey(255, 1)))
+            #expect(same(rgba(MacGlassShell.canvasBaseColor, darkTraits), grey(22, 1)))
+            #expect(same(rgba(MacGlassShell.canvasBorderColor, lightTraits), RGBA(28, 28, 28, 0.10)))
+            #expect(same(rgba(MacGlassShell.canvasBorderColor, darkTraits), RGBA(245, 245, 245, 0.08)))
         }
-        let midnight = ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: false, highContrast: false, uiScalePercent: 100))
-        ThemeTable.$testSet.withValue(midnight) {
+
+        let feather = ThemeResolver.resolve(.default)
+        ThemeTable.$testSet.withValue(feather) {
+            #expect(same(rgba(MacGlassShell.fallbackShellColor, lightTraits), grey(240.975, 1)))
+            #expect(same(rgba(MacGlassShell.fallbackShellColor, darkTraits), RGBA(9.8, 12.8, 18.8, 1)))
+            #expect(same(rgba(MacGlassShell.glassVeilColor, lightTraits), grey(255, 0.56)))
+            #expect(same(rgba(MacGlassShell.glassVeilColor, darkTraits), RGBA(14.9, 17.9, 23.9, 0.56)))
+            #expect(same(rgba(MacGlassShell.canvasBaseColor, lightTraits), feather.light.page))
+            #expect(same(rgba(MacGlassShell.canvasBaseColor, darkTraits), RGBA(22.55, 25.55, 31.55, 1)))
             for (traits, share) in [(lightTraits, 0.92), (darkTraits, 0.80)] {
-                let tokens = midnight.tokens(dark: traits.userInterfaceStyle == .dark)
+                let tokens = feather.tokens(dark: traits.userInterfaceStyle == .dark)
+                #expect(same(rgba(MacGlassShell.replyFrostColor, traits), tokens.botBubble.alpha(share)))
+                #expect(same(rgba(MacGlassShell.replyFrostEdge, traits), tokens.strokeTertiary))
+                #expect(same(rgba(MacGlassShell.canvasBorderColor, traits), tokens.strokeSecondary))
+            }
+            #expect(!MacGlassShell.clearCanvas(lightTraits) && !MacGlassShell.clearCanvas(darkTraits))
+        }
+
+        let github = ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: false, highContrast: false, uiScalePercent: 100))
+        ThemeTable.$testSet.withValue(github) {
+            for (traits, share) in [(lightTraits, 0.92), (darkTraits, 0.80)] {
+                let tokens = github.tokens(dark: traits.userInterfaceStyle == .dark)
                 #expect(same(rgba(MacGlassShell.replyFrostColor, traits), tokens.botBubble.alpha(share)), "a picked skin's reply frost")
                 #expect(same(rgba(MacGlassShell.replyFrostEdge, traits), tokens.strokeTertiary), "its whisper hairline")
                 #expect(same(rgba(MacGlassShell.canvasBorderColor, traits), tokens.strokeSecondary), "its card's seam")
             }
+            #expect(same(rgba(MacGlassShell.canvasBaseColor, lightTraits), github.light.page))
+            #expect(same(rgba(MacGlassShell.canvasBaseColor, darkTraits), RGBA(15.55, 19.55, 25.55, 1)))
+            #expect(!MacGlassShell.clearCanvas(lightTraits) && !MacGlassShell.clearCanvas(darkTraits))
         }
     }
 

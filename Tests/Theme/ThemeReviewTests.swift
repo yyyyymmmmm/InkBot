@@ -7,14 +7,14 @@ import Testing
 import UIKit
 @testable import HermesHQNative
 
-private func look(_ scale: Int = 100, skin: String = "midnight") -> ThemeSet {
+private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
     ThemeResolver.resolve(ThemeState(skinID: skin, desktopLook: true, highContrast: false, uiScalePercent: scale))
 }
 
 @Suite struct ThemeReviewTests {
     @Test func nativeChatCachesFollowThemeChangesOnBothSides() throws {
         let cache = ChatStyleCache()
-        for id in ["nous", "oc-phosphor", "oc-claw", "cyberpunk", "github", "oc-crt", "nous"] {
+        for id in ["featherBlue", "vscode", "claude", "deepseek", "github", "paper", "featherBlue"] {
             let side = try #require(SkinCatalog.side(of: id))
             let state = ThemeState(skinID: id, side: side)
             ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
@@ -28,7 +28,8 @@ private func look(_ scale: Int = 100, skin: String = "midnight") -> ThemeSet {
         }
         #expect(tag(.default).isEmpty)
         #expect(tag(ThemeState(skinID: "github")) == tag(.default), "palette-only changes share layouts")
-        #expect(tag(ThemeState(skinID: "paper")) != tag(.default), "links gain an underline")
+        #expect(tag(ThemeState(skinID: "notion")) != tag(.default), "links gain an underline where the accent reads as text")
+        #expect(tag(ThemeState(skinID: "paper")) == tag(.default), "paper links keep the palette-only layout")
         #expect(tag(ThemeState(plainReplies: true)) != tag(.default), "plain replies use the full width")
     }
 
@@ -112,7 +113,7 @@ private func look(_ scale: Int = 100, skin: String = "midnight") -> ThemeSet {
         window.tintColor = Theme.isStandard(.default) ? nil : HQPalette.tintText
         #expect(window.tintColor == system, "system blue, inherited")
         var picked = ThemeState.default
-        picked.skinID = "midnight"
+        picked.skinID = "github"
         #expect(!Theme.isStandard(picked))
         var lookOn = ThemeState.default
         lookOn.desktopLook = true
@@ -176,14 +177,14 @@ private func look(_ scale: Int = 100, skin: String = "midnight") -> ThemeSet {
         let name = "hqn.theme.tests.gate"
         let suite = UserDefaults(suiteName: name)!
         suite.removePersistentDomain(forName: name)
-        ThemeStore(defaults: suite).pick(skin: "midnight")
+        ThemeStore(defaults: suite).pick(skin: "github")
         ThemeStore(defaults: suite).setDesktopLook(true)
         ThemeStore(defaults: suite).setUIScale(150)
         #expect(ThemeStore(defaults: suite).load().desktopLook)
         let withheld = ThemeStore(defaults: suite, lookAllowed: false)
         #expect(!withheld.load().desktopLook)
         // [density] UI Scale is not the look's alone any more: it stays, in the iOS look.
-        #expect(withheld.load().scale == 1.5 && withheld.load().skinID == "midnight", "the skin and the scale stay")
+        #expect(withheld.load().scale == 1.5 && withheld.load().skinID == "github", "the skin and the scale stay")
         withheld.setDesktopLook(false)
         withheld.setDesktopLook(true)
         #expect(!ThemeStore(defaults: suite).load().desktopLook, "it cannot be turned on")
@@ -295,7 +296,7 @@ private func look(_ scale: Int = 100, skin: String = "midnight") -> ThemeSet {
         Theme.shared.setDesktopLook(true)
         try await Task.sleep(for: .milliseconds(40))
         windows.forEach { $0.layoutIfNeeded() }
-        for skin in ["nous", "paper", "everforest", "cyberpunk", "rose-pine"] {
+        for skin in ["featherBlue", "paper", "claude", "vscode", "notion"] {
             Theme.shared.pick(skin: skin)
             try await Task.sleep(for: .milliseconds(25))
             windows.forEach { $0.layoutIfNeeded() }

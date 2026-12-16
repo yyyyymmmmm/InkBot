@@ -59,7 +59,7 @@ struct BotsPlusTests {
     }
 
     private func look(_ on: Bool) -> ThemeSet {
-        ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: on, highContrast: false, uiScalePercent: 100))
+        ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: on, highContrast: false, uiScalePercent: 100))
     }
 
     private func barItems(_ list: BotsViewController) throws -> (plus: UIBarButtonItem, search: UIBarButtonItem, all: [UIBarButtonItem]) {

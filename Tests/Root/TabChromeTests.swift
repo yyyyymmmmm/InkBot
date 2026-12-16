@@ -10,7 +10,7 @@ import UIKit
 
     @Test func nativeTabColorsFollowTheWindowAppearance() throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let set = ThemeResolver.resolve(ThemeState(skinID: "factory-dark"))
+        let set = ThemeResolver.resolve(ThemeState(skinID: "deepseek"))
         ThemeTable.$testSet.withValue(set) {
             let window = UIWindow(windowScene: scene)
             let controller = tabs()

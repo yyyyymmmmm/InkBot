@@ -6,7 +6,7 @@ import UIKit
 @testable import HermesHQNative
 
 private func set(look: Bool) -> ThemeSet {
-    ThemeResolver.resolve(ThemeState(skinID: "nous", desktopLook: look, highContrast: false, uiScalePercent: 100))
+    ThemeResolver.resolve(ThemeState(skinID: "featherBlue", desktopLook: look, highContrast: false, uiScalePercent: 100))
 }
 
 private func pageSheet() -> UISheetPresentationController {

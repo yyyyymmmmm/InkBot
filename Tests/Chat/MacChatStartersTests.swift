@@ -52,14 +52,13 @@ import UIKit
         let picker = try #require(find("chat.start.bot", in: chat.view))
         #expect(!picker.isHidden)
         let greeting = try #require(find("chat.start.greeting", in: chat.view))
-        let portal = PortalComposer.drawsCard(ThemeTable.current.state)
-        #expect(greeting.isHidden == portal)
+        #expect(!greeting.isHidden, "the start greeting shows above the starters")
         let id = "chat.intro.starter.0"
         let stale = try #require(find(id, in: chat.view) as? UIButton)
         chat.composer.text = "My unfinished note"
         stale.sendActions(for: .primaryActionTriggered)
         #expect(chat.composer.text == "My unfinished note")
-        #expect(greeting.isHidden == portal)
+        #expect(!greeting.isHidden, "the greeting stays while a draft replaces the starters")
         #expect(find(id, in: chat.view) == nil)
         chat.composer.text = ""
         chat.view.layoutIfNeeded()

@@ -29,7 +29,7 @@ private final class StillChat: ChatSessionModel {
 }
 
 private func set(look: Bool) -> ThemeSet {
-    ThemeResolver.resolve(ThemeState(skinID: "slate", desktopLook: look, highContrast: false, uiScalePercent: 100))
+    ThemeResolver.resolve(ThemeState(skinID: "vscode", desktopLook: look, highContrast: false, uiScalePercent: 100))
 }
 
 /// A 34 pt tall pill matching the maximum width of the prompts controller (256 pt).

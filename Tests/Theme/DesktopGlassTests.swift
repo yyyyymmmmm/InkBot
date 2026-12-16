@@ -8,7 +8,7 @@ import UIKit
 @testable import HermesHQNative
 
 private func set(look: Bool) -> ThemeSet {
-    ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: look, highContrast: false, uiScalePercent: 100))
+    ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: look, highContrast: false, uiScalePercent: 100))
 }
 
 @MainActor private func stack() -> (UINavigationController, UIViewController) {

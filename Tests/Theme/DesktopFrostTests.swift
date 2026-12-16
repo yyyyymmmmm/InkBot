@@ -7,7 +7,7 @@ import UIKit
 @testable import HermesHQNative
 
 private func set(look: Bool) -> ThemeSet {
-    ThemeResolver.resolve(ThemeState(skinID: "slate", desktopLook: look, highContrast: false, uiScalePercent: 100))
+    ThemeResolver.resolve(ThemeState(skinID: "vscode", desktopLook: look, highContrast: false, uiScalePercent: 100))
 }
 
 /// A background that softens what runs under it: a non-glass blur under a part-alpha colour.
