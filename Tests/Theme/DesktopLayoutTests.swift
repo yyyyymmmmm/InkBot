@@ -107,3 +107,4 @@ private func set(look: Bool, scale: Int = 100) -> ThemeSet {
         #expect(AppearanceSetting.forced(by: true) == .dark)
         #expect(AppearanceSetting.forced(by: nil) == nil)
     }
+}
