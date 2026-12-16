@@ -713,9 +713,7 @@ import UIKit
         let top = safe.top + dp(8)
         let limit = max(120, (base - safe.top) * 0.35)
         let height = bubble.height(for: width, limit: limit)
-        // [portal] Over the desktop's card it keeps the dock's clearance from the card's own top
-        // (`PortalComposer.dockClear`): at 8 pt from the row, two outlined boxes stood 5 pt apart.
-        let gap = ComposerView.portalCard && !DeviceWord.isMac ? PortalComposer.dockClear + PortalDockBand.boxRise : dp(8)
+        let gap = dp(8)
         return CGRect(x: safe.left + side, y: max(top, base - height - gap), width: width, height: height)
     }
 

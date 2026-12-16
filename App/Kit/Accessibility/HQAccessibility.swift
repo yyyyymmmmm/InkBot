@@ -68,8 +68,7 @@ enum HQAccessibility {
         flags.withLock { $0.systemBoldsFonts = bolded }
     }
 
-    /// The font asked whether the system has made its fonts heavier: the app's 17 pt text, [portal] and in Portal the
-    /// system's own font (`HQFont.boldProbe`).
+    /// The font asked whether the system has made its fonts heavier: the app's 17 pt text.
     nonisolated static var boldProbeFont: UIFont { HQFont.boldProbe }
 
     nonisolated private static var live: Flags {

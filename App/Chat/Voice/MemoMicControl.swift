@@ -39,10 +39,8 @@ final class MemoMicControl: UIControl {
             setNeedsLayout()
         }
     }
-    /// [portal] In the desktop's card the glyph is the desktop's size (`PortalComposer.micShare`).
-    var portalGlyph = false { didSet { if portalGlyph != oldValue { glyph.image = micImage } } }
     private var micImage: UIImage? {
-        let size = MacIdiom.half(20) * (portalGlyph ? PortalComposer.micShare : 1)
+        let size = MacIdiom.half(20)
         return UIImage(systemName: "mic", withConfiguration: onDisc ? ComposerGlassButton.discConfiguration
                                                                  : UIImage.SymbolConfiguration(pointSize: size, weight: .regular))
     }

@@ -983,7 +983,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// [portal] `-HQDemoRichReply`: one reply holding bold, italic, inline code, a list, a shell block, a table and a
+    /// `-HQDemoRichReply`: one reply holding bold, italic, inline code, a list, a shell block, a table and a
     /// quote, the parts the desktop app's reference capture shows (invented words, demo bots only).
     static func richReplyThread(now: Date = Date()) -> [ChatMessage] {
         let reply = "Here is a short summary of the **release checklist** for the *staging* deploy. Run `make verify` first, "
@@ -1201,7 +1201,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         if ChatDemo.flag("-HQDemoTables") { return tablesThread() }   // [tables]
         if ChatDemo.flag("-HQDemoLinks") { return linksThread() }
         if ChatDemo.flag("-HQDemoProse") { return proseThread() }   // [type]
-        if ChatDemo.flag("-HQDemoRichReply") { return richReplyThread() }   // [portal]
+        if ChatDemo.flag("-HQDemoRichReply") { return richReplyThread() }
         if ChatDemo.flag("-HQDemoBusy") { return busyThread() }
         if ChatDemo.flag("-HQDemoUpdates") { return updatesThread() }
         if ChatDemo.flag("-HQDemoIdle") { return idleThread() }

@@ -1,5 +1,5 @@
 // desktoplook2: grouped lists in the Desktop Look (phone-ui-desktop.css:139-155): a group of rows is a flat 4 pt
-// outlined box on the page ([portal] 15 pt in Portal, the desktop's settings card: `DesktopRows.groupRadius`, and its
+// outlined box on the page (`DesktopRows.groupRadius`, and its
 // fill with no line round it: `HQPalette.groupStroke`), not a filled iOS card. One mechanism for the app's own UIKit lists and SwiftUI's List /
 // Form (whose sections cannot be reshaped from outside): the rows draw no card (clear background, the press as the
 // desktop's inset box) and one stroke per section is laid over the list, following its items' frames as it scrolls.
@@ -497,7 +497,7 @@ struct DesktopBareRowMarker: UIViewRepresentable {
             strokeBoxes.append(box.insetBy(dx: 0.5, dy: 0.5))
         }
         let contentSize = table.contentSize
-        let color = HQPalette.groupStroke.resolvedColor(with: table.traitCollection).cgColor   // [portal] as the list's
+        let color = HQPalette.groupStroke.resolvedColor(with: table.traitCollection).cgColor
         if strokeBoxes != lastStrokeBoxes || contentSize != lastStrokeContentSize {
             lastStrokeBoxes = strokeBoxes
             lastStrokeContentSize = contentSize

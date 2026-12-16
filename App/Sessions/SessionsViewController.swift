@@ -35,13 +35,6 @@ nonisolated struct SessionsPull {
 }
 
 final class SessionsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating {
-    /// [portal] The row's words follow the chosen state (`RowSelectedTrait`). Read through the cell's traits: asking
-    /// `traitOverrides` for a trait it has no override for raises.
-    static func markChosen(_ cell: UICollectionViewCell, _ selected: Bool) {
-        let chosen = selected && ThemeTable.portalDesktop
-        if cell.traitCollection[RowSelectedTrait.self] != chosen { cell.traitOverrides[RowSelectedTrait.self] = chosen }
-    }
-
     private let services: any AppServices
     private let makeChat: (any ChatSessionModel) -> UIViewController
     var onDataChange: (() -> Void)?
@@ -346,8 +339,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.listPanel   // [portal] the desktop's panel on the Mac; `panePage` elsewhere
-        if DeviceWord.isMac { PortalGrainView.install(.panel, in: view) }
+        view.backgroundColor = HQPalette.listPanel
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.backgroundColor = HQPalette.listPanelRows
@@ -839,7 +831,6 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             }
             #endif
             cell.configurationUpdateHandler = { cell, state in
-                Self.markChosen(cell, state.isSelected)
                 if card != nil {
                     let wasHovered = (cell.backgroundConfiguration?.customView as? ProjectCardSliceView)?.hovered == true
                     let bg = ProjectCard.background(

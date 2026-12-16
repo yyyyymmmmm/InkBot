@@ -32,10 +32,8 @@ import UIKit
     /// The box's room inside its row and its corners: the Desktop Look's 4 pt radius is its brand, the iOS look's
     /// rounder one matches its cards and HeroSpace's soft rounded sidebar pills.
     static var insets: NSDirectionalEdgeInsets { DesktopRows.pressInset }
-    /// [portal] Portal's is the desktop's row pill, 6 px (`PortalChrome.navRadius`), where its own corners are drawn.
     static var radius: CGFloat {
-        if ThemeTable.portalOwnShape { return ChatMetrics.portalPoints(PortalChrome.navRadius) }
-        return Theme.isDesktop ? DesktopRows.radius : (MacIdiom.on ? 10 : dp(10))
+        Theme.isDesktop ? DesktopRows.radius : (MacIdiom.on ? 10 : dp(10))
     }
 
     /// [sidebar-intent] Whether the window is the one in front. Behind another window (or another app) its one accent
@@ -73,17 +71,12 @@ import UIKit
     }
 
     /// Quiet neutral active pill selection matching Sand (`--sand-bg-active`: 8% ink in light and dark).
-    /// [portal] Portal's is the desktop's chosen rail item, a tenth of its ink (`PortalChrome.navSelected`; painted
-    /// #232330 and #DCDCDC, desktop-measurements.txt:113, :404).
     nonisolated static let sidebarSelected = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        let (portal, selection) = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) {
-            ($0.isPortalDesktop, $0.macSidebarPalette(dark: dark)?.selection)
+        let selection = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) {
+            $0.macSidebarPalette(dark: dark)?.selection
         }
         if let selection { return selection.uiColor }
-        if portal {
-            return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(PortalChrome.navSelected)
-        }
         return dark ? UIColor(white: 245 / 255, alpha: 0.08) : UIColor(white: 28 / 255, alpha: 0.08)
     }
     // [refine 2026-12-08] The selection "lens" (`lensApplies`, `lens`, `updateLensShadowPath`) is deleted with its
@@ -100,15 +93,10 @@ import UIKit
 
     /// Quiet list selection pill: calm neutral active wash on default skins (matching Sand's 8–9% ink), or a
     /// restrained low-chroma tint when the user picked an explicit bot/message colour or custom skin.
-    /// [portal] Portal's is the desktop app's neutral selection, a tenth of its ink under Nous and Hermes Portal alike
-    /// (`PortalChrome.rowSelected`); a colour the person picked still tints the row.
     nonisolated static let accent = UIColor { @Sendable traits in
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
         let dark = traits.userInterfaceStyle == .dark
         let tokens = set.tokens(dark: dark)
-        if set.isPortalDesktop, tokens.rowAccent == nil {
-            return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(PortalChrome.rowSelected)
-        }
         if set.isDefaultSkin, tokens.rowAccent == nil {
             return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(dark ? 0.095 : 0.08)
         }

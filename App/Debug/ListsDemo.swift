@@ -46,10 +46,10 @@ enum ListsDemo {
             head.configure(raw: model.head, profile: model.profile)
             chat.titleAccessoryView = head
             ChatMenus.install(on: chat, account: nil) {}
-            // [portal] `-HQDemoComposerControls YES`: the message box holds what a live chat's does (+, the model's
+            // `-HQDemoComposerControls YES`: the message box holds what a live chat's does (+, the model's
             // name and effort, the mic, Talk in the circle), so a capture shows the whole card. Nothing is behind them.
             installComposerControls(on: chat)
-            // [portal] `-HQDemoComposerDraft <text>`: words left unsent in the message box (captures of Send).
+            // `-HQDemoComposerDraft <text>`: words left unsent in the message box (captures of Send).
             if let draft = UserDefaults.standard.string(forKey: "HQDemoComposerDraft") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { chat.composer.text = draft }
             }

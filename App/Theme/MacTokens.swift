@@ -11,8 +11,7 @@ import UIKit
 /// [mac] #52: one font per text role.
 @MainActor enum MacType {
     /// A page's title in its bar (the bar's own appearance draws it; see `MacWindow.pageBar`).
-    /// [portal] In Portal the desktop's display face at its panel heading's size (`HQFont.barDisplayTitle`).
-    static var pageTitle: UIFont { HQFont.barDisplayTitle() ?? titleWords }
+    static var pageTitle: UIFont { titleWords }
     /// Words set at a title's size that are not a title (a sheet's Done): the look's text face in every look.
     static var titleWords: UIFont { HQFont.preferred(.headline).pagesWeight(.medium) }
     /// A section's header in the iOS look (the Desktop Look keeps its tracked capitals, `hqDesktopLabel`).
@@ -265,14 +264,14 @@ struct HQSectionFooter<Content: View>: View {
         // [mac] Stress test 2026-10-28 round 8: the iOS look too. The system's footer grey was 117 on the 236 page,
         // 3.9:1; the look's secondary label colour reads at about 7:1 there. HQPalette is unchanged, as is the iPhone.
         let _ = Theme.touch()
-        content.font(Font.hqDetail).foregroundStyle(Color.hqDetail)   // [portal] the desktop's description in Portal
+        content.font(Font.hqDetail).foregroundStyle(Color.hqDetail)
         #else
         // [ui-sizing] A footnote, not the page's scaled body (`HQListText`): iOS's own at a UI Scale, the look's in the
         // Desktop Look; nothing set at 100 % in the iOS look.
         // [theme-audit] Always render section footers in the active skin's contrast-checked secondary ink.
         let _ = Theme.touch()
         content
-            .font(HQListText.scaledRoot ? (Theme.isDesktop ? .hqDetail : HQListText.footer) : nil)   // [portal] as the Mac's
+            .font(HQListText.scaledRoot ? (Theme.isDesktop ? .hqDetail : HQListText.footer) : nil)
             .foregroundStyle(Color.hqDetail)
         #endif
     }

@@ -24,31 +24,18 @@ enum ThemeChrome {
     /// The look's bar title. [mac] Stress test 2026-10-28 #52: on the Mac the page-title token (the look's Headline,
     /// following UI Scale); the web's fixed 14 pt drew titles smaller than the rows under them. [popup-consistency] Also
     /// the title of a sheet that draws its own header in the look (`SheetCloseDisc.titleFont`).
-    /// [portal] In Portal a bar's title is a display title: Oswald at the desktop's panel heading, 32 px, which the bar
-    /// holds as it stands (`HQFont.barDisplayTitle`; the desktop's 40 px page title needs a page header the app has not).
     static var barTitleFont: UIFont {
         if DeviceWord.isMac { return MacType.pageTitle }
-        return HQFont.barDisplayTitle() ?? HQFont.system(ofSize: 17 * HQFont.dynamicRatio(nil), weight: .semibold)
+        return HQFont.system(ofSize: 17 * HQFont.dynamicRatio(nil), weight: .semibold)
     }
 
-    /// [portal] A title's attributes in `font`: the desktop's title tracking where the font is its display face
-    /// (`HQFont.portalDisplayKern`), nothing more for any other font.
+    /// A title's attributes in `font`.
     static func titleAttributes(_ font: UIFont) -> [NSAttributedString.Key: Any] {
-        guard font.familyName == HQFont.portalDisplayFamily else { return [.font: font] }
-        return [.font: font, .kern: HQFont.portalDisplayKern]
+        [.font: font]
     }
 
-    /// [portal] The line a Mac place's display title is set on (`MacPlaceTitle`). The face's own line is taller than
-    /// the bar holds its label, which cut its foot off and with it a "p" or a "g" (round 4 capture: "Appearance" read "Abbearance").
-    /// Capped at the capitals plus the descenders, the line fits and keeps its foot; what goes is the face's empty
-    /// headroom. nil for any other font.
-    static func titleLine(_ font: UIFont) -> NSParagraphStyle? {
-        guard font.familyName == HQFont.portalDisplayFamily else { return nil }
-        let style = NSMutableParagraphStyle()
-        style.maximumLineHeight = (font.capHeight - font.descender).rounded(.up) + 2
-        style.lineBreakMode = .byTruncatingTail
-        return style
-    }
+    /// The line a Mac place's title is set on (`MacPlaceTitle`): the font's own.
+    static func titleLine(_ font: UIFont) -> NSParagraphStyle? { nil }
 
     static func solidBar(solid: Bool = false, frosted: Bool = false) -> UINavigationBarAppearance {
         let appearance = UINavigationBarAppearance()

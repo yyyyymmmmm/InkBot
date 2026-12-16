@@ -660,7 +660,6 @@ final class BubbleShapeView: UIView {
         #if targetEnvironment(macCatalyst)
         // [mac-inside-glass] [type-mac-light] On Mac default/glass canvases, bot replies take a whisper-light fill with
         // no heavy box outline (Increase Contrast falls through below to keep its accessibility edge).
-        // [portal] Not in Portal, under Nous or Hermes Portal alike: a boxed reply there is its `botBubble` token.
         let macDefaultBot = isBot && !highContrast && !themeSet.state.highContrast && (
             (traitCollection[MacGlassCanvasTrait.self] && MacGlassShell.clearCanvas(traitCollection))
             || themeSet.usesDefaultNeutrals
@@ -676,7 +675,6 @@ final class BubbleShapeView: UIView {
         #else
         // [type-mac-light] On iOS/iPad default skins at normal contrast, bot replies use the same whisper-light
         // borderless fill as Mac (Increase Contrast falls through below to keep its accessibility edge).
-        // [portal] Not in Portal: a boxed reply there is its `botBubble` token.
         if isBot && !highContrast && !themeSet.state.highContrast && themeSet.usesDefaultNeutrals {
             shapeLayer.fillColor = ChatPalette.whisperBotBubble.resolvedColor(with: traitCollection).cgColor
             shapeLayer.lineWidth = 0

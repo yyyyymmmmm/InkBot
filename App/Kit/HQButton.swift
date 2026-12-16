@@ -208,11 +208,8 @@ private struct HQButtonBody<Label: View>: View {
 
     /// The desktop's buttons (phone-ui-desktop.css:352-354): the accent square-cornered, the others a 1 pt outline
     /// with no fill at rest and the active-row fill pressed. No glass.
-    /// [portal] In Portal the outlined ones are the desktop's secondary button: the control fill inside its own line on
-    /// a 3 pt corner (portal-controls.css:11-13, :38-46).
     @ViewBuilder private var desktop: some View {
         let shape = RoundedRectangle(cornerRadius: DesktopRows.controlRadius)
-        let portal = PortalChrome.drawsControls(ThemeTable.current.state)
         let small = style.size == .small
         let ink: Color = style.ink ?? (role == .primary ? .hqOnTintFill : role == .destructive ? .hqRed : role == .plain ? .hqTintText : .hqLabel)
         let rest: Color = style.fill ?? (role == .primary ? Color.hqTintFill : .clear)
@@ -228,13 +225,11 @@ private struct HQButtonBody<Label: View>: View {
                     shape.fill(rest.opacity(pressed ? 0.80 : 1))
                 } else if pressed {
                     shape.fill(Color(uiColor: HQPalette.cellPressed))
-                } else if portal, role != .plain {
-                    shape.fill(Color(uiColor: HQPalette.fill3))
                 }
             }
             .overlay {
                 if role != .primary && role != .plain && style.fill == nil {
-                    shape.strokeBorder(portal ? Color(uiColor: HQPalette.controlStroke) : Color.hqStroke, lineWidth: HQShape.hairline)
+                    shape.strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline)
                 }
             }
             .opacity(enabled ? 1 : HQButtonMetrics.disabledAlpha)
@@ -389,11 +384,9 @@ extension UIButton.Configuration {
         case .secondary, .icon, .destructive:
             config = .plain()
             config.baseForegroundColor = role == .destructive ? HQPalette.red : HQPalette.label
-            // [portal] The desktop's secondary button (`HQButtonBody.desktop`).
-            let portal = PortalChrome.drawsControls(ThemeTable.current.state)
-            config.background.strokeColor = portal ? HQPalette.controlStroke : ChatPalette.strokeSecondary
+            config.background.strokeColor = ChatPalette.strokeSecondary
             config.background.strokeWidth = 1
-            config.background.backgroundColor = portal ? HQPalette.fill3 : .clear
+            config.background.backgroundColor = .clear
         }
         config.cornerStyle = .fixed
         config.background.cornerRadius = DesktopRows.controlRadius

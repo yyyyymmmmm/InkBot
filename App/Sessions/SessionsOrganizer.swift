@@ -1531,7 +1531,7 @@ struct NewChatSheetView: View {
                 if listed.more, shownFolders.isEmpty { allRow }
                 // With no saved project the row that makes one stands in their place.
                 if !hasProjects { newProjectRow }
-            } header: { HQSectionLabel { Text("In a project ") + Text("(optional)").hqWeight(.regular, portal: Font.hqSystem(size: HQFont.legibleLiteral(DesktopRows.labelSize * HQFont.dynamicRatio(nil)))) } }
+            } header: { HQSectionLabel { Text("In a project ") + Text("(optional)").hqWeight(.regular, font: Font.hqSystem(size: HQFont.legibleLiteral(DesktopRows.labelSize * HQFont.dynamicRatio(nil)))) } }
             .hqSheetRows()
             if !shownFolders.isEmpty {
                 Section {

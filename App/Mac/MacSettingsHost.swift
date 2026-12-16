@@ -117,19 +117,6 @@ private final class MacSettingsPaneDelegate: NSObject, UINavigationControllerDel
     private func installCloseButton(on page: UIViewController) {
         let existing = page.navigationItem.rightBarButtonItems ?? []
         if existing.contains(where: { $0.accessibilityIdentifier == Self.closeID }) { return }
-        // [portal] In Portal Settings closes as every other Mac sheet does there, on the desktop's primary button
-        // (`MacCloseItem.drawsPrimary`), not a word in the accent.
-        if MacCloseItem.drawsPrimary(semibold: true) {
-            let closeAction = onClose
-            let item = MacCloseItem(word: String(localized: "Done"), semibold: true, action: UIAction { _ in closeAction?() })
-            item.accessibilityIdentifier = Self.closeID
-            item.accessibilityLabel = "Close Settings"
-            item.customView?.accessibilityIdentifier = Self.closeID
-            item.customView?.accessibilityLabel = String(localized: "Close Settings")
-            (item.customView as? UIButton)?.toolTip = String(localized: "Close Settings (Esc)")
-            page.navigationItem.rightBarButtonItems = [item] + existing
-            return
-        }
         // [mac-polish-1209] A plain "Done" where a grey ✕ disc stood: Mac sheets close with a word (docs/mac.md,
         // "Controls drawn the Mac way"). Unconfigured, so the Mac draws bare words, no push-button bezel.
         // Custom, not system: a system button took the window's dimmed tint and drew the word mid-grey (112 on 13).
@@ -214,11 +201,8 @@ final class MacSettingsModalController: UIViewController {
     private var themeToken: NSObjectProtocol?
     private var lastShadowBounds: CGRect = .zero
 
-    /// [portal] In Portal the column is the desktop's window canvas, as its rail is (`ThemeResolver.portalCanvas`,
-    /// measured #0D0D1B / #F2F2F2): the neutral grey below read as another app's panel on the navy sheet.
     static let sidebarSurface = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        if ThemeTable.set(generation: traits[ThemeGenerationTrait.self]).isPortalDesktop { return ThemeResolver.portalCanvas(dark: dark).uiColor }
         return dark ? UIColor(rgb: 0x1E1E20) : UIColor(rgb: 0xF3F3F1)
     }
 
@@ -822,7 +806,7 @@ private struct MacSettingsSidebarView: View {
 
     private static var selectionFill: Color { Color(uiColor: MacSelection.accent) }
     private static var selectionRadius: CGFloat { MacSelection.radius }
-    private static var titleFont: UIFont { HQFont.displayTitle(HQFont.portalDisplayPanel) ?? MacSidebar.font(22, weight: .bold) }
+    private static var titleFont: UIFont { MacSidebar.font(22, weight: .bold) }
 
     private var isSearching: Bool { !model.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -833,8 +817,6 @@ private struct MacSettingsSidebarView: View {
         let _ = Theme.touch()
         VStack(alignment: .leading, spacing: 0) {
             Text("Settings")
-                // [portal] A panel's heading is a display title on the desktop: Oswald at the 32 px its "Chats" panel
-                // heading measures, tracked -1 px (`HQFont.portalDisplayPanel`; desktop-measurements.txt:39).
                 .font(Font(Self.titleFont))
                 .tracking(ThemeChrome.titleAttributes(Self.titleFont)[.kern] as? CGFloat ?? 0)
                 .foregroundStyle(Color.hqLabel)
@@ -909,21 +891,10 @@ private struct MacSettingsSidebarView: View {
         .padding(.horizontal, dp(12))
         .frame(minHeight: (36 * MacSidebar.chrome).rounded())
         .background {
-            // [portal] The desktop's search field is a square-cornered input, not a capsule: the field fill inside
-            // its field line on the 3 pt control corner (portal-controls.css:262-266; desktop-05a).
-            if ThemeTable.portalOwnShape {
-                RoundedRectangle(cornerRadius: DesktopRows.controlRadius, style: .continuous).fill(Color(uiColor: HQPalette.searchFill))
-            } else {
-                Capsule().fill(Color.hqLabel.opacity(scheme == .dark ? 0.10 : 0.065))
-            }
+            Capsule().fill(Color.hqLabel.opacity(scheme == .dark ? 0.10 : 0.065))
         }
         .overlay {
-            if ThemeTable.portalOwnShape {
-                RoundedRectangle(cornerRadius: DesktopRows.controlRadius, style: .continuous)
-                    .strokeBorder(Color(uiColor: HQPalette.fieldStroke), lineWidth: HQShape.hairline)
-            } else {
-                Capsule().strokeBorder(Color.hqLabel.opacity(scheme == .dark ? 0.16 : 0.12), lineWidth: HQShape.hairline)
-            }
+            Capsule().strokeBorder(Color.hqLabel.opacity(scheme == .dark ? 0.16 : 0.12), lineWidth: HQShape.hairline)
         }
     }
 
@@ -993,7 +964,7 @@ private struct MacSettingsSidebarView: View {
             // [mac-polish-1209] The main sidebar's group heading (`MacSidebarHeading`: 11 medium, label 2): at 15.5
             // semibold it outweighed the rows under it.
             Text(group.title)
-                .font(Font(MacSidebar.headingFont))   // [portal] the desktop's section label in Portal
+                .font(Font(MacSidebar.headingFont))
                 .foregroundStyle(Color(uiColor: MacSidebar.headingInk))
                 .padding(.horizontal, MacSidebar.iconLeading)
                 .padding(.top, dp(16))
@@ -1018,7 +989,7 @@ private struct MacSettingsSidebarView: View {
                 Text(title)
                     // [mac-polish-1209] Regular at rest, medium when chosen (was medium/semibold): one step, as the main sidebar.
                     .font(Font(MacSidebar.font(MacSidebar.placeSize, weight: on ? .medium : .regular)))
-                    .foregroundStyle(on && !Theme.isDesktop ? Color.hqTintText : Color(uiColor: MacSidebar.nameInk(marked: on)))   // [portal] the rail's ink
+                    .foregroundStyle(on && !Theme.isDesktop ? Color.hqTintText : Color(uiColor: MacSidebar.nameInk(marked: on)))
                     .lineLimit(1)
                     .minimumScaleFactor(0.88)
                     .truncationMode(.tail)

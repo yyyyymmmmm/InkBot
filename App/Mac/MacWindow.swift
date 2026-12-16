@@ -235,7 +235,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
         standard.shadowColor = .clear
         // The page's title follows UI Scale with its rows (the system's 17 pt carries none).
         standard.titleTextAttributes[.font] = MacType.pageTitle   // [mac] Stress test 2026-10-28 #52
-        standard.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(MacType.pageTitle)[.kern]   // [portal]
+        standard.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(MacType.pageTitle)[.kern]
         standard.subtitleTextAttributes[.font] = pageSubtitle     // Mac polish #77
 
         let rest = standard.copy()
@@ -271,7 +271,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
                 || (appearance.subtitleTextAttributes[.font] as? UIFont) != subtitle else { return nil }
         let copy = appearance.copy()
         copy.titleTextAttributes[.font] = title
-        copy.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(title)[.kern]   // [portal]
+        copy.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(title)[.kern]
         copy.subtitleTextAttributes[.font] = subtitle
         return copy
     }

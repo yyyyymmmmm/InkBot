@@ -1105,17 +1105,11 @@ final class ComposerPlusButton: UIView {
     }()
     private var usesMacBoxDisc: Bool { ComposerView.macPlainBox }
 
-    /// [portal] In the desktop's card the + is a 2 px stroke in the secondary ink: its arm is 4 px deep at 2x in
-    /// desktop-02a-composer-rest-*.png and paints #B0B0B8 on the #171730 card (ink 70 %) and #454547 on white
-    /// (80 %), where the app's regular + drew 1.5 pt at the tertiary ink. Medium is the weight that draws 2 pt.
-    private var portalGlyph: Bool { ComposerView.portalCard && !usesMacBoxDisc }
     private var glyphImage: UIImage? {
-        let bare = portalGlyph ? ComposerGlassButton.glyphConfiguration.applying(UIImage.SymbolConfiguration(weight: .medium))
-                               : ComposerGlassButton.glyphConfiguration
-        return UIImage(systemName: "plus", withConfiguration: bare)
+        UIImage(systemName: "plus", withConfiguration: ComposerGlassButton.glyphConfiguration)
     }
     private var glyphColor: UIColor {
-        usesMacBoxDisc ? ChatPalette.label : portalGlyph ? ChatPalette.label2 : ChatPalette.composerGlyph
+        usesMacBoxDisc ? ChatPalette.label : ChatPalette.composerGlyph
     }
 
     func refreshComposerStyle() {

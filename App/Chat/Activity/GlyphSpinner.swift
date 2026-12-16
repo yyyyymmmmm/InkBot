@@ -409,8 +409,7 @@ final class SandShimmerLabel: UILabel {
     private func applyStyle() {
         let base = HQFont.preferred(style, compatibleWith: traitCollection)
         let descriptor = base.fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.medium]])
-        // [portal] Mona Sans is weighted by its axis.
-        font = HQFont.portalWeighted(base, .medium) ?? UIFont(descriptor: descriptor, size: base.pointSize)
+        font = UIFont(descriptor: descriptor, size: base.pointSize)
         textColor = HQPalette.label2.resolvedColor(with: traitCollection)
     }
 

@@ -996,7 +996,7 @@ struct BotSectionHeaderView: View {
 
     /// [botscaret] "4 ›" while folded, "⌄" while open: one chevron that turns, the count fading in beside it.
     /// On Mac, open section chevrons stay quiet at rest (`opacity: 0`) and fade in on hover (Sand progressive disclosure).
-    /// `chevron`: `font` at semibold, made at that weight ([portal] one chained on would not move Mona Sans's axis).
+    /// `chevron`: `font` at semibold, made at that weight.
     private func trailing(font: Font, chevron: Font) -> some View {
         let phone = UIDevice.current.userInterfaceIdiom == .phone
         let restOpacity: Double = phone ? 1 : (DeviceWord.isMac && !collapsed && !headerHovered) ? 0 : Self.softOpacity

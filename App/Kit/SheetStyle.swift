@@ -429,7 +429,6 @@ extension UIBarButtonItem {
         close.title = word
         return close
         #else
-        if item == .done, let done = portalDone(action: action) { return done }
         let close = UIBarButtonItem(systemItem: item, primaryAction: action)
         // [popup-consistency] The ✕ says "Close" to VoiceOver, as the sheets that draw their own ✕ do
         // (`SheetCloseDisc`); the system item alone said "close".
@@ -446,43 +445,14 @@ extension UIBarButtonItem {
     /// A sheet's bar item that is a plain word beside Done (Bot Info's Edit): the system's titled item. [mac] Mac polish
     /// #70: on the Mac drawn as Done is (`MacCloseItem`), in the label colour at Done's size, regular weight, label 3
     /// while switched off. The bar's tint drew it smaller and grey, so it read as switched off when it worked.
-    /// A sheet's Done. [portal] On the iPhone and iPad in Portal it is the desktop's primary button, as the Mac's
-    /// sheets draw theirs (`MacCloseItem.drawsPrimary`): the system's own Done is a tick on a 44 pt disc of the
-    /// accent, the loudest thing on a Portal page and nothing the desktop has. Every other state keeps the system's.
+    /// A sheet's Done: the system's.
     static func hqDone(action: UIAction?) -> UIBarButtonItem {
         #if targetEnvironment(macCatalyst)
-        guard MacCloseItem.drawsPrimary(semibold: true) else { return UIBarButtonItem(systemItem: .done, primaryAction: action) }
-        let done = MacCloseItem(word: String(localized: "Done"), semibold: true, action: action)
-        done.title = String(localized: "Done")
-        return done
+        return UIBarButtonItem(systemItem: .done, primaryAction: action)
         #else
-        return portalDone(action: action) ?? UIBarButtonItem(systemItem: .done, primaryAction: action)
+        return UIBarButtonItem(systemItem: .done, primaryAction: action)
         #endif
     }
-
-    #if !targetEnvironment(macCatalyst)
-    /// [portal] Clean "Done" word in the readable accent with no glass pill or bright blue box, replacing iOS 26's
-    /// oversized checkmark circle on Portal sheets. Nil outside Portal and under High Contrast (`PortalChrome.drawsControls`).
-    private static func portalDone(action: UIAction?) -> UIBarButtonItem? {
-        guard PortalChrome.drawsControls(ThemeTable.current.state) else { return nil }
-        var config = UIButton.Configuration.plain()
-        config.title = String(localized: "Done")
-        config.baseForegroundColor = HQPalette.tintText
-        config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: dp(8))
-        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var copy = attributes
-            copy.font = HQFont.preferred(.headline)
-            return copy
-        }
-        let button = UIButton(configuration: config).hqPad()
-        if let action { button.addAction(action, for: .primaryActionTriggered) }
-        button.sizeToFit()
-        let item = UIBarButtonItem(customView: button)
-        item.hidesSharedBackground = true
-        item.title = String(localized: "Done")
-        return item
-    }
-    #endif
 
     static func hqWord(_ word: String, action: UIAction?) -> UIBarButtonItem {
         #if targetEnvironment(macCatalyst)
@@ -504,23 +474,16 @@ final class MacCloseItem: UIBarButtonItem {
     /// larger. The Menus sheets' body font (`menusFont`) is scaled for a large text size of its own, so Done stood
     /// visibly bigger than the title beside it (Chat Info).
     static func font(semibold: Bool) -> UIFont {
-        let title = MacType.titleWords   // [portal] never the display face: Done is a word, not a title
+        let title = MacType.titleWords
         return semibold ? title : HQFont.face(ofSize: title.pointSize, weight: .regular)
     }
 
-    /// Sheet dismissal buttons stay clean words on the Mac in every look (Portal included) rather than a bright
-    /// filled primary rectangle.
-    static func drawsPrimary(semibold: Bool) -> Bool { false }
-
-    /// The button's drawing for the look in use: the primary button or the plain word.
+    /// The button's drawing: a plain word in the label colour.
     private static func configuration(word: String, semibold: Bool) -> UIButton.Configuration {
-        let primary = drawsPrimary(semibold: semibold)
-        var config = primary ? MacPush.configuration(.prominent) : UIButton.Configuration.plain()
+        var config = UIButton.Configuration.plain()
         config.title = word
-        if !primary {
-            config.baseForegroundColor = HQPalette.label
-            config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: dp(8))
-        }
+        config.baseForegroundColor = HQPalette.label
+        config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: dp(8))
         let font = Self.font(semibold: semibold)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var copy = attributes
@@ -548,13 +511,8 @@ final class MacCloseItem: UIBarButtonItem {
             return PointerEffects.Outline(rect: box, radius: HQShape.radius(MacRadius.control, .control))
         }
         button.configurationUpdateHandler = { button in
-            if Self.drawsPrimary(semibold: semibold) {
-                // Switched off, 40 % as every control of the desktop's (tokens/shape.css:49).
-                button.alpha = button.isEnabled ? 1 : PortalChrome.disabledOpacity
-            } else {
-                button.alpha = 1
-                button.configuration?.baseForegroundColor = button.isEnabled ? HQPalette.label : HQPalette.label3
-            }
+            button.alpha = 1
+            button.configuration?.baseForegroundColor = button.isEnabled ? HQPalette.label : HQPalette.label3
         }
         if let action { button.addAction(action, for: .primaryActionTriggered) }
         button.sizeToFit()

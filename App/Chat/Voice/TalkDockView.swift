@@ -469,7 +469,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
             plan.strip = CGRect(x: -m.outset.left, y: 0, width: stripWidth, height: height)
             plan.notice = CGRect(x: lead, y: (height - textHeight) / 2, width: max(20, stripWidth - lead - trail), height: textHeight)
             plan.copy = copyShown ? CGRect(x: stripWidth - dp(4) - dp(32), y: (height - dp(32)) / 2, width: dp(32), height: dp(32)) : nil
-            // [portal] `card`, not `field`: the strip is a notice, the desktop's banner (tokens/shape.css:9-10). The
+            // `card`, not `field`: the strip is a notice. The
             // same corner as ever in every other look, where the two roles are one step.
             plan.stripRadius = desktop ? min(HQShape.desktopRadius(.card), min(16, height / 2)) : min(16, height / 2)
             top = height + dp(8) + m.outset.top
@@ -1075,7 +1075,6 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
 
 private extension UIFont {
     func withWeight(_ weight: UIFont.Weight) -> UIFont {
-        if let made = HQFont.portalWeighted(self, weight) { return made }   // [portal] Mona Sans, by its axis
         let descriptor = fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: weight]])
         return UIFont(descriptor: descriptor, size: 0)
     }

@@ -216,7 +216,7 @@ struct BackgroundPage: View {
                     dragging = editing
                     if !editing { finishDim() }
                 }
-                .tint(Color.hqTintFill)   // [portal] a slider's track is a fill
+                .tint(Color.hqTintFill)
                 .accessibilityLabel("Wash")
                 .accessibilityValue("\(dim) percent")
                 .accessibilityIdentifier("theme.backgroundDim")

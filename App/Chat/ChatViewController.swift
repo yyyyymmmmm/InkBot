@@ -480,11 +480,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// A still (non-scrolling) scroll view holding the inverted table. The bar's scroll edge effect needs a
     /// scroll view whose top is the screen's top; the flipped table's own top is the screen's bottom.
     private let edgeHost = UIScrollView()
-    /// [portal] The stage under the message box on the iPhone and iPad (`PortalDockBand`); hidden in every other state.
-    private let portalDock = PortalDockBand()
-    private var portalDockTop: NSLayoutConstraint?
-    /// [portal] Extra visual-bottom inset anchoring short Portal chats to the top of the stage (`PortalTranscript.topAnchorSlack`).
-    private var portalTopSlack: CGFloat = 0
     /// [status-bar-top] Takes the status bar's tap (the flipped table can't) and goes to the oldest message loaded.
     private let topCatcher = StatusBarTopCatcher()
     /// [status-bar-top] A tap's climb to the top: the old end's rows come into the table only as the reader nears them,
@@ -1307,7 +1302,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                     let reflowed = place.map { p in valid.contains { $0.0 == p.index } } ?? false
                     if changedHeight || reflowed {
                         if place.map(self.restore) != true && changedHeight { self.restore(anchor) }
-                        if ThemeTable.portalDesktop || self.portalTopSlack > 0 { self.updateInsets() }
                         self.landOnReplyIfAsked()
                     }
                 }
@@ -1341,7 +1335,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         backdrop.frame = view.bounds
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.insertSubview(backdrop, at: 0)
-        PortalGrainView.install(.stage, in: view, above: backdrop)   // [portal] the desktop stage's grain, under the messages
         if !DeviceWord.isMac {
             // [status-bar-top] Under everything (the backdrop covers it, so it never takes a touch), along the top.
             topCatcher.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: 1)
@@ -1523,19 +1516,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         sendHasAttachments = { [weak self] in self?.attachments?.hasAttachments == true }       // MENUS × [attachments]
         // On iPhone and iPad the composer owns the system scroll edge.
         if !DeviceWord.isMac {
-            // [portal] Under the desktop's card the stage takes that edge's place (`PortalDockBand`), from a fade
-            // above the box to the screen's foot.
-            portalDock.translatesAutoresizingMaskIntoConstraints = false
-            portalDock.isHidden = !ComposerView.portalCard
-            view.insertSubview(portalDock, aboveSubview: edgeHost)
-            let dockTop = portalDock.topAnchor.constraint(equalTo: composer.topAnchor, constant: -(PortalDockBand.fade + PortalDockBand.boxRise))
-            portalDockTop = dockTop
-            NSLayoutConstraint.activate([
-                portalDock.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                portalDock.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                dockTop,
-                portalDock.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            ])
             let composerEdge = UIScrollEdgeElementContainerInteraction()
             composerEdge.scrollView = edgeHost
             composerEdge.edge = .bottom
@@ -2097,12 +2077,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard let composerRest else { return }
         let room = view.bounds.height
         // The face, the name and the box read as one group a little above the pane's middle.
-        var down = startLifted && room > 480 ? max(ChatMetrics.composerBottomDown, (room * 0.52).rounded() - dp(84)) : ChatMetrics.composerBottomDown
-        if startLifted, room > 480, PortalComposer.drawsCard(ThemeTable.current.state) {
-            // [portal] The desktop centres its card 15 px above the stage's middle (app/chat/stage.css:61-66).
-            let rise = ChatMetrics.portalPoints(PortalComposer.landingRise - PortalComposer.cardHeight / 2)
-            down = max(ChatMetrics.composerBottomDown, (room / 2).rounded() + rise + composer.boxRise)
-        }
+        let down = startLifted && room > 480 ? max(ChatMetrics.composerBottomDown, (room * 0.52).rounded() - dp(84)) : ChatMetrics.composerBottomDown
         if composerRest.constant != -down { composerRest.constant = -down }
     }
 
@@ -2566,15 +2541,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // [m9/ipad] Rows are laid out for the readable column (the pane's width up to 760 pt), centred in the pane.
         let column = ReadableColumn.fit(pane: tableView.bounds.width)
         // [start-page] In the middle of the pane the box is a narrower one (at most 680 pt), as a search field is.
-        var boxMargin = startLifted
+        let boxMargin = startLifted
             ? max(column.margin, ((tableView.bounds.width - 680) / 2).rounded() - ChatMetrics.composerSideDown) : column.margin
-        if DeviceWord.isMac, PortalComposer.drawsCard(ThemeTable.current.state) {
-            // [portal] The desktop's card: its conversation column (960) inside a 16 pt gutter, and its landing
-            // column (640) on the start page (`PortalComposer.cardWidth`). The box reaches `boxOutset` past the row.
-            let pane = tableView.bounds.width, screen = ChatMetrics.portalScreen
-            let card = PortalComposer.cardWidth(pane: pane * screen, landing: startLifted) / screen
-            boxMargin = max(0, ((pane - card) / 2).rounded() + composer.boxOutset - ChatMetrics.composerSideDown)
-        }
         if composer.columnMargin != boxMargin {
             composer.columnMargin = boxMargin
             // The composer and the cards on its edges (the Talk tip, the docks) take the new column in this same pass:
@@ -3712,12 +3680,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// on the Mac the chat's is frosted too, mac-audit #5)
     /// and the jump is a flat round button (the glass circle off the look, same place).
     #if targetEnvironment(macCatalyst)
-    /// The Desktop Look's chat bar on the Mac: the look's frost, [portal] and in Portal the stage's own fill down to a
-    /// hairline, not the look's lighter band (`DesktopFrost.portalChatBar`).
+    /// The Desktop Look's chat bar on the Mac: the look's frost.
     private func macDesktopBar() -> UINavigationBarAppearance {
-        let bar = ThemeChrome.solidBar(frosted: true)
-        if ThemeTable.portalDesktop { DesktopFrost.portalChatBar(bar) }
-        return bar
+        ThemeChrome.solidBar(frosted: true)
     }
     #endif
 
@@ -3780,7 +3745,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         navigationItem.scrollEdgeAppearance = clear
         navigationItem.compactAppearance = clear
         navigationItem.compactScrollEdgeAppearance = clear
-        updatePortalDockFade()
         if viewIfLoaded?.window != nil { updateInsets() }
     }
 
@@ -3815,7 +3779,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private func updateMobileTopEdgeLook() {
-        portalDock.isHidden = !ComposerView.portalCard || inkHeader != nil
         updateBottomEdge()
         // The chat uses an inverted table. Its upright scroll host draws both
         // native edges, so the avatar and input need no page-coloured backdrop.
@@ -3881,8 +3844,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         #endif
         let under = tableView.contentOffset.y - minOffset - ChatMetrics.composerContentGap > 0.5
         // The Mac field floats over the rows and supplies its own surface.
-        // [portal] Nor under the desktop's card, which stands on the stage itself (`portalDock`).
-        let hide = (following && glideLink == nil) || !under || DeviceWord.isMac || (ComposerView.portalCard && inkHeader == nil)
+        let hide = (following && glideLink == nil) || !under || DeviceWord.isMac
         guard edgeHost.bottomEdgeEffect.isHidden != hide else { return }
         if Self.traceScroll { print("[Scroll] bottom edge \(hide ? "hidden" : "shown")") }
         if view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled {
@@ -3926,11 +3888,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let findRoom = findInset > 0 && findGap < 0 ? max(0, findInset + findGap) : findInset
         let top = max(view.safeAreaInsets.top + macTitleOverhang + ChatMetrics.statusLineHeight - dp(4) + ChatMetrics.transcriptTopGap + findRoom,
                       earlierRoom)
-        let viewport = max(0, tableView.bounds.height - dockBottom - top)
-        let slack = PortalTranscript.topAnchorSlack(portal: ThemeTable.portalDesktop, hasLead: lead != nil, hasRows: !rows.isEmpty,
-                                                    contentHeight: tableView.contentSize.height, viewportHeight: viewport)
-        let bottom = dockBottom + slack
-        portalTopSlack = slack
+        let bottom = dockBottom
         let old = tableView.contentInset
         // The scroll bar runs the whole height the rows can show in: down behind the composer to the screen's bottom
         // edge (above the home indicator), or to the keys when they're up. Owner 2026-11-01: ended at the composer's
@@ -4990,7 +4948,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             } else {
                 growth = restore(anchor, carry: glideCarry)
             }
-            if ThemeTable.portalDesktop || portalTopSlack > 0 { updateInsets() }
             landOnReplyIfAsked()   // [notify] a reply's alert: its top, as the rows come
         }
         AppLog.trace("chatui", "apply \(logTag): \(d.inserts.count) inserted, \(d.deletes.count) removed, \(d.changed.count) updated, "
@@ -5012,7 +4969,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         } else if case .bottom = anchor, following, glideLink == nil {
             if pendingLift != nil, beginLift(growth: max(0, growth) + glideCarry) {
                 // The send lift carries the rows above and the new bubble (spec 06 §5.2: no stream glide during it).
-            } else if portalTopSlack == 0, growth > 0.5 && isLiveForGlide {
+            } else if growth > 0.5 && isLiveForGlide {
                 startStreamGlide(carry: glideCarry, growth: growth)
             } else if glideCarry > 0 {
                 startStreamGlide(carry: glideCarry, growth: 0)
@@ -6065,20 +6022,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         view.insertSubview(jumpButton, belowSubview: panel)
     }
 
-    private func updatePortalDockFade() {
-        #if !targetEnvironment(macCatalyst)
-        guard !portalDock.isHidden else { return }
-        let wantScrolled = jumpButton.isShown
-        let target = -((wantScrolled ? PortalDockBand.scrolledFade : PortalDockBand.fade) + PortalDockBand.boxRise)
-        if portalDock.scrolled != wantScrolled { portalDock.scrolled = wantScrolled }
-        if portalDockTop?.constant != target { portalDockTop?.constant = target }
-        #endif
-    }
-
     private func updateJumpButton() {
         defer {
             voice.talkTipCheck()   // [talk] the Talk tip steps aside for the jump button
-            updatePortalDockFade()
         }
         if streamLink != nil || lift != nil { jumpButton.setShown(false); return }
         if promptDockCrowdsJump { jumpButton.setShown(false); return }   // [questions]

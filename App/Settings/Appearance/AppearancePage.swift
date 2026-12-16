@@ -141,17 +141,13 @@ struct AppearanceSections: View {
         #if targetEnvironment(macCatalyst)
         let macTransparencyNote: String? = (systemReduceTransparency || HQAccessibility.overrides.reduceTransparency)
             ? String(localized: "Window Transparency is off while Reduce Transparency is enabled in System Settings.")
-            : PortalChrome.solidFrame(state)
-                // [portal] The frame is the desktop app's solid canvas (`MacGlassShell.glassVeilColor`).
-                ? String(localized: "Window Transparency lets your desktop show faintly through the chat. The window’s frame stays solid, as the Hermes desktop app’s.")
-                : String(localized: "Window Transparency lets your desktop show softly through the window.")
+            : String(localized: "Window Transparency lets your desktop show softly through the window.")
         #else
         let macTransparencyNote: String? = nil
         #endif
         // The Mac's note goes last: ahead of High Contrast's "Sets your messages…", that line read as Window
         // Transparency's doing.
         let parts = [
-            state.portalLookNote,
             state.desktopLook ? ThemeContrast.switchNote(state, increaseContrast: increaseContrast) ?? ThemeSettingsView.contrastNote : nil,
             state.desktopLook ? ThemeSettingsView.cornersNote(state) : nil,
             macTransparencyNote,
@@ -544,7 +540,7 @@ struct HermesCornersRow: View {
                     dragging = editing
                     if !editing { finish() }
                 }
-                .tint(Color.hqTintFill)   // [portal] a slider's track is a fill
+                .tint(Color.hqTintFill)
                 .accessibilityValue("\(points) points")
                 .accessibilityIdentifier("theme.desktopRadius")
 

@@ -48,7 +48,7 @@ import UIKit
 ///   above the question (`running` pairs with `-HQDemoPrompts ask`)
 /// - `-HQDemoLinks` [mac-audit] short plain replies and two bare links (one page without a title)
 /// - `-HQDemoProse` [type] multi-paragraph replies, a heading and a list: the typography pass's reading test
-/// - `-HQDemoRichReply` [portal] one reply with bold, italic, inline code, a list, a shell block, a table and a quote
+/// - `-HQDemoRichReply` one reply with bold, italic, inline code, a list, a shell block, a table and a quote
 /// - `-HQDemoThreads [later]` [threads] a bot's chat with threads (Threads/ThreadsDemo.swift lists its flags);
 ///   `-HQDemoDraft <text>` leaves words typed once `-HQDemoSend`'s message is out
 /// - `-HQDemoVoiceRecord` [voice record] a chat that ends with a live voice chat's line (`-HQDemoVoiceRecordOpen` opens it)

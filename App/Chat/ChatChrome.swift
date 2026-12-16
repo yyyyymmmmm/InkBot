@@ -134,26 +134,17 @@ final class JumpButton: UIView {
         countLabel.alpha = desktop ? 0 : 1
         if desktop {
             let accent = mode.isCapsule
-            let portal = ThemeTable.portalDesktop
-            circle.color = portal ? ChatPalette.elevated : ChatPalette.editor
-            circle.tintAlpha = portal ? 1 : 0.88
+            circle.color = ChatPalette.editor
+            circle.tintAlpha = 0.88
             circle.layer.borderWidth = accent ? 1.5 : HQShape.hairline
-            let idleStroke = portal ? HQPalette.controlStroke : ChatPalette.strokeSecondary
+            let idleStroke = ChatPalette.strokeSecondary
             circle.layer.borderColor = (accent ? ChatPalette.tint : idleStroke).resolvedColor(with: traitCollection).cgColor
             flatArrow.image = UIImage(systemName: "arrow.down",
                                       withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(15), weight: .semibold))
             flatArrow.tintColor = accent ? ChatPalette.tint : ChatPalette.label2
             flatArrow.isHidden = accent
             flatLabel.isHidden = !accent
-            if portal {
-                let shadow = PortalChrome.popoverShadow(dark: traitCollection.userInterfaceStyle == .dark)
-                flat.layer.shadowColor = UIColor.black.cgColor
-                flat.layer.shadowOpacity = shadow.opacity
-                flat.layer.shadowOffset = CGSize(width: 0, height: 3)
-                flat.layer.shadowRadius = 8
-            } else {
-                flat.layer.shadowOpacity = 0
-            }
+            flat.layer.shadowOpacity = 0
         }
         updateArrowSymbol()
         invalidateIntrinsicContentSize()
@@ -296,9 +287,6 @@ final class JumpButton: UIView {
             circle.layer.cornerRadius = d / 2
             flatArrow.frame = circle.bounds
             flatLabel.frame = circle.bounds.insetBy(dx: dp(8), dy: 0)
-            if ThemeTable.portalDesktop {
-                flat.layer.shadowPath = UIBezierPath(roundedRect: circle.frame, cornerRadius: d / 2).cgPath
-            }
         }
         chevron.frame = glass.contentView.bounds
         approvalLabel.frame = glass.contentView.bounds
@@ -1729,9 +1717,7 @@ final class ChatEdgeStandIn: UIView {
             } else if macGlass {
                 veil = keeps ? 0.45 : 0.42
             } else {
-                // [portal] The iPhone's and iPad's chat header is the canvas near whole in Portal (`DesktopFrost.barShare`).
-                veil = DesktopFrost.barShare(DesktopFrost.barTintAlpha, portal: ThemeTable.portalDesktop,
-                                             dark: traitCollection.userInterfaceStyle == .dark)
+                veil = DesktopFrost.barShare(DesktopFrost.barTintAlpha)
             }
             wash.colors = [page.withAlphaComponent(veil).cgColor, page.withAlphaComponent(veil).cgColor]
             wash.locations = [0, 1]
@@ -1849,55 +1835,5 @@ final class ChatEdgeStandIn: UIView {
         UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: opacity only
             self.alpha = 0
         }
-    }
-}
-
-/// [portal] The band under the message box on the iPhone and iPad in Portal: the stage itself (its colour and, in
-/// light, its grain) from the screen's foot up to a short fade above the box, as the desktop docks its composer ("the
-/// band under the card is the stage itself ... so the transcript never shows through beneath the edge", fading in
-/// over `--portal-composer-dock-fade`, 1rem: app/chat/stage.css:26-34, :44-50; tokens/space.css:213). The system's
-/// soft edge there blurred the rows into the gap under the box. The Mac ends its rows behind the box instead
-/// (`macTranscriptOverlayBoundary`). The Hermes Look draws no chat picture, so the stage is all that is under it.
-/// The desktop's fade is 16 px; the app's newest row rests 8 pt over the composer, 5 pt over the box, so the fade
-/// has that room and no more, or the row's last line would stand dimmed inside it.
-final class PortalDockBand: UIView {
-    /// The box's rise over the composer's top (`ComposerView.boxRise` on the iPhone and iPad).
-    static let boxRise: CGFloat = 3
-    /// The run above the box over which the band comes in at rest (keeps the newest row crisp).
-    static var fade: CGFloat { max(0, ChatMetrics.composerContentGap - boxRise) }
-    /// Taller soft fade used while scrolled away from the bottom so lines scrolling behind the jump button soften
-    /// cleanly into the stage instead of colliding sharply with the floating circle.
-    static let scrolledFade: CGFloat = 48
-    /// True while the transcript is scrolled up and the jump button floats above the composer.
-    var scrolled = false {
-        didSet {
-            guard scrolled != oldValue else { return }
-            setNeedsLayout()
-        }
-    }
-    var activeFade: CGFloat { scrolled ? Self.scrolledFade : Self.fade }
-    private let grain = PortalGrainView(.stage)
-    private let fadeMask = CAGradientLayer()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        isAccessibilityElement = false
-        backgroundColor = ChatPalette.page
-        grain.frame = bounds
-        addSubview(grain)
-        fadeMask.colors = [UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor]
-        layer.mask = fadeMask
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        fadeMask.frame = bounds
-        fadeMask.locations = [0, NSNumber(value: bounds.height > 0 ? min(1, Double(activeFade / bounds.height)) : 0), 1]
-        CATransaction.commit()
     }
 }

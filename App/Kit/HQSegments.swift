@@ -286,10 +286,7 @@ private struct HQSegmentsControl: UIViewRepresentable {
         #endif
     }
 
-    /// [portal] The chosen segment is the desktop's selected tab: its brand fill under the ink on it, in both modes
-    /// (portal-page-header.css:427-432; measured #0000F2 in dark, desktop-05a). Every other state: the look's thumb.
-    static var brandThumb: Bool { ThemeTable.current.state.isPortalDesktop }
-    private static var chosenInk: UIColor { brandThumb ? HQPalette.onTintFill : HQPalette.label }
+    private static var chosenInk: UIColor { HQPalette.label }
     /// A title colour `macTitles` set itself (a page's own colour is left alone).
     private static func ownInk(_ colour: UIColor?) -> Bool {
         colour === HQPalette.label || colour === HQPalette.label2 || colour === HQPalette.onTintFill
@@ -312,10 +309,10 @@ private struct HQSegmentsControl: UIViewRepresentable {
         // chosen one. The press tint it had read about 1.05:1 against the rest in dark (UI Scale's 100 %), the strip a
         // row of empty outlined boxes. The iPhone keeps the outlined strip.
         return [(box(fill: desktopTrack, stroke: nil), .normal),
-                (brandThumb ? box(fill: HQPalette.tintFill, stroke: nil) : box(fill: desktopThumb, stroke: desktopThumbEdge), .selected),
+                (box(fill: desktopThumb, stroke: desktopThumbEdge), .selected),
                 (box(fill: desktopTrackPressed, stroke: nil), .highlighted)]
         #else
-        return [(box(fill: .clear), .normal), (box(fill: brandThumb ? HQPalette.tintFill : HQPalette.cellPressed), .selected),
+        return [(box(fill: .clear), .normal), (box(fill: HQPalette.cellPressed), .selected),
                 (box(fill: HQPalette.cellPressed), .highlighted)]
         #endif
     }

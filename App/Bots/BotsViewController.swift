@@ -297,8 +297,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.listPanel   // [portal] the desktop's panel on the Mac; `panePage` elsewhere
-        if DeviceWord.isMac { PortalGrainView.install(.panel, in: view) }
+        view.backgroundColor = HQPalette.listPanel
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.backgroundColor = HQPalette.listPanelRows

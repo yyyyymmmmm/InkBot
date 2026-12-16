@@ -108,41 +108,27 @@ struct ThemeSettingsView: View {
         .task(id: openClawThemeSync.connectionID) { await openClawThemeSync.observe() }
     }
 
-    /// Appearance › Look's note on Corners. [portal] As Portal the default is not one radius everywhere: it keeps the
-    /// desktop app's own corners (`ThemeState.portalOwnShape`), and any other value is the look's scale again.
+    /// Appearance › Look's note on Corners.
     static func cornersNote(_ state: ThemeState) -> String {
         let look = state.side == .openClaw ? String(localized: "OpenClaw Look") : String(localized: "Hermes Look")   // [openclaw-themes]
         let standard = ThemeState.defaultDesktopRadius
-        guard state.isPortalDesktop else { return String(localized: "Corners sets the border radius across \(look) (\(standard) pt is the default).") }
-        return String(localized: "Corners adjusts roundness (\(standard) pt uses the Hermes desktop app’s defaults).")
+        return String(localized: "Corners sets the border radius across \(look) (\(standard) pt is the default).")
     }
 
     static func desktopChatsNote(_ state: ThemeState) -> String {
         let look = state.side == .openClaw ? String(localized: "OpenClaw Look") : String(localized: "Hermes Look")   // [openclaw-themes]
-        // [portal] With Corners left alone, messages and the text box keep the desktop app's own two corners. Keyed
-        // as the text box is drawn (`ThemeState.portalOwnCorners`, `appliedComposerCorners`): a corner picked here,
-        // the desktop's own 6 pt included, rounds both alike until Reset.
-        let own = String(localized: "the Hermes desktop app’s own \(ThemeState.portalSurfaceRadius) pt for messages and \(ThemeState.portalComposerRadius) pt for the text box")
-        let follows = state.portalOwnCorners ? String(localized: "Uses \(own) unless changed here.")
-            : state.portalOwnShape ? String(localized: "Set here to \(state.appliedDesktopCorners) pt for messages and the text box alike. Reset goes back to \(own).")
-            : String(localized: "Follows \(look)’s Corners (\(state.desktopRadius) pt) unless changed here.")
+        let follows = String(localized: "Follows \(look)’s Corners (\(state.desktopRadius) pt) unless changed here.")
         let base = String(localized: "How round your messages and the text box are. \(follows)")
         let flat = state.side == .openClaw ? String(localized: "OpenClaw is the Control UI’s flat box") : String(localized: "Hermes is the desktop app’s flat box")
         return ThemeState.textBoxIsFixed ? base
             : String(localized: "\(base) Liquid Glass is the \(DeviceWord.name)’s own text box, rounded to match; \(flat).")
     }
 
-    /// [portal] What Chat Bubbles › Corners shows in the Hermes Look with its slider at `points`: the text box's corner
-    /// in the preview, and whether Reset is offered. The same test the text box is drawn by
-    /// (`ThemeState.appliedComposerCorners`): the desktop app's own 12 pt only while no corner is picked here. A stored
-    /// pick that equals the desktop's own 6 pt (kept from before Portal, or synced from an older build) is still a
-    /// pick: the text box is 6 pt in the chat and in the preview, and Reset is offered so it can be cleared. A drag
-    /// that lands on 6 pt from another pick is let go as "nothing picked", so it previews the 12 pt it will draw.
+    /// What Chat Bubbles › Corners shows in the Hermes Look with its slider at `points`: the text box's corner
+    /// in the preview, and whether Reset is offered.
     static func chatCorners(_ state: ThemeState, points: Int) -> (composer: Int, reset: Bool) {
         let standard = state.desktopCornersStandard
-        let pickedAtStandard = state.portalOwnShape && state.cornersChosen && state.appliedDesktopCorners == standard
-        let own = state.portalOwnShape && points == standard && !pickedAtStandard
-        return (own ? ThemeState.portalComposerRadius : points, points != standard || pickedAtStandard)
+        return (points, points != standard)
     }
 
     /// [a11y] iOS Increase Contrast (the debug override too) turns High Contrast on: the switch shows it, and is held.
@@ -402,8 +388,8 @@ struct DesktopLabel: View {
     }
 }
 
-/// One group of the Desktop Look: rows on the page inside an outlined box (`DesktopRows.groupRadius`: 4 pt, [portal]
-/// the desktop's 15 pt settings card in Portal), its note under it.
+/// One group of the Desktop Look: rows on the page inside an outlined box (`DesktopRows.groupRadius`: 4 pt),
+/// its note under it.
 struct DesktopGroup<Content: View>: View {
     var footer: String?
     @ViewBuilder var content: Content
@@ -416,8 +402,7 @@ struct DesktopGroup<Content: View>: View {
                 .padding(.horizontal, DeviceWord.isMac ? MacInset.side : 14)
                 .padding(.vertical, dp(12))
                 .frame(maxWidth: .infinity, minHeight: DeviceWord.isMac ? MacForm.settingsRowHeight : nil, alignment: .leading)
-                // [portal] A Portal card is its fill with no line round it, so it takes the card's fill, not the page's.
-                .background(ThemeTable.portalDesktop ? Color.hqGroupedCard : Color.hqPage, in: RoundedRectangle(cornerRadius: DesktopRows.groupRadius))
+                .background(Color.hqPage, in: RoundedRectangle(cornerRadius: DesktopRows.groupRadius))
                 .overlay(RoundedRectangle(cornerRadius: DesktopRows.groupRadius).strokeBorder(Color.hqGroupStroke, lineWidth: HQShape.hairline))
             if let footer {
                 Text(footer).font(Font.hqDetail).foregroundStyle(Color.hqDetail)

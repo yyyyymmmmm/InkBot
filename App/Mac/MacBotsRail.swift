@@ -43,7 +43,7 @@ enum MacBotsRail {
     static var sidebarRowHeight: CGFloat {
         MacSidebar.tidy ? MacSidebar.half((Density.compact ? MacSidebar.scheme.botRowCompact : MacSidebar.scheme.botRow) * MacSidebar.chrome) : ((Density.compact ? 32 : 40) * MacSidebar.chrome).rounded()
     }
-    /// Bot names in the open sidebar: 15 pt on screen (`SidebarType.shipping`), honored in Portal too.
+    /// Bot names in the open sidebar: 15 pt on screen (`SidebarType.shipping`).
     static var nameSize: CGFloat {
         MacSidebar.tidy ? (Density.compact ? MacSidebar.scheme.rowCompact : MacSidebar.scheme.row) : (Density.compact ? 15.5 : 17)
     }
@@ -563,7 +563,7 @@ final class MacRailHead: UIControl {
 
     func recolor() {
         accessibilityTraits = isMarked ? [.button, .selected] : .button
-        name.textColor = inRow ? MacSidebar.nameInk(marked: isMarked) : HQPalette.label   // [portal] the rail's ink in Portal
+        name.textColor = inRow ? MacSidebar.nameInk(marked: isMarked) : HQPalette.label
         if inRow {
             // [bot-colour] A bot's row is chosen in the colour its chat paints your messages with (owner 2026-11-11:
             // the chosen row follows the colour): the trait `MacSelection.accent` resolves with.
@@ -1412,13 +1412,10 @@ final class MacSidebarEmptyHint: UIView {
 
         /// Skin-derived elevated popover fill and hairline edge (keeps neutral raised grey on default skins and
         /// inherits warm/tinted hues on custom skins such as Rosé Pine or Sepia).
-        /// [portal] In Portal the card is the desktop app's popover, under Nous and Hermes Portal alike: its floating
-        /// surface, line and shadow (`PortalChrome`).
         private nonisolated static let fill = UIColor { @Sendable traits in
             let dark = traits.userInterfaceStyle == .dark
             let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
             let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-            if set.isPortalDesktop { return set.tokens(dark: dark, increaseContrast: high).elevated.uiColor }
             if !set.isDefaultSkin {
                 return set.tokens(dark: dark, increaseContrast: high).lifted.uiColor
             }
@@ -1428,7 +1425,6 @@ final class MacSidebarEmptyHint: UIView {
             let dark = traits.userInterfaceStyle == .dark
             let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
             let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-            if set.isPortalDesktop { return PortalChrome.popoverEdge(set.tokens(dark: dark, increaseContrast: high), dark: dark).uiColor }
             if !set.isDefaultSkin {
                 return set.tokens(dark: dark, increaseContrast: high).strokeSecondary.uiColor
             }
@@ -1439,16 +1435,9 @@ final class MacSidebarEmptyHint: UIView {
             let dark = traitCollection.userInterfaceStyle == .dark
             panel.backgroundColor = Self.fill
             panel.layer.borderColor = Self.edge.resolvedColor(with: traitCollection).cgColor
-            if ThemeTable.set(generation: traitCollection[ThemeGenerationTrait.self]).isPortalDesktop {
-                let shadow = PortalChrome.popoverShadow(dark: dark)   // [portal] `--portal-shadow-floating`
-                layer.shadowOpacity = shadow.opacity
-                layer.shadowOffset = CGSize(width: shadow.offset.width, height: dp(shadow.offset.height))
-                layer.shadowRadius = dp(shadow.radius)
-            } else {
-                layer.shadowOpacity = dark ? 0.45 : 0.14
-                layer.shadowOffset = CGSize(width: 0, height: dp(10))
-                layer.shadowRadius = dp(24)
-            }
+            layer.shadowOpacity = dark ? 0.45 : 0.14
+            layer.shadowOffset = CGSize(width: 0, height: dp(10))
+            layer.shadowRadius = dp(24)
             time.textColor = HQPalette.label3
         }
 
