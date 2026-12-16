@@ -25,6 +25,11 @@
 	<key>InkBotKeychainService</key><string>$(HQ_KEYCHAIN_SERVICE)</string>
 	<key>InkBotSignedOutKey</key><string>$(HQ_SIGNED_OUT_KEY)</string>
 	<key>InkBotAppGroup</key><string>$(HQ_APP_GROUP)</string>
+	<!-- Feedback destinations are public product configuration, checked in so every build (CI included) can submit.
+	     InkBotFeedbackEndpointURL must be a pure HTTPS origin: the client appends /feedback, /feedback/status and
+	     /feedback/replies itself, so never add a path, query or credentials here. -->
+	<key>InkBotFeedbackEndpointURL</key><string>https://feedback.inkroot.cn</string>
+	<key>InkBotFeedbackEmail</key><string>inkroot001@gmail.com</string><!-- leak-check: ok (the public feedback mailbox users are told to write to) -->
 	<!-- Pushed alerts (and local ones) show as messages from the bot, with its face (Communication Notifications). -->
 	<key>NSUserActivityTypes</key><array><string>INSendMessageIntent</string></array>
 	<!-- The push plugin silent "settled" update withdraws an approval answered elsewhere. -->

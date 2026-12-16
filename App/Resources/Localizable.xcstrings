@@ -1383,6 +1383,16 @@
         }
       }
     },
+    "The attachments are too large. Remove an image and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附件过大，请移除一张图片后重试。"
+          }
+        }
+      }
+    },
     "The screenshots are too large. Remove an image and try again.": {
       "localizations": {
         "zh-Hans": {
@@ -1699,6 +1709,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "附带诊断摘要"
+          }
+        }
+      }
+    },
+    "Preview log attachment": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览日志附件"
           }
         }
       }
@@ -11117,6 +11137,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "每小时整点"
+          }
+        }
+      }
+    },
+    "Attach recent log": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附带近期日志"
+          }
+        }
+      }
+    },
+    "Attached as %@ (%@). Secrets and addresses are removed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将以 %@（%@）作为附件发送，其中的密钥与地址已移除。"
           }
         }
       }

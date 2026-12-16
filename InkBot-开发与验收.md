@@ -22,7 +22,7 @@ open InkBot.xcodeproj
 
 ## 反馈服务与验收
 
-在同级目录有 oneday-app 源码时，先运行 `python3 scripts/import-feedback-config.py`，再用 XcodeGen 生成工程。也可将该应用的 Project.swift 路径作为脚本参数。脚本只复制公开的提交地址与反馈邮箱到本地忽略的资源文件。没有配置时可复制反馈内容。历史状态与开发者回复依赖接收服务启用工单数据库。
+反馈的公开提交地址与邮箱直接写在 `App/Info.plist`（`InkBotFeedbackEndpointURL` / `InkBotFeedbackEmail`），随仓库走，CI 与新克隆无需本地生成文件。端点必须是纯 HTTPS origin（不带路径）：客户端自行追加 `/feedback`、`/feedback/status`、`/feedback/replies`。可选的 `InkBotFeedbackClientHeader` 目前无值：接收服务未启用共享口令；若启用，该值是随包分发的公开共享值（不能承担管理端鉴权），须与服务端约定后写入 Info.plist。「附带近期日志」默认关闭，开启后取 `app.log` 尾部至多 256 KB、脱敏后以 `diagnostic_files` 附件（`inkbot-log.txt`）随反馈发送，发送前可预览；邮件兜底同样带该附件。历史状态依赖接收服务的工单存储，开发者回复依赖接收服务提供 `/feedback/replies` 路由。
 
 - 打开设置底部的「帮助与支持」，分别检查帮助中心、意见反馈、关于及页脚协议。断开网关后仍应可用。
 - 用演示账号检查反馈表单。空白内容不能提交，诊断摘要默认关闭。验收时不要发送真实信息。
