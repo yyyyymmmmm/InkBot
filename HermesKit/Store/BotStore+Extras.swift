@@ -153,8 +153,8 @@ extension BotStore {
         var seen = Set<String>()
         return rows.filter { row in
             !SessionRules.isBackgroundRun(row) && row.profile.lowercased() == profile.lowercased() && !exclude.contains(row.id)
-                // [groups] a room member's hidden session is not a conversation; nor is a row titled "Bot Chat" whose
-                // id the roster doesn't list as the bot's own (the Sessions list's rule), so Bot Chat shows once.
+                // [groups] a room member's hidden session is not a conversation; nor is the bot's own chat
+                // (the Sessions list's rule: the gateway's hidden flag, minted title only when it doesn't say).
                 && !SessionRules.isBotChat(row)
                 && seen.insert(row.id).inserted
         }

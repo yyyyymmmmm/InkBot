@@ -339,13 +339,20 @@ nonisolated enum SessionRules {
             || title.hasPrefix("Task: ") || title.hasPrefix("Goal: ")
     }
 
-    /// Bot Chats never show on Sessions (§9.2): the gateway hides them; a row that still says so is dropped.
+    /// Bot Chats never show on Sessions (§9.2). The gateway's `hidden` flag is the truth when it says:
+    /// a chat it reports visible (`hidden == false`) stays listed whatever it is titled — an ordinary
+    /// chat the owner named "Bot Chat" or "Group: …" is theirs to see — and a hidden chat stays out
+    /// whatever it was renamed to. Only when the gateway does not say (`hidden == nil`, an older
+    /// gateway) does the minted title stand in, as in `isPlumbing`.
     static func isBotChat(_ row: SidebarSessionRow) -> Bool {
         if row.openClawMain == true { return false }
+        // [tile-chats] A tile's own chat opens from its tile alone (owner 2026-11-21), one an older app
+        // made in the open too: known by its first message, not its title, so it stays out either way.
+        if TileChats.isTileChat(row) { return true }
+        if let hidden = row.hidden { return hidden }
         // [groups] A group chat member's hidden session (`Group: …`) is plumbing too, should an older gateway list it.
         let title = row.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // [tile-chats] A tile's own chat opens from its tile alone (owner 2026-11-21), one an older app made in the open too.
-        return row.hidden == true || title == RosterRules.botChatTitle || GroupKeys.isPlumbingTitle(title) || TileChats.isTileChat(row)
+        return title == RosterRules.botChatTitle || GroupKeys.isPlumbingTitle(title)
     }
 
     private static let markupOnly = JSRegex(#"^<[\w:-]+>\s*[{\[<]"#)
