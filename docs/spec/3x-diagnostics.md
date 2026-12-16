@@ -1,4 +1,4 @@
-> 历史规格 · 配置、诊断与系统集成。v1.0.8 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
+> 历史规格 · 配置、诊断与系统集成。v0.1.0 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
 
 # 3x — Diagnostics, performance logs and shell services (m9 stream `diagnostics`)
 

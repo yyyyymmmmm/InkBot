@@ -1,6 +1,6 @@
 # InkBot 架构
 
-适用于 InkBot 1.0.8（构建 5）的 Apple 客户端。Windows 共用部分业务协议，界面与打包路径独立。用户操作指南与版本说明见[文档中心](README.md)。
+适用于 InkBot 0.1.0（构建 7）的 Apple 客户端。Windows 共用部分业务协议，界面与打包路径独立。用户操作指南与版本说明见[文档中心](README.md)。
 
 ## 工程和入口
 
@@ -36,7 +36,7 @@ Apple 客户端使用 Swift 6、UIKit 与 SwiftUI。用根目录的 `project.yml
 | 提示词预览后保存失败 | [变更预览](../App/Capabilities/InkBotPromptDeploymentView.swift) | 检查当前账号、客户端与档案，重新读取差异。提交结果不明确时先回读，避免重复写入 |
 | 看不到实际屏幕来源 | [屏幕来源说明](design/computer-targets.md) | 先核对桌面状态。浏览器会话、SSH 命令环境和共享屏幕可能来自不同设备 |
 
-[GatewayAuth](../HermesKit/Net/GatewayAuth.swift) 为每个账号单独探测 Bridge 和 Proactive。处理旧路径时，只有新版状态接口返回 404 才保留旧路径。拒绝访问、超时或返回登录网页时应调查连接原因。浏览器和屏幕分别由 [BrowserWire](../HermesKit/Browser/BrowserWire.swift) 和 [MacScreenHealth](../HermesKit/Screen/MacScreenHealth.swift) 处理兼容。
+[GatewayAuth](../HermesKit/Net/GatewayAuth.swift) 为每个账号单独探测手机互联和主动提醒。处理旧路径时，只有新版状态接口返回 404 才保留旧路径。拒绝访问、超时或返回登录网页时应调查连接原因。浏览器和屏幕分别由 [BrowserWire](../HermesKit/Browser/BrowserWire.swift) 和 [MacScreenHealth](../HermesKit/Screen/MacScreenHealth.swift) 处理兼容。
 
 ## 构建身份和扩展
 

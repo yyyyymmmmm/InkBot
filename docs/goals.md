@@ -1,8 +1,8 @@
 # Goals 数据与网关协议参考
 
-InkBot 1.0.8 的[任务页](../App/Pages/InkBotTasksController.swift)在待办可用且网关报告 `goalsSupported` 时提供目标入口。目标与待办由 InkBot-Bridge 提供。定时任务使用独立的数据源，检查某一项时分别核对服务状态、当前档案和返回的标识。
+InkBot 0.1.0 的[任务页](../App/Pages/InkBotTasksController.swift)在待办可用且网关报告 `goalsSupported` 时提供目标入口。目标与待办由手机互联 (Mobile Link) 提供。定时任务使用独立的数据源，检查某一项时分别核对服务状态、当前档案和返回的标识。
 
-- 找不到目标入口时，先检查「设置 → 工具与扩展 → 扩展与更新」中的 Bridge 状态，再确认该档案是否支持待办和目标。
+- 找不到目标入口时，先检查「设置 → 工具与扩展 → 扩展与更新」中的手机互联状态，再确认该档案是否支持待办和目标。
 - 出现目标数据但进度异常时，核对里程碑、任务归属及手动记录的进度，再检查页面分组和过滤。
 - 下文保留旧版协议、里程碑和历史交互。旧 `hermes-hq-push` 路径由[网关适配层](../HermesKit/Net/GatewayAuth.swift)处理。请勿同时启用两套同类插件。
 

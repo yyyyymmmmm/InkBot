@@ -1,6 +1,6 @@
 # InkBot 开发与验收指南
 
-**适用版本**　v1.0.8 · 构建 5 · Apple 客户端
+**适用版本**　v0.1.0 · 构建 7 · Apple 客户端
 
 本指南用于准备开发环境和复核版本行为。下列检查项是验收目标。记录结果时注明设备、系统版本、构建提交、网关类型及权限。未连接真实服务的场景单列为待验证。
 
@@ -83,7 +83,7 @@ open InkBot.xcodeproj
 
 ## 扩展部署与恢复
 
-在独立测试档案中打开「设置 → 工具与扩展 → 扩展与更新」。使用 [InkBot 插件目录](https://github.com/yyyyymmmmm/hermes-plugins/tree/main/InkBot) 核对发行版本。以下内容对应 Bridge 0.9.105 与 Pack 1.1.0。
+在独立测试档案中打开「设置 → 工具与扩展 → 扩展与更新」。使用 [InkBot 插件目录](https://github.com/yyyyymmmmm/hermes-plugins/tree/main/InkBot) 核对发行版本。以下内容对应手机互联 (Mobile Link) 0.1.0 与 InkBot-Pack 0.1.0。
 
 | 操作 | 通过条件 |
 |---|---|

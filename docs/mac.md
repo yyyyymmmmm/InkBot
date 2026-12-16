@@ -14,7 +14,7 @@ scripts/build-mac.sh build Debug
 
 ## 发布范围
 
-InkBot 1.0.8（构建 5）的未签名 IPA 面向 iPhone 和 iPad。Mac Catalyst 使用上述脚本独立构建。验证 Mac 时记录构建配置、应用标识和处理器架构，不能用 iOS 的编译结果代替 Mac 验收。
+InkBot 0.1.0（构建 7）的未签名 IPA 面向 iPhone 和 iPad。Mac Catalyst 使用上述脚本独立构建。验证 Mac 时记录构建配置、应用标识和处理器架构，不能用 iOS 的编译结果代替 Mac 验收。
 
 ## 窗口与交互
 

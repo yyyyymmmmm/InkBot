@@ -2,6 +2,14 @@
 
 按客户端版本记录用户可见的变化。网关插件使用[独立版本清单](https://github.com/yyyyymmmmm/hermes-plugins/blob/main/InkBot/catalog.json)。
 
+## 0.1.0 · 2026-12-16
+
+构建 7 · iPhone 与 iPad · [扩展安装和恢复指南](docs/extensions.md)
+
+- 版本号统一重置为 0.1.0：客户端、四插件（手机互联 · 浏览器 · 主动提醒 · 屏幕共享）与 InkBot-Pack 同版。
+- 部署页 v7：28 项技能中 4 项核心可安装，其余 24 项尚未适配、部署层拦截并标注原因与依赖。
+- 以下 1.0.9 / 1.0.8 为重置前的历史记录，保留备查。
+
 ## 1.0.9 · 2026-12-16
 
 构建 6 · iPhone 与 iPad · [扩展安装和恢复指南](docs/extensions.md)
@@ -11,7 +19,7 @@
 - 记忆使用当前智能体的 Hermes 原生库。可新增、单条编辑或恢复，新会话加载。五份参考模板不会自动写入。
 - 更新首次连接引导、会话列表、聊天页头和语音控件布局，调整官网展示和演示素材。
 
-## [1.0.8](https://github.com/yyyyymmmmm/InkBot/releases/tag/v1.0.8) · 2026-12-16
+## 1.0.8 · 2026-12-16
 
 构建 5 · iPhone 与 iPad · [完整更新说明](docs/updates/2026-12-16.md)
 

@@ -1,6 +1,6 @@
 # 会话压缩与并发保护
 
-InkBot 1.0.8 按网关声明的会话能力选择压缩协议。排查时先区分预览、未执行、已提交和提交后刷新失败。若提交已确认但刷新失败，应重新读取历史，避免再次压缩。
+InkBot 0.1.0 按网关声明的会话能力选择压缩协议。排查时先区分预览、未执行、已提交和提交后刷新失败。若提交已确认但刷新失败，应重新读取历史，避免再次压缩。
 
 实现见 [CompressMutation](../HermesKit/Chat/CompressMutation.swift)，回归用例见 [CompressMutationTests](../Tests/Menus/CompressMutationTests.swift)。下文的提交号及路径指向 Hermes Agent 的协议基线。
 

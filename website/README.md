@@ -4,7 +4,7 @@
 
 ## 版本和内容来源
 
-本地站点演示素材取自历史提交 `fc32a95`。当前 [v1.0.8 客户端](../docs/getting-started.md) 的应用提交为 `c291fcd`，默认图标和主题已调整为「羽迹」和「羽迹蓝」。站点代码遵循项目许可，参见仓库根目录的 LICENSE、README 和 TRADEMARKS。
+本地站点演示素材取自历史提交 `fc32a95`。当前 [v0.1.0 客户端](../docs/getting-started.md)（构建 7），默认图标和主题已调整为「羽迹」和「羽迹蓝」。站点代码遵循项目许可，参见仓库根目录的 LICENSE、README 和 TRADEMARKS。
 
 - `App/Settings/AppIcon/AppIconChoice.swift` 和 `App/Resources/Assets.xcassets` 在历史版本中提供默认「对话」图标以及 15 个预览。图标从 AppIcon 和 IconThumb 系列导出。绿色头像来自 InkCompanions 的墨点圆形身体与眼睛图层。
 - `HermesKit/Theme/Skin.swift` 与 `HermesKit/Theme/InkBotPalettes.swift` 在演示版本中定义默认松烟绿及 9 套主题。网页预览使用配色种子，客户端还会按环境做对比度处理。站点切换配色和图标不会更改应用设置。

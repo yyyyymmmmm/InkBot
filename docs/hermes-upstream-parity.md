@@ -4,7 +4,7 @@ Baseline: `v1.0.2`
 Upstream: `https://github.com/NousResearch/hermes-agent`
 Last Audited: `2026-12-11`
 
-以下是继承自 Hermes HQ 的上游兼容审计记录。顶部版本号指 Hermes Agent，脚本直接读取该字段。InkBot 1.0.8（构建 5）的插件探测和兼容路径见[客户端架构](ARCHITECTURE.md)。历史记录只涵盖所列审计范围，无法据此确认当前网关已启用某项能力。
+以下是继承自 Hermes HQ 的上游兼容审计记录。顶部版本号指 Hermes Agent，脚本直接读取该字段。InkBot 0.1.0（构建 7）的插件探测和兼容路径见[客户端架构](ARCHITECTURE.md)。历史记录只涵盖所列审计范围，无法据此确认当前网关已启用某项能力。
 
 更新基线前，先用[审计脚本](../scripts/hermes-upstream-audit.py)比较上游标签，再分别核对 Apple 和 Windows 调用点、缺失方法的降级路径与测试结果。记录未覆盖项，完成复核后再修改基线和审计日期。
 
