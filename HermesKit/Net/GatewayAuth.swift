@@ -373,7 +373,7 @@ actor GatewayAuth {
     private func schedulePendingCollection(for pair: NousTokens, after: TimeInterval) {
         guard pendingCollector == nil, !closed, rejection == nil else { return }
         pendingCollector = Task {
-            let release = await self.renewals.beginHold("Hermes HQ sign-in renewal")
+            let release = await self.renewals.beginHold("InkBot sign-in renewal")
             var wait = after
             for _ in 0..<Self.pendingMaxAttempts {
                 let safeWait = wait.isFinite ? min(max(wait, 1), 10) : 2
@@ -823,7 +823,7 @@ actor GatewayAuth {
     }
 }
 
-// Old clients and restored preferences still identify these services by their HQ
+// Old clients and restored preferences still identify these services by their InkBot
 // paths. Resolve only the plugin segment, before sending any payload or ticket.
 // Each authenticated account owns its own small, single-flight discovery cache.
 nonisolated final class InkBotPluginRoutes: Sendable {

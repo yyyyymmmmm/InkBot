@@ -485,7 +485,7 @@ final class SessionStore {
     @ObservationIgnored private(set) var syncStartedEmpty = false
     // Internal for the row actions (SessionStore+Actions.swift).
     @ObservationIgnored var recents: [SidebarSessionRow] = [] { didSet { _recentPool = nil } }
-    /// All-history unread rows from the optional HQ endpoint, separate from the recent page.
+    /// All-history unread rows from the optional InkBot endpoint, separate from the recent page.
     @ObservationIgnored var unreadRows: [SidebarSessionRow] = [] { didSet { _recentPool = nil } }
     @ObservationIgnored private var _recentPool: [SidebarSessionRow]?
     @ObservationIgnored var unreadCapability: Bool?

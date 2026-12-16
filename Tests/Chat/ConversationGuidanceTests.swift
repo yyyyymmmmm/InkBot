@@ -40,7 +40,7 @@ struct ConversationGuidanceTests {
         try #require(await waitUntil { h.client.calls("prompt.submit").count == 1 })
         let first = try #require(h.client.calls("prompt.submit").first?.params)
         #expect(first["text"] == "Compare the options")
-        #expect(first["api_text"]?.string?.hasPrefix("[Hermes HQ") == true)
+        #expect(first["api_text"]?.string?.hasPrefix("[InkBot") == true)
         #expect(first["api_text"]?.string?.hasSuffix("\n\nCompare the options") == true)
         #expect(first["api_text"]?.string?.contains("delegate_task") == true)
         await h.emit([h.event("message.start", ["admission_id": "run"]), h.event("message.delta", ["text": "Working"])])
@@ -57,7 +57,7 @@ struct ConversationGuidanceTests {
         let reopened = try await chat(id)
         reopened.session.send("Any news?", mode: .auto)
         try #require(await waitUntil { reopened.client.calls("prompt.submit").count == 1 })
-        #expect(reopened.client.calls("prompt.submit").first?.params["api_text"] == "[Hermes HQ Auto]\n\nAny news?")
+        #expect(reopened.client.calls("prompt.submit").first?.params["api_text"] == "[InkBot Auto]\n\nAny news?")
         reopened.session.stopObserving()
     }
 
@@ -93,11 +93,11 @@ struct ConversationGuidanceTests {
         admissions.started("another")
         #expect(note.modelText("After cancellation")?.contains("delegate_task") == true)
         admissions.started("waiting")
-        #expect(scope("a", "p", "s").modelText("Again") == "[Hermes HQ Auto]\n\nAgain")
+        #expect(scope("a", "p", "s").modelText("Again") == "[InkBot Auto]\n\nAgain")
         let early = scope("a", "p", "early")
         admissions.started("early")
         admissions.submitted(early, ["status": "queued", "admission_id": "early"])
-        #expect(early.modelText("Again") == "[Hermes HQ Auto]\n\nAgain")
+        #expect(early.modelText("Again") == "[InkBot Auto]\n\nAgain")
         #expect(scope("a", "q", "s").modelText("Other bot") != nil)
         #expect(scope("b", "p", "s").modelText("Other account") != nil)
         #expect(scope("a", "p", "z").modelText("Other session") != nil)
@@ -141,7 +141,7 @@ struct ConversationGuidanceTests {
             #expect(prompt["text"]?.string == words)
             if mode == .auto {
                 let model = try #require(prompt["api_text"]?.string)
-                #expect(model.hasPrefix("[Hermes HQ Auto]") && model.hasSuffix("\n\n" + words))
+                #expect(model.hasPrefix("[InkBot Auto]") && model.hasSuffix("\n\n" + words))
                 #expect(model.contains("delegate_task") == (index == 2))
             } else {
                 #expect(prompt["api_text"] == nil)
@@ -200,7 +200,7 @@ struct ConversationGuidanceTests {
         try #require(await waitUntil { !s.isRunning })
         s.send(question, mode: .auto)
         try #require(await waitUntil { h.client.calls("prompt.submit").count == 2 })
-        #expect(h.client.calls("prompt.submit").last?.params["api_text"]?.string == "[Hermes HQ Auto]\n\n" + question)
+        #expect(h.client.calls("prompt.submit").last?.params["api_text"]?.string == "[InkBot Auto]\n\n" + question)
         await h.emit([h.event("message.start"), h.event("message.delta", ["text": "That’s 21."])])
         s.send(correction, mode: .auto)
         await s.typedSteerChain?.value

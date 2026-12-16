@@ -7,7 +7,7 @@
 
 import Foundation
 
-/// One hosted agent. `dashboardUrl` is nil until it's provisioned; it's the gateway address HQ signs in to.
+/// One hosted agent. `dashboardUrl` is nil until it's provisioned; it's the gateway address InkBot signs in to.
 nonisolated struct CloudAgent: Sendable, Equatable, Identifiable {
     var id: String
     var name: String
@@ -188,7 +188,7 @@ nonisolated struct CloudToolSchema: Sendable, Equatable {
     }
 
     /// Left out of create's form. compute_provider: production refuses every backend but DigitalOcean, which needs a
-    /// flag on the account, so the default is the only safe choice. model: set in HQ once connected (per-bot Default
+    /// flag on the account, so the default is the only safe choice. model: set in InkBot once connected (per-bot Default
     /// Model), like any gateway.
     static let unasked: Set<String> = ["id", "agent_id", "agentId", "name", "compute_provider", "computeProvider", "model"]
     /// Form order: what changes the bill first.

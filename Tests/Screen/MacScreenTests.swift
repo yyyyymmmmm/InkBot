@@ -186,14 +186,14 @@ nonisolated final class SlowRestClient: GatewayClient, Sendable {
         // 9
         says("The Mac screen helper has not reported a healthy status yet.", MacFixture.health { helper(&$0, ["ok": false]) })
         // 10
-        says("Allow Screen Recording for Hermes HQ Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
-        says("Allow Screen Recording for Hermes HQ Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": .object([:])] })
+        says("Allow Screen Recording for InkBot Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
+        says("Allow Screen Recording for InkBot Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": .object([:])] })
         // 11
         says("Viewing is ready. Finish setup with Hermes to enable pointer, clicks, and typing.", MacFixture.health { $0["control"] = false })
         // 12
-        says("Allow Accessibility for Hermes HQ Screen on the Mac to use control.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": false]] })
+        says("Allow Accessibility for InkBot Screen on the Mac to use control.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": false]] })
         // 13
-        says("Resume sharing from Hermes HQ Screen’s menu on the Mac.", MacFixture.health { helper(&$0, ["paused": true]) })
+        says("Resume sharing from InkBot Screen’s menu on the Mac.", MacFixture.health { helper(&$0, ["paused": true]) })
         // 14
         says("Display disconnected", MacFixture.health { helper(&$0, ["capture_error": "Display disconnected"]) })
         // 15
@@ -218,13 +218,13 @@ nonisolated final class SlowRestClient: GatewayClient, Sendable {
         // Not installed beats everything; a blocker beats the bot's own state; Screen Recording beats control.
         says("The Mac screen plugin is not loaded in this gateway yet.", MacFixture.health { $0["installed"] = false; $0["blocker"] = "x" })
         says("Allow Screen Recording", MacFixture.health { $0["blocker"] = "Allow Screen Recording" }, MacFixture.status { $0.supported = false })
-        says("Allow Screen Recording for Hermes HQ Screen on the Mac.", MacFixture.health { $0["control"] = false; $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
+        says("Allow Screen Recording for InkBot Screen on the Mac.", MacFixture.health { $0["control"] = false; $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
     }
 
     @Test func theGatewaysWordsNeverCarryTheOldName() {
         let said = message(MacFixture.health { $0["blocker"] = "Open Dispatch Screen and allow Screen Recording" })
         #expect(!said.lowercased().contains("dispatch"))
-        #expect(said.contains("Hermes HQ Screen"))
+        #expect(said.contains("InkBot Screen"))
         let capture = message(MacFixture.health {
             $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": true], "capture_error": "dispatch-screen lost the display"]
         })

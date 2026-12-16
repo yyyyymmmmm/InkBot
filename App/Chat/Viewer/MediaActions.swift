@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 // kept until the sheet closes; Copy puts the image data on the pasteboard with its type. Each says how it went: "Saved"
 // or "Copied" (the HUD Select Text uses), "Preparing…" while Share fetches the original, and an alert that can try
 // again when one fails.
-// Owner 2026-11-22 ("You can't click to copy or save etc an image when you open the image in HQ"): the same menu on
+// Owner 2026-11-22 ("You can't click to copy or save etc an image when you open the image in InkBot"): the same menu on
 // the picture in every full-screen viewer (chat photos, Artifacts images, a tool card's picture), so each action works
 // from a `MediaSource` (a name and a way to fetch the bytes), not only a chat attachment.
 

@@ -8,7 +8,7 @@
 //                                 address and a made-up bearer key: what is stored, shown and copied must not hold them
 // - `-HQPrintLogs`                3 s after launch, the newest crash record and the crash and stall events waiting to be
 //                                 sent, printed to stdout (a Mac app's container can't be read from outside it: run the
-//                                 binary itself, `"HQ.app/Contents/MacOS/HQ" -HQPrintLogs`)
+//                                 binary itself, `"InkBot.app/Contents/MacOS/InkBot" -HQPrintLogs`)
 // - Darwin notification `hqn.memory.warn` (`xcrun simctl spawn <udid> notifyutil -p hqn.memory.warn`) posts the
 //   system's memory warning while the app runs
 // - Darwin notification `hqn.power.toggle` flips the power saver override while the app runs (observed once, in

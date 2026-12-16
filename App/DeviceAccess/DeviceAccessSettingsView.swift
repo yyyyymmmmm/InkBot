@@ -223,12 +223,12 @@ final class DeviceAccessSettingsModel {
     /// and with Alarms the bots set alarms here, and only those come back.
     static func message(_ kind: DeviceAccess.Kind) -> String {
         let provider = String(localized: "the AI model provider your gateway uses (for example OpenAI or Anthropic)")
-        let rest = String(localized: "The makers of HQ never receive it. You can turn this off anytime.")
+        let rest = String(localized: "The makers of InkBot never receive it. You can turn this off anytime.")
         let here = "this \(DeviceWord.name)"
         switch kind {
         case .drafts:
             return String(localized: "Your bots will be able to write emails and text messages that wait on \(here) as drafts. What they write comes ")
-                + String(localized: "from your Hermes gateway and \(provider), and nothing is sent until you \(DeviceWord.tap) Send. The makers of HQ never ")
+                + String(localized: "from your Hermes gateway and \(provider), and nothing is sent until you \(DeviceWord.tap) Send. The makers of InkBot never ")
                 + String(localized: "receive it. You can turn this off anytime.")
         case .alarms:
             return String(localized: "Your bots will be able to set alarms and timers on \(here). The ones they set, and only those, will be sent to ")
@@ -330,7 +330,7 @@ struct DeviceAccessSettingsView: View {
                     .accessibilityIdentifier("device-access.kind.\(kind.rawValue)")
                 }
             } footer: { HQSectionFooter {
-                Text("What you turn on here goes to your Hermes gateway, and from there to the AI model provider it uses, only when a bot asks; the makers of HQ never receive it, and you can turn it off anytime.")
+                Text("What you turn on here goes to your Hermes gateway, and from there to the AI model provider it uses, only when a bot asks; the makers of InkBot never receive it, and you can turn it off anytime.")
             } }
 
             Section {

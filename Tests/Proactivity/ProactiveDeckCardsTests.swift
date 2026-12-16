@@ -465,7 +465,7 @@ struct ProactiveDeckCardsTests {
         #expect(deck.tasks.count == 4)
         #expect(deck.tasks.allSatisfy { $0.actionPrompt.count == 1600 && $0.pitch.count == 320 && $0.title.count == 90 })
         // The Start message names the card and carries the plan's opening.
-        #expect(Deck.startMessage(deck.tasks[3]).hasPrefix("[Hermes HQ proactive pt-4444444444: start]\n4 Draft the plan."))
+        #expect(Deck.startMessage(deck.tasks[3]).hasPrefix("[InkBot proactive pt-4444444444: start]\n4 Draft the plan."))
     }
 
     // MARK: Start trigger and transcript state
@@ -474,7 +474,7 @@ struct ProactiveDeckCardsTests {
     func startMessageAndBubbleWords() {
         let card = task("pt-a1b2c3d4e5", agenda)
         let msg = Deck.startMessage(card)
-        #expect(msg.hasPrefix("[Hermes HQ proactive pt-a1b2c3d4e5: start]"))
+        #expect(msg.hasPrefix("[InkBot proactive pt-a1b2c3d4e5: start]"))
         #expect(Deck.action(in: msg)?.id == "pt-a1b2c3d4e5")
         #expect(Deck.action(in: msg)?.kind == "start")
         #expect(Deck.bubbleWords(msg) == agenda.title)

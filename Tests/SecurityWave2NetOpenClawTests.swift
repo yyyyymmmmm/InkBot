@@ -129,11 +129,11 @@ struct SecurityWave2NetOpenClawTests {
             name: "mac-studio",
             type: "_openclaw-gw._tcp",
             domain: "local.",
-            txt: ["tailnetDns": "studio.tail1234.ts.net", "gatewayPort": "443", "displayName": "Studio\u{202E}Mac\n\u{0007}HQ"]
+            txt: ["tailnetDns": "studio.tail1234.ts.net", "gatewayPort": "443", "displayName": "Studio\u{202E}Mac\n\u{0007}InkBot"]
         ))
         #expect(ts.address == "wss://studio.tail1234.ts.net")
         #expect(!ts.isCleartext)
-        #expect(ts.name == "StudioMac HQ")
+        #expect(ts.name == "StudioMac InkBot")
 
         // Valid .local and RFC 1918 lanHost
         let localWS = try #require(OpenClawDiscovery.parseTXT(

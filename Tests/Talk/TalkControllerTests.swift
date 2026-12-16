@@ -204,34 +204,34 @@ struct TalkControllerTests {
     }
 
     @Test func theStartNoticesUseTheSpecsWords() {
-        let denied = TalkWiring.startNotice(.microphoneDenied, name: "Ivy", app: "HQ")
+        let denied = TalkWiring.startNotice(.microphoneDenied, name: "Ivy", app: "InkBot")
         #expect(denied.title == "Microphone Access Is Off")
         #if targetEnvironment(macCatalyst)
-        #expect(denied.message == "Turn on Microphone for HQ in System Settings to talk with Ivy.")
+        #expect(denied.message == "Turn on Microphone for InkBot in System Settings to talk with Ivy.")
         #else
-        #expect(denied.message == "Turn on Microphone for HQ in Settings to talk with Ivy.")
+        #expect(denied.message == "Turn on Microphone for InkBot in Settings to talk with Ivy.")
         #endif
         #expect(denied.action == .openSettings)
         #expect(denied.tone == .warning)
-        let off = TalkWiring.startNotice(.speechToTextOff, name: "Ivy", app: "HQ")
+        let off = TalkWiring.startNotice(.speechToTextOff, name: "Ivy", app: "InkBot")
         #expect(off.title == "Voice Unavailable")
         #expect(off.message == "Speech to Text is off on your gateway. Turn it on in Settings › Voice › Speech to Text, then try again.")
         #expect(off.actionTitle == "Voice Settings…")
-        let engine = TalkWiring.startNotice(.engine(detail: "AVAudioEngine error -10875"), name: "Ivy", app: "HQ")
+        let engine = TalkWiring.startNotice(.engine(detail: "AVAudioEngine error -10875"), name: "Ivy", app: "InkBot")
         #expect(engine.title == "Voice Didn’t Start")
         #expect(engine.message == "Couldn’t start microphone recording.")
         #expect(engine.detail == "AVAudioEngine error -10875")
         #expect(engine.actionTitle == "Try Again")
         #expect(engine.tone == .error)
-        let none = TalkWiring.startNotice(.noMicrophone, name: "Ivy", app: "HQ")
+        let none = TalkWiring.startNotice(.noMicrophone, name: "Ivy", app: "InkBot")
         #expect(none.title == "Voice Didn’t Start")
         #expect(none.message == "No microphone was found.")
         #expect(none.action == nil)
-        let away = TalkWiring.startNotice(.notOnScreen, name: "Ivy", app: "HQ")
+        let away = TalkWiring.startNotice(.notOnScreen, name: "Ivy", app: "InkBot")
         #if targetEnvironment(macCatalyst)
-        #expect(away.message == "Talk starts while HQ is on screen, then keeps going when you leave. Click Talk to start again.")
+        #expect(away.message == "Talk starts while InkBot is on screen, then keeps going when you leave. Click Talk to start again.")
         #else
-        #expect(away.message == "Talk starts while HQ is on screen, then keeps going when you leave. Tap Talk to start again.")
+        #expect(away.message == "Talk starts while InkBot is on screen, then keeps going when you leave. Tap Talk to start again.")
         #endif
         #expect(away.tone == .info)
     }

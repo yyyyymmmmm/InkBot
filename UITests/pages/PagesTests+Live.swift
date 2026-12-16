@@ -73,7 +73,7 @@ extension PagesTests {
         let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "hermeshq-native"
         // The system opens it (as tapping the Lock Screen does); `app.open` would relaunch the app with its launch arguments.
         XCUIDevice.shared.system.open(URL(string: "\(scheme)://job/inbox%7Cj-triage")!)
-        // iOS may ask first ("Open in “Hermes HQ”?").
+        // iOS may ask first ("Open in “InkBot”?").
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 3) { open.tap() }
         XCTAssertTrue(app.staticTexts["job.title"].waitForExistence(timeout: 10), "the job's page opens")

@@ -1,4 +1,4 @@
-// Interactive OpenClaw Managed Browser viewer reusing HQ's `BrowserStageView` + off-main-thread `BrowserFrameDecoder`.
+// Interactive OpenClaw Managed Browser viewer reusing InkBot's `BrowserStageView` + off-main-thread `BrowserFrameDecoder`.
 // Implements OpenClaw 2026.10.2 `browser.request` routes (`GET /`, `POST /start`, `POST /stop`, `GET /profiles`,
 // `GET /tabs`, `POST /tabs/open`, `POST /tabs/focus`, `DELETE /tabs/:id`, `POST /navigate`, `POST /act`, `POST /screencast`)
 // plus authenticated view-only screencast WebSocket (`/browser/screencast?token=...`, binary `[uint32be len][JSON][JPEG]`)
@@ -475,7 +475,7 @@ final class OpenClawBrowserControllerModel: BrowserStageHost {
         return resolved
     }
 
-    // MARK: BrowserStageHost (Translates touches/scrolls on HQ's `BrowserStageView` into `browser.request POST /act`)
+    // MARK: BrowserStageHost (Translates touches/scrolls on InkBot's `BrowserStageView` into `browser.request POST /act`)
 
     func stageSend(_ input: BrowserInput) {
         guard stageHasControl, let tid = activeTargetId else { return }

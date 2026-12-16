@@ -58,7 +58,7 @@ nonisolated enum ChatSource {
 
     static func isMessaging(_ source: String?) -> Bool { messaging.contains(id(source)) }
 
-    /// One-off runs (`hermes -z`, `chat -q`, a script's "Reply with exactly OK" probe): not a platform, but the HQ web
+    /// One-off runs (`hermes -z`, `chat -q`, a script's "Reply with exactly OK" probe): not a platform, but the InkBot web
     /// app gave them a "One-off Runs" folder beside the platforms' (`B/stress-c-gates.ts:79-93`), shown with
     /// Show › Background Runs. The desktop and the dashboard's default list leave them out.
     static let oneOff = "oneshot"

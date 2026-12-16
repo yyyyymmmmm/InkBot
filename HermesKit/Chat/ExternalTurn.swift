@@ -6,7 +6,7 @@
 // Hermes and I can't see that anything is happening"). Two signals say otherwise:
 //   - the gateway's durable ledger (`session_admissions` / `worker_executions` in state.db) holds the work until it ends;
 //     `hermes serve` refuses a typed send with `SESSION_OWNER_BUSY` from the same read. Hermes's API doesn't expose it:
-//     the Hermes HQ add-on (0.9.6+, `GET sessions/working`) reads it for the app. Authoritative when present.
+//     the InkBot add-on (0.9.6+, `GET sessions/working`) reads it for the app. Authoritative when present.
 //   - without that add-on, the stored rows: the gateway writes each step as it goes, so a newest turn that ends on a
 //     tool step (no words after it), or a stored prompt nobody answered yet, written recently, is still running.
 

@@ -78,7 +78,7 @@ import Testing
 
     @Test func accountKeyMatchesTheApp() {
         let addresses = [
-            "http://127.0.0.1:9910", "HTTP://127.0.0.1:9910/", "https://HQ.Example", "https://hq.example///", "http://[fd7a:115c:a1e0::1]:8642",
+            "http://127.0.0.1:9910", "HTTP://127.0.0.1:9910/", "https://InkBot.Example", "https://hq.example///", "http://[fd7a:115c:a1e0::1]:8642",
             "https://hq.example:8443/base", "https://hq.example/base/", "http://100.64.0.1:8642", "https://MiXeD.Example.COM:443",
             "http://localhost:8642", "https://xn--bcher-kva.example", "https://bücher.example", "http://host.ts.net", "HTTPS://HOST.TS.NET/",
             "not a url", "", "http://user@host:1", "https://hq.example/?q=1", "http://127.0.0.1:9910/a%20b", "https://hq.example:8443",

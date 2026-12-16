@@ -335,7 +335,7 @@ struct ActivityReviewTests {
         func failure(_ status: Int, _ body: String) -> StepOutputSource.Failure { StepOutputSource.failure(HTTPError(status: status, body: body)) }
         #expect(failure(404, #"{"detail":"Not Found"}"#) == .unavailable)
         #expect(failure(404, #"{"detail":"Tool content not found"}"#) == .gone)
-        #expect(failure(503, #"{"detail":"Compatible Hermes HQ performance adapter is unavailable"}"#) == .unavailable)
+        #expect(failure(503, #"{"detail":"Compatible InkBot performance adapter is unavailable"}"#) == .unavailable)
         #expect(failure(413, #"{"detail":{"code":"tool_content_too_large"}}"#) == .tooLarge)
         #expect(failure(422, #"{"detail":{"code":"tool_preview_unavailable","message":"This output contains binary control data."}}"#)
                 == .refused("This output contains binary control data."))

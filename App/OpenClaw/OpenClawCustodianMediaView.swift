@@ -62,7 +62,7 @@ final class OpenClawCustodianModel {
         var allowFreeText: Bool
         /// The web page answers a skipped "other" question with the words "Skip for now", any other with `cancel`.
         var isOther = false
-        /// `skipAction == "exit"`: skipping leaves setup on the web page, which HQ has no twin of (no Skip is shown).
+        /// `skipAction == "exit"`: skipping leaves setup on the web page, which InkBot has no twin of (no Skip is shown).
         var skipExits = false
     }
 
@@ -1343,7 +1343,7 @@ enum OpenClawMeetingsLogbookScreen {
         page.retained = [model]
         page.keyRefresh = { [weak model] in Task { await model?.load() } }
         page.onAppear = { [weak model] in Task { await model?.load() } }
-        // Meeting capture has no page of its own in HQ yet: it opens the OpenClaw Config page.
+        // Meeting capture has no page of its own in InkBot yet: it opens the OpenClaw Config page.
         model.openMeetingCapture = { [weak page] in
             guard let nav = page?.navigationController else { return }
             nav.pushViewController(OpenClawConfigScreen.make(client: client, account: account), animated: true)

@@ -1,5 +1,5 @@
 // Unit tests for OpenClaw gateway support: Ed25519 device identity & v3 challenge signing,
-// Protocol v4 framing & error classification, payload translation into HQ models, backward-compatible
+// Protocol v4 framing & error classification, payload translation into InkBot models, backward-compatible
 // Keychain account decoding, address normalization, and optional live fixture round-trip.
 
 import CoreImage
@@ -173,7 +173,7 @@ struct OpenClawTests {
         #expect(secureSock.absoluteString == "wss://claw.example.com:18789/")
     }
 
-    // MARK: - Translation into HQ wire models
+    // MARK: - Translation into InkBot wire models
 
     @Test("agents.list + sessions.list translates into valid RosterSnapshot")
     func translateProfilesList() throws {
@@ -739,7 +739,7 @@ struct OpenClawTests {
         #expect(!hello.serverVersion.isEmpty)
         #expect(hello.deviceToken != nil)
 
-        // 3. Connect client and exercise core HQ calls
+        // 3. Connect client and exercise core InkBot calls
         let stored = StoredAccount(
             url: base.absoluteString,
             username: StoredAccount.openClawUsername,

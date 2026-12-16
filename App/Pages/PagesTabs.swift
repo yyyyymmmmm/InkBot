@@ -817,7 +817,7 @@ final class PagesTabs {
                 self.jobsStore?.appDidEnterBackground()
                 self.madeKanban?.appDidEnterBackground()
                 self.madeArtifacts?.index.save()
-                let task = BackgroundTime.begin("Hermes HQ pages cache")   // [diagnostics] §14: always ends
+                let task = BackgroundTime.begin("InkBot pages cache")   // [diagnostics] §14: always ends
                 DispatchQueue.global(qos: .utility).async {
                     PagesCache.flush()
                     DispatchQueue.main.async { task.end() }

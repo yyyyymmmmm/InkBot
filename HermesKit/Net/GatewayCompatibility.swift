@@ -67,8 +67,8 @@ nonisolated enum OutdatedCopy {
 
     static func recovery(canUpdate: Bool) -> String {
         canUpdate
-            ? String(localized: "HQ needs a newer version of Hermes than \(HostWord.phrase) has, and parts of the app won’t work until it’s updated. On \(HostWord.phrase), run “hermes update”, then check again.")
-            : String(localized: "HQ needs a newer version of Hermes than \(HostWord.phrase) has, and parts of the app won’t work until it’s updated. Update Hermes on \(HostWord.updateTarget) the way it was installed, then check again.")
+            ? String(localized: "InkBot needs a newer version of Hermes than \(HostWord.phrase) has, and parts of the app won’t work until it’s updated. On \(HostWord.phrase), run “hermes update”, then check again.")
+            : String(localized: "InkBot needs a newer version of Hermes than \(HostWord.phrase) has, and parts of the app won’t work until it’s updated. Update Hermes on \(HostWord.updateTarget) the way it was installed, then check again.")
     }
 
     static func release(_ info: OutdatedGateway) -> String {

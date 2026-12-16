@@ -823,7 +823,7 @@ enum OpenClawActivityWords {
     }
 }
 
-/// A bot's or a person's face where only the name is known. A bot (`bot: true`) wears its own face, the head HQ draws
+/// A bot's or a person's face where only the name is known. A bot (`bot: true`) wears its own face, the head InkBot draws
 /// for that profile (each bot its own colour, as in the sidebar); a person gets the first letter on a soft round.
 struct OpenClawInitialFace: View {
     var name: String

@@ -71,8 +71,8 @@ nonisolated enum NotificationText {
     static func notification(kind: String, who: NotificationWho?, text: String?, title: String? = nil, body: String? = nil, previews: Bool = true) -> NotificationCopy {
         let passed = { (value: String?, fallback: String) in value.map { String(redact(oneLine($0)).prefix(240)) }.flatMap { $0.isEmpty ? nil : $0 } ?? fallback }
         switch kind {
-        case "test": return NotificationCopy(title: passed(title, "HQ"), body: passed(body, String(localized: "Notifications are working.")))
-        case "plugin": return NotificationCopy(title: passed(title, "HQ"), body: previews ? passed(body, String(localized: "Notifications are working.")) : String(localized: "Open HQ to see what’s new"))
+        case "test": return NotificationCopy(title: passed(title, "InkBot"), body: passed(body, String(localized: "Notifications are working.")))
+        case "plugin": return NotificationCopy(title: passed(title, "InkBot"), body: previews ? passed(body, String(localized: "Notifications are working.")) : String(localized: "Open InkBot to see what’s new"))
         case "credits": return NotificationCopy(title: passed(title, String(localized: "Credits")), body: previews ? passed(body, String(localized: "Your credit balance changed.")) : String(localized: "Your credit balance changed"))
         default: break
         }
@@ -88,11 +88,11 @@ nonisolated enum NotificationText {
                 : kind == "input" ? (from.isEmpty ? String(localized: "A question is waiting for your answer") : String(localized: "\(from) is waiting for your answer"))
                 : reply ? (from.isEmpty ? String(localized: "New reply") : String(localized: "New reply from \(from)"))
                 : kind == "turnError" ? (from.isEmpty ? String(localized: "A reply couldn’t finish") : String(localized: "\(from) couldn’t finish a reply"))
-                : kind == "backgroundDone" ? String(localized: "A background task finished") : String(localized: "Open HQ to see what’s new")
+                : kind == "backgroundDone" ? String(localized: "A background task finished") : String(localized: "Open InkBot to see what’s new")
             return NotificationCopy(title: "", body: line)
         }
         let fallback = approval ? String(localized: "Approval needed") : kind == "input" ? String(localized: "Question") : reply ? String(localized: "New reply") : kind == "turnError" ? String(localized: "Reply failed")
-            : kind == "backgroundDone" ? String(localized: "Background task") : "HQ"
+            : kind == "backgroundDone" ? String(localized: "Background task") : "InkBot"
         let heading = name.isEmpty ? fallback : name
         let subtitle = group.isEmpty && chat != heading ? chat : ""
         let shown = preview(text ?? "")
@@ -105,7 +105,7 @@ nonisolated enum NotificationText {
         case "message.complete", "turnDone": line = shown.isEmpty ? String(localized: "New reply") : shown
         case "turnError": line = shown.isEmpty ? String(localized: "Couldn’t finish this reply") : String(localized: "Couldn’t finish: \(errorSentence(preview(text ?? "", max: 150)))")
         case "backgroundDone": line = shown.isEmpty ? String(localized: "A background task finished") : shown
-        default: line = shown.isEmpty ? String(localized: "Open HQ to see what’s new") : shown
+        default: line = shown.isEmpty ? String(localized: "Open InkBot to see what’s new") : shown
         }
         return NotificationCopy(title: heading, subtitle: subtitle, body: line)
     }

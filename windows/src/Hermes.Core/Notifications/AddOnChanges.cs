@@ -8,9 +8,9 @@ using Hermes.Core.Settings;
 
 namespace Hermes.Core.Notifications;
 
-/// Port of HermesKit/Push/AddOnChanges.swift: parses release commits from mrcharlesiv/hermes-hq-plugins into
+/// Port of HermesKit/Push/AddOnChanges.swift: parses release commits from yyyyymmmmm/hermes-plugins into
 /// one line per version newer than Hermes's copy, merges live GitHub notes with curated built-in release notes
-/// so offline or rate-limited checks still explain every HQ add-on update, and compares semver with pre-releases.
+/// so offline or rate-limited checks still explain every InkBot add-on update, and compares semver with pre-releases.
 public static class AddOnChanges
 {
     public const string PushPluginName = "hermes-hq-push";
@@ -18,7 +18,7 @@ public static class AddOnChanges
     public const string BrowserPluginName = "hermes-hq-browser";
     public const string ProactivePluginName = ProactivityBeta.PluginName;
     public const string GBrainPluginName = "hermes-hq-gbrain";
-    public const string DefaultRepo = "mrcharlesiv/hermes-hq-plugins";
+    public const string DefaultRepo = "yyyyymmmmm/hermes-plugins";
 
     public sealed record Change(string Version, string Line);
 
@@ -26,7 +26,7 @@ public static class AddOnChanges
 
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
 
-    /// Any first-party Hermes HQ plugin published in `mrcharlesiv/hermes-hq-plugins` (including future `hermes-hq-*` plugins).
+    /// Any first-party Hermes HQ plugin published in `yyyyymmmmm/hermes-plugins` (including future `hermes-hq-*` plugins).
     public static bool IsHQPlugin(string? plugin) =>
         !string.IsNullOrWhiteSpace(plugin)
         && plugin.Trim().StartsWith("hermes-hq-", StringComparison.OrdinalIgnoreCase);
@@ -34,14 +34,14 @@ public static class AddOnChanges
     /// Friendly display name shown in update sheets and reminders.
     public static string DisplayTitle(string plugin) => plugin switch
     {
-        PushPluginName => "Hermes HQ Add-on",
+        PushPluginName => "InkBot Add-on",
         BrowserPluginName => "Browser Add-on",
         ProactivePluginName => ProactivityBeta.PageLabel,
         GBrainPluginName => "GBrain (Beta)",
         _ => DisplayName.Title(plugin),
     };
 
-    /// Commit subject prefixes used in `mrcharlesiv/hermes-hq-plugins` for each plugin.
+    /// Commit subject prefixes used in `yyyyymmmmm/hermes-plugins` for each plugin.
     public static IReadOnlyList<string> CommitAliases(string plugin) => plugin switch
     {
         ProactivePluginName => [plugin, "Proactivity"],
@@ -49,7 +49,7 @@ public static class AddOnChanges
         _ => [plugin],
     };
 
-    /// Minimum known target version for built-in HQ plugins when live GitHub notes are unavailable.
+    /// Minimum known target version for built-in InkBot plugins when live GitHub notes are unavailable.
     public static string? DefaultTargetVersion(string plugin) => plugin switch
     {
         PushPluginName => PushWantedVersion,
@@ -61,7 +61,7 @@ public static class AddOnChanges
 
     /// GitHub's commit list for one add-on's folder, newest first.
     public static Uri? CommitsUrl(string plugin, string repo = DefaultRepo) =>
-        Uri.TryCreate($"https://api.github.com/repos/{repo}/commits?path={Uri.EscapeDataString(plugin)}&per_page=60", UriKind.Absolute, out var uri)
+        Uri.TryCreate($"https://api.github.com/repos/{repo}/commits?path={Uri.EscapeDataString("InkBot/" + plugin)}&per_page=60", UriKind.Absolute, out var uri)
             ? uri
             : null;
 

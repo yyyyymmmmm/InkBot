@@ -535,7 +535,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
         sleep(2)
         shot(app, "a16-captioned-screenshot")
         XCTAssertGreaterThan(tile.frame.width, 200, "the photo spans the bubble's normal width (\(tile.frame))")
-        let steer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hermes HQ:'"))
+        let steer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'InkBot:'"))
         XCTAssertFalse(steer.firstMatch.exists, "the plugin's steer stays hidden")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'remote control setup page'"))
                         .firstMatch.exists, "the caption shows")

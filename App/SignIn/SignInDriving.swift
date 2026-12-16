@@ -144,7 +144,7 @@ nonisolated enum SignInCopy {
         "keychain-unavailable": String(localized: "\(device) couldn’t open your saved sign-in. Try again."),
         "gateway-error": String(localized: "Couldn’t sign in. Check the Hermes address and try again."),
         "tailscale-off": String(localized: "Turn on Tailscale to reach your Hermes, then try again."),
-        "gateway-outdated": String(localized: "\(HostWord.sentence) runs a version of Hermes that’s too old for HQ. Update Hermes on it, then try again."),
+        "gateway-outdated": String(localized: "\(HostWord.sentence) runs a version of Hermes that’s too old for InkBot. Update Hermes on it, then try again."),
         "host-rejected": String(localized: "Hermes doesn’t accept connections at this address yet. On the computer running Hermes, set HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env to this exact address, restart the Hermes dashboard, then try again."),
         "nous-unavailable": String(localized: "This Hermes doesn’t offer Sign in with Nous yet. Sign in with its username and password, or finish the Mac setup: \(DeviceWord.tap) Need help connecting? below."),
         "nous-cancelled": "",
@@ -218,8 +218,8 @@ nonisolated enum SignInCopy {
     enum OpenClaw {
         static let addressLabel = String(localized: "OpenClaw Address")
         static var addressPlaceholder: String { DeviceWord.isMac ? "ws://127.0.0.1:18789" : "wss://my-mac.tail1234.ts.net" }
-        static let subtitle = String(localized: "Pair this \(DeviceWord.name) with your gateway to use your OpenClaw agents in HQ.")
-        static let footnote = String(localized: "HQ keeps your device key and sign-in details in the \(DeviceWord.system) Keychain.")
+        static let subtitle = String(localized: "Pair this \(DeviceWord.name) with your gateway to use your OpenClaw agents in InkBot.")
+        static let footnote = String(localized: "InkBot keeps your device key and sign-in details in the \(DeviceWord.system) Keychain.")
         static let howToPairTitle = String(localized: "Get a setup code")
         static let pairChatLead = String(localized: "In your OpenClaw chat")
         static let pairChatCommand = "/pair qr"
@@ -290,7 +290,7 @@ nonisolated enum SignInCopy {
     enum OwnLogin {
         static let subtitleOnly = String(localized: "This Hermes uses its own sign-in page. Use the account it was set up with.")
         static let subtitleBoth = String(localized: "This Hermes has its own sign-in page, and a username and password.")
-        static let footnote = String(localized: "You sign in on your own sign-in page, in a secure sheet; HQ never sees that password. Your session stays in \(DeviceWord.system) Keychain to reconnect.")
+        static let footnote = String(localized: "You sign in on your own sign-in page, in a secure sheet; InkBot never sees that password. Your session stays in \(DeviceWord.system) Keychain to reconnect.")
         static let messages: [String: String] = [
             "nous-failed": String(localized: "The sign-in didn’t finish. Try again."),
             "not-owner": String(localized: "This account isn’t allowed in. Sign in with the one this Hermes was set up for."),
@@ -331,8 +331,8 @@ nonisolated enum SignInCopy {
 
     static func footnote(_ ways: SignInWays?) -> String {
         ways == .nous
-            ? String(localized: "Nous handles the sign-in in a secure sheet; HQ never sees your Nous password. Your session stays in \(DeviceWord.system) Keychain to reconnect.")
-            : String(localized: "HQ keeps your session in \(DeviceWord.system) Keychain to reconnect. Your password is never stored.")
+            ? String(localized: "Nous handles the sign-in in a secure sheet; InkBot never sees your Nous password. Your session stays in \(DeviceWord.system) Keychain to reconnect.")
+            : String(localized: "InkBot keeps your session in \(DeviceWord.system) Keychain to reconnect. Your password is never stored.")
     }
 }
 

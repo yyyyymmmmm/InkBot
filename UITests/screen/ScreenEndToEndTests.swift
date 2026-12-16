@@ -975,10 +975,10 @@ final class ScreenEndToEndTests: ScreenTestCase {
         shot("screen-control-setup")
         ctl(["health": ["tcc_screen": false]])
         check.tap()
-        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Screen Recording for Hermes HQ Screen on the Mac." }, text("screen.setup.message"))
+        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Screen Recording for InkBot Screen on the Mac." }, text("screen.setup.message"))
         ctl(["health": ["tcc_screen": true, "control": true, "tcc_events": false]])
         check.tap()
-        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Accessibility for Hermes HQ Screen on the Mac to use control." }, text("screen.setup.message"))
+        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Accessibility for InkBot Screen on the Mac to use control." }, text("screen.setup.message"))
         ctl(["health": ["tcc_events": true]])
         check.tap()
         XCTAssertTrue(waitUntil(timeout: 8) {
@@ -1195,7 +1195,7 @@ final class ScreenEndToEndTests: ScreenTestCase {
         XCTAssertEqual(attached.first?["sha256"] as? String, "71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09")
         let prompt = ((seen["prompts"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
         XCTAssertTrue(prompt.hasPrefix("Set up"), "it starts with the setup prompt: \(prompt.prefix(80))")
-        XCTAssertTrue(prompt.hasSuffix("Installer source: @file:/tmp/fixture/hermes-hq-screen-setup.zip\nSHA-256: 71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09\nSigned helper inside the bundle: hermes-hq-screen-setup/Hermes HQ Screen.app"),
+        XCTAssertTrue(prompt.hasSuffix("Installer source: @file:/tmp/fixture/hermes-hq-screen-setup.zip\nSHA-256: 71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09\nSigned helper inside the bundle: hermes-hq-screen-setup/InkBot Screen.app"),
                       "and ends with the three installer lines: \(prompt.suffix(220))")
         XCTAssertFalse(prompt.localizedCaseInsensitiveContains("dispatch"), "the old product name is never sent")
 
@@ -1566,7 +1566,7 @@ final class ScreenEndToEndTests: ScreenTestCase {
         note(String(format: "no first picture: said so after %.1f s", took))
         XCTAssertGreaterThan(took, 12, "it waited well past the 8 s stuck limit before saying so")
         XCTAssertEqual(ended.label, "The Mac hasn’t sent a picture yet")
-        XCTAssertEqual(text("screen.ended"), "Resume sharing from Hermes HQ Screen’s menu on the Mac.")
+        XCTAssertEqual(text("screen.ended"), "Resume sharing from InkBot Screen’s menu on the Mac.")
         XCTAssertTrue(app.buttons["screen.reconnect"].exists)
         XCTAssertEqual(calls("display.observe").count, 1, "it did not try again by itself")
         shot("screen-no-picture")

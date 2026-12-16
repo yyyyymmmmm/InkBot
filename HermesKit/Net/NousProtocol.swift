@@ -274,7 +274,7 @@ actor NousRenewals {
         let priorUnsaved = unsaved[key].flatMap { $0.renewed.samePair(tokens) ? $0.sent : nil }
         let flightID = UUID()
         let task = Task<Outcome, Never> {
-            let release = await hold("Hermes HQ sign-in renewal")
+            let release = await hold("InkBot sign-in renewal")
             var outcome = await post(tokens)
             if case .tokens(let renewed) = outcome, renewed.userId == tokens.userId {
                 if Self.isUnchanged(sent: tokens, renewed: renewed) {

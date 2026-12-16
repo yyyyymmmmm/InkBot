@@ -4,7 +4,7 @@
 // draw them.
 //
 // - A chat background, drawn through the chats' own `BackdropView` (`Backdrop.drawsLines`, `Backdrop.picture(for:)`),
-//   so the small lines of a chat (the work line, "Replying to", the source line, a side-chat link) take HQ's frosted
+//   so the small lines of a chat (the work line, "Replying to", the source line, a side-chat link) take InkBot's frosted
 //   pills over them as over any chat background (`ChatBaseCell.placeBacking`).
 // - Drawn in code: rings around two points off the page's corners, in the theme's own ink (`HQPalette.label`) on no
 //   ground, so the page colour, a skin and the Mac's Window Transparency all show as they do without them.

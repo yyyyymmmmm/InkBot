@@ -132,7 +132,7 @@ nonisolated enum MainStack {
         }
     }
 
-    /// The first few frames on one line for the app's own log ("UIKitCore -[UIView layoutSubviews] ← Hermes HQ +0x1a2b").
+    /// The first few frames on one line for the app's own log ("UIKitCore -[UIView layoutSubviews] ← InkBot +0x1a2b").
     static func summary(_ frames: [Frame], count: Int = 8) -> String {
         frames.prefix(count).map { frame in
             frame.symbol.map { "\(frame.binary) \($0)" } ?? "\(frame.binary) +0x\(String(frame.offset, radix: 16))"

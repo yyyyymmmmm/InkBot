@@ -1,4 +1,4 @@
-// [share] Share extension ("Hermes HQ" in other apps' share sheets), docs/spec/3x-share.md.
+// [share] Share extension ("InkBot" in other apps' share sheets), docs/spec/3x-share.md.
 //
 // ShareKit is compiled into the app AND the Share extension (target HermesHQShare). It is self-contained on purpose:
 // Foundation, Security, CryptoKit, ImageIO, AVFoundation and UniformTypeIdentifiers only; no UIKit, no HermesKit
@@ -11,9 +11,9 @@ import Foundation
 /// Which App Group and Keychain item this build uses. Both targets' Info.plist carry the same two keys, filled from the
 /// same build settings (`HQAppGroup`, `HQKeychainService`).
 nonisolated enum ShareIdentity {
-    /// `group.com.charlesmcdowell.dispatch` in the Hermes HQ record; nil in the native identity (it has no App Group).
+    /// `group.com.charlesmcdowell.dispatch` in the InkBot record; nil in the native identity (it has no App Group).
     static let appGroup: String? = value("HQAppGroup")
-    /// The app's sign-in item: service `ai.hermes.ios.gateway` in the Hermes HQ record, account `primary`.
+    /// The app's sign-in item: service `ai.hermes.ios.gateway` in the InkBot record, account `primary`.
     static let keychainService: String = value("HQKeychainService") ?? "ai.hermes.ios.gateway"
     static let keychainAccount = "primary"
 

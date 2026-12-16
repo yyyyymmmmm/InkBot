@@ -438,7 +438,7 @@ struct OpenClawPluginDetailView: View {
         return host + url.path
     }
 
-    // Skills, then HQ's own lists (tools, channels, providers) as cards.
+    // Skills, then InkBot's own lists (tools, channels, providers) as cards.
     @ViewBuilder private var skillsTab: some View {
         if skills.isEmpty {
             OCCard {

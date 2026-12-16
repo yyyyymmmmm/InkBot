@@ -1,6 +1,6 @@
 // [device-access] Alarms & Timers for Device Access (docs/device-access.md): AlarmKit sets what rings like the Clock
 // app's own alarms and timers. AlarmKit doesn't hand back a label, or which one was a timer, so DeviceAccess+Alarms
-// (HermesKit) keeps a small record of what Hermes HQ itself set, pruned against AlarmKit's own list each time
+// (HermesKit) keeps a small record of what InkBot itself set, pruned against AlarmKit's own list each time
 // alarms.list runs; a bot sees only the alarms in that record. No countdown presentation (that needs a widget this
 // app doesn't have): every alarm and timer is a plain alert with a Stop button. Not on Mac Catalyst: AlarmKit isn't
 // there.
@@ -10,7 +10,7 @@ import Foundation
 import AlarmKit
 import SwiftUI
 
-/// AlarmKit needs a metadata type; Hermes HQ's alarms carry none (the label lives in DeviceAccess+Alarms' own record).
+/// AlarmKit needs a metadata type; InkBot's alarms carry none (the label lives in DeviceAccess+Alarms' own record).
 nonisolated struct HQAlarmMetadata: AlarmMetadata {}
 #endif
 
@@ -97,7 +97,7 @@ nonisolated enum AlarmsWork {
         do { alarms = try AlarmManager.shared.alarms } catch { return .failed("Alarms couldn’t be read.") }
         let records = DeviceAccess.AlarmStore.prune(keeping: Set(alarms.map { $0.id.uuidString }))
         let items: [JSONValue] = alarms.compactMap { alarm in
-            guard let record = records[alarm.id.uuidString] else { return nil }   // not one Hermes HQ set
+            guard let record = records[alarm.id.uuidString] else { return nil }   // not one InkBot set
             return DeviceAccess.alarmListItemWire(id: alarm.id.uuidString, kind: record.kind, time: record.time, ends: record.ends,
                                                    label: record.label, rawRepeat: record.rawRepeat, state: stateWord(alarm.state))
         }

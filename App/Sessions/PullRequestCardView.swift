@@ -40,7 +40,7 @@ import UIKit
                 self.error = nil
             } catch SessionStore.PRDetailError.unsupported {
                 guard let self else { return }
-                self.error = String(localized: "Checks and file diffs require the HQ add-on.")
+                self.error = String(localized: "Checks and file diffs require the InkBot add-on.")
             } catch {
                 guard let self else { return }
                 self.error = String(localized: "Couldn’t load latest checks and changes.")

@@ -316,7 +316,7 @@ struct ShoppingPaymentsPageView: View {
             return String(localized: "Checking Stripe Link on your gateway…")
         }
         if !model.linkWallet.supported {
-            return String(localized: "Update the Hermes HQ Push plugin on your Hermes computer to connect Stripe Link here.")
+            return String(localized: "Update the InkBot Push plugin on your Hermes computer to connect Stripe Link here.")
         }
         return Self.localizedLinkSummary(model.linkWallet)
     }

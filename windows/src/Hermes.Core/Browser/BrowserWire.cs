@@ -1121,7 +1121,7 @@ public static class BrowserViewerReopenRule
 /// The request the main bot gets to install or update the browser plugin (BrowserSetupPrompt + MainBotRequest).
 public static class BrowserSetupPrompt
 {
-    public const string Source = "mrcharlesiv/hermes-hq-plugins/hermes-hq-browser";
+    public const string Source = "yyyyymmmmm/hermes-plugins/InkBot/inkbot-browser";
     public const string InstallTitle = "Install the Hermes HQ browser add-on on this Hermes.";
     public const string UpdateTitle = "Update the Hermes HQ browser add-on on this Hermes.";
 
@@ -1133,7 +1133,7 @@ public static class BrowserSetupPrompt
 
         1. This plugin used to be called dispatch-browser. If hermes plugins list shows dispatch-browser for the main profile, remove it first so two copies never both run: note which platform_toolsets lists in the main config.yaml include browser, run hermes plugins remove dispatch-browser, and if that took browser out of any of those lists, put it back. Leave its copies in other profiles alone: the new plugin switches them off itself and keeps each bot's browser.
 
-        2. Install it once, for the main profile: run hermes plugins install mrcharlesiv/hermes-hq-plugins/hermes-hq-browser --enable. Once the server restarts, the plugin adds itself to every other bot profile (and to bots made later) and gives each bot a Chrome of its own, so don't install it per profile. If it says hermes-hq-browser is already installed, run the same command again with --force added, to replace the older copy. If Hermes's security scan blocks the install, stop and show me what it found. Don't work around the scan.
+        2. Install it once, for the main profile: run hermes plugins install yyyyymmmmm/hermes-plugins/InkBot/inkbot-browser --enable. Once the server restarts, the plugin adds itself to every other bot profile (and to bots made later) and gives each bot a Chrome of its own, so don't install it per profile. If it says inkbot-browser is already installed, run the same command again with --force added, to replace the older copy. If Hermes's security scan blocks the install, stop and show me what it found. Don't work around the scan.
 
         3. An older test version of this plugin replaced the bots' browser tools with a Chrome extension. If any config.yaml on this computer (the main one and each profile's) has plugins.entries.dispatch-browser.granted_capabilities, remove that entry, and if its browser.backend is 'off', ask me what it was before changing it. Leave everything else in those files alone.
 
@@ -1147,7 +1147,7 @@ public static class BrowserSetupPrompt
     public const string Update = $"""
         Please update Hermes HQ's browser plugin (hermes-hq-browser) on this Hermes to version {BrowserAddOn.WantedVersion} or newer, so popups, sign-in windows and boxes a page shows reach this PC when I take over a bot's browser. Do it yourself with your terminal tools; ask me only for what you can't do.
 
-        1. Update it for the main profile only: run hermes plugins update hermes-hq-browser. If that can't update it, run hermes plugins install mrcharlesiv/hermes-hq-plugins/hermes-hq-browser --enable --force instead. Once the server restarts, the plugin copies itself to every other bot profile, so don't update it per profile. If Hermes's security scan blocks it, stop and show me what it found. Don't work around the scan.
+        1. Update it for the main profile only: run hermes plugins update inkbot-browser. If that can't update it, run hermes plugins install yyyyymmmmm/hermes-plugins/InkBot/inkbot-browser --enable --force instead. Once the server restarts, the plugin copies itself to every other bot profile, so don't update it per profile. If Hermes's security scan blocks it, stop and show me what it found. Don't work around the scan.
 
         2. Check it: hermes plugins list --enabled must list hermes-hq-browser, version {BrowserAddOn.WantedVersion} or newer.
 

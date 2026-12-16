@@ -2,7 +2,7 @@
 // Realtime Talk (`talk.catalog`, `talk.config`, `talk.voice.{get,set}` + `talk.realtime.*` config),
 // and Voice Wake (`voicewake.{get,set}`, `voicewake.routing.get`, live WS sync).
 //
-// [openclaw-look] The page follows the web Talk page's order: Trigger words, Realtime voice, the Talk form, then HQ's
+// [openclaw-look] The page follows the web Talk page's order: Trigger words, Realtime voice, the Talk form, then InkBot's
 // own Text-to-speech and Speech preview, then Advanced settings. Nothing has a Save button: a pick saves when it
 // changes, a field when it is left, trigger words a moment after typing stops; each card says Saving… then Saved.
 
@@ -33,7 +33,7 @@ enum OpenClawVoiceSettingsScreen {
     }
 }
 
-/// Plays `tts.speak` `audioBase64` through HQ's `AudioSessionCoordinator` (never fighting GPT-Live / Grok Live).
+/// Plays `tts.speak` `audioBase64` through InkBot's `AudioSessionCoordinator` (never fighting GPT-Live / Grok Live).
 @MainActor
 private final class OpenClawTTSPreviewPlayer: NSObject, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
@@ -604,7 +604,7 @@ final class OpenClawVoiceModel {
 
     // MARK: Voice Wake (`voicewake.set`)
 
-    /// A moment after typing stops: saves the list when it differs from the gateway's and passes HQ's checks.
+    /// A moment after typing stops: saves the list when it differs from the gateway's and passes InkBot's checks.
     func autosaveWakeTriggers() async {
         guard canWriteVoice, wakeLoaded else { return }
         let checked = wakeValidation

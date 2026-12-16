@@ -16,7 +16,7 @@
 // asked in its chat, as before, or "I'll Restart Hermes Myself". Then no chat opens: the sheet ends on "Restart Hermes to
 // Finish", and the app watches (for a day, not 15 minutes) and finishes once Hermes is back. "Ask <bot> Instead" hands
 // that one restart to the bot after all.
-// [plugin-updates] Owner 2026-11-11: a plugin with an update "shows just like an update for the HQ plugin". The same
+// [plugin-updates] Owner 2026-11-11: a plugin with an update "shows just like an update for the InkBot plugin". The same
 // sheet runs it (PluginUpdateFlow, App/Capabilities/PluginUpdates.swift): the same steps, the same restart choice, and
 // words that name the plugin (`pluginRun`, `plugins`).
 
@@ -231,7 +231,7 @@ import UIKit
 
     /// [addon-whats-new] Reads what the update brings while the sheet asks: the versions Hermes has (the affected bots'
     /// add-on lists) and each add-on's newer releases from GitHub, merged with built-in curated release notes so every
-    /// HQ add-on update clearly explains what is changing even offline or when rate-limited.
+    /// InkBot add-on update clearly explains what is changing even offline or when rate-limited.
     func loadChanges(store: CapabilitiesStore?, bots: [Bot] = [], browserInstalled: String? = nil) {
         changesGeneration &+= 1
         let generation = changesGeneration
@@ -335,7 +335,7 @@ import UIKit
         }
     }
 
-    /// [plugin-updates] Loads live + built-in release notes for an HQ plugin updated through `PluginUpdateFlow`
+    /// [plugin-updates] Loads live + built-in release notes for an InkBot plugin updated through `PluginUpdateFlow`
     /// (e.g. `hermes-hq-proactive` or any future `hermes-hq-*` plugin), replacing raw commit SHAs with real versions.
     func loadPluginChanges(for plugin: String, from: String?, targetVersion: String?, description: String? = nil) {
         let generation = changesGeneration
@@ -496,7 +496,7 @@ import UIKit
 
     // MARK: Words
 
-    nonisolated static let pushName = String(localized: "HQ Add-on")
+    nonisolated static let pushName = String(localized: "InkBot Add-on")
     nonisolated static let browserName = String(localized: "Browser Add-on")
     /// "0.9.33 → 0.9.40", "New · 0.9.40" (not there yet), "0.9.33 → newest" (GitHub didn't answer).
     nonisolated static func versions(from: String?, to: String?, setUp: Bool) -> String? {
@@ -1380,7 +1380,7 @@ extension AddOnUpdate {
         self.model = model
         pluginRun = false
         plugins = []
-        // [plugin-updates] `plugin-<state>`: one plugin's update; `plugins-<state>`: three plugins'; `proactive-asking`: Proactivity (Beta) HQ plugin update.
+        // [plugin-updates] `plugin-<state>`: one plugin's update; `plugins-<state>`: three plugins'; `proactive-asking`: Proactivity (Beta) InkBot plugin update.
         if state == "proactive-asking" { return demoProactive(bot: bot) }
         if state.hasPrefix("plugin-") || state.hasPrefix("plugins-") { return demoPlugins(state, bot: bot) }
         // [manual-restart] `yours`: installed, waiting for the owner's restart; `asking-mine`: the question with
@@ -1421,7 +1421,7 @@ extension AddOnUpdate {
             steps[index].finished = to.map(at)
         }
         watching = false
-        // [addon-whats-new] The update's add-ons, versions and lines, using curated HQ release notes.
+        // [addon-whats-new] The update's add-ons, versions and lines, using curated InkBot release notes.
         let pushLines = AddOnChanges.builtInChanges(plugin: PushPolicy.pluginName, after: first ? nil : "0.9.85", limit: first ? 2 : 10)
         let browserLines = AddOnChanges.builtInChanges(plugin: PushSetupOffer.browserPlugin, after: "3.11.0", limit: 10)
         changes = []

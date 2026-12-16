@@ -180,7 +180,7 @@ nonisolated enum SessionSearch {
         return out
     }
 
-    /// A first message that opens with a bracketed instruction ("[SYSTEM: …", "[Hermes HQ travel …") is a prompt preamble, not a name.
+    /// A first message that opens with a bracketed instruction ("[SYSTEM: …", "[InkBot travel …") is a prompt preamble, not a name.
     private static let preamble = JSRegex(#"^\s*\[[A-Za-z][\w -]{0,48}:"#)
 
     /// `searchResultName`: the title, else the first message, else "Scheduled job run" for a job's session.

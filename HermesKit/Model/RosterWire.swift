@@ -148,7 +148,7 @@ nonisolated struct RosterSessionRef: Sendable, Hashable, Codable {
 
 // MARK: - Bot meta (ui_meta['hermes-bots'])
 
-/// Where a pin moved a bot from (`pinnedFrom`, HQ only; `S/ui-bots/pinned-section-model.ts:7-22`).
+/// Where a pin moved a bot from (`pinnedFrom`, InkBot only; `S/ui-bots/pinned-section-model.ts:7-22`).
 nonisolated enum PinHome: Sendable, Hashable {
     case unrecorded                  // missing, false, or not a usable object: not in Pinned because of a pin
     case noSection                   // null: came from no section

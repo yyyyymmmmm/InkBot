@@ -446,7 +446,7 @@ extension CapabilitiesModel {
         pluginCache[profile] = plugins
     }
 
-    // MARK: Kanban "Show in Hermes HQ" (§9): the same device setting as Settings › Appearance › Tabs › Kanban Tab
+    // MARK: Kanban "Show in InkBot" (§9): the same device setting as Settings › Appearance › Tabs › Kanban Tab
 
     var kanbanShown: Bool {
         guard let account = services.account else { return false }

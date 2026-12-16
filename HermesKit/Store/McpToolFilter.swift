@@ -6,7 +6,7 @@ import Foundation
 
 /// How far a bot may go with one tool of an MCP connector (`tools.permissions[tool]` in the connector's entry).
 /// Hermes itself only knows on and off (`tools.include` / `tools.exclude`, which `.blocked` is written as); the
-/// two asking levels are enforced by the Hermes HQ add-on (its `toolPermissions` status flag, 0.9.86), which puts
+/// two asking levels are enforced by the InkBot add-on (its `toolPermissions` status flag, 0.9.86), which puts
 /// Hermes's own approval in front of the call. A tool with nothing stored runs without asking, as it always has.
 nonisolated enum McpToolPermission: String, CaseIterable, Hashable, Sendable {
     case alwaysAllow = "always_allow"

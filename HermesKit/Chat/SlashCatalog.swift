@@ -167,7 +167,7 @@ nonisolated enum SlashCatalog {
     }()
 
     /// Desktop actions the phone can't do yet (spec 1x §8.2 ⚑ DECISION): hidden from the sheet; typed, they answer
-    /// "/<name> isn't available in HQ Native yet." and never reach `slash.exec`. /new and /compress have their own
+    /// "/<name> isn't available in InkBot Native yet." and never reach `slash.exec`. /new and /compress have their own
     /// answers (docs/spec/3x-composer.md §8.2, §8.3; SlashRunner.swift).
     static let nativeUnsupported: Set<String> = ["branch", "fork", "resume",
         "sessions", "switch", "profile", "skin", "wake", "handoff", "browser", "journey", "learning", "memory-graph", "pet",

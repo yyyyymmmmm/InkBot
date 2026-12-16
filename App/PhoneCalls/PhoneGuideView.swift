@@ -22,7 +22,7 @@ struct PhoneGuideView: View {
                 guideStep(
                     number: "3",
                     title: String(localized: "Create your Voice API connection & AI Assistant"),
-                    detail: String(localized: "Choose your number, a Voice API connection and an assistant, then save. If you need a connection or assistant, HQ can create them here. Linking the number can change incoming call routing.")
+                    detail: String(localized: "Choose your number, a Voice API connection and an assistant, then save. If you need a connection or assistant, InkBot can create them here. Linking the number can change incoming call routing.")
                 )
                 guideStep(
                     number: "4",
@@ -50,13 +50,13 @@ struct PhoneGuideView: View {
                 guideRow(
                     symbol: "bubble.left.and.exclamationmark.bubble.right.fill",
                     title: String(localized: "Follow & steer live"),
-                    detail: String(localized: "Keep HQ open to see questions and send instructions. The transcript arrives in batches and can lag. Closing the call screen leaves the call running. Tap the call notice in chat to return.")
+                    detail: String(localized: "Keep InkBot open to see questions and send instructions. The transcript arrives in batches and can lag. Closing the call screen leaves the call running. Tap the call notice in chat to return.")
                 )
                 guideRow(
                     symbol: "text.Append",
                     symbolFallback: "doc.text",
                     title: String(localized: "Automatic Chat Summary"),
-                    detail: String(localized: "If sharing is on, HQ sends the outcome, answers and transcript to the original chat. If that chat is closed, the result waits until you open it. Manage this in Phone Calls settings.")
+                    detail: String(localized: "If sharing is on, InkBot sends the outcome, answers and transcript to the original chat. If that chat is closed, the result waits until you open it. Manage this in Phone Calls settings.")
                 )
             } header: {
                 Text("How to use Phone Calls")
@@ -97,7 +97,7 @@ struct PhoneGuideView: View {
             } header: {
                 Text("Voice Connection Troubleshooting")
             } footer: {
-                Text("HQ reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.")
+                Text("InkBot reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.")
             }
 
             Section {

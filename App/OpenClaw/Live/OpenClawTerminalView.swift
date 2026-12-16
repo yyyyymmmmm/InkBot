@@ -1,4 +1,4 @@
-// Interactive OpenClaw Live Terminal view reusing HQ's SwiftTerm `HQTerminalView`.
+// Interactive OpenClaw Live Terminal view reusing InkBot's SwiftTerm `HQTerminalView`.
 // Implements OpenClaw 2026.10.2 admin-only PTY contract:
 // - `terminal.open` / `terminal.attach` / `terminal.input` (checking `ok`) / `terminal.resize` (checking `ok`) / `terminal.close`
 // - Live `terminal.data` fed exclusively via `OpenClawNativeRPC.terminalDataStream()` (off Debug ring & eventHub)
@@ -296,7 +296,7 @@ final class OpenClawTerminalSessionModel {
             }
             return .success("\"" + path.replacingOccurrences(of: "\"", with: "\"\"") + "\"")
         }
-        // An unknown shell name (the gateway sent none) is treated as POSIX, as HQ did before.
+        // An unknown shell name (the gateway sent none) is treated as POSIX, as InkBot did before.
         if !name.isEmpty, name.range(of: #"^(?:(?:ba|da|a|k|z)?sh|fish)(?:\.exe)?$"#, options: .regularExpression) == nil {
             return .failure(UploadPathProblem(message: String(localized: "Cannot safely insert an uploaded path into unsupported shell: \(name)")))
         }

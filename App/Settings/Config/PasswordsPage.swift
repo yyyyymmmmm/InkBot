@@ -333,7 +333,7 @@ struct PasswordsPageView: View {
         } header: { HQSectionLabel {
             Text("Keys")
         } } footer: { HQSectionFooter {
-            Text(String(localized: "Kept in Hermes’s settings on \(HostWord.localizedPhrase). HQ shows them hidden."))
+            Text(String(localized: "Kept in Hermes’s settings on \(HostWord.localizedPhrase). InkBot shows them hidden."))
         } }
     }
 
@@ -381,7 +381,7 @@ struct PasswordsPageView: View {
 
     private func confirmDisconnect() {
         TextPrompt.confirm(title: String(localized: "Disconnect 1Password?"),
-                           message: String(localized: "Your bots stop filling logins from 1Password. To cancel the key itself, remove the “Hermes HQ” service account at 1Password.com › Developer."),
+                           message: String(localized: "Your bots stop filling logins from 1Password. To cancel the key itself, remove the “InkBot” service account at 1Password.com › Developer."),
                            action: String(localized: "Disconnect"), from: router.presenter) {
             Task {
                 if await OnePasswordAllowModel.disconnect() { Haptics.play(.success) } else { Haptics.play(.error) }

@@ -204,7 +204,7 @@ nonisolated enum AppLog {
         DiagnosticLog.shared.note(category, message())
     }
 
-    /// A detailed line that names code: a stack's frames ("UIKitCore -[UIView layoutSubviews] ← Hermes HQ +0x1a2b3c").
+    /// A detailed line that names code: a stack's frames ("UIKitCore -[UIView layoutSubviews] ← InkBot +0x1a2b3c").
     /// Mac polish #49: run through `tagIds`, the app's own function names and offsets read "$#d36a6c", and none of a
     /// round's 165 hang lines could be traced to app code. Frames hold no one's data, so only hosts are tagged.
     static func traceCode(_ category: String, _ message: @autoclosure () -> String) {
@@ -390,13 +390,13 @@ nonisolated enum CrashCapture {
                     [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                     ofItemAtPath: path
                 )
-                let header = "Fatal signal in Hermes HQ \(version)\n\(binaryImageNote())\nBacktrace of the thread that died:\n"
+                let header = "Fatal signal in InkBot \(version)\n\(binaryImageNote())\nBacktrace of the thread that died:\n"
                 _ = header.withCString { write(fd, $0, strlen($0)) }
                 signalFD = fd
             }
             // An earlier launch's empty signal file means that launch did not die of a signal.
             cleanEmptySignalFiles(except: path)
-            StabilityCounts.countCaughtCrashes(log.crashRecords())   // [diagnostics] "Crashes caught by Hermes HQ"
+            StabilityCounts.countCaughtCrashes(log.crashRecords())   // [diagnostics] "Crashes caught by InkBot"
             LogUploader.shared.collectCrashRecords()
             if let last = log.crashRecords().first {
                 let defaults = UserDefaults.standard

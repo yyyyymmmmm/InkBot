@@ -1,4 +1,4 @@
-// [bridge] Owner, 2026-10-31: "My Hermes HQ bot has a response. But when I click it, the response is shown for a brief
+// [bridge] Owner, 2026-10-31: "My InkBot bot has a response. But when I click it, the response is shown for a brief
 // moment, and then it goes away." The app bot made twenty icons through Hermes's deferred-tool bridge: each call was a
 // `tool_call` holding one `image_generate`, while the result rows were stored under `image_generate`. The newest page
 // held only results, so they drew as picture cards; a second later the older page paired them with their call, named

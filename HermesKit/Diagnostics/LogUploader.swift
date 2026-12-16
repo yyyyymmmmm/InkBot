@@ -405,7 +405,7 @@ nonisolated final class LogUploader: @unchecked Sendable {
             lines += [event("crash.why", at: date, [("rec", rec), ("lib", library), ("why", AppLog.scrub(text))])].compactMap { $0 }
         }
         // Stack lines: "N  Binary  0xADDR symbol + off" (exception) or backtrace_symbols_fd lines (signal). [mac] The
-        // binary's name may have a space in it ("Hermes HQ"): the app's own frames were dropped from every Mac record.
+        // binary's name may have a space in it ("InkBot"): the app's own frames were dropped from every Mac record.
         let stack = rows.filter { $0.range(of: #"^\d+\s+\S.*?\s+0x[0-9a-f]{8,}\b"#, options: .regularExpression) != nil }
         for (i, row) in stack.prefix(80).enumerated() {
             let compact = row.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)

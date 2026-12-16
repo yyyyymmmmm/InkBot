@@ -14,7 +14,7 @@ enum NativeGuideStrings {
     /// Only change the brand in the web fixture. Compare the actual app messages verbatim, including
     /// commands, case-sensitive repository URLs, whitespace and punctuation.
     static func branded(_ web: String) -> String {
-        web.replacingOccurrences(of: "HQ", with: "InkBot")
+        web.replacingOccurrences(of: "InkBot", with: "InkBot")
     }
 
     static func normalized(_ text: String) -> String {
@@ -246,7 +246,7 @@ struct MacOnboardingCopyTests {
             let mac = OnboardingCopy.quick(kind, onMac: true)
             let words = ([mac.heading3, mac.lead3, mac.note3, mac.typeAddress] + mac.steps3).map { GuideText.plain($0) }
             for line in words {
-                #expect(!line.contains("Camera") && !line.contains("Scan") && !line.contains("iPhone") && !line.contains("Open in HQ") && !line.contains("Open in InkBot"), "\(kind): \(line)")
+                #expect(!line.contains("Camera") && !line.contains("Scan") && !line.contains("iPhone") && !line.contains("Open in InkBot") && !line.contains("Open in InkBot"), "\(kind): \(line)")
             }
             #expect(mac.typeAddress == "Next: Sign In" && mac.steps3.contains { $0.contains("**Next: Sign In**") }, "\(kind)")
             #expect(GuideText.plain(mac.lead3).contains("Can’t scan it?"), "the setup's own line under its QR code")
@@ -342,7 +342,7 @@ struct SimpleStartCopyTests {
     @Test func aPastedMessageGivesUpItsAddress() {
         #expect(SignInAddress.pasted("  https://my-mac.tail1234.ts.net \n") == "https://my-mac.tail1234.ts.net")
         #expect(SignInAddress.pasted("my-mac.tail1234.ts.net") == "my-mac.tail1234.ts.net")
-        for appName in ["InkBot", "HQ"] {
+        for appName in ["InkBot", "InkBot"] {
             #expect(SignInAddress.pasted("DONE. Here it is: https://my-mac.tail1234.ts.net. Paste it into \(appName) and tap Sign in with Nous.")
                     == "https://my-mac.tail1234.ts.net")
         }

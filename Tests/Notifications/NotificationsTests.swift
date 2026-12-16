@@ -160,10 +160,10 @@ enum UIImageForTests {
     @Test func aFailedAnswerNamesTheCommand() {
         #expect(NotificationText.shownCommand("Wants to run: git push") == "git push")
         #expect(NotificationText.shownCommand("Ivy needs your approval") == "")
-        #expect(PushRegistrar.failureWords(.failed, resolved: false, command: "git push", app: "HQ")
-                == "Your answer to “git push” wasn’t sent. Open HQ to review it.")
-        #expect(PushRegistrar.failureWords(.failed, resolved: false, app: "HQ") == "Couldn’t answer that request. Open HQ to review it.")
-        #expect(PushRegistrar.failureWords(.stale, resolved: false, command: "ls", app: "HQ") == PushRegistrar.otherGatewayWords)
+        #expect(PushRegistrar.failureWords(.failed, resolved: false, command: "git push", app: "InkBot")
+                == "Your answer to “git push” wasn’t sent. Open InkBot to review it.")
+        #expect(PushRegistrar.failureWords(.failed, resolved: false, app: "InkBot") == "Couldn’t answer that request. Open InkBot to review it.")
+        #expect(PushRegistrar.failureWords(.stale, resolved: false, command: "ls", app: "InkBot") == PushRegistrar.otherGatewayWords)
     }
 
     @Test func disablingReplyBannersDoesNotFallBackToAnotherForegroundBanner() {
@@ -884,7 +884,7 @@ enum UIImageForTests {
 @Suite(.serialized) struct IdentityTests {
     @Test func identityComesFromInfoPlist() {
         let original = AppIdentity.from(["HQIdentity": "original", "HQKeychainService": "ai.hermes.ios.gateway", "HQSignedOutKey": "dispatch.vault.signedOut",
-                                         "HQAppGroup": "group.com.charlesmcdowell.dispatch", "CFBundleDisplayName": "HQ",
+                                         "HQAppGroup": "group.com.charlesmcdowell.dispatch", "CFBundleDisplayName": "InkBot",
                                          "CFBundleURLTypes": [["CFBundleURLSchemes": ["hermes"]]]], bundleId: "com.charlesmcdowell.dispatch")
         #expect(original == .original && original.canPush)
         let native = AppIdentity.from(["HQIdentity": "native", "HQAppGroup": ""], bundleId: "com.charlesmcdowell.hermeshq.native")
@@ -893,7 +893,7 @@ enum UIImageForTests {
         #expect(AppIdentity.current.keychainService == AccountVault.app.service)
     }
 
-    /// [mac] The Mac logged the owner out after updates: a Debug build of the Hermes HQ identity has the download's bundle
+    /// [mac] The Mac logged the owner out after updates: a Debug build of the InkBot identity has the download's bundle
     /// ID, so its Keychain group and data folder, and test runs signed it in to stand-in gateways or reset it. Debug Mac
     /// builds keep their own item and mark; Release (the download and the App Store build) keeps the web app's.
     @Test func macDebugBuildsKeepTheirOwnSignIn() throws {

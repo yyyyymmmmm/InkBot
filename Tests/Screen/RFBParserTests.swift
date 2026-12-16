@@ -199,7 +199,7 @@ private func z_streamCompress(_ parts: [[UInt8]]) -> [Data] {
 
 @MainActor
 struct RFBHelperConformanceTests {
-    // What "Hermes HQ Screen" on the Mac serves (docs/spec/3x-screen.md §5.15 acceptance 2): ServerInit named
+    // What "InkBot Screen" on the Mac serves (docs/spec/3x-screen.md §5.15 acceptance 2): ServerInit named
     // "This Mac", Tight Fill, Tight JPEG, Raw, and a resize by -308 or -223.
 
     @Test func serverInitNamedThisMacThenFillRawAndJPEG() throws {

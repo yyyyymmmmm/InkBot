@@ -1656,7 +1656,7 @@ struct SettingsRootView: View {
             } header: { HQSectionLabel { Text("App & Sharing") } } footer: {
                 #if targetEnvironment(macCatalyst)
                 HQSectionFooter {
-                    Text("To send files, links and text to a bot from other apps' Share menus, switch on HQ in System Settings › General › Login Items & Extensions › Sharing.")
+                    Text("To send files, links and text to a bot from other apps' Share menus, switch on InkBot in System Settings › General › Login Items & Extensions › Sharing.")
                 }
                 #endif
             }

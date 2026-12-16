@@ -1,4 +1,4 @@
-// [presence] A request sent with a short title for its bubble (docs/spec/3x-presence.md §10: "Install the Hermes HQ
+// [presence] A request sent with a short title for its bubble (docs/spec/3x-presence.md §10: "Install the InkBot
 // browser plugin on this Hermes."). The stored row holds the whole prompt, so wherever the chat reads its transcript
 // (at the end of every reply, from its cache when it opens, and when older rows load) the bubble would swap its title
 // for the long prompt. This maps the stored prompt back to its title. The app's one fixed pair (the browser plugin's

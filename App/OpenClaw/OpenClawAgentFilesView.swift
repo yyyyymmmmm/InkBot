@@ -701,7 +701,7 @@ extension OpenClawAgentFilesModel {
         }
     }
 
-    // MARK: Hand-offs to pages HQ already has
+    // MARK: Hand-offs to pages InkBot already has
 
     private func push(_ page: UIViewController) {
         host?.navigationController?.pushViewController(page, animated: true)
@@ -768,7 +768,7 @@ extension OpenClawAgentFilesModel {
         noticeMessage = String(localized: "Copied \(selectedAgentId).")
     }
 
-    /// "Active 12 min. ago", "Working now", or nothing when HQ has not seen this agent in a chat.
+    /// "Active 12 min. ago", "Working now", or nothing when InkBot has not seen this agent in a chat.
     func activityLine(for agentId: String) -> String? {
         guard let bot = bot(for: agentId) else { return nil }
         if bot.isWorking { return String(localized: "Working now") }
@@ -1263,7 +1263,7 @@ struct OpenClawAgentFilesView: View {
 
 // MARK: - Team pieces
 
-/// The agent's face: its HQ head when HQ knows the bot, else its emoji or first letter on a tile.
+/// The agent's face: its InkBot head when InkBot knows the bot, else its emoji or first letter on a tile.
 private struct OpenClawAgentFace: View {
     var model: OpenClawAgentFilesModel
     var agent: OpenClawAgentFilesModel.AgentChoice

@@ -1,7 +1,7 @@
-// [reminders-schema] Hermes HQ as a reminders app to the system (owner 2026-11-23: "How can we integrate to iMessage
+// [reminders-schema] InkBot as a reminders app to the system (owner 2026-11-23: "How can we integrate to iMessage
 // like this?", the Messages "Add to Reminders" suggestion showing Home Assistant's icon). iOS 27.2's Suggested Actions in
 // Messages hands its "Add to Reminders" chip to an app whose intent conforms to the `.reminders.createReminder` schema;
-// Siri and Shortcuts use the same intent. Conforming here makes Hermes HQ one of those apps: the chip's words become a
+// Siri and Shortcuts use the same intent. Conforming here makes InkBot one of those apps: the chip's words become a
 // task of your own in Tasks. Which app's icon the chip shows is the system's choice, not ours.
 //
 // Three types, as the schema asks: the list (Tasks, the only one), the reminder (a task) and the create intent. The

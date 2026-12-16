@@ -1,7 +1,7 @@
 // The slash dispatcher (spec 1x §8): a sent "/command" runs here instead of `prompt.submit` — the web's `runSlash`,
 // `runExec`, `runRpc` and the action handlers (V:app/session/hooks/use-prompt-actions/slash.ts:230-1320), with the
 // phone's decisions (§8.2): /help opens the Commands sheet, /model the Models sheet, desktop-only actions answer
-// "isn't available in HQ Native yet". Output lands as slash rows (LiveChatSession+Menus.swift); /btw and /bg results
+// "isn't available in InkBot Native yet". Output lands as slash rows (LiveChatSession+Menus.swift); /btw and /bg results
 // land later (SideTasks.swift).
 
 import Foundation
@@ -148,7 +148,7 @@ extension LiveChatSession: ChatSlashRunning {
             return
         }
         let shown: String? = recordInput ? "/\(name)" : nil
-        // Keep HQ's navigation and side-chat actions. Other OpenClaw text commands are
+        // Keep InkBot's navigation and side-chat actions. Other OpenClaw text commands are
         // real chat sends, including skills and /status, /think, /reasoning and /usage.
         // A same-named Hermes action could otherwise change an unrelated setting.
         if client.account.isOpenClaw {

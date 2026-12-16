@@ -1629,7 +1629,7 @@ extension ChatViewController {
         var children: [UIMenuElement] = [open]
         #if targetEnvironment(macCatalyst)
         if let preview = onOpenPreviewSuggestion, PreviewAddress.restorable(url) {
-            let action = UIAction(title: String(localized: "Open in HQ Browser"), image: UIImage(systemName: "globe")) { _ in
+            let action = UIAction(title: String(localized: "Open in InkBot Browser"), image: UIImage(systemName: "globe")) { _ in
                 preview(url.absoluteString)
             }
             action.accessibilityIdentifier = "link.open-preview"

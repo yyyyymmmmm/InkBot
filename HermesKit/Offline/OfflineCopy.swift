@@ -30,7 +30,7 @@ nonisolated enum OfflineCopy {
     static let unreadableDetail = String(localized: "Your saved sign-in could not be read.")
 
     static let signInAgainTitle = String(localized: "Sign In Again?")
-    static let signInAgainMessage = String(localized: "HQ couldn’t read your saved sign-in. Drafts on this \(DeviceWord.name) are kept aside and won’t move to the account you sign in with.")
+    static let signInAgainMessage = String(localized: "InkBot couldn’t read your saved sign-in. Drafts on this \(DeviceWord.name) are kept aside and won’t move to the account you sign in with.")
 
     static let keychainUnreadable = "keychain-unreadable"
     static let keychainLocked = "keychain-locked"
@@ -40,70 +40,70 @@ nonisolated enum OfflineCopy {
     private static let byReason: [String: Screen] = [
         // Audit 06-10: this phone has no network path (`GatewayFailure.offline`): not the computer's fault.
         "network": Screen(title: String(localized: "You’re Offline"),
-                          recovery: String(localized: "\(DeviceWord.Subject) isn’t connected to the internet. HQ reconnects as soon as it is.")),
+                          recovery: String(localized: "\(DeviceWord.Subject) isn’t connected to the internet. InkBot reconnects as soon as it is.")),
         "tailscale-off": Screen(title: String(localized: "Turn On Tailscale"),
-                                recovery: String(localized: "Turn on Tailscale to reach \(HostWord.phrase). HQ reconnects as soon as it’s on.")),
+                                recovery: String(localized: "Turn on Tailscale to reach \(HostWord.phrase). InkBot reconnects as soon as it’s on.")),
         "timeout": Screen(title: String(localized: "Hermes Isn’t Answering"),
-                          recovery: String(localized: "The computer running Hermes may be asleep or on another network. HQ keeps trying.")),
+                          recovery: String(localized: "The computer running Hermes may be asleep or on another network. InkBot keeps trying.")),
         "tls": Screen(title: String(localized: "Can’t Verify Hermes"),
-                      recovery: String(localized: "\(DeviceWord.Subject) doesn’t trust the HTTPS certificate of \(HostWord.phrase). HQ keeps trying; if this continues, sign in with a trusted address.")),
+                      recovery: String(localized: "\(DeviceWord.Subject) doesn’t trust the HTTPS certificate of \(HostWord.phrase). InkBot keeps trying; if this continues, sign in with a trusted address.")),
         "gateway-outdated": Screen(title: String(localized: "Update Hermes"),
-                                   recovery: String(localized: "\(HostWord.sentence) has a version of Hermes that’s too old for HQ. Update Hermes there; HQ keeps trying.")),
+                                   recovery: String(localized: "\(HostWord.sentence) has a version of Hermes that’s too old for InkBot. Update Hermes there; InkBot keeps trying.")),
         "rate-limited": Screen(title: String(localized: "Hermes Is Busy"),
-                               recovery: String(localized: "It is limiting sign-ins right now. HQ will try again shortly.")),
+                               recovery: String(localized: "It is limiting sign-ins right now. InkBot will try again shortly.")),
         "host-rejected": Screen(title: String(localized: "Hermes Isn’t Accepting This Address"),
-                                recovery: String(localized: "Hermes no longer accepts connections at the saved address. On the computer running Hermes, check HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env; HQ keeps trying.")),
+                                recovery: String(localized: "Hermes no longer accepts connections at the saved address. On the computer running Hermes, check HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env; InkBot keeps trying.")),
         "not-hermes": Screen(title: String(localized: "Can’t Reach Hermes"),
-                             recovery: String(localized: "The saved address answered, but not as Hermes. HQ keeps trying; check \(HostWord.phrase), or sign in with its current address.")),
+                             recovery: String(localized: "The saved address answered, but not as Hermes. InkBot keeps trying; check \(HostWord.phrase), or sign in with its current address.")),
         // [kept-session] A proxy, Cloudflare or the network answered for Hermes with a refusal of its own.
         "blocked": Screen(title: String(localized: "Something Is Blocking Hermes"),
-                          recovery: String(localized: "The saved address answered, but something in front of Hermes turned \(DeviceWord.subject) away: a proxy, a firewall or the network you’re on. You’re still signed in, and HQ keeps trying.")),
+                          recovery: String(localized: "The saved address answered, but something in front of Hermes turned \(DeviceWord.subject) away: a proxy, a firewall or the network you’re on. You’re still signed in, and InkBot keeps trying.")),
         keychainLocked: Screen(title: String(localized: "Unlock Your \(DeviceWord.name)"),
-                               recovery: String(localized: "Your saved sign-in is protected until \(DeviceWord.subject) is unlocked. HQ reconnects as soon as it is.")),
+                               recovery: String(localized: "Your saved sign-in is protected until \(DeviceWord.subject) is unlocked. InkBot reconnects as soon as it is.")),
         keychainUnavailable: Screen(title: String(localized: "Can’t Open Your Saved Sign-In"),
-                                    recovery: String(localized: "\(DeviceWord.Subject) couldn’t open it just now. HQ keeps trying. Your local drafts are being kept.")),
+                                    recovery: String(localized: "\(DeviceWord.Subject) couldn’t open it just now. InkBot keeps trying. Your local drafts are being kept.")),
         keychainUnreadable: Screen(title: String(localized: "Can’t Read Your Saved Sign-In"),
                                    recovery: String(localized: "Sign in again to continue. Drafts on this \(DeviceWord.name) are kept aside, not moved to the account you sign in with.")),
     ]
 
     static let defaultTitle = String(localized: "Can’t Reach Hermes")
-    static let defaultRecovery = String(localized: "The computer running Hermes may be asleep or on another network. HQ keeps trying.")
+    static let defaultRecovery = String(localized: "The computer running Hermes may be asleep or on another network. InkBot keeps trying.")
     static let noAddressRecovery = String(localized: "\(DeviceWord.Tap) Try Again to recover your saved connection before changing sign-in. Your local drafts are being kept.")
 
     /// Audit 06-11: a Nous agent has no computer to be asleep; it may be stopped (it never starts by itself) or starting.
-    static let nousRecovery = String(localized: "Your Nous agent may be stopped or still starting. If it’s stopped, start it on Nous Portal. HQ keeps trying.")
+    static let nousRecovery = String(localized: "Your Nous agent may be stopped or still starting. If it’s stopped, start it on Nous Portal. InkBot keeps trying.")
     /// The status line while this phone has no network (nothing dials, so there is no countdown).
     static let waitingForNetwork = String(localized: "Waiting for a connection…")
 
     private static let openClawByReason: [String: Screen] = [
         "network": Screen(title: String(localized: "You’re Offline"),
-                          recovery: String(localized: "\(DeviceWord.Subject) isn’t connected to the internet. Hermes HQ reconnects as soon as it is.")),
+                          recovery: String(localized: "\(DeviceWord.Subject) isn’t connected to the internet. InkBot reconnects as soon as it is.")),
         "tailscale-off": Screen(title: String(localized: "Turn On Tailscale"),
-                                recovery: String(localized: "Turn on Tailscale to reach your OpenClaw gateway. Hermes HQ reconnects as soon as it’s on.")),
+                                recovery: String(localized: "Turn on Tailscale to reach your OpenClaw gateway. InkBot reconnects as soon as it’s on.")),
         "timeout": Screen(title: String(localized: "OpenClaw Isn’t Answering"),
-                          recovery: String(localized: "Your OpenClaw gateway may be offline, asleep, or on another network. Hermes HQ keeps trying.")),
+                          recovery: String(localized: "Your OpenClaw gateway may be offline, asleep, or on another network. InkBot keeps trying.")),
         "tls": Screen(title: String(localized: "Can’t Verify OpenClaw"),
-                      recovery: String(localized: "\(DeviceWord.Subject) doesn’t trust the HTTPS certificate of your OpenClaw gateway. Hermes HQ keeps trying; if this continues, sign in with a trusted address.")),
+                      recovery: String(localized: "\(DeviceWord.Subject) doesn’t trust the HTTPS certificate of your OpenClaw gateway. InkBot keeps trying; if this continues, sign in with a trusted address.")),
         "gateway-outdated": Screen(title: String(localized: "Update OpenClaw"),
-                                   recovery: String(localized: "Your OpenClaw gateway is running a version that isn’t compatible with Hermes HQ. Update OpenClaw there; Hermes HQ keeps trying.")),
+                                   recovery: String(localized: "Your OpenClaw gateway is running a version that isn’t compatible with InkBot. Update OpenClaw there; InkBot keeps trying.")),
         "rate-limited": Screen(title: String(localized: "OpenClaw Is Busy"),
-                               recovery: String(localized: "It is limiting connections right now. Hermes HQ will try again shortly.")),
+                               recovery: String(localized: "It is limiting connections right now. InkBot will try again shortly.")),
         "host-rejected": Screen(title: String(localized: "OpenClaw Isn’t Accepting This Address"),
-                                recovery: String(localized: "Your OpenClaw gateway no longer accepts connections at the saved address. Check your gateway address or sign in again; Hermes HQ keeps trying.")),
+                                recovery: String(localized: "Your OpenClaw gateway no longer accepts connections at the saved address. Check your gateway address or sign in again; InkBot keeps trying.")),
         "not-hermes": Screen(title: String(localized: "Can’t Reach OpenClaw"),
-                             recovery: String(localized: "The saved address answered, but not as an OpenClaw gateway. Hermes HQ keeps trying; check your gateway or sign in with its current address.")),
+                             recovery: String(localized: "The saved address answered, but not as an OpenClaw gateway. InkBot keeps trying; check your gateway or sign in with its current address.")),
         "blocked": Screen(title: String(localized: "Something Is Blocking OpenClaw"),
-                          recovery: String(localized: "The saved address answered, but something in front of your OpenClaw gateway turned \(DeviceWord.subject) away: a proxy, a firewall, or the network you’re on. You’re still signed in, and Hermes HQ keeps trying.")),
+                          recovery: String(localized: "The saved address answered, but something in front of your OpenClaw gateway turned \(DeviceWord.subject) away: a proxy, a firewall, or the network you’re on. You’re still signed in, and InkBot keeps trying.")),
         keychainLocked: Screen(title: String(localized: "Unlock Your \(DeviceWord.name)"),
-                               recovery: String(localized: "Your saved sign-in is protected until \(DeviceWord.subject) is unlocked. Hermes HQ reconnects as soon as it is.")),
+                               recovery: String(localized: "Your saved sign-in is protected until \(DeviceWord.subject) is unlocked. InkBot reconnects as soon as it is.")),
         keychainUnavailable: Screen(title: String(localized: "Can’t Open Your Saved Sign-In"),
-                                    recovery: String(localized: "\(DeviceWord.Subject) couldn’t open it just now. Hermes HQ keeps trying. Your local drafts are being kept.")),
+                                    recovery: String(localized: "\(DeviceWord.Subject) couldn’t open it just now. InkBot keeps trying. Your local drafts are being kept.")),
         keychainUnreadable: Screen(title: String(localized: "Can’t Read Your Saved Sign-In"),
                                    recovery: String(localized: "Sign in again to continue. Drafts on this \(DeviceWord.name) are kept aside, not moved to the account you sign in with.")),
     ]
 
     static let openClawDefaultTitle = String(localized: "Can’t Reach OpenClaw")
-    static let openClawDefaultRecovery = String(localized: "Your OpenClaw gateway may be offline, asleep, or on another network. Hermes HQ keeps trying.")
+    static let openClawDefaultRecovery = String(localized: "Your OpenClaw gateway may be offline, asleep, or on another network. InkBot keeps trying.")
 
     /// Title and recovery for a reason (`GatewayFailure.code`); any reason without its own words gets the default pair.
     /// `nous`: the gateway is a Nous agent (`nousHosted`): "the computer running Hermes" words don't fit it.

@@ -252,8 +252,8 @@ nonisolated enum ClarifyLate {
         var index: Int
     }
 
-    static let markLead = "[Hermes HQ question "
-    private static let mark = TRx(#"^\s*\[Hermes HQ question (q-[0-9a-f]{8}): answer\]"#)
+    static let markLead = "[InkBot question "
+    private static let mark = TRx(#"^\s*\[InkBot question (q-[0-9a-f]{8}): answer\]"#)
 
     /// A question on one line (how the message writes it and how a card looks it up).
     static func flat(_ question: String) -> String {

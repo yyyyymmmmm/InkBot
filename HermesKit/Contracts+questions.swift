@@ -1,5 +1,5 @@
 // Contract additions for stream "questions" (docs/spec/1x-questions.md): approvals, bot questions (clarify) and
-// password prompts — the server→client requests HQ Native now answers. Kept out of Contracts.swift so the integrator
+// password prompts — the server→client requests InkBot Native now answers. Kept out of Contracts.swift so the integrator
 // can fold them in; the only Contracts.swift edit is `Bot.needsInput`.
 
 import Foundation

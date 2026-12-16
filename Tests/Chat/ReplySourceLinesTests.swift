@@ -138,7 +138,7 @@ struct ReplySourceLinesTests {
         #expect(MessageThreading.channelName("telegram") == "Telegram")
         #expect(MessageThreading.channelName(" WhatsApp ") == "WhatsApp")
         #expect(MessageThreading.channelName("imessage") == "iMessage")
-        // A word HQ doesn't know is a channel only where the field can hold nothing else.
+        // A word InkBot doesn't know is a channel only where the field can hold nothing else.
         #expect(MessageThreading.channelName("anthropic") == nil)
         #expect(MessageThreading.channelName("my_relay", open: true) == "My Relay")
     }

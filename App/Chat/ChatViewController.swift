@@ -454,7 +454,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
     /// The chat is on an OpenClaw gateway.
     private var isOpenClawChat: Bool { (session as? LiveChatSession)?.client.account.isOpenClaw == true }
-    /// [openclaw-look] Owner's Main chat mockup (chat.html, "Kept from HQ"): "The top of the chat fades softly under
+    /// [openclaw-look] Owner's Main chat mockup (chat.html, "Kept from InkBot"): "The top of the chat fades softly under
     /// the bar. No hard band." In the OpenClaw Look the iPhone's chat top is the iOS look's soft edge (`edgeStandIn`
     /// kept, the system's edge off), not the Desktop Look's frosted band cut off on a hairline; its buttons stand on
     /// discs (`applyChatLook`). Every other chat in the Desktop Look keeps the hard band; the Mac is untouched.

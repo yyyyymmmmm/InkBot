@@ -66,7 +66,7 @@ private struct InkBotCreditsView: View {
             Section {
                 projectLink("Project Repository", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.repository, id: "repository")
                 projectLink("Hermes Agent", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.hermesAgent, id: "hermes-agent")
-                projectLink("Hermes HQ", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.hermesHQ, id: "hermes-hq")
+                projectLink("InkBot", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.hermesHQ, id: "hermes-hq")
                 NavRow(title: String(localized: "Open-Source Licenses"), systemImage: "doc.text") {
                     router.push(String(localized: "Open-Source Licenses"), LicensesView(router: router))
                 }

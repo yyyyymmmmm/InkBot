@@ -2,14 +2,14 @@
   <!-- InkBot for Windows: WinUI 3 on the Windows App SDK. Builds on Windows only (Visual Studio 2022 with the
        "Windows application development" workload, or the .NET 9 SDK plus the Windows SDK):
          dotnet build windows/src/HermesHQ.Windows -p:Platform=x64
-       M1 ships unpackaged and self-contained (a folder with HermesHQ.exe): no MSIX signing to sideload. -->
+       M1 ships unpackaged and self-contained (a folder with InkBot.exe): no MSIX signing to sideload. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <RootNamespace>HermesHQ</RootNamespace>
-    <AssemblyName>HermesHQ</AssemblyName>
+    <AssemblyName>InkBot</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\HermesHQ.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>

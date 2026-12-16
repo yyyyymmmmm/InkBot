@@ -51,7 +51,7 @@ nonisolated enum AskRoster {
 struct AskBotIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask Bot"
     static let description: IntentDescription? = IntentDescription(
-        "Send a message, and any files, to your selected bot’s chat without opening HQ. Turn on Wait for Reply to get the bot’s answer for the next action.",
+        "Send a message, and any files, to your selected bot’s chat without opening InkBot. Turn on Wait for Reply to get the bot’s answer for the next action.",
         categoryName: "Chat")
     /// Runs without bringing the app forward: the point of an automation.
     static let supportedModes: IntentModes = .background
@@ -92,7 +92,7 @@ struct AskBotIntent: AppIntent {
         case .stillWorking:
             throw AskBotError.message("\(target.name) got your message and is still working on it. The reply will be in the chat.")
         case .failed(let said):
-            throw AskBotError.message(said.isEmpty ? String(localized: "\(target.name) couldn’t finish replying. Open the chat in HQ to see why.") : said)
+            throw AskBotError.message(said.isEmpty ? String(localized: "\(target.name) couldn’t finish replying. Open the chat in InkBot to see why.") : said)
         }
     }
 

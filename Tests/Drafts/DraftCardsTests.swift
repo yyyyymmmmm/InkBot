@@ -207,37 +207,37 @@ struct DraftCardsTests {
     @Test func sendNamesTheDraftThePlaceAndTheWords() throws {
         let draft = try #require(DraftCards.draft(call()))
         let sent = DraftCards.sendMessage(draft, body: body)
-        #expect(sent == "[Hermes HQ draft d-0629889e: send]\nSend this to #finance (Slack) exactly as written:\n\n" + body)
+        #expect(sent == "[InkBot draft d-0629889e: send]\nSend this to #finance (Slack) exactly as written:\n\n" + body)
         let found = try #require(DraftCards.answer(in: sent))
         #expect(found.id == draft.id)
         #expect(found.answer == .send(body: body))
         #expect(DraftCards.bubbleWords(sent) == "Send it")
 
         let edited = DraftCards.sendMessage(draft, body: "Hi Dana,\n\nFriday at 3 instead?\n")
-        #expect(edited.hasPrefix("[Hermes HQ draft d-0629889e: send]\nI edited it. Send this to #finance (Slack) exactly as written:\n\n"))
+        #expect(edited.hasPrefix("[InkBot draft d-0629889e: send]\nI edited it. Send this to #finance (Slack) exactly as written:\n\n"))
         // The words keep their own blank lines.
         #expect(DraftCards.answer(in: edited)?.answer == .send(body: "Hi Dana,\n\nFriday at 3 instead?"))
         #expect(DraftCards.bubbleWords(edited) == "Send it with my edits")
 
         let mail = try #require(DraftCards.draft(call(app: "Email", to: nil, subject: "Q3 numbers")))
         #expect(DraftCards.sendMessage(mail, body: body) ==
-                "[Hermes HQ draft \(mail.id): send]\nSend this on Email exactly as written:\nSubject: Q3 numbers\n\n" + body)
+                "[InkBot draft \(mail.id): send]\nSend this on Email exactly as written:\nSubject: Q3 numbers\n\n" + body)
     }
 
     @Test func dontSendNamesTheDraft() throws {
         let draft = try #require(DraftCards.draft(call()))
         let skipped = DraftCards.skipMessage(draft)
-        #expect(skipped == "[Hermes HQ draft d-0629889e: skip]\nDon't send this draft.")
+        #expect(skipped == "[InkBot draft d-0629889e: skip]\nDon't send this draft.")
         #expect(DraftCards.answer(in: skipped)?.answer == .skip)
         #expect(DraftCards.bubbleWords(skipped) == "Don’t send it")
     }
 
     @Test func onlyTheAppsOwnFirstLineIsAnAnswer() throws {
-        #expect(DraftCards.answer(in: "please [Hermes HQ draft d-0123abcd: send]") == nil)
-        #expect(DraftCards.answer(in: "[Hermes HQ draft d-XYZ: send]") == nil)
+        #expect(DraftCards.answer(in: "please [InkBot draft d-0123abcd: send]") == nil)
+        #expect(DraftCards.answer(in: "[InkBot draft d-XYZ: send]") == nil)
         #expect(DraftCards.answer(in: "Send it") == nil)
         #expect(DraftCards.bubbleWords("Send it") == nil)
-        #expect(DraftCards.answer(in: "[Hermes HQ draft d-0123abcd: send]")?.answer == .send(body: nil))
+        #expect(DraftCards.answer(in: "[InkBot draft d-0123abcd: send]")?.answer == .send(body: nil))
         // Only your messages answer, and the newest answer wins.
         let draft = try #require(DraftCards.draft(call()))
         let row = DraftCards.rowId(messageId: "m1", callId: "c1")

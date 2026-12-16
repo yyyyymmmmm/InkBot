@@ -13,7 +13,7 @@ nonisolated struct AccountVault: Sendable {
     /// Tests: stands in for the phone's lock state (`isLocked`).
     var lockedForTests: (@Sendable () -> Bool)?
 
-    /// This build's item (AppIdentity: HQ Native's own, or the web app's in the original record).
+    /// This build's item (AppIdentity: InkBot Native's own, or the web app's in the original record).
     static let app = AccountVault(service: AppIdentity.current.keychainService, account: "primary",
                                   signedOutKey: AppIdentity.current.signedOutKey)
 

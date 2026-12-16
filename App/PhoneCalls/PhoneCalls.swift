@@ -1,5 +1,5 @@
 // Phone Calls (Beta) screens. App-only: requests go straight to samplehost (samplehostClient.swift) with the owner's key from
-// this device's Keychain. Nothing here talks to the gateway. Each HQ account has its own key and its own calls
+// this device's Keychain. Nothing here talks to the gateway. Each InkBot account has its own key and its own calls
 // (PhoneCallController.shared(for:), PhoneCallController.swift), so switching accounts never shows another account's
 // key or calls. The controller watches every call; these screens only show it.
 
@@ -168,8 +168,8 @@ struct PhoneSettingsView: View {
                 Text(replacingKey ? String(localized: "Replace API Key") : String(localized: "Connect Your Account"))
             } footer: {
                 Text(replacingKey
-                     ? String(localized: "HQ checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.")
-                     : String(localized: "HQ stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls."))
+                     ? String(localized: "InkBot checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.")
+                     : String(localized: "InkBot stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls."))
             }
             Section {
                 Text("You’ll need credit and an active voice number. In the samplehost portal, go to Keys & Credentials › API Keys.")
@@ -258,8 +258,8 @@ struct PhoneSettingsView: View {
     @ViewBuilder private func connectionTools(create: Bool) -> some View {
         @Bindable var model = model
         Text(create
-             ? String(localized: "HQ can create a Voice API connection and outbound profile, then link your number.")
-             : String(localized: "HQ can repair the webhook and outbound profile on this samplehost connection."))
+             ? String(localized: "InkBot can create a Voice API connection and outbound profile, then link your number.")
+             : String(localized: "InkBot can repair the webhook and outbound profile on this samplehost connection."))
             .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
         if model.needsWebhook {
             TextField("Webhook URL (https://…)", text: $model.webhook)
@@ -356,7 +356,7 @@ struct PhoneSettingsView: View {
             message = String(localized: "Ended calls, transcripts and unsent results leave this device. Nothing changes in samplehost or your chats.")
             button = .destructive(Text("Clear Call History")) { controller.clearHistory() }
         case .create:
-            message = String(localized: "HQ will create a Voice API connection and link your number. ") + routing
+            message = String(localized: "InkBot will create a Voice API connection and link your number. ") + routing
             button = .default(Text("Create and Link")) { Task { await model.configureConnection(repair: false) } }
         case .repair:
             message = String(localized: "This updates the selected samplehost application and its outbound profile.") + (model.needsLink ? " " + routing : "")
@@ -381,7 +381,7 @@ struct PhoneHistoryWarning: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             Label("Call history couldn’t be saved", systemImage: "exclamationmark.triangle")
                 .font(Font.hq(.headline))
-            Text("Recent changes, including deletions, may be lost when you close HQ. Check available storage and try again.")
+            Text("Recent changes, including deletions, may be lost when you close InkBot. Check available storage and try again.")
                 .font(Font.hq(.footnote))
             Button("Retry Save") { controller.retryHistorySave() }
                 .frame(minHeight: dp(44)).accessibilityIdentifier("phone.history.retry")

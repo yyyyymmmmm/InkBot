@@ -27,16 +27,16 @@ nonisolated enum OpenClawSafetyPolicy {
     static func denylistedReason(method: String, params: JSONValue) -> String? {
         let trimmed = method.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed == "gateway.stop.request" {
-            return String(localized: "Stopping the OpenClaw gateway host process is disabled from HQ.")
+            return String(localized: "Stopping the OpenClaw gateway host process is disabled from InkBot.")
         }
         if trimmed.hasPrefix("gateway.suspend.") {
-            return String(localized: "Suspending the OpenClaw gateway host process is disabled from HQ.")
+            return String(localized: "Suspending the OpenClaw gateway host process is disabled from InkBot.")
         }
         if trimmed.hasPrefix("push.web.") {
             return String(localized: "Browser Web Push subscriptions are not supported on native Apple clients.")
         }
         if trimmed == "environments.destroy", params["force"]?.bool == true {
-            return String(localized: "Force-destroying cloud worker environments with attached sessions is disabled from HQ.")
+            return String(localized: "Force-destroying cloud worker environments with attached sessions is disabled from InkBot.")
         }
         return nil
     }
@@ -199,7 +199,7 @@ nonisolated protocol OpenClawNativeRPC: GatewayClient {
     /// Canonical default session key (`agent:<defaultAgentId>:<mainKey>`) discovered from `agents.list`.
     var openClawDefaultSessionKey: String { get }
 
-    /// Ed25519 device ID (`sha256(publicKey)`) of this HQ client instance, used to mark self rows safely.
+    /// Ed25519 device ID (`sha256(publicKey)`) of this InkBot client instance, used to mark self rows safely.
     var openClawSelfDeviceId: String { get }
 }
 
@@ -268,7 +268,7 @@ nonisolated extension GatewayClient {
         (self as? any OpenClawNativeRPC)?.openClawDefaultSessionKey ?? "agent:main:main"
     }
 
-    /// Ed25519 device ID of this HQ client instance (empty when unavailable).
+    /// Ed25519 device ID of this InkBot client instance (empty when unavailable).
     var openClawSelfDeviceId: String {
         (self as? any OpenClawNativeRPC)?.openClawSelfDeviceId ?? ""
     }

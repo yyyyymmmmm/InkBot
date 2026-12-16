@@ -745,16 +745,16 @@ nonisolated struct TodoLogbookGroup: Identifiable, Hashable, Sendable {
     var tasks: [TodoTask]
 }
 
-/// [tasks-first] The scheduled jobs the Hermes HQ add-on keeps to run Tasks: "Task prep" (a bot works through its
+/// [tasks-first] The scheduled jobs the InkBot add-on keeps to run Tasks: "Task prep" (a bot works through its
 /// tasks), "Task check" (one run when a watched task's check is due) and "Task ideas" (the daily look). Owner
 /// 2026-11-12: they showed among your own jobs ("Task ideas" and "Task check" among 53). They are told by their name
 /// and the add-on's own instruction, so a job of yours that happens to be called "Task check" still shows.
 /// Where a job of yours already holds one of the names, the add-on (from 0.9.56) leaves it alone and names its own
-/// with `taken` after it ("Task check (Hermes HQ)"): that one is the add-on's too.
+/// with `taken` after it ("Task check (InkBot)"): that one is the add-on's too.
 nonisolated enum TodoRunnerJobs {
     /// [goals step 4] "Goal check-in" (hermes-hq-push 0.9.66): one per bot that leads a goal with a check-in.
     static let names: Set<String> = ["Task prep", "Task check", "Task ideas", "Goal check-in"]
-    static let taken = " (Hermes HQ)"
+    static let taken = " (InkBot)"
     static let openings = ["Work through Tasks prep.", "Find task ideas for the user.", "Run your goals' weekly check-in."]
 
     static func isOne(_ job: CronJob) -> Bool {

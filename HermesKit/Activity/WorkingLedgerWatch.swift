@@ -3,7 +3,7 @@
 // session list"). The list only knew the turns this app's sockets heard: a turn the messaging gateway runs (another
 // bot's message, Telegram, Discord, a job's hand-off) said Working… only while its chat was open, and stopped saying it
 // the moment you went back to the list; one started on the desktop, another phone, or before the app was relaunched
-// never said it at all. The Hermes HQ add-on names them all: `GET sessions/working` (0.9.6+, the gateway's durable
+// never said it at all. The InkBot add-on names them all: `GET sessions/working` (0.9.6+, the gateway's durable
 // ledger) and `GET serve/working` (0.9.20+, the turns `hermes serve` runs in memory). While a list is on screen and the
 // app is in front, both are read every few seconds; a route the add-on lacks is left alone for a while.
 

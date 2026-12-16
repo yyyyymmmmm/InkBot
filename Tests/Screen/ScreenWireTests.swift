@@ -11,10 +11,10 @@ private func value(_ json: String) -> JSONValue { try! JSONValue.parse(Data(json
 @MainActor
 struct ScreenWireTests {
     @Test func gatewayTextNeverCarriesTheOldNames() {
-        #expect(ScreenWire.plain("Allow Screen Recording for Dispatch Screen on the Mac") == "Allow Screen Recording for Hermes HQ Screen on the Mac")
+        #expect(ScreenWire.plain("Allow Screen Recording for Dispatch Screen on the Mac") == "Allow Screen Recording for InkBot Screen on the Mac")
         #expect(ScreenWire.plain("  the dispatch-screen plugin is off \n") == "the hermes-hq-screen plugin is off")
-        #expect(ScreenWire.plain("DISPATCH SCREEN is paused") == "Hermes HQ Screen is paused")
-        #expect(ScreenWire.plain("Open Dispatch to continue") == "Open HQ to continue")
+        #expect(ScreenWire.plain("DISPATCH SCREEN is paused") == "InkBot Screen is paused")
+        #expect(ScreenWire.plain("Open Dispatch to continue") == "Open InkBot to continue")
         #expect(ScreenWire.plain("Nothing to change.") == "Nothing to change.")
         #expect(!ScreenWire.message(RPCError(code: 5300, message: "Dispatch Screen is not running", data: nil)).lowercased().contains("dispatch"))
     }
@@ -45,7 +45,7 @@ struct ScreenWireTests {
     @Test func blockerIsShownInCurrentWordsAndMarksTheScreenBlocked() throws {
         let status = try #require(ScreenStatus.parse(value("{\"supported\":true,\"installed\":true,\"running\":false,\"blocker\":\"Allow Screen Recording for Dispatch Screen on the Mac\"}")))
         #expect(status.isBlocked)
-        #expect(status.blocker == "Allow Screen Recording for Hermes HQ Screen on the Mac")
+        #expect(status.blocker == "Allow Screen Recording for InkBot Screen on the Mac")
         var running = status
         running.running = true
         #expect(!running.isBlocked)

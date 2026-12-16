@@ -101,7 +101,7 @@
         }
       }
     },
-    "Hermes HQ couldn’t confirm the share arrived. Check the chat before sending again.": {
+    "InkBot couldn’t confirm the share arrived. Check the chat before sending again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -117,7 +117,7 @@
         }
       }
     },
-    "Hermes HQ couldn’t read your sign-in. Open Hermes HQ, then share again.": {
+    "InkBot couldn’t read your sign-in. Open InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -133,7 +133,7 @@
         }
       }
     },
-    "Hermes HQ couldn’t read “%@”.": {
+    "InkBot couldn’t read “%@”.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -149,7 +149,7 @@
         }
       }
     },
-    "Hermes HQ switched gateways. Open Hermes HQ so your bots appear here, then share again.": {
+    "InkBot switched gateways. Open InkBot so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -185,7 +185,7 @@
         }
       }
     },
-    "Open Hermes HQ and sign in to your gateway, then share again.": {
+    "Open InkBot and sign in to your gateway, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -201,7 +201,7 @@
         }
       }
     },
-    "Open Hermes HQ once so your bots appear here, then share again.": {
+    "Open InkBot once so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -217,7 +217,7 @@
         }
       }
     },
-    "Open Hermes HQ once so your bots appear here.": {
+    "Open InkBot once so your bots appear here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -233,7 +233,7 @@
         }
       }
     },
-    "Open Hermes HQ once to finish updating, then share again.": {
+    "Open InkBot once to finish updating, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -249,7 +249,7 @@
         }
       }
     },
-    "Open this bot in Hermes HQ first": {
+    "Open this bot in InkBot first": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -265,7 +265,7 @@
         }
       }
     },
-    "Open this bot in Hermes HQ once, then share to it.": {
+    "Open this bot in InkBot once, then share to it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -491,7 +491,7 @@
         }
       }
     },
-    "Your gateway couldn’t find this bot’s chat. Open it in Hermes HQ, then share again.": {
+    "Your gateway couldn’t find this bot’s chat. Open it in InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -517,7 +517,7 @@
         }
       }
     },
-    "Your gateway ended this %@’s session. Open Hermes HQ to sign in again.": {
+    "Your gateway ended this %@’s session. Open InkBot to sign in again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -593,7 +593,7 @@
         }
       }
     },
-    "HQ couldn’t confirm the share arrived. Check the chat before sending again.": {
+    "InkBot couldn’t confirm the share arrived. Check the chat before sending again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -609,7 +609,7 @@
         }
       }
     },
-    "HQ couldn’t read your sign-in. Open HQ, then share again.": {
+    "InkBot couldn’t read your sign-in. Open InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -625,7 +625,7 @@
         }
       }
     },
-    "HQ couldn’t read “%@”.": {
+    "InkBot couldn’t read “%@”.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -641,7 +641,7 @@
         }
       }
     },
-    "HQ switched gateways. Open HQ so your bots appear here, then share again.": {
+    "InkBot switched gateways. Open InkBot so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -657,7 +657,7 @@
         }
       }
     },
-    "Open HQ and sign in to your gateway, then share again.": {
+    "Open InkBot and sign in to your gateway, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -673,7 +673,7 @@
         }
       }
     },
-    "Open HQ once so your bots appear here, then share again.": {
+    "Open InkBot once so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -689,7 +689,7 @@
         }
       }
     },
-    "Open HQ once so your bots appear here.": {
+    "Open InkBot once so your bots appear here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -705,7 +705,7 @@
         }
       }
     },
-    "Open HQ once to finish updating, then share again.": {
+    "Open InkBot once to finish updating, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -721,7 +721,7 @@
         }
       }
     },
-    "Open the chat manually in HQ.": {
+    "Open the chat manually in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -737,7 +737,7 @@
         }
       }
     },
-    "Open this bot in HQ first": {
+    "Open this bot in InkBot first": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -753,7 +753,7 @@
         }
       }
     },
-    "Open this bot in HQ once, then share to it.": {
+    "Open this bot in InkBot once, then share to it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -769,7 +769,7 @@
         }
       }
     },
-    "This Hermes is reached over SSH, which only HQ itself can open. Open HQ and send it from there.": {
+    "This Hermes is reached over SSH, which only InkBot itself can open. Open InkBot and send it from there.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -785,7 +785,7 @@
         }
       }
     },
-    "Your gateway couldn’t find this bot’s chat. Open it in HQ, then share again.": {
+    "Your gateway couldn’t find this bot’s chat. Open it in InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -801,7 +801,7 @@
         }
       }
     },
-    "Your gateway ended this %@’s session. Open HQ to sign in again.": {
+    "Your gateway ended this %@’s session. Open InkBot to sign in again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -877,7 +877,7 @@
         }
       }
     },
-    "Your gateway answered in a way HQ doesn’t understand.": {
+    "Your gateway answered in a way InkBot doesn’t understand.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {

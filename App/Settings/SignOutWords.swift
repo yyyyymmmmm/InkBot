@@ -24,7 +24,7 @@ import UIKit
     nonisolated static func signOut(name: String, next: String?, unsent: Int, recordings: Int) -> (title: String, message: String) {
         let lost = lost(unsent: unsent, recordings: recordings)
         let sentences: [String?] = [
-            next.map { String(localized: "\(name) leaves this list and HQ switches to \($0).") },
+            next.map { String(localized: "\(name) leaves this list and InkBot switches to \($0).") },
             lost.prefix(1).uppercased() + String(lost.dropFirst()) + String(localized: " on this \(DeviceWord.name) are deleted."),
             String(localized: "Your bots and chats stay on \(name). You can sign in again any time."),
         ]

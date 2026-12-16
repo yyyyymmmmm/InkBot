@@ -1,7 +1,7 @@
 // [model-panel] The composer's model panel. The owner asked on 2026-10-31 for "some type of very epic kind of like pop-up
 // or bubble that like shows all the available options for the model in terms of like it's available, the context
 // window, effort … even when they drag the … effort selector, like it has this animation behind it". On the first
-// build they added: "rebuild it to be our own … the slider even … unique to Hermes HQ in a way that is congruent to our
+// build they added: "rebuild it to be our own … the slider even … unique to InkBot in a way that is congruent to our
 // design language. In fact, the entire thing needs to be that way".
 //
 // The panel is about one thing: how this chat thinks. Its model, thinking, Fast and skipping approvals are this chat's

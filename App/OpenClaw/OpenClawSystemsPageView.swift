@@ -515,7 +515,7 @@ private struct OCSystemsHostDesktop: View {
             if model.desktopSetupEnabled {
                 OCHint(String(localized: "Sign in with a macOS account allowed in System Settings → General → Sharing. Open Live Workspace to connect."))
             } else {
-                OCHint(String(localized: "Turn on desktop access to open this Mac's screen from HQ."))
+                OCHint(String(localized: "Turn on desktop access to open this Mac's screen from InkBot."))
                 if model.isAdmin {
                     Button("Enable Host Desktop") { Task { await model.enableHostDesktop() } }
                         .ocButton(.outline, fullWidth: true)
@@ -529,7 +529,7 @@ private struct OCSystemsHostDesktop: View {
 
 // MARK: - Machine details
 
-/// Status, Platform, Identifier, Capabilities; for the gateway host also HQ's extra facts, the disks and the backup
+/// Status, Platform, Identifier, Capabilities; for the gateway host also InkBot's extra facts, the disks and the backup
 /// schedules. A sheet on the iPhone, a side panel on the Mac.
 struct OCSystemsMachineDetails: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
@@ -556,7 +556,7 @@ struct OCSystemsMachineDetails: View {
         }
     }
 
-    /// A paired node's CPU and memory line ("CPU 12% · RAM 40%"), as HQ's Companion Nodes list showed it.
+    /// A paired node's CPU and memory line ("CPU 12% · RAM 40%"), as InkBot's Companion Nodes list showed it.
     private var nodeStatsText: String? {
         model.companionNodes.first { "node:\($0.id)" == machine.id }?.statsText
     }

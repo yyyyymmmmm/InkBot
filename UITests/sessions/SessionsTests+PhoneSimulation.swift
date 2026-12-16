@@ -613,7 +613,7 @@ extension SessionsTests {
         ]]])
         let app = try phoneChat(samplehost, scenario: "busy", extra: ["-HQNDebugOpenLink", "hermeshq-native://" + link])
         // The debug hook opened the link through the system, as another app would: refused.
-        let notice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Open this call suggestion in your HQ chat.")).firstMatch
+        let notice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Open this call suggestion in your InkBot chat.")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "a call link from outside the app is refused")
         XCTAssertFalse(app.textFields["phone.to"].exists, "no sheet from outside")
         XCTAssertTrue(try samplehostRequests(samplehost).allSatisfy { ($0["path"] as? String) != "/v2/calls" })

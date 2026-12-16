@@ -124,7 +124,7 @@ struct TalkToBotIntent: AppIntent {
 nonisolated enum NewChatShortcutError: Error, LocalizedError, CustomLocalizedStringResourceConvertible {
     case unavailableProject
 
-    var errorDescription: String? { String(localized: "That project isn’t in HQ any more. Open Sessions so the list updates, then pick the project again.") }
+    var errorDescription: String? { String(localized: "That project isn’t in InkBot any more. Open Sessions so the list updates, then pick the project again.") }
     var localizedStringResource: LocalizedStringResource { "\(errorDescription ?? "")" }
 }
 

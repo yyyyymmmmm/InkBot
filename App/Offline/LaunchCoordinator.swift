@@ -58,7 +58,7 @@ import UIKit
         model.onLaunchReadinessChange = { [weak self] in self?.readinessChanged() }
         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
-            // "Hermes HQ reconnects as soon as it is": the phone was unlocked.
+            // "InkBot reconnects as soon as it is": the phone was unlocked.
             MainActor.assumeIsolated { self?.readSavedSignInAgain(forced: true) }
         })
     }

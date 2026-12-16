@@ -1,5 +1,5 @@
 // Capabilities › Plugins (docs/spec/3x-capabilities.md §9): the bot's plugins with a switch each, Kanban's "Show in
-// Hermes HQ", a page per plugin (update, uninstall, settings), Install from Git, and [find-plugins] Find Plugins
+// InkBot", a page per plugin (update, uninstall, settings), Install from Git, and [find-plugins] Find Plugins
 // (the Hermes catalog, PluginCatalogPages.swift).
 
 import SwiftUI
@@ -361,12 +361,12 @@ private struct PluginBoardPreference: View {
         let on = model.kanbanShown
         return Toggle(isOn: Binding(get: { on }, set: { model.setKanbanShown($0) })) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text("Show in HQ").foregroundStyle(Color.hqLabel)
+                Text("Show in InkBot").foregroundStyle(Color.hqLabel)
                 Text(on ? String(localized: "A task board your bots work from. It’s the Kanban tab.") : String(localized: "A task board your bots work from. Turn it on to add a Kanban tab."))
                     .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .accessibilityLabel(String(localized: "Show Kanban in HQ"))
+        .accessibilityLabel(String(localized: "Show Kanban in InkBot"))
         .accessibilityIdentifier("plugin-kanban-show")
         .padding(.vertical, dp(4))
     }

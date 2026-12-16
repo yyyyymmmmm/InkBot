@@ -92,7 +92,7 @@ public class CapabilitiesAndPluginUpdatesParityTests
         Assert.Null(AddOnChanges.DefaultTargetVersion("web-clipper"));
 
         Assert.Equal(
-            "https://api.github.com/repos/mrcharlesiv/hermes-hq-plugins/commits?path=hermes-hq-push&per_page=60",
+            "https://api.github.com/repos/yyyyymmmmm/hermes-plugins/commits?path=InkBot%2Fhermes-hq-push&per_page=60",
             AddOnChanges.CommitsUrl("hermes-hq-push")!.ToString());
     }
 

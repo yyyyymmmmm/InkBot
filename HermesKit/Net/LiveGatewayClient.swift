@@ -485,7 +485,7 @@ extension LiveGatewayClient: GatewayFileTransfers {
     }
 
     /// Begins (or keeps) the task; false when the system grants no background time.
-    func begin(name: String = "Hermes HQ socket grace", expired: @escaping @Sendable () -> Void) -> Bool {
+    func begin(name: String = "InkBot socket grace", expired: @escaping @Sendable () -> Void) -> Bool {
         end()
         guard !Self.quitting else { return false }
         Self.live.add(self)

@@ -415,7 +415,7 @@ nonisolated struct SessionPRStatus: Hashable, Sendable {
         switch unknownReason {
         case .checking: return String(localized: "Checking pull request status…")
         case .unavailable: return String(localized: "Couldn’t reach the gateway to check pull request status.")
-        case .unsupported: return String(localized: "Pull request tracking requires the HQ add-on on this gateway.")
+        case .unsupported: return String(localized: "Pull request tracking requires the InkBot add-on on this gateway.")
         case .unmatched, nil: return String(localized: "No linked repository matched this chat’s branch.")
         }
     }

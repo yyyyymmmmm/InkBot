@@ -1,5 +1,5 @@
 // Names Hermes sends as ids (skill slugs, connector and plugin names, profile ids) as words on screen (Mac UX stress
-// test #59): "web-search" → "Web Search", "github-pr" → "GitHub PR", "hermes-hq-browser" → "Hermes HQ Browser".
+// test #59): "web-search" → "Web Search", "github-pr" → "GitHub PR", "hermes-hq-browser" → "InkBot Browser".
 // Only what is shown changes; every value sent back to Hermes stays the id.
 
 import Foundation
@@ -8,7 +8,7 @@ nonisolated enum DisplayName {
     /// Words that aren't plain capitalised: acronyms and brand spellings.
     static let words: [String: String] = [
         "ai": "AI", "api": "API", "aws": "AWS", "cli": "CLI", "css": "CSS", "csv": "CSV", "db": "DB", "gcp": "GCP",
-        "hq": "HQ", "html": "HTML", "http": "HTTP", "id": "ID", "ios": "iOS", "js": "JS", "json": "JSON", "llm": "LLM",
+        "hq": "InkBot", "html": "HTML", "http": "HTTP", "id": "ID", "ios": "iOS", "js": "JS", "json": "JSON", "llm": "LLM",
         "macos": "macOS", "mcp": "MCP", "ocr": "OCR", "pdf": "PDF", "pr": "PR", "prs": "PRs", "rss": "RSS", "sdk": "SDK",
         "seo": "SEO", "sms": "SMS", "sql": "SQL", "ssh": "SSH", "stt": "STT", "svg": "SVG", "tts": "TTS", "ts": "TS",
         "ui": "UI", "url": "URL", "ux": "UX", "xml": "XML", "yaml": "YAML",

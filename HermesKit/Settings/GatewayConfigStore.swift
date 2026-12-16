@@ -43,7 +43,7 @@ final class GatewayConfigStore {
     /// Edits not yet saved (keys).
     @ObservationIgnored private var dirty = false
     /// Loopback `browser.cdp_url` cleared when enabling `browser.use_real_profile` in this session, so turning the
-    /// switch right back off restores HQ's managed Chrome port without leaving it released.
+    /// switch right back off restores InkBot's managed Chrome port without leaving it released.
     @ObservationIgnored private var clearedManagedCDP: String?
     /// The autosave delay (tests shorten it).
     @ObservationIgnored var debounce: Duration = .milliseconds(550)

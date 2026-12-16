@@ -2,7 +2,7 @@
 // the web's `renderMediaTags` (`V:lib/chat-messages/parts.ts:13-187`: quoted values, unquoted paths with spaces up to a
 // known extension, Windows paths, relative paths, sentence punctuation left outside), and, beyond the web, a bare
 // picture path in the prose. Hermes tells an agent on the terminal surfaces to "state its absolute path in plain text"
-// (`H:agent/prompt_builder.py` PLATFORM_HINTS["tui"]), and chats HQ started before it sent `source: "desktop"` ran as that surface, so
+// (`H:agent/prompt_builder.py` PLATFORM_HINTS["tui"]), and chats InkBot started before it sent `source: "desktop"` ran as that surface, so
 // their pictures arrive as paths (tester ivy, 2026-10-26). Pure; one line at a time, fenced code already left out.
 
 import Foundation

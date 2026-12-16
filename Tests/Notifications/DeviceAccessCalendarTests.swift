@@ -42,16 +42,16 @@ import Testing
 
         let explicit = try #require(DeviceAccess.calendarCreatePlan(request("calendar.create", ["title": "Call", "start": "2026-11-01T09:00",
                                                                                                   "end": "2026-11-01T10:30", "all_day": false,
-                                                                                                  "location": "HQ", "calendar": "Work"])))
+                                                                                                  "location": "InkBot", "calendar": "Work"])))
         #expect(explicit.end == (try #require(DeviceAccess.date("2026-11-01T10:30"))).date)
-        #expect(explicit.location == "HQ" && explicit.calendar == "Work")
+        #expect(explicit.location == "InkBot" && explicit.calendar == "Work")
     }
 
     @Test func matchesTitleLocationOrNotesCaseInsensitively() {
         #expect(DeviceAccess.calendarMatches(title: "Standup", location: nil, notes: nil, query: "stand"))
-        #expect(DeviceAccess.calendarMatches(title: "Call", location: "HQ Office", notes: nil, query: "hq"))
+        #expect(DeviceAccess.calendarMatches(title: "Call", location: "InkBot Office", notes: nil, query: "hq"))
         #expect(DeviceAccess.calendarMatches(title: "Call", location: nil, notes: "bring the deck", query: "DECK"))
-        #expect(!DeviceAccess.calendarMatches(title: "Call", location: "HQ", notes: "deck", query: "milk"))
+        #expect(!DeviceAccess.calendarMatches(title: "Call", location: "InkBot", notes: "deck", query: "milk"))
     }
 
     @Test func notesAreCutTo500Characters() {
@@ -71,15 +71,15 @@ import Testing
         #expect(body["location"] == nil && body["notes"] == nil)
 
         let full = DeviceAccess.calendarEventWire(id: "1", title: "Call", start: start.date, end: end.date, allDay: false,
-                                                    location: "HQ", notes: "bring the deck", calendar: "Home")
-        #expect(full.object?["location"] == "HQ" && full.object?["notes"] == "bring the deck")
+                                                    location: "InkBot", notes: "bring the deck", calendar: "Home")
+        #expect(full.object?["location"] == "InkBot" && full.object?["notes"] == "bring the deck")
     }
 
     // MARK: Live (the Simulator's own Calendar; skipped unless this run has full access)
 
     @Test func liveCreateAndListARealEvent() async throws {
         guard CalendarAccess.permission == .allowed else { return }   // no grant on this Simulator: nothing to verify
-        let title = "HQ test \(UUID().uuidString.prefix(8))"
+        let title = "InkBot test \(UUID().uuidString.prefix(8))"
 
         let create = await CalendarAccess.answer(request("calendar.create", ["title": .string(title), "start": "2026-11-01T09:00",
                                                                                "end": "2026-11-01T09:30"]), scopes: ["write"])

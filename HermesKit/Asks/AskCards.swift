@@ -5,11 +5,11 @@
 // nothing and doesn't wait: the card is the tool call, and your answer goes back as an ordinary message whose first
 // line names the card:
 //
-//     [Hermes HQ ask a-1a2b3c4d: 1]
+//     [InkBot ask a-1a2b3c4d: 1]
 //     Yes.
 //     (Your question was: "Start with the pilot group?" Go on as you said: I'll draft the reply. Nothing gets sent.)
 //
-//     [Hermes HQ ask a-1a2b3c4d: other]
+//     [InkBot ask a-1a2b3c4d: other]
 //     Only the two team leads first.
 //     (Your question was: "Start with the pilot group?")
 //
@@ -18,7 +18,7 @@
 // reply with Send and Edit, and Send answers with the choice and the reply together, so the bot sends it without
 // another round:
 //
-//     [Hermes HQ ask a-1a2b3c4d: 1 send]
+//     [InkBot ask a-1a2b3c4d: 1 send]
 //     Yes. Send this to Dana Reyes (Slack) exactly as written:
 //
 //     <the reply, your edits included>
@@ -402,20 +402,20 @@ nonisolated enum AskCards {
     static func choiceMessage(_ ask: Ask, index: Int) -> String? {
         guard ask.choices.indices.contains(index) else { return nil }
         let then = ask.then.isEmpty ? "" : " Go on as you said: \(ask.then)"
-        return ["[Hermes HQ ask \(ask.id): \(index + 1)]", sentence(ask.choices[index]),
+        return ["[InkBot ask \(ask.id): \(index + 1)]", sentence(ask.choices[index]),
                 "(Your question was: \"\(ask.question)\"\(then))"].joined(separator: "\n")
     }
 
     /// What "Something else…" sends: your own words.
     static func otherMessage(_ ask: Ask, text: String) -> String {
-        ["[Hermes HQ ask \(ask.id): other]", text.trimmingCharacters(in: .whitespacesAndNewlines),
+        ["[InkBot ask \(ask.id): other]", text.trimmingCharacters(in: .whitespacesAndNewlines),
          "(Your question was: \"\(ask.question)\")"].joined(separator: "\n")
     }
 
     /// [asks v2] Send under a choice's ready reply: the choice, where the reply goes, then the reply (`reply`: the
     /// card's words, your edits included). The bot sends it with its own tool for the place, as a draft card's Send.
     ///
-    ///     [Hermes HQ ask a-1a2b3c4d: 1 send]
+    ///     [InkBot ask a-1a2b3c4d: 1 send]
     ///     Yes. Send this to Dana Reyes (Slack) exactly as written:
     ///
     ///     <the reply>
@@ -424,7 +424,7 @@ nonisolated enum AskCards {
         let final = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         let edited = final != own
         let place = to.to.isEmpty ? "Send this on \(to.app)" : "Send this to \(to.to) (\(to.app))"
-        var lines = ["[Hermes HQ ask \(ask.id): \(index + 1) send]",
+        var lines = ["[InkBot ask \(ask.id): \(index + 1) send]",
                      (edited ? editedLead : "") + sentence(ask.choices[index]) + " " + place
                          + (to.from.isEmpty ? "" : " from \(to.from)") + written]
         if !to.subject.isEmpty { lines.append("Subject: \(to.subject)") }
@@ -435,9 +435,9 @@ nonisolated enum AskCards {
     private static let editedLead = "I edited it. "
 
     /// How every answer starts.
-    static let markLead = "[Hermes HQ ask "
+    static let markLead = "[InkBot ask "
     /// "other send" is not an answer: only a choice carries a reply.
-    private static let mark = TRx(#"^\s*\[Hermes HQ ask (a-[0-9a-f]{8}): ([1-3]( send)?|other)\]"#)
+    private static let mark = TRx(#"^\s*\[InkBot ask (a-[0-9a-f]{8}): ([1-3]( send)?|other)\]"#)
     /// A send answer's second line: the choice's words before "Send this to …" / "Send this on …".
     private static let sendLine = TRx(#"^(?:I edited it\. )?(.*?) Send this (?:to|on) "#)
 

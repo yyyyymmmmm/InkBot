@@ -46,8 +46,8 @@ struct ThemeSettingsView: View {
     /// [mac] The Mac has no text size setting for this app, so UI Scale is its text size, in both looks.
     static var macScaleNote: String { String(localized: "Makes text, faces and rows larger or smaller, in both looks. View › Make Text Bigger (⌘+) and Make Text Smaller (⌘−) change it too. Set on this Mac only.") }
     static func gridNote(_ side: ThemeSide) -> String {
-        let source = side == .hermes ? String(localized: "Hermes desktop and HQ themes") : String(localized: "OpenClaw Control UI themes")
-        return String(localized: "Choose from \(source). Set Light or Dark in Appearance for themes that support both. HQ remembers a separate theme for each service.")
+        let source = side == .hermes ? String(localized: "Hermes desktop and InkBot themes") : String(localized: "OpenClaw Control UI themes")
+        return String(localized: "Choose from \(source). Set Light or Dark in Appearance for themes that support both. InkBot remembers a separate theme for each service.")
     }
 
     var body: some View {

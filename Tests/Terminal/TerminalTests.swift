@@ -63,7 +63,7 @@ struct TerminalWireTests {
         #expect(TerminalWire.ending(code: 4429, reason: nil) == .full)
         #expect(TerminalWire.ending(code: 4500, reason: "The shell could not start (OSError)") == .refused("The shell could not start (OSError)"))
         #expect(TerminalWire.ending(code: 4400, reason: "") == .refused("The computer refused the terminal."))
-        // 2026-11-02 Alex's iPhone: the Hermes HQ edge answered every dial 404 and the page spun for good.
+        // 2026-11-02 Alex's iPhone: the InkBot edge answered every dial 404 and the page spun for good.
         #expect(TerminalWire.ending(code: nil, reason: nil, refused: 404) == .blocked)
         #expect(TerminalWire.ending(code: nil, reason: nil, refused: 503) == .retry, "an edge waiting for Hermes: dial again")
         #expect(TerminalWire.ending(code: nil, reason: nil, refused: 403) == .retry)

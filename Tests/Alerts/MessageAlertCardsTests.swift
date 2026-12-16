@@ -206,7 +206,7 @@ struct MessageAlertCardsTests {
     @Test func quickReplyWireCodecRoundTripsAndTracksDeliveryState() throws {
         let alert = try #require(MessageAlertCards.parse(toolCall(slackArgs)))
         let wire = MessageAlertCards.replyMessage(alert, text: "Yes, go ahead!\nShip it.")
-        #expect(wire.hasPrefix("[Hermes HQ alert \(alert.id): reply]"))
+        #expect(wire.hasPrefix("[InkBot alert \(alert.id): reply]"))
 
         let parsed = try #require(MessageAlertCards.reply(in: wire))
         #expect(parsed.id == alert.id)

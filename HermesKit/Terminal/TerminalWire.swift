@@ -94,7 +94,7 @@ nonisolated enum TerminalWire {
         case full
         /// The shell couldn't start, or the add-on refused the request: its reason.
         case refused(String)
-        /// Something on the way answered the socket 404 though the add-on has the Terminal: a Hermes HQ edge from
+        /// Something on the way answered the socket 404 though the add-on has the Terminal: a InkBot edge from
         /// before it let /terminal through (or another relay that only passes the sockets it knows).
         case blocked
         /// The first dial never reached the shell after `TerminalConnection.giveUpAfter` tries.

@@ -18,10 +18,10 @@ enum SettingsPageErrorWords {
         switch text {
         case "Changes are turned off for this gateway in this build.":
             return String(localized: "Changes are turned off for this gateway in this build.")
-        case "HQ can’t reach your gateway right now. It tries again when the connection is back.":
-            return String(localized: "HQ can’t reach your gateway right now. It tries again when the connection is back.")
-        case "HQ can’t reach your gateway right now. Try again when it’s back.":
-            return String(localized: "HQ can’t reach your gateway right now. Try again when it’s back.")
+        case "InkBot can’t reach your gateway right now. It tries again when the connection is back.":
+            return String(localized: "InkBot can’t reach your gateway right now. It tries again when the connection is back.")
+        case "InkBot can’t reach your gateway right now. Try again when it’s back.":
+            return String(localized: "InkBot can’t reach your gateway right now. Try again when it’s back.")
         case "Your gateway didn’t answer in time. It may be busy; try again in a moment.":
             return String(localized: "Your gateway didn’t answer in time. It may be busy; try again in a moment.")
         case "Your gateway didn’t answer in time. Try again in a moment.":
@@ -687,7 +687,7 @@ struct MainModelView: View {
             } header: { HQSectionLabel {
                 Text("\(row.name) Key")
             } } footer: { HQSectionFooter {
-                Text("Saved on \(HostWord.localizedPhrase) as \(keyEnv). HQ never keeps it.")
+                Text("Saved on \(HostWord.localizedPhrase) as \(keyEnv). InkBot never keeps it.")
             } }
         }
     }

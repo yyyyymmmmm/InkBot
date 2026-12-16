@@ -1,5 +1,5 @@
 // [quick-actions] Native live widget cards, Mini action tiles, and collapsible Section Headers for Favorites.
-// Reuses Hermes HQ's own card grammar (`GoalRing`, `GoalTeamFaces`, `HeadImage`, `GroupAvatar`, `TasksWidgetFrame`,
+// Reuses InkBot's own card grammar (`GoalRing`, `GoalTeamFaces`, `HeadImage`, `GroupAvatar`, `TasksWidgetFrame`,
 // `BotList.secondLine`, `KanbanModel`, Swift Charts) with theme-aware colors and Dynamic Type scaling.
 
 import Charts

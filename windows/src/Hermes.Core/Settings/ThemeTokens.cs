@@ -81,12 +81,12 @@ public sealed record ThemeSet(ThemeState State, ThemeTokens Light, ThemeTokens D
     public ThemeTokens Tokens(bool dark) => dark ? Dark : Light;
 
     /// The app's standard look: no skin picked and the Desktop Look off.
-    public bool IsStandardLook => !State.DesktopLook && State.SkinId == SkinCatalog.OldDefaultId;
+    public bool IsStandardLook => !State.DesktopLook && State.SkinId == SkinCatalog.DefaultId;
 
     /// True when the grouped page uses the platform's own neutral palette (Nous or Apple System in Native Look;
     /// HermesKit/Theme/ThemeTokens.swift `groupedPageIsSystem`).
     public bool GroupedPageIsSystem =>
-        !State.DesktopLook && (State.SkinId == SkinCatalog.OldDefaultId || State.SkinId == SkinCatalog.IosId);
+        !State.DesktopLook && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId);
 }
 
 public static class ThemeResolver
@@ -105,7 +105,7 @@ public static class ThemeResolver
         {
             var seeds = skin.Seeds(wantsDark);
             // A palette is painted in the mode its own background says (`renderedModeFor`).
-            var dark = skin.Id == SkinCatalog.OldDefaultId && !state.DesktopLook ? wantsDark : seeds.RendersDark;
+            var dark = skin.Id == SkinCatalog.DefaultId && !state.DesktopLook ? wantsDark : seeds.RendersDark;
             var tokens = state.DesktopLook ? Desktop(seeds, dark, contrast) : Ios(skin, seeds, dark);
             if (skin.Id == SkinCatalog.DefaultId)
             {
@@ -246,7 +246,7 @@ public static class ThemeResolver
     public static ThemeTokens Ios(Skin skin, SkinSeeds seeds, bool dark)
     {
         var t = Base(dark);
-        if (skin.Id == SkinCatalog.OldDefaultId) return t;
+        if (skin.Id == SkinCatalog.DefaultId) return t;
         var ink = seeds.Foreground;
         if (skin.Id == SkinCatalog.IosId)
         {

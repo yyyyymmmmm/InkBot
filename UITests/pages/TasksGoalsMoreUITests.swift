@@ -571,7 +571,7 @@ extension PagesTests {
         shot("goals2-25-page-largest-milestones" + device + Self.lookName)
     }
 
-    /// The iPad: the shelf, the Goals view and a goal's page fit its window (run on the "HQ goals iPad" simulator).
+    /// The iPad: the shelf, the Goals view and a goal's page fit its window (run on the "InkBot goals iPad" simulator).
     @MainActor func testTasks_GoalsOnIPad() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Runs on the iPad simulator.") }
         try account.control("/__fixture/tasks-mode", ["lists": true, "goals": true])

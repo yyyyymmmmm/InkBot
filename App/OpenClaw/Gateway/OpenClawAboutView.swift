@@ -79,7 +79,7 @@ final class OpenClawAboutModel {
 
     func copyDiagnosticsSummary() {
         var lines: [String] = [
-            "HQ: \(appVersionText)",
+            "InkBot: \(appVersionText)",
             "Gateway Host: \(account.baseURL.host ?? account.baseURL.absoluteString)",
         ]
         if let sv = handshake?.serverVersion, !sv.isEmpty { lines.append("Gateway Server Version: \(sv)") }
@@ -205,7 +205,7 @@ struct OpenClawAboutView: View {
     }
 
     private var appSection: some View {
-        OpenClawGatewaySection("HQ", hint: String(localized: "This app's own build.")) {
+        OpenClawGatewaySection("InkBot", hint: String(localized: "This app's own build.")) {
             OCRows {
                 OCRow(String(localized: "Version"), value: model.appVersionText, monoValue: true)
             }

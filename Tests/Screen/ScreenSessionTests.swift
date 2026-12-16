@@ -109,7 +109,7 @@ import Testing
         rig.display.set { $0.installed = true; $0.running = false; $0.blocker = "Allow Screen Recording for Dispatch Screen on the Mac" }
         rig.session.open()
         #expect(await screenWait(2) { rig.session.phase == .fallback(.blocked) })
-        #expect(rig.session.status?.blocker == "Allow Screen Recording for Hermes HQ Screen on the Mac")
+        #expect(rig.session.status?.blocker == "Allow Screen Recording for InkBot Screen on the Mac")
         rig.display.set { $0.blocker = nil }
         rig.session.open()
         #expect(await screenWait(2) { rig.session.phase == .off })
@@ -880,7 +880,7 @@ import Testing
         rig.clock.advance(9)
         // The title comes with the stream's end; the reason follows the helper's health (read again at that moment).
         #expect(await screenWait(20) { rig.session.phase == .ended(title: "The Mac hasn’t sent a picture yet",
-                                                                   detail: "Resume sharing from Hermes HQ Screen’s menu on the Mac.") },
+                                                                   detail: "Resume sharing from InkBot Screen’s menu on the Mac.") },
                 "\(rig.session.phase) phases \(rig.phases) sockets \(rig.display.sockets.count) clock \(rig.clock.now)")
         try? await Task.sleep(for: .milliseconds(200))
         #expect(rig.display.sockets.count == 1 && rig.display.calls("display.observe").count == 1, "no retry by itself")
@@ -892,9 +892,9 @@ import Testing
     }
 
     @Test func theReasonForNoPictureFollowsTheHelpersHealth() {
-        #expect(ScreenSession.noPictureReason(["helper": ["paused": true]]) == "Resume sharing from Hermes HQ Screen’s menu on the Mac.")
+        #expect(ScreenSession.noPictureReason(["helper": ["paused": true]]) == "Resume sharing from InkBot Screen’s menu on the Mac.")
         #expect(ScreenSession.noPictureReason(["helper": ["capture_error": "The display is off"]]) == "The display is off.")
-        #expect(ScreenSession.noPictureReason(["helper": ["tcc": ["screen": false]]]) == "Allow Screen Recording for Hermes HQ Screen on the Mac.")
+        #expect(ScreenSession.noPictureReason(["helper": ["tcc": ["screen": false]]]) == "Allow Screen Recording for InkBot Screen on the Mac.")
         #expect(ScreenSession.noPictureReason(["helper": ["locked": true]])?.hasPrefix("The Mac is locked") == true)
         #expect(ScreenSession.noPictureReason(nil) == "Its display may be asleep. Wake the Mac, then tap Reconnect.")
     }

@@ -94,7 +94,7 @@ public static class ThemeService
         ("HQCardBrush", t => t.GroupedCard),
         ("HQLabelBrush", t => t.Label),
         ("HQReplyTextBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
-            && (State.SkinId == SkinCatalog.OldDefaultId || State.SkinId == SkinCatalog.IosId)
+            && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
             ? (Dark ? Hermes.Core.Settings.Rgba.Hex(0xE3E3E3) : Hermes.Core.Settings.Rgba.Hex(0x262626)) : t.Label),
         ("HQLabel2Brush", t => t.Label2),
         ("HQLabel3Brush", t => t.Label3),
@@ -109,10 +109,10 @@ public static class ThemeService
         ("HQPressedBrush", t => t.CellPressed),
         ("HQBotBubbleBrush", t => t.BotBubble),
         ("HQReplyFillBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
-            && (State.SkinId == SkinCatalog.OldDefaultId || State.SkinId == SkinCatalog.IosId)
+            && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
             ? (Dark ? Hermes.Core.Settings.Rgba.Hex(0x1B1B1B).Alpha(0.80) : Hermes.Core.Settings.Rgba.Hex(0xF7F7F7).Alpha(0.92)) : t.ReplyFill),
         ("HQReplyEdgeBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
-            && (State.SkinId == SkinCatalog.OldDefaultId || State.SkinId == SkinCatalog.IosId)
+            && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
             ? Hermes.Core.Settings.Rgba.Clear : t.ReplyEdge),
         ("HQPromptCardBrush", t => t.PromptCard),
         ("HQPromptEdgeBrush", t => t.PromptEdge),

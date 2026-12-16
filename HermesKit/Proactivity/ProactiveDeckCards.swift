@@ -9,7 +9,7 @@
 //
 // Each card has Start (swipe right or tap) and Hide (swipe left or tap).
 // - Start sends an ordinary chat message naming the card:
-//       [Hermes HQ proactive pt-1a2b3c4d5e: start]
+//       [InkBot proactive pt-1a2b3c4d5e: start]
 //       Draft the agenda for Thursday's review
 //       [Plan: ...]
 //   The bubble in chat (and the queue pill when rapid-starting several cards) shows only the title; the plugin's
@@ -36,7 +36,7 @@ nonisolated enum ProactiveDeckCards {
     /// As many states as the plugin's `GET /tasks/states` returns (`limit=500`), and as many as the app keeps.
     static let statesLimit = 500
 
-    static let markLead = "[Hermes HQ proactive "
+    static let markLead = "[InkBot proactive "
     private static let planLead = "[Plan: "
 
     // The plugin's own bounds (deck.py `validate_tasks`), in Python characters (Unicode scalars).
@@ -364,7 +364,7 @@ nonisolated enum ProactiveDeckCards {
         return lines.joined(separator: "\n")
     }
 
-    /// Parse `(cardId, action)` from a user message beginning with `[Hermes HQ proactive <id>: start|hide]`.
+    /// Parse `(cardId, action)` from a user message beginning with `[InkBot proactive <id>: start|hide]`.
     static func action(in text: String) -> (id: String, kind: String)? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix(markLead) else { return nil }

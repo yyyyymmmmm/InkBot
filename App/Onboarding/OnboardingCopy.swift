@@ -116,8 +116,8 @@ nonisolated enum OnboardingCopy {
         static let lead = String(localized: "Chat with your agents, see what they’re working on, and get a ping when they’re done, right from your \(device).")
         static let points: [(symbol: String, title: String, text: String)] = [
             ("desktopcomputer", String(localized: "Hermes stays on your computer."), String(localized: "Your agents, chats and files stay there.")),
-            (device == "iPad" ? "ipad" : device == "Mac" ? "laptopcomputer" : "iphone", String(localized: "HQ connects your \(device) to it."), String(localized: "Set it up once; it takes a few minutes.")),
-            ("lock", String(localized: "Only you can get in."), String(localized: "HQ never stores your password.")),
+            (device == "iPad" ? "ipad" : device == "Mac" ? "laptopcomputer" : "iphone", String(localized: "InkBot connects your \(device) to it."), String(localized: "Set it up once; it takes a few minutes.")),
+            ("lock", String(localized: "Only you can get in."), String(localized: "InkBot never stores your password.")),
         ]
         static let start = String(localized: "Get Started")
         /// Title case like every other first-run button (UX study #79; the web says "I already have an address").
@@ -127,11 +127,11 @@ nonisolated enum OnboardingCopy {
     // MARK: Where is your Hermes? (native only: the first question after Get Started)
 
     /// One plain question before anything else (owner 2026-11-11: "so simple that anybody can easily figure out how to
-    /// get Hermes HQ up and running"): a computer, Hermes Cloud, or no Hermes yet. Each row leads to one short path, so
+    /// get InkBot up and running"): a computer, Hermes Cloud, or no Hermes yet. Each row leads to one short path, so
     /// nobody has to read past choices that aren't theirs. The Hermes Cloud row is `Cloud`'s, drawn by the view.
     enum Start {
         static let heading = String(localized: "Where is your Hermes?")
-        static let lead = String(localized: "HQ connects to the Hermes you already use. Pick where yours runs.")
+        static let lead = String(localized: "InkBot connects to the Hermes you already use. Pick where yours runs.")
         typealias Choice = (id: String, symbol: String, title: String, text: String, step: OnboardingStep)
         static let choices = choices(onMac: DeviceWord.isMac)
         /// [mac] On the Mac, "On this Mac" comes first and goes straight to the form at `localAddress` (no Tailscale, no
@@ -167,7 +167,7 @@ nonisolated enum OnboardingCopy {
 
     enum GetHermes {
         static let heading = String(localized: "Get Hermes first.")
-        static let lead = String(localized: "Hermes is the AI agent that HQ talks to. There are two ways to get one.")
+        static let lead = String(localized: "Hermes is the AI agent that InkBot talks to. There are two ways to get one.")
         static let cloudTitle = String(localized: "Start one on Hermes Cloud")
 /// What it costs, said before the tap. [app-store-review] Guideline 3.1.1: no price in the App Store build.
         static var cloudText: String {
@@ -238,7 +238,7 @@ static let after = String(localized: "After you install it, come back here and \
         var copy = String(localized: "Copy"), next = String(localized: "Next"), typeAddress = String(localized: "Type the Address Instead")
     }
 
-    /// - Parameter onMac: [mac] HQ itself runs on a Mac, so "On a Mac" is another Mac (a Hermes on this one skips the
+    /// - Parameter onMac: [mac] InkBot itself runs on a Mac, so "On a Mac" is another Mac (a Hermes on this one skips the
     ///   guide) and step 3 copies the address the setup prints instead of scanning its QR code with a camera.
     static func quick(_ kind: QuickKind, tailnetOnly: Bool = false, onMac: Bool = DeviceWord.isMac) -> Quick {
         let mac = kind == .mac
@@ -293,10 +293,10 @@ static let after = String(localized: "After you install it, come back here and \
             lead3: String(localized: "When the setup is done, \(terminal) shows a QR code. It holds \(mac ? "your Mac’s" : "that computer’s") address, so you don’t have to type it."),
             steps3: [
                 String(localized: "Open the **Camera** app and point it at the QR code on the screen."),
-                String(localized: "\(DeviceWord.Tap) **Open in HQ**."),
+                String(localized: "\(DeviceWord.Tap) **Open in InkBot**."),
                 String(localized: "\(DeviceWord.Tap) **Sign in with Nous**, with the same Nous account you used \(mac ? "on your Mac" : "there")."),
             ],
-            note3: String(localized: "\(mac ? (onMac ? "Keep the other Mac on and awake" : "Keep your Mac on and awake") : "Keep that computer on"): HQ can reach Hermes only while it is."))
+            note3: String(localized: "\(mac ? (onMac ? "Keep the other Mac on and awake" : "Keep your Mac on and awake") : "Keep that computer on"): InkBot can reach Hermes only while it is."))
         guard onMac else { return copy }
         // [mac] A Mac has no Camera app to scan with: the address the setup prints under its QR code is the way on,
         // and the button to the form leads.
@@ -360,14 +360,14 @@ static let after = String(localized: "After you install it, come back here and \
         /// The first run's quiet line under its cards (beside "Behind Cloudflare Access?").
         static let quiet = String(localized: "Connect over SSH?")
         static let heading = String(localized: "Connect over SSH.")
-        static let lead = String(localized: "HQ opens an SSH connection to the computer running Hermes and reaches Hermes through it. There’s nothing to install or set up there: Hermes only has to be running.")
+        static let lead = String(localized: "InkBot opens an SSH connection to the computer running Hermes and reaches Hermes through it. There’s nothing to install or set up there: Hermes only has to be running.")
         static let hostLabel = String(localized: "Computer")
         static let hostPlaceholder = "server.example.com"
         static let userLabel = String(localized: "User Name")
         static let userPlaceholder = String(localized: "The name you SSH in with")
         static let passwordLabel = String(localized: "Password")
         static let passwordPlaceholder = String(localized: "Only needed the first time")
-        static let passwordNote = String(localized: "HQ signs in with it once and adds this \(device)’s own key on that computer, so it never needs the password again. The password isn’t saved.")
+        static let passwordNote = String(localized: "InkBot signs in with it once and adds this \(device)’s own key on that computer, so it never needs the password again. The password isn’t saved.")
         static let keyTitle = String(localized: "Add this \(device)’s key yourself instead")
         static let keyLead = String(localized: "Add this line to the file ~/.ssh/authorized_keys on that computer, then leave the password empty.")
         static let copyKey = String(localized: "Copy Key")
@@ -383,7 +383,7 @@ static let after = String(localized: "After you install it, come back here and \
         static let connect = String(localized: "Connect")
         static let checking = String(localized: "Checking…")
         static let connecting = String(localized: "Connecting…")
-        static let footnote = String(localized: "Hermes has to be running on that computer: start it there with `hermes serve`. Keep that computer on, as HQ reaches Hermes only while it is.")
+        static let footnote = String(localized: "Hermes has to be running on that computer: start it there with `hermes serve`. Keep that computer on, as InkBot reaches Hermes only while it is.")
         static let trustTitle = String(localized: "Connect to This Computer?")
         /// Shown once per computer, before anything but the handshake is sent to it.
         static func trustMessage(host: String, kind: String, fingerprint: String) -> String {

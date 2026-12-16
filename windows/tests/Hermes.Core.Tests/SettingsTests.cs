@@ -67,24 +67,20 @@ public class ThemeTests
     }
 
     [Fact]
-    public void SkinsInTheMacsOrderAndWords()
+    public void SkinsAreTheTenInkBotPalettes()
     {
-        Assert.Equal(["pineMist", "nous", "paper", "github", "catppuccin", "everforest", "solarized", "rose-pine", "nous-alt",
-            "codex", "notion", "vercel", "night-owl", "midnight", "ember", "mono", "slate", "cyberpunk", "lobster", "factory-dark", "ios"],
+        Assert.Equal(["featherBlue", "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"],
             SkinCatalog.All.Select(s => s.Id));
-        Assert.Equal("Deep blue-violet with cool accents", SkinCatalog.Find("midnight")!.Description);
-        Assert.Equal("Apple System", SkinCatalog.Find("ios")!.Label);
-        Assert.Equal("Courier New", SkinCatalog.Find("cyberpunk")!.SansFamily);
-        Assert.Equal(["midnight", "ember", "mono", "slate", "cyberpunk", "lobster"],
-            SkinCatalog.All.Where(s => s.HasOneLook).Select(s => s.Id));
-        Assert.Equal("Dark Only", SkinCatalog.Find("midnight")!.OnlyModeTag);
-        Assert.Null(SkinCatalog.Find("nous")!.OnlyModeTag);
-        Assert.Equal(Rgba.Hex(0x0053FD), SkinCatalog.Find("nous")!.Light.Midground);
-        Assert.Equal(Rgba.Hex(0x0D1117), SkinCatalog.Find("nous")!.Dark!.Background);
-        Assert.Equal(Rgba.Hex(0x242466), SkinCatalog.Find("midnight")!.Light.UserBubbleBorder);
-        Assert.Equal(Rgba.Hex(0x0053FD, 0.22), SkinCatalog.Find("nous-alt")!.Light.Border);
-        Assert.Equal(["paper", "cyberpunk"], SkinCatalog.All.Where(s => s.AccentReadsAsText).Select(s => s.Id));
-        Assert.Equal("pineMist", SkinCatalog.Resolved("retired-skin").Id);
+        Assert.Equal("Feather Blue", SkinCatalog.Find("featherBlue")!.Label);
+        Assert.Equal("iOS", SkinCatalog.Find("ios")!.Label);
+        Assert.All(SkinCatalog.All, s => Assert.False(s.HasOneLook));
+        Assert.Equal(Rgba.Hex(0x245DE5), SkinCatalog.Find("featherBlue")!.Light.Primary);
+        Assert.Equal(Rgba.Hex(0x0D1117), SkinCatalog.Find("github")!.Dark!.Background);
+        // Legacy ids resolve on read to the current catalog.
+        Assert.Equal("featherBlue", SkinCatalog.Resolved("nous").Id);
+        Assert.Equal("github", SkinCatalog.Resolved("portal").Id);
+        Assert.Equal("deepseek", SkinCatalog.Resolved("catppuccin").Id);
+        Assert.Equal("featherBlue", SkinCatalog.Resolved("retired-skin").Id);
     }
 
     [Fact]

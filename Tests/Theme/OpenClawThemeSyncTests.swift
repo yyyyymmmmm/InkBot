@@ -101,7 +101,7 @@ import Testing
 
     @Test func explicitSaveUsesTheOpenClawIdAndHonorsTheReturnedMode() async {
         let fake = FakeOpenClawNativeClient()
-        let model = OpenClawThemeSyncViewModel(gateway: { fake }) { _, _ in Issue.record("A save changed HQ") }
+        let model = OpenClawThemeSyncViewModel(gateway: { fake }) { _, _ in Issue.record("A save changed InkBot") }
         fake.on("themes.list") { _, _ in
             ["current": ["id": "claw", "mode": "light", "scope": "profile"],
              "themes": [["id": "user/example", "name": "Example"]]]

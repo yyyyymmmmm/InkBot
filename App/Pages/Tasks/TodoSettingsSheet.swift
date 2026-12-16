@@ -547,7 +547,7 @@ enum TodoRemindersImport {
         Task {
             guard await EventKitAccess.requestReminders(),
                   EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
-                let alert = UIAlertController(title: String(localized: "Reminders Is Off for HQ"),
+                let alert = UIAlertController(title: String(localized: "Reminders Is Off for InkBot"),
                                               message: String(localized: "Allow Full Access to Reminders in \(DeviceWord.settingsApp), then try again."),
                                               preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: String(localized: "Open \(DeviceWord.settingsApp)"), style: .default) { _ in

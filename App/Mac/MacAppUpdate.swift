@@ -245,14 +245,14 @@ import UIKit
             saveRecord(onQuit: false)
             set(.restarting)
         }
-        step(.install, .active, detail: terminated ? String(localized: "Installing") : String(localized: "Closing HQ"))
+        step(.install, .active, detail: terminated ? String(localized: "Installing") : String(localized: "Closing InkBot"))
         if !terminated, hasSheets { clearSheets { retry() } }
         // If the app is still here a while later, something (an unsaved window, a sheet) kept it open.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
             guard let self, self.phase == .restarting else { return }
             self.stuck = true
-            self.step(.install, .failed, detail: String(localized: "HQ didn’t close"))
+            self.step(.install, .failed, detail: String(localized: "InkBot didn’t close"))
             AppLog.note("mac", "updates: the app didn't close for the install")
             self.show()
         }
@@ -305,7 +305,7 @@ import UIKit
             step(.unpack, .done)
             set(.restarting)
             saveRecord(onQuit: false)
-            step(.install, .active, detail: String(localized: "Closing HQ"))
+            step(.install, .active, detail: String(localized: "Closing InkBot"))
             let reply = choose
             choose = nil
             Task { @MainActor in
@@ -358,7 +358,7 @@ import UIKit
         restartAsked = true
         saveRecord(onQuit: false)
         set(.restarting)
-        step(.install, .active, detail: String(localized: "Closing HQ"))
+        step(.install, .active, detail: String(localized: "Closing InkBot"))
         DiagnosticLog.shared.flush()
         let reply = install
         install = nil
@@ -384,14 +384,14 @@ import UIKit
 
     func tryQuitAgain() {
         stuck = false
-        step(.install, .active, detail: String(localized: "Closing HQ"))
+        step(.install, .active, detail: String(localized: "Closing InkBot"))
         let retry = retryQuit
         clearSheets { retry?() }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
             guard let self, self.phase == .restarting else { return }
             self.stuck = true
-            self.step(.install, .failed, detail: String(localized: "HQ didn’t close"))
+            self.step(.install, .failed, detail: String(localized: "InkBot didn’t close"))
         }
     }
 
@@ -672,11 +672,11 @@ import UIKit
         switch phase {
         case .idle, .checking: String(localized: "Checking for Updates…")
         case .found: critical ? "Important Update" : "Update Available"
-        case .working: String(localized: "Updating HQ")
+        case .working: String(localized: "Updating InkBot")
         case .ready: String(localized: "Ready to Restart")
         case .restarting: stuck ? "InkBot Didn’t Close" : "Restarting…"
         case .onQuit: String(localized: "Updates When You Quit")
-        case .upToDate: String(localized: "HQ Is Up to Date")
+        case .upToDate: String(localized: "InkBot Is Up to Date")
         case .failed(let headline, _): headline
         case .updated: "Updated to \(target ?? "the New Version")"
         case .didntFinish: String(localized: "The Update Didn’t Finish")
@@ -690,12 +690,12 @@ import UIKit
             isInfoOnly ? "This update is on the website. Learn More opens it."
                 : staged ? "It’s downloaded. InkBot restarts to finish, in about 10 seconds."
                 : [size.map { MacAppUpdateWords.size($0) }, "InkBot restarts by itself to finish"].compactMap { $0 }.joined(separator: " · ")
-        case .working: String(localized: "Keep working meanwhile. You’ll get a few seconds’ warning before HQ restarts.")
-        case .ready: String(localized: "HQ closes and reopens by itself. Chats and drafts stay as they are.")
+        case .working: String(localized: "Keep working meanwhile. You’ll get a few seconds’ warning before InkBot restarts.")
+        case .ready: String(localized: "InkBot closes and reopens by itself. Chats and drafts stay as they are.")
         case .restarting:
             stuck ? "Something kept it open. Try again, or quit InkBot yourself: the update installs as it closes."
                 : "InkBot closes now and opens again by itself in a few seconds."
-        case .onQuit: String(localized: "\(target ?? "The update") installs the next time you quit HQ.")
+        case .onQuit: String(localized: "\(target ?? "The update") installs the next time you quit InkBot.")
         case .upToDate(let line): line
         case .failed(_, let line): line
         case .updated: updatedFrom.map { "From \($0). Everything’s where you left it." } ?? "Everything’s where you left it."
@@ -740,7 +740,7 @@ import UIKit
         case .download: String(localized: "Download")
         case .unpack: String(localized: "Check and Unpack")
         case .install: "Install"
-        case .reopen: String(localized: "Reopen HQ")
+        case .reopen: String(localized: "Reopen InkBot")
         }
     }
 
@@ -748,7 +748,7 @@ import UIKit
         switch id {
         case .download: nil
         case .unpack: String(localized: "Its signature is checked first")
-        case .install: String(localized: "HQ closes for a moment")
+        case .install: String(localized: "InkBot closes for a moment")
         case .reopen: String(localized: "It opens again by itself")
         }
     }

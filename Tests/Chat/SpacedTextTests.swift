@@ -37,8 +37,8 @@ struct SpacedTextTests {
     @Test func commonWordsWinAndCompoundsStay() {
         #expect(SpacedText.segment("downloadsnow") == ["downloads", "now"])
         #expect(SpacedText.segment("thenstopped") == ["then", "stopped"])
-        #expect(SpacedText.pieces("HermesHQTestFlight") == ["Hermes", "HQ", "Test", "Flight"])
-        #expect(SpacedText.pieces("HQdesktopapp") == ["HQ", "desktopapp"])
+        #expect(SpacedText.pieces("HermesHQTestFlight") == ["Hermes", "InkBot", "Test", "Flight"])
+        #expect(SpacedText.pieces("HQdesktopapp") == ["InkBot", "desktopapp"])
         #expect(SpacedText.pieces("OAuth") == ["OAuth"] && SpacedText.pieces("UNIONIDs") == ["UNIONIDs"])
     }
 

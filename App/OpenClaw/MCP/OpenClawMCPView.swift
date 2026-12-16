@@ -4,7 +4,7 @@
 //
 // [openclaw-look] The page is laid out once from the look kit (OpenClawLookKit.swift), top to bottom as the web's
 // settings page: the Servers counts, the operator commands, Configured servers, then the MCP section with the MCP
-// Apps switch and HQ's app launcher for the chat session.
+// Apps switch and InkBot's app launcher for the chat session.
 // solid-ok: the Add server sheet is one of the OpenClaw pages, which draw their own page colour from the look kit.
 
 import Observation
@@ -890,7 +890,7 @@ private struct OCMCPServerWideRow: View {
     }
 }
 
-/// One server stacked for a phone: facts and HQ's switch, the login command, then full-width buttons.
+/// One server stacked for a phone: facts and InkBot's switch, the login command, then full-width buttons.
 private struct OCMCPServerStack: View {
     var model: OpenClawMCPModel
     var server: OpenClawMCPModel.ServerRow
@@ -956,7 +956,7 @@ private struct OCMCPServerMenu: View {
     }
 }
 
-// MARK: - The MCP section: MCP Apps and HQ's app launcher
+// MARK: - The MCP section: MCP Apps and InkBot's app launcher
 
 private struct OCMCPAppsSection: View {
     @Bindable var model: OpenClawMCPModel

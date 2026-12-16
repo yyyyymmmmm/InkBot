@@ -668,7 +668,7 @@ private struct AddProviderAccountView: View {
         } footer: {
             HQSectionFooter {
                 Text(onOpenTerminal != nil
-                     ? String(localized: "Opens HQ’s Terminal and runs the sign-in flow automatically. When you finish and close Terminal, the new account appears here right away.")
+                     ? String(localized: "Opens InkBot’s Terminal and runs the sign-in flow automatically. When you finish and close Terminal, the new account appears here right away.")
                      : String(localized: "Run this command on \(HostWord.localizedPhrase), complete the browser sign-in, then pull to refresh."))
             }
         }
@@ -691,7 +691,7 @@ private struct AddProviderAccountView: View {
             HQSectionLabel { Text("\(providerName) API Key") }
         } footer: {
             HQSectionFooter {
-                Text("Saved directly in \(providerName)’s rotation on \(HostWord.localizedPhrase), never stored in HQ.")
+                Text("Saved directly in \(providerName)’s rotation on \(HostWord.localizedPhrase), never stored in InkBot.")
             }
         }
 

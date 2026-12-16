@@ -16,7 +16,7 @@
 // 3. Plugin cards (`display_kind: "plugin_card"`) carrying alert directives or known notification plugin payloads.
 //
 // Everything reads the transcript alone, so cards stay identical across relaunches and devices. Quick actions go back
-// as an ordinary user message starting with `[Hermes HQ alert n-<8hex>: <verb>]`, whose bubble shows only your words.
+// as an ordinary user message starting with `[InkBot alert n-<8hex>: <verb>]`, whose bubble shows only your words.
 
 import CryptoKit
 import Foundation
@@ -2838,8 +2838,8 @@ nonisolated enum MessageAlertCards {
 
     // MARK: Quick Action Wire Codec & Transcript State
 
-    static let markLead = "[Hermes HQ alert "
-    private static let markRx = TRx(#"^\s*\[Hermes HQ alert (n-[0-9a-f]{8}): (reply|respond|investigate|follow_up|action)\]"#)
+    static let markLead = "[InkBot alert "
+    private static let markRx = TRx(#"^\s*\[InkBot alert (n-[0-9a-f]{8}): (reply|respond|investigate|follow_up|action)\]"#)
     /// The custom action's label as `ActionKind.contextInstruction` writes it into the footer.
     private static let customLabelRx = TRx(#"—\s+([^—\n]{1,40}): handle this request for the alert\.\)\s*$"#)
     private static let contextFooterLeads = ["(Replying to ", "(Responding to ", "(Investigating ", "(Following up on ", "(Acting on "]

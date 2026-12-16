@@ -1,4 +1,4 @@
-// [plugin-pages] The page plugin host's CSS variables from HQ's own palette (light/dark, the skin, the Desktop Look),
+// [plugin-pages] The page plugin host's CSS variables from InkBot's own palette (light/dark, the skin, the Desktop Look),
 // read for the page's trait collection. scripts/plugin-host/host.css maps the dashboard's tokens onto them.
 
 import UIKit

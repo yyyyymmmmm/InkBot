@@ -29,7 +29,7 @@ nonisolated struct McpCatalogEntry: Identifiable, Sendable, Hashable {
     var postInstall: String
     var installed: Bool
     var enabled: Bool
-    /// Curated directly by Hermes HQ when the gateway's own `optional-mcps/` doesn't list it yet (e.g. Shop Pay).
+    /// Curated directly by InkBot when the gateway's own `optional-mcps/` doesn't list it yet (e.g. Shop Pay).
     var builtIn: Bool = false
     var id: String { name }
 
@@ -81,7 +81,7 @@ nonisolated enum McpCatalog {
         "wolfram": "Wolfram|Alpha", "kiwi": "Kiwi.com", "webflow": "Webflow",
     ]
 
-    /// Official Shop / Shop Pay remote MCP (`https://mcp.shop.com/`), bundled by Hermes HQ so bots can search Shopify
+    /// Official Shop / Shop Pay remote MCP (`https://mcp.shop.com/`), bundled by InkBot so bots can search Shopify
     /// stores, check order history, and complete Shop Pay checkouts without waiting on a gateway catalog update.
     static let shopPayName = "shop"
     static let shopPayClientId = "5c733ab2-1903-400a-891e-7ba20c09e2a3"
@@ -113,7 +113,7 @@ nonisolated enum McpCatalog {
         builtInEntries.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 
-    /// Merges Hermes HQ's built-in entries into a gateway catalog without overriding one the gateway already ships.
+    /// Merges InkBot's built-in entries into a gateway catalog without overriding one the gateway already ships.
     static func withBuiltIns(_ entries: [McpCatalogEntry], installedNames: Set<String> = []) -> [McpCatalogEntry] {
         var out = entries
         let present = Set(entries.map { $0.name.lowercased() })

@@ -15,12 +15,12 @@ import UIKit
     /// [mac] backtrace_symbols pads the binary's name, which on the Mac has a space in it.
     @Test func aMacSignalRecordKeepsTheAppsFramesItsBuildAndItsMessage() {
         let text = """
-        Fatal signal in Hermes HQ 1.0 (447)
+        Fatal signal in InkBot 1.0 (447)
         App image header 0x10447c000, slide 0x447c000
         Backtrace of the thread that died:
         signal
         0   libsystem_platform.dylib            0x0000000181c497a4 _sigtramp + 56
-        1   Hermes HQ                           0x0000000104a8c123 $s14HermesHQNative4ChatC4openyyF + 40
+        1   InkBot                           0x0000000104a8c123 $s14HermesHQNative4ChatC4openyyF + 40
         2   UIKitCore                           0x00000001ba4fb634 -[UICollectionView _setNeedsVisibleCellsUpdate:withLayoutAttributes:] + 400
         Crash message (libswiftCore.dylib): Swift/ContiguousArrayBuffer.swift:690: Fatal error: Index out of range |
         """
@@ -28,7 +28,7 @@ import UIKit
         #expect(events.first?["k"] as? String == "crash.sig" && events.first?["bld"] as? String == "447")
         let frames = events.filter { $0["k"] as? String == "crash.frame" }.compactMap { $0["f"] as? String }
         #expect(frames.count == 3)
-        #expect(frames.contains { $0.hasPrefix("1 Hermes HQ 0x0000000104a8c123") })
+        #expect(frames.contains { $0.hasPrefix("1 InkBot 0x0000000104a8c123") })
         let why = events.first { $0["k"] as? String == "crash.why" }
         #expect(why?["lib"] as? String == "libswiftCore.dylib")
         #expect(why?["why"] as? String == "Swift/ContiguousArrayBuffer.swift:690: Fatal error: Index out of range")
@@ -50,12 +50,12 @@ import UIKit
     }
 
     @Test func whereTheMacAppRunsFromNamesNoFolder() {
-        #expect(CrashCapture.location("/Applications/Hermes HQ.app") == "from Applications")
-        #expect(CrashCapture.location("/private/var/folders/x/AppTranslocation/ABC/d/Hermes HQ.app").hasPrefix("translocated"))
-        #expect(CrashCapture.location("/Volumes/Hermes HQ/Hermes HQ.app") == "from a disk image")
-        #expect(CrashCapture.location("/Users/someone/Applications/Hermes HQ.app") == "from your own Applications folder")
-        #expect(CrashCapture.location("/Users/someone/p/build/dd-mac/Build/Products/Debug-maccatalyst/Hermes HQ.app") == "a development build")
-        #expect(!CrashCapture.location("/Users/someone/Downloads/Hermes HQ.app").contains("someone"))
+        #expect(CrashCapture.location("/Applications/InkBot.app") == "from Applications")
+        #expect(CrashCapture.location("/private/var/folders/x/AppTranslocation/ABC/d/InkBot.app").hasPrefix("translocated"))
+        #expect(CrashCapture.location("/Volumes/InkBot/InkBot.app") == "from a disk image")
+        #expect(CrashCapture.location("/Users/someone/Applications/InkBot.app") == "from your own Applications folder")
+        #expect(CrashCapture.location("/Users/someone/p/build/dd-mac/Build/Products/Debug-maccatalyst/InkBot.app") == "a development build")
+        #expect(!CrashCapture.location("/Users/someone/Downloads/InkBot.app").contains("someone"))
     }
 }
 

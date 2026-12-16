@@ -1,4 +1,4 @@
-// [openclaw-look] Portals: the list of live previews and, on the page itself, the chosen portal in HQ's signed-in web
+// [openclaw-look] Portals: the list of live previews and, on the page itself, the chosen portal in InkBot's signed-in web
 // view. The list sits above the preview on a phone and beside it in a wide pane. One layout from the look kit.
 
 // solid-ok: these pages' small sheets draw the look kit's own page (OCPage), in both looks.
@@ -134,7 +134,7 @@ private struct OCPortalsList: View {
 
 /// What the preview area shows for a portal.
 private enum OCPortalPreviewState {
-    /// The running application, in HQ's signed-in web view.
+    /// The running application, in InkBot's signed-in web view.
     case live(URL)
     /// The signed-in account may not open this portal.
     case blocked
@@ -298,7 +298,7 @@ private struct OCPortalPreview: View {
 
 // MARK: - Open portal
 
-/// HQ's own way to open a portal on a port (the web page has none): port, an optional title, a path.
+/// InkBot's own way to open a portal on a port (the web page has none): port, an optional title, a path.
 private struct OCPortalsOpenSheet: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
 

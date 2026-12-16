@@ -75,20 +75,20 @@ nonisolated enum Hydration {
 
     /// Turn context Hermes keeps in a photo turn's stored row (a multimodal message takes it as a durable text part,
     /// `H:agent/turn_context.py` `_append_multimodal_context` / `_merge_gateway_notes`): recalled `<memory-context>`,
-    /// our plugins' `(Hermes HQ: …)` steer, `[Hermes HQ … note, not from the person: …]` notes, `[Proactivity…]`
+    /// our plugins' `(InkBot: …)` steer, `[InkBot … note, not from the person: …]` notes, `[Proactivity…]`
     /// blocks, the surface-switch note, the skills-index delta note, and the Bot Screen status line. Only at the very
     /// end of the row (at line start or right after a flattened image placeholder from `_coerce_message_text`), so the
     /// user's own words are never touched.
     private static let turnContextRE = try! NSRegularExpression(
-        pattern: #"(?:((?:^|\r?\n)(?:\[(?:image|screenshot(?: detail=(?:low|high|auto))?)\]|data:image/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]{64,}))[ \t]*|(?:^|\r?\n)[ \t]*)(?:\(Hermes HQ: [^\n]*\)|(?i:<\s*memory-context\s*>(?:(?!</\s*memory-context\s*>)[\s\S])*</\s*memory-context\s*>)|\[Proactivity(?: [^\n\]]+)?\][ \t]*\r?\n[\s\S]*|\[Hermes HQ [^\n\]]*note, not from the person:[^\n]*\]|\#(surfaceSwitchNote)[\s\S]*|\#(skillsDeltaNote)[\s\S]*\]|Bot Screen: this profile's own headless desktop is [^\n]*)\s*$"#)
+        pattern: #"(?:((?:^|\r?\n)(?:\[(?:image|screenshot(?: detail=(?:low|high|auto))?)\]|data:image/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]{64,}))[ \t]*|(?:^|\r?\n)[ \t]*)(?:\(InkBot: [^\n]*\)|(?i:<\s*memory-context\s*>(?:(?!</\s*memory-context\s*>)[\s\S])*</\s*memory-context\s*>)|\[Proactivity(?: [^\n\]]+)?\][ \t]*\r?\n[\s\S]*|\[InkBot [^\n\]]*note, not from the person:[^\n]*\]|\#(surfaceSwitchNote)[\s\S]*|\#(skillsDeltaNote)[\s\S]*\]|Bot Screen: this profile's own headless desktop is [^\n]*)\s*$"#)
 
     private static let leadingImagePlaceholderRE = try! NSRegularExpression(
         pattern: #"^(?:\[(?:screenshot(?: detail=(?:low|high|auto))?|image)\]|data:image/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]{64,})"#)
 
     private static func mayHaveTurnContext(_ text: String) -> Bool {
-        text.contains("(Hermes HQ: ")
+        text.contains("(InkBot: ")
             || text.contains("[Proactivity")
-            || text.contains("[Hermes HQ ")
+            || text.contains("[InkBot ")
             || text.contains("[System: This conversation is now being answered on a different interface: ")
             || text.contains("[System: The skills available in this conversation changed after its system prompt was built.")
             || text.contains("Bot Screen: this profile's own headless desktop is ")

@@ -82,7 +82,7 @@ struct TasksWidget: Widget {
             TasksWidgetContent(entry: entry)
         }
         .configurationDisplayName(String(localized: "Tasks"))
-        .description("Your Tasks from HQ: what's due, and what your bots have ready for you.")
+        .description("Your Tasks from InkBot: what's due, and what your bots have ready for you.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
@@ -128,13 +128,13 @@ struct TasksWidgetContent: View {
     @ViewBuilder private var quiet: some View {
         switch entry.state {
         case .off:
-            TasksQuietView(symbol: "checklist", title: String(localized: "Tasks Is Off"), line: String(localized: "Turn it on in HQ's Settings"), tint: tint)
+            TasksQuietView(symbol: "checklist", title: String(localized: "Tasks Is Off"), line: String(localized: "Turn it on in InkBot's Settings"), tint: tint)
         case .needsAddOn:
             TasksQuietView(symbol: "puzzlepiece.extension", title: String(localized: "Update the Add-on"), line: String(localized: "Tasks needs a newer add-on on your computer"), tint: tint)
         case .noList:
-            TasksQuietView(symbol: "checklist", title: String(localized: "Tasks"), line: String(localized: "Open HQ to see your list"), tint: tint)
+            TasksQuietView(symbol: "checklist", title: String(localized: "Tasks"), line: String(localized: "Open InkBot to see your list"), tint: tint)
         case .signedOut, .live:
-            TasksQuietView(symbol: nil, title: String(localized: "Open HQ"), line: nil, tint: tint)
+            TasksQuietView(symbol: nil, title: String(localized: "Open InkBot"), line: nil, tint: tint)
         }
     }
 }

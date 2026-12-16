@@ -253,7 +253,7 @@ struct PhoneSetupCheckView: View {
                     .accessibilityIdentifier("phone.check." + row.id)
                 }
             } footer: {
-                Text("HQ reads these from samplehost with your key. Checking changes nothing.")
+                Text("InkBot reads these from samplehost with your key. Checking changes nothing.")
             }
             if let actionError {
                 Section { Text(actionError).foregroundStyle(Color.hqRed) }
@@ -282,7 +282,7 @@ struct PhoneSetupCheckView: View {
         .alert(item: $confirmation) { action in
             let message: String
             switch action {
-            case .connection: message = String(localized: "HQ may update or create a Voice API application and outbound profile. Linking the number can change incoming call routing.")
+            case .connection: message = String(localized: "InkBot may update or create a Voice API application and outbound profile. Linking the number can change incoming call routing.")
             case .link: message = String(localized: "This moves \(phoneShown(checked?.fromNumber ?? "")) to the saved voice connection and can change incoming call routing.")
             case .optimize: message = PhoneSetupCheck.optimizationNotice
             case .recording: message = checked?.records == true ? String(localized: "Enable recording for this samplehost assistant everywhere it’s used?") : String(localized: "Disable recording for this samplehost assistant everywhere it’s used?")

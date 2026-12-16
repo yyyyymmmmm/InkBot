@@ -275,7 +275,7 @@ nonisolated enum ForeignSessions {
             return String(localized: "Reading the Claude Code and Codex logs on \(HostWord.phrase) took too long. Try again in a moment.")
         }
         if has(#"offline|could not connect|couldn’t connect|can’t reach|connection was lost|not connected|network|failed to fetch|load failed"#) {
-            return String(localized: "HQ can’t reach \(HostWord.phrase). Check the connection, then try again.")
+            return String(localized: "InkBot can’t reach \(HostWord.phrase). Check the connection, then try again.")
         }
         let detail = oneLine(message)
         return !detail.isEmpty && detail.count <= 160 ? "\(scanHelpText) (\(detail))" : scanHelpText

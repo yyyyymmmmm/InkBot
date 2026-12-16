@@ -1,4 +1,4 @@
-// The local FIFO contains work HQ still owes Hermes. The authority's pending list contains work
+// The local FIFO contains work InkBot still owes Hermes. The authority's pending list contains work
 // Hermes already owns. Never drain a snapshot back into prompt.submit.
 import Foundation
 

@@ -165,7 +165,7 @@ final class ProvidersModel {
     /// Adds an API key to a provider's credential pool. Returns an error message on failure, or nil on success.
     func addPoolKey(providerId: String, apiKey: String, label: String?) async -> String? {
         guard !readOnly else { return BotWriteError.readOnlyReason }
-        guard let api else { return String(localized: "HQ can’t reach your gateway right now. Try again when it’s back.") }
+        guard let api else { return String(localized: "InkBot can’t reach your gateway right now. Try again when it’s back.") }
         let key = CredentialPoolSupport.poolKey(for: providerId)
         do {
             _ = try await api.addCredentialPoolKey(provider: key, apiKey: apiKey, label: label)
@@ -933,7 +933,7 @@ private struct ProviderSelectBar: View {
         let renamed = row.endpoint == nil && model.prefs.providerName(row.id) != nil
         let message = row.endpoint != nil
             ? String(localized: "Saved on \(HostWord.localizedPhrase), so the Hermes desktop app shows it too.")
-            : String(localized: "Shown in HQ on all your devices. Hermes itself keeps calling it \(row.originalName).")
+            : String(localized: "Shown in InkBot on all your devices. Hermes itself keeps calling it \(row.originalName).")
         TextPrompt.present(title: String(localized: "Rename Provider"), message: message, text: current, placeholder: row.originalName, action: String(localized: "Rename"),
                            maxLength: 60, requireChange: true, identifier: "provider.rename-field", selectText: true,
                            secondary: renamed ? (String(localized: "Reset to Original"), {
@@ -969,7 +969,7 @@ private struct ProviderSelectBar: View {
     static func renameModel(_ id: String, provider: ManagedProvider, model: ProvidersModel, router: SettingsRouter) {
         let original = ModelNames.builtInModelName(id)
         let own = model.prefs.modelName(provider: provider.id, model: id)
-        TextPrompt.present(title: String(localized: "Rename Model"), message: String(localized: "The model’s ID stays \(id). Only HQ shows the new name."),
+        TextPrompt.present(title: String(localized: "Rename Model"), message: String(localized: "The model’s ID stays \(id). Only InkBot shows the new name."),
                            text: own ?? original, placeholder: original, action: String(localized: "Rename"), maxLength: 80, requireChange: true,
                            identifier: "provider-model.rename-field", selectText: true,
                            secondary: own != nil ? (String(localized: "Reset to Original"), {
@@ -1270,7 +1270,7 @@ struct ProviderPageView: View {
     private func addModel(_ row: ManagedProvider) {
         let message = row.endpoint != nil
             ? String(localized: "Type the model’s ID as the service spells it. It’s saved with this provider on \(HostWord.localizedPhrase).")
-            : String(localized: "Type the model’s ID as \(row.name(prefs)) spells it. HQ offers it in the model menus.")
+            : String(localized: "Type the model’s ID as \(row.name(prefs)) spells it. InkBot offers it in the model menus.")
         TextPrompt.present(title: String(localized: "Add Model"), message: message, placeholder: String(localized: "Model ID"), action: String(localized: "Add"), maxLength: 200,
                            identifier: "provider-models.add-field", autocapitalization: .none, autocorrection: .no,
                            from: router.presenter) { typed in
@@ -1407,7 +1407,7 @@ struct ProviderPageView: View {
             } header: { HQSectionLabel {
                 Text(row.keys.count == 1 ? String(localized: "Key") : String(localized: "Keys"))
             } } footer: { HQSectionFooter {
-                Text("Saved on \(HostWord.localizedPhrase), never in HQ.")
+                Text("Saved on \(HostWord.localizedPhrase), never in InkBot.")
             } }
         }
         if let account = row.account, !ProviderAccountsSection.shouldShow(for: row, model: model) {

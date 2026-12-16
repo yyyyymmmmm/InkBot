@@ -192,8 +192,8 @@ nonisolated struct PhoneSettingsDraft: Equatable, Sendable {
             loaded = false
             resources = nil
             self.error = damagedSetup
-                ? String(localized: "HQ couldn’t read the saved phone settings. Try again, or disconnect to start over.")
-                : String(localized: "HQ couldn’t read the saved key. Unlock this device and try again.")
+                ? String(localized: "InkBot couldn’t read the saved phone settings. Try again, or disconnect to start over.")
+                : String(localized: "InkBot couldn’t read the saved key. Unlock this device and try again.")
             return
         }
         // Returning from Check My Setup can resolve an earlier failed read without a local edit.

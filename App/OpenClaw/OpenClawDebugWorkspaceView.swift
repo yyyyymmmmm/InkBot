@@ -6,7 +6,7 @@
 
 // [openclaw-look] Both pages are laid out once from the look kit (`OpenClawLookKit.swift`), which draws them for the
 // Native look and for the OpenClaw Look. Debug & Logs is the web's one scrolling Debug page (Snapshots, Lanes, Manual
-// RPC, Models, Event Log, then HQ's Diagnostics, Stability and Commands) with the gateway log as its second tab. Live
+// RPC, Models, Event Log, then InkBot's Diagnostics, Stability and Commands) with the gateway log as its second tab. Live
 // Workspace has the terminal, the browser and the desktop on the page itself, under three tabs.
 
 import Observation
@@ -1413,7 +1413,7 @@ struct OpenClawLogStreamView: View {
         }
     }
 
-    /// The level's colour (HQ's own: grey trace and debug, the accent for info, amber warn, red error and fatal).
+    /// The level's colour (InkBot's own: grey trace and debug, the accent for info, amber warn, red error and fatal).
     private func tone(_ level: OpenClawLogSupport.Level) -> OCTone {
         switch level {
         case .trace, .debug: .neutral
@@ -2102,7 +2102,7 @@ private struct OpenClawLiveSessionsList: View {
                     ForEach(model.terminals) { row in sessionRow(row) }
                 }
             }
-            OCHint(String(localized: "Attaching to a session someone else has open detaches their view. HQ asks first."))
+            OCHint(String(localized: "Attaching to a session someone else has open detaches their view. InkBot asks first."))
         }
         .confirmationDialog(
             "Take over terminal \"\(takeover?.title ?? "")\"?",
@@ -2265,7 +2265,7 @@ private struct OpenClawLiveDesktopTab: View {
                 .disabled(model.busy)
                 .accessibilityLabel("Release desktop session")
         }
-        OCHint(String(localized: "Leaving Desktop or putting HQ in the background disconnects the session."))
+        OCHint(String(localized: "Leaving Desktop or putting InkBot in the background disconnects the session."))
             .frame(maxWidth: .infinity, alignment: .center)
             .multilineTextAlignment(.center)
     }
@@ -2419,8 +2419,8 @@ private struct OpenClawLiveDesktopTab: View {
 
 // MARK: - OpenClaw desktop observer
 
-/// Gateway-authenticated RFB uses the same binary frames as HQ's native screen viewer. The gateway
-/// performs the login. HQ never reads the optional VNC secret or sends a new set of HTTP credentials.
+/// Gateway-authenticated RFB uses the same binary frames as InkBot's native screen viewer. The gateway
+/// performs the login. InkBot never reads the optional VNC secret or sends a new set of HTTP credentials.
 @MainActor @Observable
 final class OpenClawDesktopDisplay {
     @ObservationIgnored let stage = ScreenStageView(frame: .zero)

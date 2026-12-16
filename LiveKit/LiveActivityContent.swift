@@ -453,7 +453,7 @@ nonisolated struct HQLiveAttributes: ActivityAttributes {
 /// [live-grouped] Fixed attributes for the single grouped Live Activity combining active turns and jobs.
 nonisolated struct HQGroupedLiveAttributes: ActivityAttributes {
     typealias ContentState = LiveGroupedContent
-    /// Display name shown in the card header ("Hermes HQ").
+    /// Display name shown in the card header ("InkBot").
     var appName: String
     /// Default link when tapping the card header/background (`<scheme>://`).
     var link: String?

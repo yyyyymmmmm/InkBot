@@ -168,9 +168,9 @@ enum MacAppUpdateWords {
     static func upToDate(reason: Int?, current: String, latest: String?) -> String {
         switch reason {
         case 2: String(localized: "This copy (\(current)) is newer than the website’s\(latest.map { " (\($0))" } ?? "").")
-        case 3: String(localized: "\(latest.map { "HQ \($0)" } ?? String(localized: "The newest HQ")) needs a newer version of macOS.")
-        case 4: String(localized: "\(latest.map { "HQ \($0)" } ?? String(localized: "The newest HQ")) doesn’t run on this version of macOS yet.")
-        case 5: String(localized: "The newest HQ needs a Mac with Apple silicon.")
+        case 3: String(localized: "\(latest.map { "InkBot \($0)" } ?? String(localized: "The newest InkBot")) needs a newer version of macOS.")
+        case 4: String(localized: "\(latest.map { "InkBot \($0)" } ?? String(localized: "The newest InkBot")) doesn’t run on this version of macOS yet.")
+        case 5: String(localized: "The newest InkBot needs a Mac with Apple silicon.")
         default: String(localized: "\(current) is the newest version.")
         }
     }
@@ -189,9 +189,9 @@ enum MacAppUpdateWords {
         case 1000, 1002, 1004:
             return (String(localized: "Couldn’t Read the Update List"), String(localized: "The website’s list of updates couldn’t be read. Try again in a moment."))
         case 1003:
-            return (String(localized: "Move HQ to Applications First"), String(localized: "HQ is running from the disk image. Drag it to Applications, open it from there, then update."))
+            return (String(localized: "Move InkBot to Applications First"), String(localized: "InkBot is running from the disk image. Drag it to Applications, open it from there, then update."))
         case 1005:
-            return (String(localized: "Move HQ to Applications First"), String(localized: "macOS is running this copy from a temporary place. Move HQ to Applications, open it again, then update."))
+            return (String(localized: "Move InkBot to Applications First"), String(localized: "macOS is running this copy from a temporary place. Move InkBot to Applications, open it again, then update."))
         case 2001:
             return (String(localized: "The Download Stopped"), String(localized: "The update didn’t download all the way. Check the connection, then try again."))
         case 3000:
@@ -203,11 +203,11 @@ enum MacAppUpdateWords {
         case 4001:
             return (String(localized: "Installing Needs Your Password"), String(localized: "The update was stopped when the password was asked for. Try again and enter your Mac’s password."))
         case 4004:
-            return (String(localized: "HQ Didn’t Reopen"), String(localized: "The update installed, but HQ didn’t open again by itself. Open it from Applications."))
+            return (String(localized: "InkBot Didn’t Reopen"), String(localized: "The update installed, but InkBot didn’t open again by itself. Open it from Applications."))
         case 4007:
-            return (String(localized: "Update Cancelled"), String(localized: "Nothing changed. HQ stays on this version."))
+            return (String(localized: "Update Cancelled"), String(localized: "Nothing changed. InkBot stays on this version."))
         case 4008:
-            return (String(localized: "Update Waits for Your Password"), String(localized: "It installs the next time you quit HQ and enter your password."))
+            return (String(localized: "Update Waits for Your Password"), String(localized: "It installs the next time you quit InkBot and enter your password."))
         case 4002, 4003, 4010:
             return (String(localized: "The Installer Didn’t Start"), String(localized: "Try again. If the installer still won’t start, send feedback."))
         default:

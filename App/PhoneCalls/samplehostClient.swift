@@ -448,7 +448,7 @@ nonisolated enum PhoneLimits {
     static let stayCopy = String(localized: "The assistant stays on until the job is done. Safety stop at 30 minutes.")
     /// Never resolves (RFC 2606 `.invalid`), so the ask_owner webhook sends nothing anywhere. See PhoneAskOwner.
     static let askOwnerURL = "https://ask-owner.invalid/hermes-hq"
-    /// Default webhook URL for a Voice API (Call Control) application created by Hermes HQ. Never resolves (RFC 2606
+    /// Default webhook URL for a Voice API (Call Control) application created by InkBot. Never resolves (RFC 2606
     /// `.invalid`), so call events stay in samplehost and are read directly with `GET /v2/call_events`.
     static let voiceWebhookURL = "https://voice-events.invalid/hermes-hq"
     static let voiceAppName = "InkBot Voice"
@@ -469,7 +469,7 @@ nonisolated enum PhoneAskOwner {
     static let answerPrefix = "The owner answered"
     /// The assistant the app makes for an account that has none (Settings > Phone Calls > Create Assistant).
     static let assistantName = "InkBot Caller"
-    static let legacyAssistantName = "Hermes HQ Caller"
+    static let legacyAssistantName = "InkBot Caller"
     /// Its stored instructions; every call replaces them with `instructions(purpose:)`.
     static let baseInstructions = "You are a polite voice assistant placing short phone calls on behalf of the owner of this "
         + "account. Each call gives you its purpose. Be honest that you are an AI assistant if asked."
@@ -1368,7 +1368,7 @@ private nonisolated final class samplehostNoRedirects: NSObject, URLSessionTaskD
 
 // MARK: - Keychain
 
-/// The owner's samplehost setup for one signed-in HQ account.
+/// The owner's samplehost setup for one signed-in InkBot account.
 nonisolated struct PhoneSetup: Codable, Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     var description: String { "PhoneSetup(ready: \(ready))" }
     var customMirror: Mirror { Mirror(self, children: ["ready": ready]) }
@@ -1394,8 +1394,8 @@ nonisolated struct PhoneSetup: Codable, Equatable, Sendable, CustomStringConvert
     }
 }
 
-/// One Keychain item per HQ account (`kSecClassGenericPassword`, `AfterFirstUnlockThisDeviceOnly`, never synced).
-/// The item's account is a hash of the HQ account's id, so another sign-in never reads this one's key.
+/// One Keychain item per InkBot account (`kSecClassGenericPassword`, `AfterFirstUnlockThisDeviceOnly`, never synced).
+/// The item's account is a hash of the InkBot account's id, so another sign-in never reads this one's key.
 nonisolated struct PhoneKeyStore: Sendable {
     let service: String
     static let app = PhoneKeyStore(service: AppIdentity.current.keychainService + ".samplehost")

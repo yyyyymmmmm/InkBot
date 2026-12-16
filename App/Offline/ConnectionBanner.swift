@@ -6,7 +6,7 @@
 // **DECISION** (review, spec §5.1): the notice is transient and the header's subtitle ("Reconnecting…", "Offline") is
 // the lasting sign of an outage, as Telegram keeps "Connecting…" in the title and nothing else. A sentence stays
 // `stay` seconds (6) and leaves by itself; it comes back only when it has something new to say (the cause is named,
-// the network is lost, "Hermes HQ keeps trying"). While it shows it takes no touches at all: the bar buttons under it
+// the network is lost, "InkBot keeps trying"). While it shows it takes no touches at all: the bar buttons under it
 // (the account, search and compose buttons, Back in a chat) work through it. The swipe up is a pan the window
 // watches without holding any touch back. [mac] Mac stress #45: a mouse has no swipe, so on the Mac the capsule has a
 // small ✕ that hides it as the swipe does; the ✕ is the only part that takes a click.

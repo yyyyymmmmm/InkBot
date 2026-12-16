@@ -471,7 +471,7 @@ struct ConfigFieldRow: View {
     }
 }
 
-/// Applies a config boolean toggle and handles `browser.use_real_profile` handback to HQ's browser add-on when turned
+/// Applies a config boolean toggle and handles `browser.use_real_profile` handback to InkBot's browser add-on when turned
 /// off after an earlier session cleared its managed loopback `cdp_url`.
 @MainActor enum ConfigToggleAction {
     static func set(_ key: String, on: Bool, store: GatewayConfigStore, router: SettingsRouter) {

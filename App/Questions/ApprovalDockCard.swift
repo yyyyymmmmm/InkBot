@@ -2,7 +2,7 @@ import UIKit
 
 // [openclaw-look] The live approval, docked above the message box (owner 2026-12-08, the chat mockups' second sheet):
 // on an OpenClaw gateway an approval that still waits is pinned over the queue card, Task progress and the box, so it
-// cannot scroll away. It shows what the transcript's card showed (`PromptLayout`'s words, HQ's buttons in HQ's order:
+// cannot scroll away. It shows what the transcript's card showed (`PromptLayout`'s words, InkBot's buttons in InkBot's order:
 // Reject, Always Allow…, Run) with the whole command and how long is left. Once answered it leaves, and its one line
 // ("Allowed Once · …") stays in the chat as before (`ApprovalReceiptRow`). A Hermes gateway's chat keeps the card in
 // the transcript; this view is never shown there.

@@ -208,7 +208,7 @@ struct ShoppingCardsTests {
     @Test func theAnswersAreTheSpecsMessages() throws {
         var p = try runner()
         #expect(ShoppingCards.buyMessage(p) == """
-            [Hermes HQ shopping p-d6dc20a2: buy]
+            [InkBot shopping p-d6dc20a2: buy]
             Buy this for me: Trail Runner 2 from Example Outfitters for $129.99.
             https://example.com/p/trail-runner-2
             Check the price and that it is in stock, take it to the last step of checkout, then show me the order with order_card and wait for my answer before you pay.
@@ -216,13 +216,13 @@ struct ShoppingCardsTests {
         p.options = [.init(name: "Colour", value: "Navy"), .init(name: "Size", value: "10")]
         #expect(ShoppingCards.buyMessage(p).contains("\nBuy this for me: Trail Runner 2 (Colour: Navy, Size: 10) from Example Outfitters for $129.99.\n"))
         #expect(ShoppingCards.watchStockMessage(p) == """
-            [Hermes HQ shopping p-d6dc20a2: watch stock]
+            [InkBot shopping p-d6dc20a2: watch stock]
             Tell me when this is back in stock: Trail Runner 2 (Colour: Navy, Size: 10) at Example Outfitters.
             https://example.com/p/trail-runner-2
             Set up a scheduled job that checks every 6 hours (use your price watch job if you have one) and tells me once when it is available, then removes the job.
             """)
         #expect(ShoppingCards.watchPriceMessage(p) == """
-            [Hermes HQ shopping p-d6dc20a2: watch price]
+            [InkBot shopping p-d6dc20a2: watch price]
             Tell me when the price of this drops below $129.99: Trail Runner 2 at Example Outfitters.
             https://example.com/p/trail-runner-2
             Set up a scheduled job that checks every 6 hours (use your price watch job if you have one) and tells me once when it drops below $129.99, then removes the job.
@@ -231,9 +231,9 @@ struct ShoppingCardsTests {
         #expect(ShoppingCards.watchPriceMessage(p) == nil)
         #expect(!ShoppingCards.buyMessage(p).contains(" for $"))
         let o = try order()
-        #expect(ShoppingCards.payMessage(o) == "[Hermes HQ order o-4a928c2e: pay]\nPlace this order now: Example Outfitters, total $140.39. "
+        #expect(ShoppingCards.payMessage(o) == "[InkBot order o-4a928c2e: pay]\nPlace this order now: Example Outfitters, total $140.39. "
             + "Pay exactly this total. If the total on the page is different now, stop and show me a new order card.")
-        #expect(ShoppingCards.cancelMessage(o) == "[Hermes HQ order o-4a928c2e: cancel]\nDon't place this order. Nothing should be charged.")
+        #expect(ShoppingCards.cancelMessage(o) == "[InkBot order o-4a928c2e: cancel]\nDon't place this order. Nothing should be charged.")
     }
 
     @Test func yourBubbleReadsShort() throws {
@@ -247,8 +247,8 @@ struct ShoppingCardsTests {
         #expect(ShoppingCards.bubbleWords(ShoppingCards.payMessage(try order())) == "Pay $140.39")
         #expect(ShoppingCards.bubbleWords(ShoppingCards.cancelMessage(try order())) == "Cancel order")
         #expect(ShoppingCards.bubbleWords("Buy this for me: a thing") == nil)
-        #expect(ShoppingCards.bubbleWords("Please [Hermes HQ order o-4a928c2e: pay]") == nil)   // only a first line is an answer
-        #expect(ShoppingCards.bubbleWords("[Hermes HQ shopping p-d6dc20a2: buy]") == "Buy")
+        #expect(ShoppingCards.bubbleWords("Please [InkBot order o-4a928c2e: pay]") == nil)   // only a first line is an answer
+        #expect(ShoppingCards.bubbleWords("[InkBot shopping p-d6dc20a2: buy]") == "Buy")
         // The queue shows the same short words, and a chat bubble too.
         let waiting = ShoppingCards.payMessage(try order())
         #expect(ChatQueueCard.rowText(QueuedMessage(id: "q1", text: waiting, display: waiting)).text == "Pay $140.39")
@@ -722,9 +722,9 @@ struct ShoppingCardsTests {
     @Test func approveAnswersTheCardAsPay() throws {
         let o = try approveOrder()
         let text = ShoppingCards.payMessage(o)
-        #expect(text.hasPrefix("[Hermes HQ order o-4a928c2e: pay]\n"))
+        #expect(text.hasPrefix("[InkBot order o-4a928c2e: pay]\n"))
         #expect(ShoppingCards.orderAnswer(in: text)?.id == o.id && ShoppingCards.orderAnswer(in: text)?.answer == .pay)
-        #expect(text == "[Hermes HQ order o-4a928c2e: pay]\nApprove this order in Link: Example Outfitters, total $140.39. "
+        #expect(text == "[InkBot order o-4a928c2e: pay]\nApprove this order in Link: Example Outfitters, total $140.39. "
             + "I'm approving it in Link now. Once it says approved, place the order at exactly this total.")
         #expect(!text.contains("Place this order now") && !text.contains("lsrq_"), "not told to pay first, and the link isn't repeated")
         #expect(ShoppingCards.bubbleWords(text) == "Approve in Link · $140.39")

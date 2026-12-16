@@ -1,5 +1,5 @@
 // [ui-prefs-sync] Bidirectional sync of model favorites, model lists (visibility), collapsed providers, and model
-// presets between Hermes HQ and the native Hermes apps (Hermes Desktop & Webapp, `NousResearch/hermes-agent` v0.23.6).
+// presets between InkBot and the native Hermes apps (Hermes Desktop & Webapp, `NousResearch/hermes-agent` v0.23.6).
 //
 // Upstream Hermes Desktop and Webapp share one machine-level JSON file (`<HERMES_ROOT>/ui-preferences.json`), kept in
 // lockstep by `hermes_cli/ui_preferences.py` (served via `GET`/`PATCH /api/ui-preferences` on the `webapp` surface:
@@ -10,7 +10,7 @@
 // - `UiPreferencesMerge`: upstream's exact 3-way list and record rebase (`apps/desktop/src/lib/ui-preferences/merge.ts`),
 //   also shared by `SettingsSync` so concurrent add/remove edits never drop an addition or exclusion.
 // - `DesktopModelVisibility`: upstream's exact model-family collapsing and allowlist+known-snapshot resolution
-//   (`apps/desktop/src/store/model-visibility.ts`), translated bidirectionally to/from HQ's `ProviderPrefs`.
+//   (`apps/desktop/src/store/model-visibility.ts`), translated bidirectionally to/from InkBot's `ProviderPrefs`.
 // - `UiPreferencesFileStore`: byte-compatible reader/writer with the `<store>.lock` directory lock, stale-lock recovery,
 //   corrupt-file backup, `0600` atomic rename, and full preservation of unrelated Desktop keys.
 // - `UiPreferencesSync`: coordinates gateway HTTP (`/api/ui-preferences`) and optional local-file (`~/.hermes`) channels
@@ -282,7 +282,7 @@ nonisolated enum DesktopModelVisibility {
         return next
     }
 
-    /// Translates Desktop's `(visible-models, known-models)` into HQ's `ProviderPrefs` (`hidden` and `isOff`), preserving
+    /// Translates Desktop's `(visible-models, known-models)` into InkBot's `ProviderPrefs` (`hidden` and `isOff`), preserving
     /// custom names, extras, and hidden entries for providers absent from both `providers` and `visible`.
     static func applyToProviderPrefs(visible: Set<String>?, known: Set<String>?, previousVisible: Set<String>?,
                                      providers: [ModelProviderRow], prefs: inout ProviderPrefs) {
@@ -325,8 +325,8 @@ nonisolated enum DesktopModelVisibility {
         }
     }
 
-    /// Exports HQ's `ProviderPrefs` (`hidden` and `isOff`) into Desktop's `(visible-models, known-models)` sets.
-    /// Returns `visible: nil` when neither Desktop nor HQ has customized visibility yet.
+    /// Exports InkBot's `ProviderPrefs` (`hidden` and `isOff`) into Desktop's `(visible-models, known-models)` sets.
+    /// Returns `visible: nil` when neither Desktop nor InkBot has customized visibility yet.
     static func exportFromProviderPrefs(prefs: ProviderPrefs, providers: [ModelProviderRow],
                                         existingVisible: Set<String>?, existingKnown: Set<String>?) -> (visible: Set<String>?, known: Set<String>?) {
         if existingVisible == nil && prefs.hidden.isEmpty {
@@ -800,7 +800,7 @@ nonisolated final class LocalUiPreferencesChannel: UiPreferencesChannel, @unchec
 
 // MARK: - Bidirectional Coordinator
 
-/// Syncs model favorites, visibility lists, collapsed providers, and model presets between HQ (`ModelPrefs` +
+/// Syncs model favorites, visibility lists, collapsed providers, and model presets between InkBot (`ModelPrefs` +
 /// `ProviderPrefsStore`) and upstream Hermes Desktop / Webapp (`ui-preferences.json` via `/api/ui-preferences` and/or
 /// the local file bridge).
 @MainActor final class UiPreferencesSync {
@@ -1033,7 +1033,7 @@ nonisolated final class LocalUiPreferencesChannel: UiPreferencesChannel, @unchec
         NotificationCenter.default.post(name: Self.statusDidChange, object: self)
     }
 
-    /// Reconciles HQ's state against one `UiPreferencesChannel`. Returns `true` if local HQ state changed.
+    /// Reconciles InkBot's state against one `UiPreferencesChannel`. Returns `true` if local InkBot state changed.
     private func reconcile(channel: any UiPreferencesChannel, pushLocal: Bool) async -> Bool {
         let isHTTP = channel.channelId == "gateway-http"
         var state = loadState(channelId: channel.channelId)
@@ -1075,7 +1075,7 @@ nonisolated final class LocalUiPreferencesChannel: UiPreferencesChannel, @unchec
         var useSeed = false
 
         if !snapshot.exists {
-            // Store doesn't exist yet on this channel: seed it if HQ has any values.
+            // Store doesn't exist yet on this channel: seed it if InkBot has any values.
             if !readOnly() {
                 for key in UiPreferencesKeys.managed {
                     if let val = currentLocal[key] { mergedToWrite[key] = val }
@@ -1083,7 +1083,7 @@ nonisolated final class LocalUiPreferencesChannel: UiPreferencesChannel, @unchec
                 useSeed = true
             }
         } else if generationChanged {
-            // First contact with this store generation: merge HQ and Desktop without clobbering either side.
+            // First contact with this store generation: merge InkBot and Desktop without clobbering either side.
             let (adopted, toPush) = mergeFirstContact(local: currentLocal, remote: remoteManaged, providers: providers)
             if adopted { localDidChange = true }
             mergedToWrite = toPush
@@ -1273,7 +1273,7 @@ nonisolated final class LocalUiPreferencesChannel: UiPreferencesChannel, @unchec
             if applyVisibility(visible: remoteVisible, known: remoteKnown, previousVisible: nil, providers: providers) {
                 adopted = true
             }
-            // Re-export if HQ also had its own off providers / hidden models outside Desktop's customization.
+            // Re-export if InkBot also had its own off providers / hidden models outside Desktop's customization.
             let updatedLocal = encodeLocalState(providers: providers, existingRemote: remote)
             if updatedLocal[UiPreferencesKeys.visibleModels] != remote[UiPreferencesKeys.visibleModels],
                let v = updatedLocal[UiPreferencesKeys.visibleModels] {
@@ -1341,7 +1341,7 @@ nonisolated final class LocalUiPreferencesChannel: UiPreferencesChannel, @unchec
             let remoteKnown = UiPreferencesMerge.decodeVisibilitySet(remote[UiPreferencesKeys.knownModels])
             let prevVis = UiPreferencesMerge.decodeVisibilitySet(base[UiPreferencesKeys.visibleModels])
             if remoteVis == nil {
-                // Desktop reset visibility back to default: unhide catalog models in HQ.
+                // Desktop reset visibility back to default: unhide catalog models in InkBot.
                 if clearCatalogHidden(providers: providers, previousVisible: prevVis) { adopted = true }
             } else if applyVisibility(visible: remoteVis, known: remoteKnown, previousVisible: prevVis, providers: providers) {
                 adopted = true

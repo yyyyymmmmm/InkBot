@@ -390,7 +390,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         if PhoneProposal.refusesOutside(url) {
             AppLog.note("link", "phone-call refused: from outside the app")
             if let top = window?.rootViewController {
-                LinkOpener.notice(String(localized: "Open this call suggestion in your HQ chat."), from: LinkOpener.noticeHost(root: top))
+                LinkOpener.notice(String(localized: "Open this call suggestion in your InkBot chat."), from: LinkOpener.noticeHost(root: top))
             }
             return
         }

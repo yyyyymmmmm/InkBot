@@ -3,7 +3,7 @@
 // change events, or while work is out), just after each job's start time (`nextDueRead`: only the gateway's own bot's
 // jobs send change events), reconnects, foreground and pull to refresh. These run with Jobs off screen too
 // (only the app being away stops them), so the Jobs tab's spinner (`workingCount`) appears and clears without the
-// page open. Each read also asks the Hermes HQ add-on (0.9.2+, `cron/working`) which jobs a bot is still working on:
+// page open. Each read also asks the InkBot add-on (0.9.2+, `cron/working`) which jobs a bot is still working on:
 // a Bot Chat job's run ends when it hands its output over, and no change event says when the bot is done. Writes:
 // Run Now (§3.6, `CronRunOnce`), Pause / Resume, Delete; each refused with a notice while the gateway is read-only.
 

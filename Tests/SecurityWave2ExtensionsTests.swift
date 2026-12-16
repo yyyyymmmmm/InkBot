@@ -421,7 +421,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
         let plain = try JSONSerialization.data(withJSONObject: inner)
         let box = try AES.GCM.seal(plain, using: SymmetricKey(data: key), authenticating: PushSeal.aad)
         let sealed = UNMutableNotificationContent()
-        sealed.title = "HQ"
+        sealed.title = "InkBot"
         sealed.body = "New notification"
         sealed.userInfo = ["seal": ["v": 1, "kid": PushSeal.kid(key), "box": box.combined!.base64EncodedString()]]
 

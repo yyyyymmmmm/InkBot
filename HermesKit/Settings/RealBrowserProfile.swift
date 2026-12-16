@@ -1,9 +1,9 @@
 // Rules for `browser.use_real_profile` ("Use My Real Browser Profile").
 //
 // In Hermes (`tools/browser_use_cli.py`), `browser.cdp_url` takes strict precedence over `browser.use_real_profile`.
-// Because HQ's browser add-on (`hermes-hq-browser`) writes a loopback `browser.cdp_url` (such as
+// Because InkBot's browser add-on (`hermes-hq-browser`) writes a loopback `browser.cdp_url` (such as
 // `http://127.0.0.1:9222`) into each bot's `config.yaml`, turning `browser.use_real_profile` on without clearing that
-// managed `cdp_url` leaves Hermes attached to HQ's managed Chrome instead of snapshotting the user's default browser
+// managed `cdp_url` leaves Hermes attached to InkBot's managed Chrome instead of snapshotting the user's default browser
 // (Chrome, Edge, Brave, or Chromium) with their saved logins.
 
 import Foundation
@@ -17,7 +17,7 @@ nonisolated enum RealBrowserProfile {
 
     /// What currently prevents `browser.use_real_profile` from taking effect, if anything.
     enum Conflict: Equatable, Sendable {
-        /// HQ's managed loopback Chrome (`http://127.0.0.1:9222`, etc.) is still overriding `use_real_profile`.
+        /// InkBot's managed loopback Chrome (`http://127.0.0.1:9222`, etc.) is still overriding `use_real_profile`.
         case managedLocalCDP(String)
         /// A hand-configured remote or fixed-id `browser.cdp_url` is overriding `use_real_profile`.
         case customCDP(String)
@@ -29,7 +29,7 @@ nonisolated enum RealBrowserProfile {
         var message: String {
             switch self {
             case .managedLocalCDP:
-                String(localized: "HQ’s managed browser is still overriding this setting, so Hermes isn’t using your default browser’s logins yet.")
+                String(localized: "InkBot’s managed browser is still overriding this setting, so Hermes isn’t using your default browser’s logins yet.")
             case .customCDP:
                 String(localized: "A custom browser address (browser.cdp_url) is overriding this setting, so Hermes isn’t using your default browser’s logins.")
             case .cloudProvider:

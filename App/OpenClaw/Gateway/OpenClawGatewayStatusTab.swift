@@ -1,5 +1,5 @@
 // [openclaw-look] Devices & Status › Gateway: the health view, laid out as OpenClaw's own Gateway page is (ping
-// figures with their chart, activity tiles, the host card), with HQ's warnings, usage windows and channels under it.
+// figures with their chart, activity tiles, the host card), with InkBot's warnings, usage windows and channels under it.
 // Two columns in a wide pane, one on a phone.
 
 import SwiftUI

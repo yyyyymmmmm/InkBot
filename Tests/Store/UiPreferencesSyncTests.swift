@@ -439,7 +439,7 @@ struct UiPreferencesSyncTests {
         ]
 
         var prefs = ProviderPrefs()
-        prefs.setProviderName("My Codex", provider: "openai-codex")   // HQ-only rename must be preserved!
+        prefs.setProviderName("My Codex", provider: "openai-codex")   // InkBot-only rename must be preserved!
         DesktopModelVisibility.applyToProviderPrefs(visible: desktopVisible, known: desktopKnown, previousVisible: nil,
                                                     providers: providers, prefs: &prefs)
 
@@ -450,7 +450,7 @@ struct UiPreferencesSyncTests {
         #expect(!prefs.isHidden(provider: "openai-codex", model: "gpt-6.2-sol-fast"), "fast sibling follows base family")
         #expect(!prefs.isHidden(provider: "openai-codex", model: "gpt-6.2-astra"), "unseen model defaults visible")
         #expect(prefs.isHidden(provider: "openai-codex", model: "gpt-6-luna"))
-        #expect(prefs.providerName("openai-codex") == "My Codex", "HQ custom provider rename preserved")
+        #expect(prefs.providerName("openai-codex") == "My Codex", "InkBot custom provider rename preserved")
 
         // Export back to Desktop: idempotent!
         let exported = DesktopModelVisibility.exportFromProviderPrefs(
@@ -550,7 +550,7 @@ struct UiPreferencesSyncTests {
         #expect(providerPrefs.prefs.isHidden(provider: "cursor", model: "opus-5.5"))
         #expect(!providerPrefs.prefs.isHidden(provider: "cursor", model: "composer-2.5"))
 
-        // Now edit in HQ: star `cursor::composer-2.5`, turn OpenRouter back on, and flush -> gateway file updates!
+        // Now edit in InkBot: star `cursor::composer-2.5`, turn OpenRouter back on, and flush -> gateway file updates!
         modelPrefs.toggleFavorite(provider: "cursor", model: "composer-2.5")
         providerPrefs.update { $0.setOff(false, provider: "openrouter") }
         await sync.flushNow()
@@ -584,7 +584,7 @@ struct UiPreferencesSyncTests {
     }
 
     /// Full bridge test: Hermes Desktop writes local `~/.hermes/ui-preferences.json` on a port-9119 setup ->
-    /// HQ Mac picks it up -> GatewaySync carries it to HQ iPhone -> HQ iPhone edits -> HQ Mac writes back to Desktop!
+    /// InkBot Mac picks it up -> GatewaySync carries it to InkBot iPhone -> InkBot iPhone edits -> InkBot Mac writes back to Desktop!
     @Test func localDesktopFileBridgesThroughMacToIphoneAndBack() async throws {
         let desktopDir = tempDir()
         defer { try? FileManager.default.removeItem(at: desktopDir) }
@@ -598,7 +598,7 @@ struct UiPreferencesSyncTests {
         let server = SyncFakeServer()
         let accountId = "http://example.com:9119|me"
 
-        // Mac HQ device (with local `~/.hermes` file bridge + GatewaySync).
+        // Mac InkBot device (with local `~/.hermes` file bridge + GatewaySync).
         let macDefaults = freshDefaults()
         let macClient = FakeGatewayClient()
         macClient.onCall { m, p in server.handle(m, p) }
@@ -626,7 +626,7 @@ struct UiPreferencesSyncTests {
         macUiPrefs.debounceNanoseconds = 1_000_000_000_000
         defer { macUiPrefs.stop(); macSettings.close(); macSync.shutdown() }
 
-        // iPhone HQ device (GatewaySync only — no local Desktop file).
+        // iPhone InkBot device (GatewaySync only — no local Desktop file).
         let phoneDefaults = freshDefaults()
         let phoneClient = FakeGatewayClient()
         phoneClient.onCall { m, p in server.handle(m, p) }

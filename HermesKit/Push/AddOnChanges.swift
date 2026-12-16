@@ -1,9 +1,9 @@
 // [addon-whats-new] Tester 2026-11-05: "Plugin updates — it'd be nice to see what it's updating/installing." The update
 // sheet asked "Update the Add-on?" without saying which add-on, from which version to which, or what the new one does.
-// The add-ons' own history says it: release commits in mrcharlesiv/hermes-hq-plugins name the plugin and version
+// The add-ons' own history says it: release commits in yyyyymmmmm/hermes-plugins name the plugin and version
 // ("hermes-hq-push 0.9.39: Task ideas", "Proactivity 0.4.0-beta.2: …", or joint releases separated by "&"). This reads
 // those subjects into one line per version newer than the one Hermes has, merges them with curated built-in release
-// notes so offline/rate-limited or non-standard commits never leave an HQ plugin update unexplained, and formats clear
+// notes so offline/rate-limited or non-standard commits never leave an InkBot plugin update unexplained, and formats clear
 // fallback copy when no per-version lines apply. Pure (the fetch is in AddOnUpdate), so it is unit-tested.
 
 import Foundation
@@ -15,23 +15,23 @@ nonisolated enum AddOnChanges {
         var line: String
     }
 
-    /// Any first-party Hermes HQ plugin published in `mrcharlesiv/hermes-hq-plugins` (including future `hermes-hq-*`
+    /// Any first-party InkBot plugin published in `yyyyymmmmm/hermes-plugins` (including future `hermes-hq-*`
     /// plugins).
     static func isHQPlugin(_ plugin: String) -> Bool {
-        plugin.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("hermes-hq-")
+        plugin.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("inkbot-")
     }
 
     /// Friendly display name shown in update sheets and reminders.
     static func displayTitle(for plugin: String) -> String {
         switch plugin {
-        case PushPolicy.pluginName: String(localized: "HQ Add-on")
-        case "hermes-hq-browser": String(localized: "Browser Add-on")
+        case PushPolicy.pluginName: String(localized: "InkBot Add-on")
+        case "inkbot-browser": String(localized: "Browser Add-on")
         case ProactivityBeta.pluginName: String(localized: "Proactivity (Beta)")
         default: DisplayName.title(plugin)
         }
     }
 
-    /// Commit subject prefixes used in `mrcharlesiv/hermes-hq-plugins` for each plugin.
+    /// Commit subject prefixes used in `yyyyymmmmm/hermes-plugins` for each plugin.
     static func commitAliases(for plugin: String) -> [String] {
         switch plugin {
         case ProactivityBeta.pluginName: [plugin, "Proactivity"]
@@ -39,11 +39,11 @@ nonisolated enum AddOnChanges {
         }
     }
 
-    /// Minimum known target version for built-in HQ plugins when live GitHub notes are unavailable.
+    /// Minimum known target version for built-in InkBot plugins when live GitHub notes are unavailable.
     static func defaultTargetVersion(for plugin: String) -> String? {
         switch plugin {
         case PushPolicy.pluginName: PushPolicy.wantedVersion
-        case "hermes-hq-browser": BrowserAddOn.wantedVersion
+        case "inkbot-browser": BrowserAddOn.wantedVersion
         case ProactivityBeta.pluginName: builtInNotes[plugin]?.first?.version
         default: nil
         }
@@ -54,7 +54,7 @@ nonisolated enum AddOnChanges {
 
     /// GitHub's commit list for one add-on's folder, newest first (no sign-in: 60 reads an hour per address is plenty
     /// for a sheet opened by hand).
-    static func url(plugin: String, repo: String = "mrcharlesiv/hermes-hq-plugins") -> URL? {
+    static func url(plugin: String, repo: String = "yyyyymmmmm/hermes-plugins") -> URL? {
         guard plugin.range(of: validPluginPattern, options: .regularExpression) != nil,
               plugin != ".", plugin != "..",
               repo.range(of: validRepoPattern, options: .regularExpression) != nil else {
@@ -71,7 +71,7 @@ nonisolated enum AddOnChanges {
         components.host = "api.github.com"
         components.path = "/repos/\(repoParts[0])/\(repoParts[1])/commits"
         components.queryItems = [
-            URLQueryItem(name: "path", value: plugin),
+            URLQueryItem(name: "path", value: "InkBot/\(plugin)"),
             URLQueryItem(name: "per_page", value: "60"),
         ]
         return components.url
@@ -261,7 +261,7 @@ nonisolated enum AddOnChanges {
         if setUp {
             switch plugin {
             case PushPolicy.pluginName:
-                return String(localized: "Installs the HQ Add-on for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.")
+                return String(localized: "Installs the InkBot Add-on for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.")
             case "hermes-hq-browser":
                 return String(localized: "Installs the Browser Add-on so you can watch a bot’s browser live and take over when it needs you.")
             case ProactivityBeta.pluginName:
@@ -281,7 +281,7 @@ nonisolated enum AddOnChanges {
         }
         switch plugin {
         case PushPolicy.pluginName:
-            return String(localized: "Upgrades the HQ Add-on with the latest fixes and features for notifications, interactive cards, tasks, and goals.")
+            return String(localized: "Upgrades the InkBot Add-on with the latest fixes and features for notifications, interactive cards, tasks, and goals.")
         case "hermes-hq-browser":
             return String(localized: "Upgrades the Browser Add-on with the latest live browser watching, takeover, and Hermes compatibility fixes.")
         case ProactivityBeta.pluginName:
@@ -332,7 +332,7 @@ nonisolated enum AddOnChanges {
         return top
     }
 
-    // MARK: - Curated built-in release notes (newest first per HQ plugin)
+    // MARK: - Curated built-in release notes (newest first per InkBot plugin)
 
     private static let builtInNotes: [String: [Change]] = [
         PushPolicy.pluginName: [

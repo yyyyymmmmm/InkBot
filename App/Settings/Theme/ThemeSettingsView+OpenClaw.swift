@@ -207,12 +207,12 @@ final class OpenClawThemeSyncViewModel {
         guard let skin = fresh.localSkin else {
             noticeMessage = fresh.currentId == nil
                 ? String(localized: "The gateway didn’t return a theme.")
-                : String(localized: "This theme is available only in the Control UI. HQ kept its current theme.")
+                : String(localized: "This theme is available only in the Control UI. InkBot kept its current theme.")
             return
         }
         guard skinID == ThemeTable.current.state.skinID, mode == AppearanceSetting.current else { return }
         apply(skin.id, fresh.currentMode.flatMap(AppearanceSetting.init(rawValue:)))
-        if manual { noticeMessage = String(localized: "Applied \(skin.label) in HQ.") }
+        if manual { noticeMessage = String(localized: "Applied \(skin.label) in InkBot.") }
     }
 }
 
@@ -271,13 +271,13 @@ struct OpenClawThemeSyncSection: View {
             HQResponsiveRow {
                 Button("Use Here") { Task { await model.perform(.pull) } }
                     .hqRowActionButtonStyle()
-                    .accessibilityHint("Apply the gateway’s built-in theme and appearance in HQ.")
+                    .accessibilityHint("Apply the gateway’s built-in theme and appearance in InkBot.")
                     .accessibilityIdentifier("theme.gateway.pull")
             } trailing: {
                 if model.canSave {
                     Button("Save to Gateway") { Task { await model.perform(.push) } }
                         .hqRowActionButtonStyle()
-                        .accessibilityHint("Use the current HQ theme and appearance in the OpenClaw Control UI.")
+                        .accessibilityHint("Use the current InkBot theme and appearance in the OpenClaw Control UI.")
                         .accessibilityIdentifier("theme.gateway.push")
                 }
             }

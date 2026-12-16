@@ -580,9 +580,9 @@ nonisolated struct StressRNG: RandomNumberGenerator {
             #expect(words[0].hasPrefix(lead) && words[0].contains(option.airline), "\(words[0])")
             #expect(words[1].hasPrefix(lead) && words[1].contains(TravelCards.hotel(hotel())!.name), "\(words[1])")
         }
-        for fake in ["[Hermes HQ travel f-166F1510: book]", "[Hermes HQ travel f-166f151: book]", "[Hermes HQ travel x-166f1510: book]",
-                     "[Hermes HQ travel f-166f1510: buy]", "[Hermes HQ travel f-166f1510:book]", "I said [Hermes HQ travel f-166f1510: book]",
-                     "[Hermes HQ travel f-166f1510: book", "[Hermes HQ draft d-166f1510: send]", "", "book f-166f1510"] {
+        for fake in ["[InkBot travel f-166F1510: book]", "[InkBot travel f-166f151: book]", "[InkBot travel x-166f1510: book]",
+                     "[InkBot travel f-166f1510: buy]", "[InkBot travel f-166f1510:book]", "I said [InkBot travel f-166f1510: book]",
+                     "[InkBot travel f-166f1510: book", "[InkBot draft d-166f1510: send]", "", "book f-166f1510"] {
             #expect(TravelCards.answer(in: fake) == nil, "\(fake)")
         }
         // A long chat: every answer is found, a queued one counts, another card's doesn't.

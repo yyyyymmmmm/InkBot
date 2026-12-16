@@ -67,7 +67,7 @@ struct WorkboardTemplate: Identifiable, Hashable {
 
 // MARK: - Small pieces
 
-/// An agent's face (the bot's own when HQ knows it, its initial otherwise).
+/// An agent's face (the bot's own when InkBot knows it, its initial otherwise).
 struct WorkboardAgentFace: View {
     var agentId: String
     var bots: [Bot]
@@ -952,7 +952,7 @@ struct WorkboardFiltersView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// HQ's People filter: everyone, the chats you are in, or one person's.
+    /// InkBot's People filter: everyone, the chats you are in, or one person's.
     @ViewBuilder private var showSessions: some View {
         group(String(localized: "Show sessions")) {
             if model.sessionsPeople.isEmpty {

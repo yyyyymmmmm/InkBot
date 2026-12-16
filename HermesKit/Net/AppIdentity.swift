@@ -1,5 +1,5 @@
-// Which App Store identity this build is (project.yml `HQ_IDENTITY`, docs/parity-240.md "Moving HQ Native into the same
-// App Store record"): `native` = HQ Native's own record (com.charlesmcdowell.hermeshq.native), `original` = the Hermes HQ
+// Which App Store identity this build is (project.yml `HQ_IDENTITY`, docs/parity-240.md "Moving InkBot Native into the same
+// App Store record"): `native` = InkBot Native's own record (com.charlesmcdowell.hermeshq.native), `original` = the InkBot
 // record the web app shipped in (com.charlesmcdowell.dispatch). The build writes the values into Info.plist (HQIdentity…);
 // everything that differs between the two reads them here: the Keychain item of the sign-in, the pending sign-out mark,
 // the URL scheme, the App Group and whether push can work at all (the relay and the hermes-hq-push plugin accept only the

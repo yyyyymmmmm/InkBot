@@ -5,7 +5,7 @@
 //   and >= 180s timeout (NEVER calls `wizard.status`, which deletes the gateway wizard session!).
 // - Preserves user drafts on same-step validation errors; initializes `select`/`multiselect` from `initialValue`.
 // - Supports `text` (with `sensitive` -> `SecureField`, `format: "plain"`), `select`, `multiselect`, `confirm`,
-//   `note`, `action`, `progress`, `deviceCode`, `externalUrl` (via `OpenClawAuthBrowser` keeping HQ in foreground +
+//   `note`, `action`, `progress`, `deviceCode`, `externalUrl` (via `OpenClawAuthBrowser` keeping InkBot in foreground +
 //   copy/Safari fallback), `accounts` handoff (e.g. WhatsApp QR), and accurate `done` / `error` / `cancelled` states.
 // - Always cancels with `{ sessionId, closeInput: true }` on cancel OR swipe-down dismissal.
 

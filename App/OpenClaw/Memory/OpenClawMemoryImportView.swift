@@ -1052,7 +1052,7 @@ struct OpenClawMemoryImportView: View {
         .ocMemoryRowRoom()
     }
 
-    /// The web's two words (Ready, Existing), and plain words for the states only HQ shows.
+    /// The web's two words (Ready, Existing), and plain words for the states only InkBot shows.
     private func statusChip(_ status: String) -> (text: String, tone: OCTone) {
         switch status {
         case "planned": return ("Ready", .ok)

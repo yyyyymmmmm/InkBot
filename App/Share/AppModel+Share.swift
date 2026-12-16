@@ -1,6 +1,6 @@
 // [share] The app's half of the Share extension (docs/spec/3x-share.md §4.4, §7.5, §7.11): it keeps the App Group's
 // roster and faces current for the sheet, clears them when nobody (or somebody else) is signed in, and opens the chat a
-// share just went to when Hermes HQ next comes to the front.
+// share just went to when InkBot next comes to the front.
 //
 // Every hook is a no-op in a build without the App Group (the native identity: `ShareStore()` is nil).
 
@@ -92,7 +92,7 @@ extension AppModel {
         openSharedChatIfAny()
     }
 
-    /// Hermes HQ came to the front (or finished signing in): within 5 minutes of a share, that bot's chat opens, as a
+    /// InkBot came to the front (or finished signing in): within 5 minutes of a share, that bot's chat opens, as a
     /// tapped alert would open it. Costs one file-exists check when there is no note.
     ///
     /// It gives way twice (`ShareInbox.step`): to a chat the person asked for themselves (the alert or link that

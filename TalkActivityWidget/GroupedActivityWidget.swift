@@ -2,7 +2,7 @@
 // Lock Screen card and Dynamic Island pill. Adapts automatically:
 // - 1 item: renders the rich single-item view (bot name, step count, live timer, full 2-line step, earlier steps)
 //   so a single active bot never shows a sparse table or duplicate app header.
-// - 2+ items: renders a balanced multi-row card (`[icon] Hermes HQ` left, `3 active` right-aligned over the status
+// - 2+ items: renders a balanced multi-row card (`[icon] InkBot` left, `3 active` right-aligned over the status
 //   column, hairline divider, and natural left-flowing `[Title]  [Subtitle]  [Spacer]  [Status]` rows). Each row is
 //   an individual SwiftUI `Link` opening its exact chat or job directly.
 

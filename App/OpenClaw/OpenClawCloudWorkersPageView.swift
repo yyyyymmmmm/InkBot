@@ -1,5 +1,5 @@
 // [openclaw-look] Cloud workers: the web page's three views. Profiles (profiles, the prepared pool, repository
-// defaults), Pool (the ready pool and HQ's running workers), Snapshots (warm images by profile). One layout from the
+// defaults), Pool (the ready pool and InkBot's running workers), Snapshots (warm images by profile). One layout from the
 // look kit; a row's buttons sit at its right in a wide pane and wrap under its facts on a phone.
 
 // solid-ok: these pages' small sheets draw the look kit's own page (OCPage), in both looks.
@@ -694,7 +694,7 @@ private struct OCCloudRepoEditor: View {
     }
 }
 
-/// HQ's "Prepare warm snapshot": a profile and the project's path on the gateway.
+/// InkBot's "Prepare warm snapshot": a profile and the project's path on the gateway.
 private struct OCCloudPrepareSheet: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
 

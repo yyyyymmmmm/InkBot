@@ -1,5 +1,5 @@
 // [shortcuts] "Add Task" and "Run Job" for Shortcuts and Siri (owner 2026-11-20 picked both from the shortcut ideas).
-// Both run without opening Hermes HQ, as Ask Bot does: the system may run them with no window and no `AppModel`, so
+// Both run without opening InkBot, as Ask Bot does: the system may run them with no window and no `AppModel`, so
 // they reach the gateway the way the Share extension does (`ShareSender.rest`: the Keychain's sign-in, its own
 // throwaway session), for the account the Bots list was last saved for (`AskRoster`).
 //
@@ -70,7 +70,7 @@ nonisolated enum ShortcutTasksFilter: String, AppEnum {
 struct AddTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Task"
     static let description: IntentDescription? = IntentDescription(
-        "Add a task to your Tasks list without opening HQ. Pick a bot to have it help, or leave Bot empty for a task of your own.",
+        "Add a task to your Tasks list without opening InkBot. Pick a bot to have it help, or leave Bot empty for a task of your own.",
         categoryName: "Tasks")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -144,11 +144,11 @@ struct AddTaskIntent: AppIntent {
     }
 }
 
-/// Lists open tasks from Hermes HQ without opening the app.
+/// Lists open tasks from InkBot without opening the app.
 struct GetTasksIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Tasks"
     static let description: IntentDescription? = IntentDescription(
-        "Get your open tasks from HQ, optionally filtered by view or search text.",
+        "Get your open tasks from InkBot, optionally filtered by view or search text.",
         categoryName: "Tasks")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -174,11 +174,11 @@ struct GetTasksIntent: AppIntent {
     }
 }
 
-/// Marks a matching open task done without opening Hermes HQ.
+/// Marks a matching open task done without opening InkBot.
 struct CompleteTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Complete Task"
     static let description: IntentDescription? = IntentDescription(
-        "Mark an open task done in HQ by its title or ID.",
+        "Mark an open task done in InkBot by its title or ID.",
         categoryName: "Tasks")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -300,7 +300,7 @@ nonisolated struct ShortcutJobQuery: EntityStringQuery {
 struct RunJobIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Job"
     static let description: IntentDescription? = IntentDescription(
-        "Run one of your jobs now, without opening HQ. Its schedule doesn’t change. Turn on Wait for Result to get what the run wrote for the next action.",
+        "Run one of your jobs now, without opening InkBot. Its schedule doesn’t change. Turn on Wait for Result to get what the run wrote for the next action.",
         categoryName: "Jobs")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -383,7 +383,7 @@ nonisolated enum ShortcutGateway {
 
     /// The gateway's `detail`, else a sentence for the status (pure: the tests read it).
     static func refusal(_ answer: ShareRESTAnswer, what: String) -> String {
-        if answer.status == 404 { return String(localized: "Your gateway doesn’t have \(what). Update the HQ add-on, or open HQ to check.") }
+        if answer.status == 404 { return String(localized: "Your gateway doesn’t have \(what). Update the InkBot add-on, or open InkBot to check.") }
         if let value = try? JSONValue.parse(answer.data) {
             if let text = value["detail"]?.string, !text.isEmpty { return text }
             if let text = value["detail"]?["message"]?.string, !text.isEmpty { return text }

@@ -670,7 +670,7 @@ struct ConnectAppsBotsView: View {
                     .padding(.vertical, dp(4))
                 } footer: { HQSectionFooter {
                     Text(model.allBots
-                         ? "Every bot can use your apps. When you add a bot, HQ gives it your apps too; a bot made on another computer gets them the next time HQ opens."
+                         ? "Every bot can use your apps. When you add a bot, InkBot gives it your apps too; a bot made on another computer gets them the next time InkBot opens."
                          : "Or choose bots one by one. A bot that’s on can use every app you connect.")
                 } }
             }
@@ -906,7 +906,7 @@ struct ConnectAppView: View {
             if toolkit.noAuth {
                 Text("No sign-in needed. Bots that use your apps can use \(name) already.").foregroundStyle(Color.hqLabel2)
             } else {
-                Label("You sign in to \(name) in a secure \(DeviceWord.isMac ? String(localized: "browser window") : String(localized: "Safari sheet")). Composio keeps the sign-in; HQ never sees your password.", systemImage: "lock")
+                Label("You sign in to \(name) in a secure \(DeviceWord.isMac ? String(localized: "browser window") : String(localized: "Safari sheet")). Composio keeps the sign-in; InkBot never sees your password.", systemImage: "lock")
                     .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }

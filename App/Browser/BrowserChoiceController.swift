@@ -5,7 +5,7 @@ import UIKit
 // it (hermes-hq-browser 3.6+) — the bot's browser profile (its own, or a copy of one of the person's Chrome profiles,
 // with "Refresh Sign-ins from My Chrome") and "Show as Normal Chrome". An older plugin hides the choice.
 // A bot whose browser the plugin doesn't run (Hermes's own "use real Chrome profile", a removed cdp_url, a Chrome the
-// person runs…) says why at the top; where the plugin can take it over safely (3.6.2+), "Let Hermes HQ Run <Bot>'s
+// person runs…) says why at the top; where the plugin can take it over safely (3.6.2+), "Let InkBot Run <Bot>'s
 // Browser" does, after a plain-words confirm.
 
 @MainActor @Observable final class BrowserChoiceModel {
@@ -177,15 +177,15 @@ import UIKit
         // [cloud-hosted] Nothing is wrong there: the page offers the two browsers a hosted bot can have.
         if choice.hosted, choice.blocked == "hosted" { return nil }
         return switch choice.blocked {
-        case "real_profile": String(localized: "\(name) is set to use your real Chrome profile through Hermes’s own setting, so HQ doesn’t run its browser.")
+        case "real_profile": String(localized: "\(name) is set to use your real Chrome profile through Hermes’s own setting, so InkBot doesn’t run its browser.")
         case "released": String(localized: "\(name)’s browser was turned off in its Hermes settings.")
-        case "external", "fixed": String(localized: "\(name) is connected to a Chrome you started yourself, so HQ doesn’t run its browser.")
-        case "remote": String(localized: "\(name) uses a browser on another computer, so HQ leaves it alone.")
-        case "camofox": String(localized: "\(name) browses through Camofox, so HQ leaves it alone.")
-        case "off": String(localized: "HQ’s browser add\u{2011}on is switched off for \(name), so its browser can’t be changed here.")
+        case "external", "fixed": String(localized: "\(name) is connected to a Chrome you started yourself, so InkBot doesn’t run its browser.")
+        case "remote": String(localized: "\(name) uses a browser on another computer, so InkBot leaves it alone.")
+        case "camofox": String(localized: "\(name) browses through Camofox, so InkBot leaves it alone.")
+        case "off": String(localized: "InkBot’s browser add\u{2011}on is switched off for \(name), so its browser can’t be changed here.")
         case "no_browser": String(localized: "\(name) doesn’t use a browser. Its browser tools are turned off in Hermes.")
-        case "starting": String(localized: "HQ is still starting \(name)’s browser. This takes a moment.")
-        default: String(localized: "HQ doesn’t run \(name)’s browser, so its profile and window can’t be changed here.")
+        case "starting": String(localized: "InkBot is still starting \(name)’s browser. This takes a moment.")
+        default: String(localized: "InkBot doesn’t run \(name)’s browser, so its profile and window can’t be changed here.")
         }
     }
 
@@ -208,7 +208,7 @@ import UIKit
 
     /// The take-over button's title, when the plugin offers it.
     static func takeOverTitle(_ choice: BrowserChoice, name: String) -> String? {
-        choice.canTakeOver && !choice.changeable && !choice.cloud ? String(localized: "Let HQ Run \(name)’s Browser") : nil
+        choice.canTakeOver && !choice.changeable && !choice.cloud ? String(localized: "Let InkBot Run \(name)’s Browser") : nil
     }
 
     /// What taking over changes, for the confirm alert.
@@ -218,7 +218,7 @@ import UIKit
         case "released": String(localized: "its browser setting in Hermes is turned back on")
         default: String(localized: "it stops using the Chrome you started yourself")
         }
-        return String(localized: "HQ will run a Chrome just for \(name) on \(HostWord.phrase), and \(change). Then you can give it a copy of ")
+        return String(localized: "InkBot will run a Chrome just for \(name) on \(HostWord.phrase), and \(change). Then you can give it a copy of ")
             + String(localized: "your Chrome profile and watch it here. You can switch back in Hermes’s settings at any time.")
     }
 
@@ -309,9 +309,9 @@ struct BrowserChoiceView: View {
                  ? String(localized: "Bots set to Browser Use Cloud can’t open a browser until you add a key again or switch them back to Hermes Cloud’s browser.")
                  : String(localized: "Bots set to Browser Use Cloud can’t open a browser until you add a key again or switch them back to their own."))
         }
-        .alert("Let HQ Run \(model.bot.name)’s Browser?", isPresented: $model.confirmingTakeOver,
+        .alert("Let InkBot Run \(model.bot.name)’s Browser?", isPresented: $model.confirmingTakeOver,
                presenting: model.choice) { _ in
-            Button("Let HQ Run It") { model.apply(.takeOver) }
+            Button("Let InkBot Run It") { model.apply(.takeOver) }
             Button("Cancel", role: .cancel) {}
         } message: { choice in
             Text(BrowserChoiceModel.takeOverMessage(choice, name: model.bot.name))

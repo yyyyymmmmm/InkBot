@@ -8,7 +8,7 @@ import CoreGraphics
 nonisolated enum BrowserWire {
     static let plugin = "/api/plugins/inkbot-browser"
     static let hqPlugin = "/api/plugins/hermes-hq-browser"
-    /// The same plugin under its name before Hermes HQ (dispatch-browser 3.3 and earlier): same protocol, older routes.
+    /// The same plugin under its name before InkBot (dispatch-browser 3.3 and earlier): same protocol, older routes.
     static let legacyPlugin = "/api/plugins/dispatch-browser"
     static let pluginRoots = [plugin, hqPlugin, legacyPlugin]
     static let protocolVersion = 3
@@ -680,13 +680,13 @@ nonisolated struct BrowserEmptyCopy: Sendable, Equatable {
         case "config_error":
             return .init(title: String(localized: "\(name)’s Browser Can’t Start"), body: String(localized: "\(name)’s settings file on \(HostWord.phrase) has a mistake in it. Once it’s fixed, the browser starts by itself."))
         case "camofox":
-            return .init(title: String(localized: "Browser Can’t Be Shown"), body: String(localized: "\(name) uses Camofox, a browser HQ can’t show."))
+            return .init(title: String(localized: "Browser Can’t Be Shown"), body: String(localized: "\(name) uses Camofox, a browser InkBot can’t show."))
         case "remote", "fixed":
-            return .init(title: String(localized: "Browser Can’t Be Shown"), body: String(localized: "\(name) is connected to a browser HQ can’t reach."))
+            return .init(title: String(localized: "Browser Can’t Be Shown"), body: String(localized: "\(name) is connected to a browser InkBot can’t reach."))
         case "real_profile":
             return .init(title: String(localized: "No Browser Open"), body: String(localized: "\(name) browses with a copy of your browser profile that Hermes opens for each task. When it opens a page, you’ll see it here."))
         case "released":
-            return .init(title: String(localized: "No Browser of Its Own"), body: String(localized: "\(name)’s browser was set up by hand, so HQ leaves it alone. When it opens a page HQ can show, you’ll see it here."))
+            return .init(title: String(localized: "No Browser of Its Own"), body: String(localized: "\(name)’s browser was set up by hand, so InkBot leaves it alone. When it opens a page InkBot can show, you’ll see it here."))
         case "off":
             return .init(title: String(localized: "Browser Watching Is Off"), body: String(localized: "Unavailable"))
         default:

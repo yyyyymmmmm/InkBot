@@ -231,7 +231,7 @@ nonisolated enum TasksWidgetLock {
     static func words(_ frame: TasksWidgetFrame?, view: String, state: TasksWidgetIndex.State) -> Words {
         let tasks = String(localized: "Tasks")
         guard state == .live, let frame else {
-            let word = state == .off ? String(localized: "Tasks off") : String(localized: "Open HQ")
+            let word = state == .off ? String(localized: "Tasks off") : String(localized: "Open InkBot")
             return Words(number: "–", label: String(localized: "Tasks"), lines: [String(localized: "Tasks"), word], inline: String(localized: "Tasks · \(word)"))
         }
         let viewWord = String(localized: "\(frame.count) \(view)")

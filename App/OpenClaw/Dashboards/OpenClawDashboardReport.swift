@@ -106,7 +106,7 @@ struct OpenClawDashboardReport: View {
                     if let block = OpenClawReportBlock.decode(raw) {
                         content(block)
                     } else {
-                        OCHint(String(localized: "This part of the report isn’t available in HQ."))
+                        OCHint(String(localized: "This part of the report isn’t available in InkBot."))
                     }
                 }
             }

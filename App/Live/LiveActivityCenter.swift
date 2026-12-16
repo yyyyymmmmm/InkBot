@@ -27,7 +27,7 @@ import ActivityKit
 @MainActor protocol LiveActivityDriver: AnyObject {
     /// This build carries the widget extension (Settings shows the switch).
     var isOffered: Bool { get }
-    /// iOS lets this app show them (Settings › Hermes HQ › Live Activities).
+    /// iOS lets this app show them (Settings › InkBot › Live Activities).
     var isAllowed: Bool { get }
     /// False when iOS refused it.
     func start(_ start: LiveActivityStart) -> Bool
@@ -517,7 +517,7 @@ import ActivityKit
     func end(_ subject: LiveActivitySubject, _ content: LiveActivityContent?, _ dismissal: LiveActivityDismissal) {
         guard let id = ids.removeValue(forKey: subject) else { return }
         // A turn can end in the socket's background grace: the end gets its own time, given back once it is sent.
-        let time = BackgroundTime.begin("Hermes HQ Live Activity")
+        let time = BackgroundTime.begin("InkBot Live Activity")
         then {
             await Self.end(id: id, content, dismissal)
             time.end()
@@ -547,7 +547,7 @@ import ActivityKit
     func endGroup(_ content: LiveGroupedContent?, _ dismissal: LiveActivityDismissal) {
         guard let id = groupId else { return }
         groupId = nil
-        let time = BackgroundTime.begin("Hermes HQ Live Activity")
+        let time = BackgroundTime.begin("InkBot Live Activity")
         then {
             await Self.endGroup(id: id, content, dismissal)
             time.end()

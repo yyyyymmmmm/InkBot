@@ -76,7 +76,7 @@ struct ForeignSteerTests {
     /// [phone-calls] Owner 2026-11-21 (screenshot): a call's result sent while a reply ran showed twice, once as its
     /// short line and once as the whole text Hermes held for after the reply.
     private static let result = """
-        Phone call result (sent by Hermes HQ, not typed by the person)
+        Phone call result (sent by InkBot, not typed by the person)
         To: +12125550142
         Goal: Ask if they are open today.
         Outcome: went to voicemail, 23s

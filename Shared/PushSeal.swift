@@ -1,7 +1,7 @@
 // Sealed alerts (port of the web app's ios/App/Shared/DispatchSeal.swift, build 240). Compiled into the app and the
 // notification extension. The hermes-hq-push plugin seals each alert with a key this phone made and gave only to its
 // own gateway (AES-256-GCM), so Apple and the push relay carry a box they can't open: the visible alert says only
-// "Hermes HQ: New notification". Byte for byte as gateway-plugin/hermes-hq-push/push.py seals them (seal-vectors.json).
+// "InkBot: New notification". Byte for byte as gateway-plugin/hermes-hq-push/push.py seals them (seal-vectors.json).
 // Nothing here logs: alert words, keys and tokens never reach AppLog.
 
 import CryptoKit

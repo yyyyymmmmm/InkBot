@@ -66,7 +66,7 @@ nonisolated struct OpenClawUsageStatusSnapshot: Equatable, Sendable {
         return OpenClawUsageStatusSnapshot(updatedAt: updatedAt, refreshing: refreshing, providers: providers)
     }
 
-    /// Converts OpenClaw `usage.status` provider windows into HQ's native `UsageBlock` structs for Mac Sidebar rendering.
+    /// Converts OpenClaw `usage.status` provider windows into InkBot's native `UsageBlock` structs for Mac Sidebar rendering.
     func toUsageBlocks(now: Date = Date()) -> [UsageBlock] {
         providers.compactMap { prov in
             let gauges: [UsageGauge] = prov.windows.map { w in

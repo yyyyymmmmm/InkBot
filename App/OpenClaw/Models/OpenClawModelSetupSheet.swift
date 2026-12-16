@@ -250,7 +250,7 @@ struct OpenClawGuidedSetupContent: View {
 
     var body: some View {
         OpenClawModelsSectionHead(String(localized: "On this gateway"),
-                                  hint: String(localized: "What HQ found on this gateway. Activate a ready model, or sign in to finish one.")) {
+                                  hint: String(localized: "What InkBot found on this gateway. Activate a ready model, or sign in to finish one.")) {
             Button {
                 Task { await setup.detect() }
             } label: {

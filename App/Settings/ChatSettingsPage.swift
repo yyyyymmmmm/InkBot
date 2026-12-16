@@ -425,7 +425,7 @@ struct ChatSections: View {
                 .accessibilityIdentifier("settings.tips")
                 .revealRow(ChatSettingsRows.tips, revealed)
                 #if targetEnvironment(macCatalyst)
-                let shareHelp = String(localized: "To send files, links and text to a bot from other apps' Share menus, switch on HQ in System Settings › General › Login Items & Extensions › Sharing.")
+                let shareHelp = String(localized: "To send files, links and text to a bot from other apps' Share menus, switch on InkBot in System Settings › General › Login Items & Extensions › Sharing.")
                 HStack(spacing: dp(12)) {
                     SettingsRowLabel(title: String(localized: "Share Menu"), systemImage: "square.and.arrow.up")
                     Spacer(minLength: 16)
@@ -446,7 +446,7 @@ struct ChatSections: View {
             #if targetEnvironment(macCatalyst)
             if !model.isOpenClaw {
                 let desktopSyncHelp = model.desktopSyncFolder.map {
-                    String(localized: "Syncing model lists and favorites with \($0) (and to your other HQ devices).")
+                    String(localized: "Syncing model lists and favorites with \($0) (and to your other InkBot devices).")
                 } ?? String(localized: "Choose your ~/.hermes folder to sync model lists and favorites with Hermes Desktop on this Mac. Hermes Cloud and Webapp gateways sync automatically.")
                 HStack(spacing: dp(12)) {
                     SettingsRowLabel(title: String(localized: "Sync with Hermes Desktop"), systemImage: "arrow.triangle.2.circlepath")

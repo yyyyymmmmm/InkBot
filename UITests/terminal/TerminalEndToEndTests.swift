@@ -148,7 +148,7 @@ final class TerminalEndToEndTests: XCTestCase {
             ("old-addon", ["plugin": "outdated"], "Update the Add-on"),
             ("unsupported", ["plugin": "ready", "supported": false], "No Terminal Here"),
             ("turned-off", ["plugin": "ready", "supported": true, "off": true], "Turned Off on"),
-            // 2026-11-02: the Hermes HQ edge answered the socket 404 and the page spun on "Opening a shell…" for good.
+            // 2026-11-02: the InkBot edge answered the socket 404 and the page spun on "Opening a shell…" for good.
             ("blocked", ["plugin": "ready", "supported": true, "off": false, "blocked": true], "Terminal Blocked on the Way"),
         ]
         launch(reset: true)

@@ -1,5 +1,5 @@
 // [plugin-pages] Page plugins: Hermes plugins that add a page to the Hermes dashboard (a `dashboard/manifest.json`
-// with a `tab`). Hermes HQ opens such a page in its own host (App/Capabilities/PluginPages), so a plugin like Memory
+// with a `tab`). InkBot opens such a page in its own host (App/Capabilities/PluginPages), so a plugin like Memory
 // Wiki has a place to be opened and used. Owner 2026-11-05: "Shouldn't there be a place that I can go open it and
 // look at it?" … "Can we add a place for these things to be opened?"
 //
@@ -54,7 +54,7 @@ nonisolated struct PluginDashboardPage: Sendable, Hashable, Identifiable {
         text.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))) ?? text
     }
 
-    /// Plugins whose page Hermes HQ draws itself (Kanban has its own tab, which also does live updates and uploads):
+    /// Plugins whose page InkBot draws itself (Kanban has its own tab, which also does live updates and uploads):
     /// listing their web page too would give two of the same page, one half-working.
     static let shownNatively: Set<String> = ["kanban"]
 

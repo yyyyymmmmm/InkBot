@@ -1146,7 +1146,7 @@ final class TasksStore {
         }
         guard !refuse(about: id), task(id) != nil else { return false }
         guard filesSupported else {
-            notice(String(localized: "Files and links on a task need the newest HQ add-on on your computer (0.9.53 or later)."), about: id)
+            notice(String(localized: "Files and links on a task need the newest InkBot add-on on your computer (0.9.53 or later)."), about: id)
             return false
         }
         let token = nextEditToken(id)
@@ -1171,7 +1171,7 @@ final class TasksStore {
     private func attach(_ id: String, _ body: [String: JSONValue]) async -> Bool {
         guard !refuse(about: id), task(id) != nil else { return false }
         guard filesSupported else {
-            notice(String(localized: "Files and links on a task need the newest HQ add-on on your computer (0.9.53 or later)."), about: id)
+            notice(String(localized: "Files and links on a task need the newest InkBot add-on on your computer (0.9.53 or later)."), about: id)
             return false
         }
         let token = nextEditToken(id)
@@ -1314,7 +1314,7 @@ final class TasksStore {
         addGoalFailure = nil
         guard !refuse() else { addGoalFailure = JobsStore.readOnlyNotice; return nil }
         guard goalsSupported else {
-            addGoalFailure = String(localized: "Goals need the newest HQ add-on on your computer (0.9.74 or later).")   // [goals-addon] PushPolicy.goals
+            addGoalFailure = String(localized: "Goals need the newest InkBot add-on on your computer (0.9.74 or later).")   // [goals-addon] PushPolicy.goals
             notice(addGoalFailure ?? "")
             return nil
         }
@@ -1481,7 +1481,7 @@ final class TasksStore {
     func saveSections(_ next: [TodoUserSection]) async -> [TodoUserSection]? {
         guard !refuse() else { return nil }
         guard sectionsSupported else {
-            notice(String(localized: "Sections need the newest HQ add-on on your computer (0.9.36 or later)."))
+            notice(String(localized: "Sections need the newest InkBot add-on on your computer (0.9.36 or later)."))
             return nil
         }
         let before = sections
@@ -1648,7 +1648,7 @@ final class TasksStore {
     func move(_ ids: [String], to section: String?, position: Double? = nil) async -> Bool {
         guard !refuse() else { return false }
         guard sectionsSupported else {
-            notice(String(localized: "Sections need the newest HQ add-on on your computer (0.9.36 or later)."))
+            notice(String(localized: "Sections need the newest InkBot add-on on your computer (0.9.36 or later)."))
             return false
         }
         var next = position ?? ((tasks.filter { $0.section == section && !ids.contains($0.id) }.map(\.order).max() ?? Date().timeIntervalSince1970) + 1)

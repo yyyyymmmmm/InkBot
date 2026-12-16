@@ -220,15 +220,15 @@ struct VoiceReportTests {
     func report() throws {
         let zone = try #require(TimeZone(identifier: "UTC"))
         let now = Date(timeIntervalSince1970: 1_791_688_365)      // 2026-10-11T03:12:45Z
-        let text = VoiceReport.text(appName: "HQ", version: "1.0", build: "251", device: "iPhone17,1", system: "iOS 27.0", now: now,
+        let text = VoiceReport.text(appName: "InkBot", version: "1.0", build: "251", device: "iPhone17,1", system: "iOS 27.0", now: now,
                                     rows: [.init(name: "Microphone permission", value: "allowed"), .init(name: "Audio session", value: "not active")],
                                     test: "Recorded 94 KB (audio/wav) from “iPhone Microphone”.",
                                     events: [VoiceEvent(at: now.addingTimeInterval(-4), text: "session taken by diagnostics"),
                                              VoiceEvent(at: now.addingTimeInterval(-1), text: "take ended 3000 ms")], zone: zone)
         #expect(text == """
-        HQ voice diagnostics
+        InkBot voice diagnostics
         Time: 2026-10-11T03:12:45Z
-        App: HQ 1.0 (251) · iPhone17,1 · iOS 27.0
+        App: InkBot 1.0 (251) · iPhone17,1 · iOS 27.0
         Microphone permission: allowed
         Audio session: not active
         Test: Recorded 94 KB (audio/wav) from “iPhone Microphone”.
@@ -236,8 +236,8 @@ struct VoiceReportTests {
           03:12:41 session taken by diagnostics
           03:12:44 take ended 3000 ms
         """)
-        let empty = VoiceReport.text(appName: "HQ Native", version: "1", build: "2", device: "d", system: "s", now: now, rows: [], test: nil, events: [], zone: zone)
-        #expect(empty.hasPrefix("HQ Native voice diagnostics\n") && empty.hasSuffix("Recent audio events:\n  None yet."))
+        let empty = VoiceReport.text(appName: "InkBot Native", version: "1", build: "2", device: "d", system: "s", now: now, rows: [], test: nil, events: [], zone: zone)
+        #expect(empty.hasPrefix("InkBot Native voice diagnostics\n") && empty.hasSuffix("Recent audio events:\n  None yet."))
         #expect(VoiceReport.line(VoiceEvent(at: now, text: "x"), zone: zone) == "03:12:45  x")
     }
 

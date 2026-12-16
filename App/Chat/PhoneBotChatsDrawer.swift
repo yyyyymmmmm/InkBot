@@ -992,7 +992,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     private let glass = UIVisualEffectView()
     private let veil = UIView()
     private let leadingEdgeLine = UIView()
-    /// Floats over the top of the list; mirrors HQ's chat bar (`[✕]` · centered glass pill · `[✎]`).
+    /// Floats over the top of the list; mirrors InkBot's chat bar (`[✕]` · centered glass pill · `[✎]`).
     private let header = UIView()
     private var headerTopConstraint: NSLayoutConstraint?
     private let closeButton = SheetCloseButton(.close, action: nil)
@@ -1131,7 +1131,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         leadingEdgeLine.isUserInteractionEnabled = false
         panelView.addSubview(leadingEdgeLine)
 
-        // Header: mirrors HQ's chat bar — native Liquid Glass ✕ disc on the left, centered 44 pt glass pill with the
+        // Header: mirrors InkBot's chat bar — native Liquid Glass ✕ disc on the left, centered 44 pt glass pill with the
         // bot face + count in the middle, and a matching 44 pt Liquid Glass New Chat disc on the right.
         closeButton.accessibilityIdentifier = "bot-chats-drawer.close"
         closeButton.addAction(UIAction { [weak self] _ in self?.backOrClose() }, for: .primaryActionTriggered)

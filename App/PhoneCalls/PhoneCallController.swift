@@ -1,4 +1,4 @@
-// Phone Calls (Beta): one HQ account's calls and the one watcher per call. The controller (not the call sheet) polls
+// Phone Calls (Beta): one InkBot account's calls and the one watcher per call. The controller (not the call sheet) polls
 // each call from dial until its outcome is settled and its result has gone to the chat, whether the sheet is open or
 // not. App-only: every read goes straight to samplehost (samplehostClient.swift) with the owner's key from this device's
 // Keychain. Calls are kept per account on this device (PhoneHistory.swift).
@@ -233,7 +233,7 @@ nonisolated struct PhoneCallRecord: Identifiable, Equatable, Codable, Sendable {
 
 // MARK: - The controller
 
-/// One HQ account's calls.
+/// One InkBot account's calls.
 @MainActor @Observable final class PhoneCallController {
     private static var byAccount: [String: PhoneCallController] = [:]
     static func shared(for accountID: String) -> PhoneCallController {

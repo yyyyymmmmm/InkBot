@@ -132,7 +132,7 @@ enum DebugHooks {
         #endif
         guard defaults.bool(forKey: "HQDebugResetAccounts") else { return }
         #if targetEnvironment(macCatalyst)
-        // [mac] The Hermes HQ identity's Debug build shares its data folder with the website's download on the same Mac
+        // [mac] The InkBot identity's Debug build shares its data folder with the website's download on the same Mac
         // (same bundle ID): a reset here deleted the owner's chats, drafts, favourites and prompts. Its sign-in is kept
         // apart (project.yml `.debug`), the rest can't be; test with the native identity, whose folder is its own.
         if AppIdentity.current.bundleId == AppIdentity.pushTopic {

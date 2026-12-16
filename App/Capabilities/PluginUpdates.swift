@@ -1,5 +1,5 @@
 // [plugin-updates] Owner 2026-11-11: "When plugins have an update available I want that to show just like an update
-// for the HQ plugin shows." A plugin's update showed only as a small "Update available" line in Capabilities › Plugins,
+// for the InkBot plugin shows." A plugin's update showed only as a small "Update available" line in Capabilities › Plugins,
 // under the one bot being looked at; nobody who didn't open that list knew. Now it shows as the add-on's does:
 //  - a red count on the tab that holds Settings and on More's Settings row (beside the add-on's);
 //  - a "Plugin Update Available" row at the top of Settings, under the add-on's, saying which plugins;

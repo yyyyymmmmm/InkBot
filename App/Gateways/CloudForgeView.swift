@@ -12,7 +12,7 @@ struct CloudForge: View {
         case gathering(since: Date)
         /// Nous builds and starts it: LEDs keep landing and warm up.
         case building(since: Date)
-        /// It answers: every LED lights, bottom to top, and the eyes open while HQ signs in.
+        /// It answers: every LED lights, bottom to top, and the eyes open while InkBot signs in.
         case waking(since: Date)
         /// Signed in: a hop, a blink, a burst.
         case done(at: Date)

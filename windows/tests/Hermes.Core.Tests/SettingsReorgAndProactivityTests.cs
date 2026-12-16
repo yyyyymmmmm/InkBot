@@ -191,7 +191,7 @@ public sealed class SettingsReorgAndProactivityTests
     public void ProactivityStatusParsesThe070PayloadAndTheFirstBeta()
     {
         Assert.Equal("hermes-hq-proactive", ProactivityBeta.PluginName);
-        Assert.Equal("mrcharlesiv/hermes-hq-plugins/hermes-hq-proactive", ProactivityBeta.PluginSource);
+        Assert.Equal("yyyyymmmmm/hermes-plugins/InkBot/inkbot-proactive", ProactivityBeta.PluginSource);
         Assert.Equal("/api/plugins/hermes-hq-proactive", ProactivityBeta.Route);
 
         var s = ProactivityStatus.Parse(ProactivityFullJson);

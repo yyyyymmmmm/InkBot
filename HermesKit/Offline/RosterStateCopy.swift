@@ -18,7 +18,7 @@ nonisolated enum RosterStateCopy {
     static let loadingBots = String(localized: "Loading bots")
 
     static let cantLoadTitle = String(localized: "Couldn’t Load Bots")
-    static let waitingReason = String(localized: "HQ is waiting for your gateway to reconnect.")
+    static let waitingReason = String(localized: "InkBot is waiting for your gateway to reconnect.")
     static let busyReason = String(localized: "Your gateway is busy, so your bots couldn’t load in time.")
     static let defaultReason = String(localized: "The gateway didn’t answer.")
     /// The gateway answered the read with an error of its own that is not a sentence for a person.

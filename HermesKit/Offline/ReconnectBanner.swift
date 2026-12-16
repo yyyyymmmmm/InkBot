@@ -13,13 +13,13 @@ nonisolated enum ReconnectNotice {
     static let reconnecting = String(localized: "Reconnecting to \(HostWord.phrase)…")
 
     /// The sentence for the state. `failed == false`: no reconnect attempt has failed yet in this outage (no cause is
-    /// named). `offline`: the header reads "Offline" (the notice then says "Hermes HQ keeps trying.").
+    /// named). `offline`: the header reads "Offline" (the notice then says "InkBot keeps trying.").
     static func text(networkDown: Bool, reason: String? = nil, failed: Bool? = nil, offline: Bool = false,
                      engine: GatewayEngine = .hermes) -> String {
         let phrase = engine == .openclaw ? String(localized: "your OpenClaw gateway") : HostWord.phrase
         let sentence = engine == .openclaw ? String(localized: "Your OpenClaw gateway") : HostWord.sentence
         if networkDown { return Self.networkDown }
-        if offline { return String(localized: "\(offlineCause(reason: reason, failed: failed, phrase: phrase, sentence: sentence)) HQ keeps trying.") }
+        if offline { return String(localized: "\(offlineCause(reason: reason, failed: failed, phrase: phrase, sentence: sentence)) InkBot keeps trying.") }
         if failed == false { return String(localized: "Reconnecting to \(phrase)…") }
         switch reason {
         case "tailscale-off": return String(localized: "Turn on Tailscale to reach \(phrase). Reconnecting…")

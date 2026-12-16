@@ -320,7 +320,7 @@ private struct PhoneNewCallView: View {
                 }
                 Text(intent.sendResult
                      ? String(localized: "Your bot will receive the outcome, answers and transcript.")
-                     : String(localized: "HQ won’t send this call’s results to chat. You can find them in Call History."))
+                     : String(localized: "InkBot won’t send this call’s results to chat. You can find them in Call History."))
                     .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)

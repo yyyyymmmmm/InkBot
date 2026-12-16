@@ -123,7 +123,7 @@ nonisolated struct PortalAuth: Sendable {
 
     /// RFC 7591: a public client for this one redirect.
     func register(redirect: String) async throws(PortalError) -> String {
-        let body: JSONValue = ["client_name": "HQ", "redirect_uris": [.string(redirect)],
+        let body: JSONValue = ["client_name": "InkBot", "redirect_uris": [.string(redirect)],
                                "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
                                "token_endpoint_auth_method": "none", "scope": .string(Portal.scope)]
         let value = try await post("/api/oauth/register", json: body)
@@ -322,7 +322,7 @@ actor PortalLogin {
         if let renewal { return try await renewal.value.accessToken }
         let auth = self.auth, keychain = self.keychain, hold = self.hold
         let task = Task<PortalCredentials, Error> {
-            let release = await hold("Hermes HQ Portal renewal")
+            let release = await hold("InkBot Portal renewal")
             do {
                 let renewed = try await auth.renew(saved)
                 // Signed out or replaced by a new sign-in meanwhile: this rotation is not the login any more.

@@ -161,9 +161,9 @@ final class GatewayPageModel {
     var connectionFooter: String {
         // [gateway-rows] Two short sentences (design pick 25 as approved).
         if services.account?.isOpenClaw == true {
-            return String(localized: "The address is where HQ finds your OpenClaw gateway. You stay signed in through the \(DeviceWord.system) Keychain.")
+            return String(localized: "The address is where InkBot finds your OpenClaw gateway. You stay signed in through the \(DeviceWord.system) Keychain.")
         }
-        return String(localized: "The address is where HQ finds \(HostWord.localizedPhrase). You stay signed in through the \(DeviceWord.system) Keychain.")
+        return String(localized: "The address is where InkBot finds \(HostWord.localizedPhrase). You stay signed in through the \(DeviceWord.system) Keychain.")
     }
 
     /// The gateway in use, for the Connection card's Name row (Rename without a swipe or Edit).

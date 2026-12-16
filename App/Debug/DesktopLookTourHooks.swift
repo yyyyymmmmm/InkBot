@@ -26,7 +26,7 @@
 //                             (Providers with its Add Provider chooser over it; `-HQDebugTourItem <preset id>`: that preset's page)
 // - [glass-audit] `account` (Bots' Account sheet) | `secretkey` (an API key sheet over a list) | `starnode` (a Star Map
 //                             star's sheet, made-up text) | `htmlstatus` (a live page with its talk-back pill showing)
-// - [plugin-pages] `plugins` with `-HQDebugTourItem page:<plugin name>`: that page plugin's page, opened in HQ;
+// - [plugin-pages] `plugins` with `-HQDebugTourItem page:<plugin name>`: that page plugin's page, opened in InkBot;
 //                             `installed:<plugin name>`: an installed plugin's own page; `-HQDebugPluginPageClick <words>` presses a page's button
 
 #if DEBUG
@@ -313,7 +313,7 @@ enum DesktopLookTourHooks {
                 @MainActor func open(_ tries: Int) {
                     let model = page.model
                     let router = page.rootView.router
-                    if item.hasPrefix("page:") {   // [plugin-pages] a page plugin's page, opened in HQ
+                    if item.hasPrefix("page:") {   // [plugin-pages] a page plugin's page, opened in InkBot
                         let name = String(item.dropFirst(5))
                         guard let found = model.dashboardPages?.first(where: { $0.name == name }) else {
                             if tries > 0 { after(0.3) { open(tries - 1) } }

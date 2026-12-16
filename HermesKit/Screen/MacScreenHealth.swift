@@ -13,7 +13,7 @@ nonisolated struct MacScreen: Equatable, Sendable {
 
     /// Use the installed helper's name in macOS permission prompts, including older gateways.
     static func helperName(_ health: JSONValue?) -> String {
-        health?["plugin"]?.string == "inkbot-screen" ? "InkBot-Screen" : "Hermes HQ Screen"
+        health?["plugin"]?.string == "inkbot-screen" ? "InkBot-Screen" : "InkBot Screen"
     }
 
     /// nil unless the plugin is installed (`installed === true`).

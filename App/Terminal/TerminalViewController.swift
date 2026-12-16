@@ -1089,7 +1089,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
                         String(localized: "This shell was opened somewhere else in the app."), button: "Open Here", action: retry)
         case .off:
             return card("terminal", "Turned Off on \(computerName)",
-                        String(localized: "The Terminal was turned off on that computer. To turn it back on, delete terminal.off from the HQ add-on’s data folder there."))
+                        String(localized: "The Terminal was turned off on that computer. To turn it back on, delete terminal.off from the InkBot add-on’s data folder there."))
         case .unsupported:
             return card("exclamationmark.triangle", String(localized: "No Terminal Here"),
                         String(localized: "\(computerName) can’t open a terminal. On a Windows computer, run hermes pm repair there, then restart Hermes."))
@@ -1099,9 +1099,9 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         case .refused(let reason):
             return card("exclamationmark.triangle", String(localized: "Couldn’t Open a Shell"), reason, button: String(localized: "Try Again"), action: retry)
         case .blocked:
-            // The Hermes HQ edge from before 2026-11-02 answered /terminal 404; the connect command updates it.
+            // The InkBot edge from before 2026-11-02 answered /terminal 404; the connect command updates it.
             return card("shield.lefthalf.filled", String(localized: "Terminal Blocked on the Way"),
-                        String(localized: "Something between this \(DeviceWord.name) and \(computerName) turned the Terminal away. If you set up the connection with the HQ connect command, run that command again on \(computerName) to update it, then try again."),
+                        String(localized: "Something between this \(DeviceWord.name) and \(computerName) turned the Terminal away. If you set up the connection with the InkBot connect command, run that command again on \(computerName) to update it, then try again."),
                         button: String(localized: "Try Again"), action: retry)
         case .unreachable:
             return card("exclamationmark.triangle", String(localized: "Can’t Reach the Shell"),

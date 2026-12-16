@@ -19,7 +19,7 @@ nonisolated struct OpenClawCommands: Equatable, Sendable {
                 sections.append(.init(title: group, rows: [row]))
             }
         }
-        // These open HQ controls even on a gateway without commands.list.
+        // These open InkBot controls even on a gateway without commands.list.
         add("/new", String(localized: "Start a new chat with this agent"), group: String(localized: "Chat"), arguments: false)
         add("/model", String(localized: "Choose a model for this chat"), group: String(localized: "Chat"), arguments: false)
         add("/btw", String(localized: "Ask a side question without interrupting the reply"), group: String(localized: "Chat"), arguments: true)

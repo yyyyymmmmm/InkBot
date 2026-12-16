@@ -1,6 +1,6 @@
 // Every sentence this feature can show (docs/spec/3x-intents.md §5–§10), in the web app's words
 // (W:src/action-voice-runtime.ts, W:src/ui-voice/shortcuts.ts, W:ios/App/App/VoiceNoteIntent.swift,
-// W:ios/App/App/HermesUIPages.swift). `<App>` is this build's name (AppIdentity): "Hermes HQ" in the shipping identity.
+// W:ios/App/App/HermesUIPages.swift). `<App>` is this build's name (AppIdentity): "InkBot" in the shipping identity.
 
 import Foundation
 

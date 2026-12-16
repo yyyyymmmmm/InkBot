@@ -124,9 +124,9 @@ private struct OpenClawJobFacts: View {
 
 /// The job page on an OpenClaw gateway (jobs-2): the name with its state chip and one summary line, the warnings, then
 /// Settings | Run history. Settings holds General, Schedule and Delivery as the web names them, the OpenClaw execution
-/// facts and HQ's scratchpad and scheduler rows; Run history holds the runs with a search and two filters. On a phone
+/// facts and InkBot's scratchpad and scheduler rows; Run history holds the runs with a search and two filters. On a phone
 /// Run now is the bar's play button and the rest sit in the bar's "…" menu (JobDetailViewController); on the Mac the
-/// buttons stand in the head. Editing still happens in HQ's job editor.
+/// buttons stand in the head. Editing still happens in InkBot's job editor.
 struct OpenClawJobPage: View {
     @Bindable var model: JobDetailModel
     let job: CronJob
@@ -521,7 +521,7 @@ struct OpenClawJobPage: View {
     }
 }
 
-/// The OpenClaw execution facts and HQ's rows for the job's scratchpad, the scheduler and Clone (jobs-2: the right
+/// The OpenClaw execution facts and InkBot's rows for the job's scratchpad, the scheduler and Clone (jobs-2: the right
 /// column on the Mac, under Delivery on a phone).
 struct OpenClawJobExecution: View {
     let model: JobDetailModel

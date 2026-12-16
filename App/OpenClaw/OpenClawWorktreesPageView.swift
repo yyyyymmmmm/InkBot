@@ -1,5 +1,5 @@
 // [openclaw-look] Worktrees: the managed checkouts in one card (active and restorable together, newest first), the
-// New worktree rows at the top of that card, and HQ's Projects list under it. One layout from the look kit.
+// New worktree rows at the top of that card, and InkBot's Projects list under it. One layout from the look kit.
 
 // solid-ok: these pages' small sheets draw the look kit's own page (OCPage), in both looks.
 import SwiftUI
@@ -15,7 +15,7 @@ struct OCWorktreesPage: View {
         let wide = sizeClass == .regular
         OCPage {
             if model.standalone {
-                // The web's two tabs: Sessions is HQ's own Sessions list. Under Systems' own tabs they would make two
+                // The web's two tabs: Sessions is InkBot's own Sessions list. Under Systems' own tabs they would make two
                 // strips, so they show only on the page of its own.
                 OCTabs(OCWorktreesTab.allCases, selection: Binding<OCWorktreesTab>(get: { .worktrees }, set: { tab in
                     if tab == .sessions { openSessions() }
@@ -312,7 +312,7 @@ private struct OCWorktreeRow: View {
 
 // MARK: - Projects
 
-/// Registered repositories, then observed checkouts that can be registered: an HQ list the web page lacks.
+/// Registered repositories, then observed checkouts that can be registered: an InkBot list the web page lacks.
 private struct OCWorktreesProjects: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
     var wide: Bool

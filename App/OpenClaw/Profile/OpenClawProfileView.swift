@@ -5,7 +5,7 @@
 // `users.*ChannelIdentity`).
 //
 // [openclaw-look] The page follows the web Profile page: the avatar card, Your access, Identity, Connected accounts,
-// GitHub connections, Personal instructions and the Usage statistics link, then HQ's own Session artifacts and the
+// GitHub connections, Personal instructions and the Usage statistics link, then InkBot's own Session artifacts and the
 // row that opens the admin sheet for users.
 
 import Observation
@@ -1685,7 +1685,7 @@ private struct ProfileSystemGitHubSheet: View {
     }
 }
 
-/// The GitHub code step: the code, Copy, Open GitHub, and Cancel while HQ waits.
+/// The GitHub code step: the code, Copy, Open GitHub, and Cancel while InkBot waits.
 private struct ProfileDeviceCodeCard: View {
     @Bindable var model: OpenClawProfileActivityModel
     var flow: OpenClawProfileActivityModel.DeviceAuthFlow

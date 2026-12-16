@@ -50,7 +50,7 @@ nonisolated enum PreviewSuggestion: Equatable, Hashable, Sendable {
         return .html(path)
     }
 
-    /// Resolve relative filenames in the chat's folder, never in HQ's own process working directory.
+    /// Resolve relative filenames in the chat's folder, never in InkBot's own process working directory.
     private func resolved(in folder: String?) -> Self? {
         guard case .html(let path) = self else { return self }
         let absolute = ChangedFiles.resolve(path, in: folder)

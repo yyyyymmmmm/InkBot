@@ -81,8 +81,8 @@ nonisolated enum VoiceSettingsCatalog {
 
     // MARK: Words
 
-    /// The name on the Home Screen (the web's copy says "Hermes HQ"; this build says its own name).
-    static let appName = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "HQ"
+    /// The name on the Home Screen (the web's copy says "InkBot"; this build says its own name).
+    static let appName = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "InkBot"
 
     static let labels: [String: String] = [
         "stt.enabled": String(localized: "Speech to Text"),
@@ -265,7 +265,7 @@ nonisolated enum VoiceSettingsCatalog {
             String(localized: "Your speech to text, the bot’s reply, then text to speech.")
         }
     }
-    static var engineNote: String { String(localized: "GPT-Live needs an OpenAI key on the bot’s gateway; Grok Live needs the HQ add-on and your Grok login on the computer. If either can’t start, or the connection drops, Talk carries on with Standard. \(DeviceWord.onlyHere)") }
+    static var engineNote: String { String(localized: "GPT-Live needs an OpenAI key on the bot’s gateway; Grok Live needs the InkBot add-on and your Grok login on the computer. If either can’t start, or the connection drops, Talk carries on with Standard. \(DeviceWord.onlyHere)") }
     static let micButtonTitle = String(localized: "Mic Button")
     static func micButtonChoice(_ mode: MicButtonMode) -> String {
         switch mode {

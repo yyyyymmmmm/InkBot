@@ -241,7 +241,7 @@ struct OpenClawDevicesTab: View {
             } label: {
                 OCRow(
                     "Exec approvals and node binding",
-                    subtitle: String(localized: "Allowlist and approval policy for exec host=gateway/node. HQ edits these on its Approvals page."),
+                    subtitle: String(localized: "Allowlist and approval policy for exec host=gateway/node. InkBot edits these on its Approvals page."),
                     value: wide ? "Open Approvals" : nil,
                     chevron: true
                 )
