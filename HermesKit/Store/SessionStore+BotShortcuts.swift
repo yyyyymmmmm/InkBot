@@ -56,7 +56,7 @@ extension SessionStore {
     private func eligibleShortcut(_ row: SidebarSessionRow) -> Bool {
         row.archived != true && !SessionRules.isBotChat(row) && !SessionRules.isBackgroundRun(row)
             && !Self.isScheduledRun(row) && !Self.recentsExcluded.contains(row.source ?? "")
-            && row.title?.hasPrefix("Task: ") != true
+            && !SessionRules.isPlumbing(title: row.title ?? "", hidden: row.hidden)
             && !leaving.contains(Self.writeKey(id: row.id, profile: row.profile))
     }
 

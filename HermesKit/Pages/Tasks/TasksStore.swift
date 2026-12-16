@@ -1638,8 +1638,11 @@ final class TasksStore {
         // [task-lists] A new list takes the first colour no list has (0.1.0+; an older add-on keeps only the name).
         let draft = TodoUserSection(id: TodoIDs.local(), name: String(clean.prefix(60)),
                                     color: listsSupported ? TodoLists.nextColor(sections).rawValue : nil)
+        let known = Set(sections.map(\.id))
         guard let saved = await saveSections(sections + [draft]) else { return nil }
-        return saved.last { $0.name == draft.name } ?? saved.last
+        // The gateway mints the new list's id (the draft's local id is sent blank): it is the one saved
+        // section whose id was not there before, never a same-named list matched by name.
+        return saved.first { !known.contains($0.id) } ?? saved.last
     }
 
     /// Moves tasks into `section` (nil: no section), at the end of it in the order given, or at `position` for one

@@ -46,6 +46,16 @@ struct BotListTests {
         #expect(sections[1].title == "Pinned")
     }
 
+    @Test func sameNamedSectionsStayApartById() {
+        var a = bot("a", minutes: 1, section: "Work"); a.sectionId = "s1"
+        var b = bot("b", minutes: 2, section: "Work"); b.sectionId = "s2"
+        var c = bot("c", minutes: 3, section: "Work"); c.sectionId = "s1"
+        let sections = BotList.compose([a, b, c])
+        #expect(sections.map(\.id) == [.user("s1"), .user("s2")])
+        #expect(sections[0].bots.map(\.id) == ["a", "c"] && sections[1].bots.map(\.id) == ["b"])
+        #expect(sections.allSatisfy { $0.title == "Work" })
+    }
+
     @Test func noSectionsIsAPlainList() {
         let sections = BotList.compose([bot("a", minutes: 1), bot("b", minutes: 2)])
         #expect(sections.map(\.id) == [.unassigned])

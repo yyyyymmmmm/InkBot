@@ -146,7 +146,7 @@ nonisolated enum RosterBuilder {
 
         var details: [String: BotRowDetail] = [:]
         var previews = RosterPreviewCache()
-        func row(_ i: Int, sectionName: String?, pinOrder: Int?) -> Bot {
+        func row(_ i: Int, sectionName: String?, sectionId: String? = nil, pinOrder: Int?) -> Bot {
             let profile = profiles[i], meta = metas[i], name = names[i]
             let role = RosterRules.roleLine(profile, meta: meta, name: name)
             var (source, parts) = input.previews.preview(for: profile, role: role, nameByHandle: nameByHandle, model: model,
@@ -171,7 +171,7 @@ nonisolated enum RosterBuilder {
                        lastActive: source.time > 0 ? Date(timeIntervalSince1970: source.time) : nil,
                        isWorking: input.working.contains(profile.name),
                        unread: input.unread.isUnread(profile),
-                       pinned: meta.effectivePinned, pinOrder: pinOrder, sectionName: sectionName,
+                       pinned: meta.effectivePinned, pinOrder: pinOrder, sectionName: sectionName, sectionId: sectionId,
                        hidden: meta.hidden, canonicalSessionId: openId, head: profile.head,
                        needsInput: input.needsInput[profile.name], previewPrefix: parts.isFallback ? nil : parts.prefix,
                        presence: input.presence[profile.name].flatMap { $0.isEmpty ? nil : $0 },   // [presence]
@@ -191,7 +191,7 @@ nonisolated enum RosterBuilder {
             } else if meta.effectivePinned {
                 pinnedRows.append(row(i, sectionName: RosterRules.pinnedSectionName, pinOrder: nil))
             } else if let id = meta.homeSectionId, knownIds.contains(id), let section = known.first(where: { $0.id == id }) {
-                bySection[id, default: []].append(row(i, sectionName: section.name, pinOrder: nil))
+                bySection[id, default: []].append(row(i, sectionName: section.name, sectionId: id, pinOrder: nil))
             } else {
                 layout.unassigned.append(row(i, sectionName: nil, pinOrder: nil))
             }

@@ -82,18 +82,26 @@ nonisolated enum BotList {
         // User sections in the order their first member appears in the roster; a non-pinned bot left in "Pinned"
         // has no home this device knows, so it is unassigned.
         let rest = visible.filter { !$0.pinned }
+        // Grouped by the section's id, never its name: two sections can share a name and stay two sections.
+        // A row made without an id (a fake) falls back to its name as the key.
         var order: [String] = []
         for bot in bots where !bot.hidden && !bot.pinned {
-            if let name = sectionName(bot), !order.contains(name) { order.append(name) }
+            if let key = sectionKey(bot), !order.contains(key) { order.append(key) }
         }
-        for name in order {
-            sections.append(BotListSection(id: .user(name), title: name, bots: rest.filter { sectionName($0) == name }))
+        for key in order {
+            let members = rest.filter { sectionKey($0) == key }
+            sections.append(BotListSection(id: .user(key), title: members.first.flatMap(sectionName), bots: members))
         }
         let unassigned = rest.filter { sectionName($0) == nil }
         if !unassigned.isEmpty { sections.append(BotListSection(id: .unassigned, title: nil, bots: unassigned)) }
         let hidden = sorted(bots.filter(\.hidden))
         if !hidden.isEmpty { sections.append(BotListSection(id: .hidden, title: "Hidden", bots: hidden)) }
         return sections
+    }
+
+    private static func sectionKey(_ bot: Bot) -> String? {
+        guard sectionName(bot) != nil else { return nil }
+        return bot.sectionId ?? sectionName(bot)
     }
 
     private static func sectionName(_ bot: Bot) -> String? {

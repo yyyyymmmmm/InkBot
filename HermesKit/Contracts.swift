@@ -362,6 +362,9 @@ nonisolated struct Bot: Identifiable, Hashable, Sendable {
     var pinned: Bool
     var pinOrder: Int?               // order among pinned tiles
     var sectionName: String?
+    /// The user section's id (`meta.sectionId`); grouping keys on this, never on `sectionName` (two sections
+    /// can share a name). Nil when the bot is in no user section or the row was made without one.
+    var sectionId: String? = nil
     var hidden: Bool
     var canonicalSessionId: String?  // stored id of its "Bot Chat" if the roster knows it
     var head: JSONValue?             // raw ui_meta["dispatch-head"] record (spec 02 §10); nil → default head
@@ -558,6 +561,10 @@ nonisolated struct SessionSummary: Identifiable, Hashable, Sendable {
     /// page's Pinned pile and nowhere else's. Set by `SessionListPipeline.projectPage` on that page's rows only.
     var projectPinned: Bool = false
     var archived: Bool = false
+    /// The gateway's `hidden` flag, when it says: true for a plumbing chat (a bot's, a task's, a goal's, a
+    /// group's), false for an ordinary chat whatever its title, nil when the gateway did not say (then the
+    /// title is the only clue: `SessionRules.isPlumbing`).
+    var hidden: Bool? = nil
     /// More › Color: one of `SessionColors` (device-local), nil for none.
     var color: Int? = nil
     /// From the messaging slice: a chat that started outside the app (Telegram, Discord, API…).

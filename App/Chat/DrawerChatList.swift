@@ -235,7 +235,7 @@ nonisolated enum DrawerChatFilter: String, CaseIterable, Sendable {
             for var row in rows + batch.details.values {
                 let key = DrawerChatList.id(row)
                 guard seen.insert(key).inserted, !store.leaving.contains(key), !hidden.contains(row.id),
-                      !row.title.hasPrefix("Task: ") else { continue }
+                      !SessionRules.isPlumbing(title: row.title, hidden: row.hidden) else { continue }
                 let folder = hasProjectRules ? store.projectKeyFor(cwd: row.cwd, profile: row.profile) : SessionProjects.homeKey
                 let run = runs.contains(key) || !SessionList.isVisible(row) || batch.raw[key].map(SessionRules.isBackgroundRun) == true
                 let external = run || ChatSource.isMessaging(row.source)

@@ -124,6 +124,13 @@ import Testing
         #expect(SessionSearch.isHidden(hit("bc", title: "Bot Chat")))
         #expect(SessionSearch.isHidden(hit("g", title: "Group: Launch")))
         #expect(!SessionSearch.isHidden(hit("t", title: "Trip")))
+        // The gateway's hidden flag decides when it says, whatever the title: an ordinary chat the owner
+        // titled "Task: …" stays findable, and a renamed plumbing chat stays hidden.
+        var mine = hit("mine", title: "Task: my own notes"); mine.hidden = false
+        #expect(!SessionSearch.isHidden(mine))
+        var renamed = hit("renamed", title: "Trip"); renamed.hidden = true
+        #expect(SessionSearch.isHidden(renamed))
+        #expect(SessionSearch.isHidden(hit("goal", title: "Goal: Run · abc123")))
         #expect(SessionSearch.order(local: ["a", "b"], server: ["c", "a", "d"], id: { $0 }) == ["a", "b", "c", "d"])
     }
 

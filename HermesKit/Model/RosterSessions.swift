@@ -328,6 +328,17 @@ nonisolated enum SessionRules {
     /// "Reply with exactly the word ok".
     private static let probeExactly = JSRegex(probeLead + #" (?i:exactly)\b.{0,60}$"#)
 
+    /// A plumbing chat (a bot's, a task's, a goal's, a group's own chat), by the gateway's `hidden` flag when
+    /// it says: an ordinary chat the owner titled "Task: …" is not plumbing, and a plumbing chat stays
+    /// plumbing whatever it was renamed to. Only when the gateway does not say (`hidden == nil`, an older
+    /// gateway) does the title the app minted it under stand in.
+    static func isPlumbing(title: String, hidden: Bool?) -> Bool {
+        if let hidden { return hidden }
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title == RosterRules.botChatTitle || GroupKeys.isPlumbingTitle(title)
+            || title.hasPrefix("Task: ") || title.hasPrefix("Goal: ")
+    }
+
     /// Bot Chats never show on Sessions (§9.2): the gateway hides them; a row that still says so is dropped.
     static func isBotChat(_ row: SidebarSessionRow) -> Bool {
         if row.openClawMain == true { return false }

@@ -3033,8 +3033,9 @@ extension SessionsViewController {
                 return title
             }()
             let when = (hit.lastActive ?? hit.started).map { Date(timeIntervalSince1970: $0) }
-            let made = SessionSummary(id: hit.sessionId, profile: hit.profile, title: name,
+            var made = SessionSummary(id: hit.sessionId, profile: hit.profile, title: name,
                                       preview: nil, lastActive: when, source: hit.source, unread: false, isRunning: false)
+            made.hidden = hit.hidden
             return made
         }
         return SessionSearch.order(local: local, server: server, id: Self.key)

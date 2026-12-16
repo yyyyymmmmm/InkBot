@@ -167,7 +167,7 @@ nonisolated enum SessionStripRules {
 
     /// Shared by the bot list and the drawer's cross-bot project view.
     static func isPhoneChat(_ chat: SessionSummary, hidden: Set<String>) -> Bool {
-        !chat.archived && SessionList.isVisible(chat) && !chat.title.hasPrefix("Task: ") && !hidden.contains(chat.id)
+        !chat.archived && SessionList.isVisible(chat) && !SessionRules.isPlumbing(title: chat.title, hidden: chat.hidden) && !hidden.contains(chat.id)
     }
 
     /// The phone's list and count share this membership, independent of the Mac's existing list.

@@ -130,8 +130,7 @@ nonisolated enum SessionSearch {
     /// [tile-chats] Or a hidden chat or a tile's chat: the gateway's search returns hidden sessions too, so a tile's
     /// chat is known here by how its first message begins (owner 2026-11-21: "hidden from everywhere else").
     static func isHidden(_ hit: SessionSearchHit) -> Bool {
-        let title = hit.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return title == RosterRules.botChatTitle || title.hasPrefix("Group: ") || hit.hidden == true
+        return SessionRules.isPlumbing(title: hit.title ?? "", hidden: hit.hidden)
             || TileChats.isTileChat(preview: hit.preview ?? hit.firstMessage)
     }
 

@@ -624,7 +624,7 @@ private actor PaletteWorker {
         var next: [String: Cached] = [:], items: [MoreSearch.Item] = []
         for session in sessions {
             guard !Task.isCancelled else { return [] }
-            guard session.title != RosterRules.botChatTitle, !session.title.hasPrefix("Group: ") else { continue }
+            guard !SessionRules.isPlumbing(title: session.title, hidden: session.hidden) else { continue }
             let id = session.profile + "|" + session.id
             guard next[id] == nil else { continue }
             let bot = session.profile.isEmpty ? String(localized: "No One") : names[session.profile] ?? SessionsViewController.readableProfileName(session.profile)

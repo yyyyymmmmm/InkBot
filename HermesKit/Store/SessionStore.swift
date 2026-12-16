@@ -2502,6 +2502,7 @@ final class SessionStore {
         // [sessions-m9] Sort By, Row Detail, the status and the pending line (docs/spec/3x-sessions.md §3.1, §3.3, §9).
         // Keep the sender with the displayed cached words until the next history read replaces both.
         summary.previewFromUser = latest != nil && device.latest[key]?.role == "user"
+        summary.hidden = row.hidden
         summary.startedAt = (row.startedAt ?? 0) > 0 ? Date(timeIntervalSince1970: row.startedAt ?? 0) : nil
         summary.tokens = row.totalTokens
         summary.cost = row.costUsd
