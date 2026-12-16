@@ -1159,6 +1159,18 @@ final class InkBotNavigationTests: XCTestCase {
         taskScreenshot(app, "motion-sent")
     }
 
+    @MainActor func testWideTableStaysInReplyAndExpands() throws {
+        let app = try listDemo(["-InkBotConversationPreview", "YES", "-InkBotWidthTest", "YES"])
+        app.cells["session-row-demo-thread-0"].firstMatch.tap()
+        let expand = app.buttons["chat.table.expand"].firstMatch
+        XCTAssertTrue(expand.waitForExistence(timeout: 10))
+        XCTAssertTrue(expand.isHittable)
+        XCTAssertLessThanOrEqual(expand.frame.maxX, 16 + floor((app.frame.width - 32) * 0.88))
+        taskScreenshot(app, "WidthTable")
+        expand.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["table.sheet.contents"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     @MainActor func testFeatherConversation() throws {
         let app = try listDemo(["-InkBotConversationPreview", "YES"])
         let row = app.cells["session-row-demo-thread-0"].firstMatch
@@ -1754,7 +1766,43 @@ final class InkBotNavigationTests: XCTestCase {
         checkNoTopic(identity, "智能硬件行业简报")
     }
 
-    @MainActor func testSessionPreviewFollowsPreference() throws {
+    @MainActor func testPreviewSurvivesLateSyncAndReturningFromChat() throws {
+        let app = try listDemo(["-InkBotConversationPreview", "YES", "-InkBotPreviewSyncTest", "YES"], preview: false)
+        let row = app.cells["session-row-demo-thread-0"].firstMatch
+        let mine = app.cells["session-row-demo-thread-1"].firstMatch
+        func hasWords(_ row: XCUIElement, _ words: String) -> Bool {
+            row.label.contains(words) || row.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        for _ in 0..<4 {
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertTrue(hasWords(row, "新增用户"))
+            XCTAssertTrue(hasWords(mine, "我：只保留"))
+        }
+        taskScreenshot(app, "PreviewAfterSync")
+        row.tap()
+        XCTAssertTrue(app.textViews["composer.text"].waitForExistence(timeout: 8))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        XCTAssertTrue(hasWords(row, "新增用户"))
+        taskScreenshot(app, "PreviewAfterReturn")
+
+        app.buttons["sessions.filter"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sessions.filter.filters"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["sessions.filter.preview"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["消息预览"].firstMatch.exists)
+        taskScreenshot(app, "PreviewMenu")
+        app.terminate()
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotConversationPreview", "YES",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        XCTAssertTrue(row.waitForExistence(timeout: 12))
+        XCTAssertTrue(hasWords(row, "新增用户"))
+        XCTAssertTrue(hasWords(mine, "我：只保留"))
+        taskScreenshot(app, "PreviewAfterRelaunch")
+    }
+
+    @MainActor func testSessionPreviewIgnoresLegacyPreference() throws {
         let preview = "已生成 3 张图片"
         for enabled in [true, false] {
             let app = try listDemo(preview: enabled)
@@ -1762,7 +1810,7 @@ final class InkBotNavigationTests: XCTestCase {
             let title = row.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "冬日山景")).firstMatch
             XCTAssertTrue(title.waitForExistence(timeout: 4) || row.label.contains("冬日山景"))
             let words = row.label + (title.exists ? title.label : "")
-            XCTAssertEqual(words.contains(preview), enabled, words)
+            XCTAssertTrue(words.contains(preview), words)
             app.terminate()
         }
     }

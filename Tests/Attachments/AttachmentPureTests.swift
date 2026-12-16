@@ -912,7 +912,7 @@ struct PhotoGridTests {
             != ChatRowBuilder.bubbleFingerprint("MEDIA:/tmp/a.png", mine: false, speaker: nil, sizes: ["/tmp/a.png": tall]))
     }
 
-    @Test func aReplyOfPicturesAloneIsAGridAcrossTheColumn() {
+    @Test func aReplyOfPicturesAloneFitsTheReplyBubble() {
         let text = "MEDIA:/tmp/wide.png\nMEDIA:/tmp/square.png"
         var b = BubbleRow(mine: false, text: text, markdown: true, partIndex: 0, joinsAbove: false, joinsBelow: false,
                           tail: true, time: Date(timeIntervalSince1970: 1_793_389_000), pending: false, streaming: false)
@@ -923,7 +923,9 @@ struct PhotoGridTests {
         let rendered = MarkdownRenderer.render(text, style: style)
         guard case .bubble(let box)? = AttachmentBubbleLayout.photoOnlyReply(rendered, b, row: row, width: 402, style: style)?.content,
               let group = box.mediaGroups.first else { Issue.record("no photo-only reply"); return }
-        #expect(box.frame.width == 370, "the reply column's width")
+        let limit = TextLayout.maxBubbleWidth(mine: false, width: 402, style: style)
+        #expect(box.frame.width == min(limit, MediaLayout.gridMaxWidth))
+        #expect(group.frame.maxX <= box.frame.width)
         #expect(rows(group.tiles.map(\.frame)) == [2])
     }
 

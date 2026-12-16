@@ -1248,7 +1248,7 @@ nonisolated enum TextLayout {
             let faceSide = min(senderFace, max(nameFace, ceil(font.lineHeight)))
             let faceW = face == nil ? 0 : faceSide + nameFaceGap
             let lineH = max(ceil(font.lineHeight), face == nil ? 0 : faceSide)
-            let maxText = maxBubbleWidth(mine: false, width: width, style: style) - 2 * padH
+            let maxText = maxBubbleWidth(mine: b.mine, width: width, style: style) - 2 * padH
             let nameW = min(maxText - faceW, ceil((label as NSString).size(withAttributes: [.font: font]).width))
             let shift = lineH + dp(2)
             for i in box.blocks.indices { box.blocks[i].frame.origin.y += shift }
@@ -1295,9 +1295,9 @@ nonisolated enum TextLayout {
         if !b.mine, let photos = AttachmentBubbleLayout.photoOnlyReply(rendered, b, row: row, width: width, style: style) { return photos }
         var maxBubble = maxBubbleWidth(mine: b.mine, width: width, style: style)
         let padH = sidePad(mine: b.mine)
-        var maxText = maxBubble - 2 * padH
-        // [wide-tables] A reply's table may be as wide as the column (`tableReplyWidth`); the words stay at `maxText`.
-        let maxTable = b.mine ? maxText : max(maxText, tableReplyWidth(width) - 2 * padH)
+        let maxText = maxBubble - 2 * padH
+        // On iOS the table scrolls inside the reply. Only the Mac has a wider canvas for tables.
+        let maxTable = DeviceWord.isMac && !b.mine ? max(maxText, tableReplyWidth(width) - 2 * padH) : maxText
         // [desktoplook] Your own message carries no time in the look: no room is kept for one (InkBotShape.showsTime).
         // [Mac UI check 2026-11-13] V10: a reply still streaming carries no time yet; it rode the newest line and moved
         // with every delta. It comes once the reply has finished, where a settled reply's sits.
@@ -1322,20 +1322,6 @@ nonisolated enum TextLayout {
         /// [mac-audit] The last text line's baseline (the time's line when it wraps under it), for a plain reply's time.
         var timeBaseline: CGFloat?
         let blocks = rendered.blocks.isEmpty ? [MarkdownBlock.text(NSAttributedString(string: " ", attributes: [.font: style.body]))] : rendered.blocks
-        // On narrow screens (where `maxBubbleWidth` leaves trailing room short of `replyWidth`), if a wide table
-        // already expands this bubble, let its prose fill up to `replyWidth` so words don't wrap short inside the
-        // wider bubble while Mac/iPad prose stays capped at `replyMaxWidth`.
-        var measuredTables: [Int: (pieces: [TextPiece], grid: TableGrid)] = [:]
-        if !b.mine && maxBubble < replyWidth(width) {
-            for (i, block) in blocks.enumerated() {
-                guard case .table(let table) = block else { continue }
-                let laid = tableGrid(table, style: style, keep: keep, minWidth: ChatMetrics.tableStripMinWidth, fit: maxTable)
-                measuredTables[i] = laid
-                let w = min(maxTable, laid.grid.size.width)
-                if w > maxText { maxBubble = max(maxBubble, w + 2 * padH) }
-            }
-            maxText = min(maxBubble, replyWidth(width)) - 2 * padH
-        }
         let prior = b.streaming ? streamSlots.previousBlocks(slotID(row)) : []
         for (i, block) in blocks.enumerated() {
             let previous = prior.indices.contains(i) ? prior[i] : nil
@@ -1448,8 +1434,7 @@ nonisolated enum TextLayout {
                 // still can't (spec 03 §9.5), on a card whose footer (the Expand pill, which opens the Table page:
                 // docs/spec/3x-transcript.md §3.4, L309) never scrolls, so no control sits over the cells (owner 2026-10-29: the Expand glyph on the header row
                 // "meshed together with the text"). Every table has it, so it never comes and goes.
-                let laid = measuredTables[i]
-                    ?? tableGrid(table, style: style, keep: keep, minWidth: ChatMetrics.tableStripMinWidth, fit: maxTable)
+                let laid = tableGrid(table, style: style, keep: keep, minWidth: ChatMetrics.tableStripMinWidth, fit: maxTable)
                 let size = laid.grid.size
                 let w = min(maxTable, size.width)
                 let footer = ChatMetrics.tableFooter(style)
@@ -1469,7 +1454,7 @@ nonisolated enum TextLayout {
                 y += h
             case .mermaid(let diagram):
                 let listIndent = min(rendered.indents[i] ?? 0, maxText / 3)
-                let blockMax = max(180, maxText - listIndent)
+                let blockMax = maxText - listIndent
                 let diagramSize = MermaidRenderer.inlineSize(for: diagram, maxWidth: blockMax - 16)
                 let h = MermaidCardView.headerHeight + diagramSize.height + dp(8)
                 placed.append(PlacedBlock(block: block, frame: CGRect(x: listIndent, y: y, width: blockMax, height: h), textFrame: .zero,
@@ -1576,7 +1561,7 @@ nonisolated enum TextLayout {
             showMoreWidth = max(44, ceil(more.size().width) + dp(20))
             contentWidth = max(contentWidth, showMoreWidth + reserve)
         }
-        let bubbleW = ceil(min(maxBubble, contentWidth + 2 * padH))
+        let bubbleW = min(maxBubble, ceil(contentWidth + 2 * padH))
         let bubbleH = ceil(y + 2 * ChatMetrics.bubblePadV + extraTimeLine)
         let gap = max(0, row.gapAbove)
         let x = b.mine ? width - ChatMetrics.sideInset - bubbleW : ChatMetrics.sideInset
