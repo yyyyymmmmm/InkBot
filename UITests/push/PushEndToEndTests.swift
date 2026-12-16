@@ -246,7 +246,7 @@ final class PushEndToEndTests: XCTestCase {
         // (The full install request may still be in this chat from test1: the stand-in gateway keeps its messages, so
         // "only the restart" is the restart title above plus the manager's install below.)
         let install = ((state()["manage"] as? [[String: Any]]) ?? []).first { ($0["action"] as? String) == "install" }
-        XCTAssertEqual(install?["identifier"] as? String, "mrcharlesiv/hermes-hq-plugins/hermes-hq-push")
+        XCTAssertEqual(install?["identifier"] as? String, "mrcharlesiv/hermes-hq-plugins/inkbot-bridge")
         XCTAssertEqual(install?["enable"] as? Bool, true)
         XCTAssertTrue(waitUntil(timeout: 10) { self.headline() == "Restarting Hermes…" }, "the sheet stays over the chat: \(headline())")
         attach("setup-restart-asked")
@@ -307,7 +307,7 @@ final class PushEndToEndTests: XCTestCase {
         XCTAssertFalse(app.textViews["composer.text"].exists, "no chat opened: nothing goes to the bot")
         XCTAssertTrue(app.buttons["addon-update.ask-bot"].exists, "the bot can still be asked")
         let install = ((state()["manage"] as? [[String: Any]]) ?? []).first { ($0["action"] as? String) == "install" }
-        XCTAssertEqual(install?["identifier"] as? String, "mrcharlesiv/hermes-hq-plugins/hermes-hq-push", "the app installed it itself")
+        XCTAssertEqual(install?["identifier"] as? String, "mrcharlesiv/hermes-hq-plugins/inkbot-bridge", "the app installed it itself")
         settleUpdateSheet()
         attach("manual-restart-waiting")
         try account.control("/__fixture/push", ["plugin": "ready"])   // the owner restarted Hermes
@@ -387,7 +387,7 @@ final class PushEndToEndTests: XCTestCase {
     // and Settings' row says "not out yet" without the red count; once it's out, the row's update goes through
 
     @MainActor func test6b_UpdateNotOutYet() throws {
-        try account.control("/__fixture/push", ["plugin": "outdated", "manager": "reload", "version": "0.9.31"])
+        try account.control("/__fixture/push", ["plugin": "outdated", "manager": "reload", "version": "0.1.31"])
         launch()
         updateSheetAsks().tap()
         XCTAssertTrue(waitUntil(timeout: 20) { self.headline().contains("Isn’t Out Yet") }, "said plainly: \(headline())")
@@ -409,7 +409,7 @@ final class PushEndToEndTests: XCTestCase {
         attach("notout-2-settings-row")
 
         // It comes out: the row checks again, and this time it goes in.
-        try account.control("/__fixture/push", ["version": "0.9.52"])
+        try account.control("/__fixture/push", ["version": "0.1.52"])
         row.tap()
         let go = updateSheetAsks(timeout: 15)
         XCTAssertTrue(go.exists, "the row offers the update again")
@@ -552,7 +552,7 @@ final class PushEndToEndTests: XCTestCase {
         dismissSetupOffer()
         ensurePermission()
         openDeviceAccess()
-        XCTAssertTrue(waitUntil(timeout: 10) { self.deviceGatewayLabel().contains("Ready") }, "0.9.21 takes every kind: \(deviceGatewayLabel())")
+        XCTAssertTrue(waitUntil(timeout: 10) { self.deviceGatewayLabel().contains("Ready") }, "0.1.21 takes every kind: \(deviceGatewayLabel())")
 
         openDeviceKind("reminders")
         tapDeviceSwitch("device-access.reminders.read")

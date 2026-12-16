@@ -94,8 +94,8 @@ enum GoalNotYet {
     }
 }
 
-/// [goals step 4] The stall question's Keep Going, kept on this device (an add-on before 0.9.66 keeps no `kept_at`; on
-/// 0.9.66 the gateway's `kept_at` says the same for every device). By goal id, when it was tapped.
+/// [goals step 4] The stall question's Keep Going, kept on this device (an add-on before 0.1.0 keeps no `kept_at`; on
+/// 0.1.0 the gateway's `kept_at` says the same for every device). By goal id, when it was tapped.
 enum GoalKeptHere {
     private static let key = "InkBotGoalKeptHere"
 

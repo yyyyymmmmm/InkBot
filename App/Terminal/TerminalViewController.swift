@@ -1,6 +1,6 @@
 // [terminal] The Terminal page (docs/spec/terminal.md): a shell on the Hermes computer, typed into from here. Opening it
 // the first time for a computer asks whether to turn it on (Not Now leaves it off), then Face ID or the passcode each
-// time, then the add-on is asked whether it has the Terminal (hermes-hq-push 0.9.25+) before the socket dials.
+// time, then the add-on is asked whether it has the Terminal (inkbot-bridge 0.1.0+) before the socket dials.
 // What the shell prints shows in SwiftTerm's view; typed keys, the key bar and pastes go back.
 // Copy: long-press (Select, Select All, Copy), ⌘C on the Mac, ⋯ › Copy All, or ⋯ › Select Text for a page of plain text.
 // A program can copy too (OSC 52, as tmux and vim do). Paste: a hold of the screen, ⋯ › Paste, ⌘V or a text drop.
@@ -30,7 +30,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         case locked(String?)
         /// Asking the add-on whether it has the Terminal.
         case checking
-        /// The add-on is missing or older than 0.9.25.
+        /// The add-on is missing or older than 0.1.0.
         case needsAddOn
         case connection(TerminalConnection.Phase)
     }
@@ -528,7 +528,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
     enum AddOn: Equatable { case ready, needsUpdate, unsupported, off, unknown }
 
-    /// The add-on's status: its `terminal` and `terminalOff` keys (0.9.25+).
+    /// The add-on's status: its `terminal` and `terminalOff` keys (0.1.0+).
     static func addOn(status: Int, body: [String: Any]?) -> AddOn {
         switch status {
         case 200:

@@ -99,7 +99,7 @@ nonisolated struct PromptSheetCopy: Sendable, Equatable {
     /// out of the person's own 1Password vault instead of typed.
     static func offersMove(_ prompt: ValuePrompt) -> Bool { prompt.kind == .vaultSaveLogin && !prompt.late }
 
-    /// [1password-allow] The unlock is 1Password's, which can be allowed in the 1Password app instead (add-on 0.9.59).
+    /// [1password-allow] The unlock is 1Password's, which can be allowed in the 1Password app instead (add-on 0.1.0).
     static func asksOnePassword(_ prompt: ValuePrompt) -> Bool {
         prompt.kind == .vaultUnlock && prompt.params["backend"]?.string == OnePasswordAllowWire.backend
     }

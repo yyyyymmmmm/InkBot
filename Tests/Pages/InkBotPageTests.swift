@@ -171,7 +171,7 @@ import UIKit
 
     @Test func distinguishesMissingPluginFromTaskAndPermissionErrors() {
         #expect(TasksStore.isMissingPlugin("Plugin not found"))
-        #expect(TasksStore.isMissingPlugin(" plugin not found: hermes-hq-push "))
+        #expect(TasksStore.isMissingPlugin(" plugin not found: inkbot-bridge "))
         #expect(!TasksStore.isMissingPlugin("Task not found"))
         #expect(!TasksStore.isMissingPlugin("Permission denied"))
         #expect(!TasksStore.isMissingPlugin(nil))

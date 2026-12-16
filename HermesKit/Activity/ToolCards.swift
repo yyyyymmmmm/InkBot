@@ -82,11 +82,11 @@ nonisolated enum ToolCard: Hashable, Sendable {
     /// [task-lists] `tasks_offer`: a list, or a batch of tasks, the bot offers; its card (with the buttons) goes under
     /// the settled reply. Nothing is on your list until you tap.
     case tasksOffer(TodoOffer)
-    /// [goals step 3] `goals_offer` (hermes-hq-push 0.9.66): a goal, a plan, a check-in or tasks for a goal. Its answer
+    /// [goals step 3] `goals_offer` (inkbot-bridge 0.1.0): a goal, a plan, a check-in or tasks for a goal. Its answer
     /// is the offer's id alone (`{offer: "waiting", id, kind}`); the card reads the offer itself from the Tasks list.
     /// A held offer (`{held: true}`) is no card.
     case goalOffer(id: String, kind: String)
-    /// [proactive-deck] `proactive_task_deck` (hermes-hq-proactive): the cards the plugin admitted, under its own
+    /// [proactive-deck] `proactive_task_deck` (inkbot-proactive): the cards the plugin admitted, under its own
     /// `card_id`s. The deck in chat is drawn from this and nothing else (HermesKit/Proactivity/ProactiveDeckCards.swift).
     case proactiveDeck(ProactiveDeckCards.Deck)
 }
@@ -108,11 +108,11 @@ nonisolated struct AddedTask: Hashable, Sendable {
     /// The wire due ("2026-11-05" or a moment).
     var due: String?
     var steps: [Step] = []
-    /// The bot gets its part ready ahead of time (hermes-hq-push `prep`).
+    /// The bot gets its part ready ahead of time (inkbot-bridge `prep`).
     var prep = false
-    /// [tasks] 0.9.33's `start_now` started the bot's part in the background (`start: "started: …"`).
+    /// [tasks] 0.1.0's `start_now` started the bot's part in the background (`start: "started: …"`).
     var started = false
-    /// [tasks] 0.9.33: a `tasks_update` where the bot took a part of your own task (its log's last line).
+    /// [tasks] 0.1.0: a `tasks_update` where the bot took a part of your own task (its log's last line).
     var tookPart = false
     /// [chat-mark-done] A `tasks_update` with `offer_done`: the bot's offer to close your task, as its result carried it.
     var closeOffer: TodoCloseOffer?
@@ -168,7 +168,7 @@ nonisolated struct AddedTask: Hashable, Sendable {
         return .object(o)
     }
 
-    /// A later `tasks_update` in the same reply (0.9.33: the bot added your task, then took its part): its who,
+    /// A later `tasks_update` in the same reply (0.1.0: the bot added your task, then took its part): its who,
     /// helper and steps; the start stays started once either call started it.
     func updated(by later: AddedTask) -> AddedTask {
         var task = self
@@ -252,7 +252,7 @@ nonisolated enum ToolCards {
             let aspect = field(args, ["aspect_ratio"])
             return .image(path: path, aspect: aspect.isEmpty ? nil : aspect, pixelWidth: w, pixelHeight: h)
         case "tasks_add", "tasks_update":
-            // [tasks] The task itself (hermes-hq-push 0.9.32), or `{task: …}` / `{tasks: [...]}`; a refusal has no id.
+            // [tasks] The task itself (inkbot-bridge 0.1.0), or `{task: …}` / `{tasks: [...]}`; a refusal has no id.
             // A `tasks_update` only changes a card its reply's `tasks_add` made, or says the bot took a part of yours.
             let record = ActivityJSON.object(result)
             var rows: [[String: JSONValue]] = [record]
@@ -266,7 +266,7 @@ nonisolated enum ToolCards {
             }
             return added.isEmpty ? nil : .tasksAdded(added)
         case "tasks_offer":
-            // [task-lists] `{offer: {...}, say: …}` (hermes-hq-push 0.9.55); a refusal is `{error: …}`.
+            // [task-lists] `{offer: {...}, say: …}` (inkbot-bridge 0.1.0); a refusal is `{error: …}`.
             guard var offer = offer(ActivityJSON.object(result)["offer"]) else { return nil }
             offer.tasks = Array(offer.tasks.prefix(TodoOffer.cardTasks))
             return .tasksOffer(offer)

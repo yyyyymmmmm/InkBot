@@ -135,14 +135,14 @@ final class PagesTests: XCTestCase {
     }
 
     /// A Bot Chat job's run ends when it hands its output over; the row says Running until the bot is done with it
-    /// (owner 2026-10-25: "When a job is running, the bot is doing it, right?"; hermes-hq-push 0.9.2's cron/working).
+    /// (owner 2026-10-25: "When a job is running, the bot is doing it, right?"; inkbot-bridge 0.1.2's cron/working).
     @MainActor func testJob12_RunningUntilTheBotIsDone() throws {
         app = launchSignedIn()
         tab("Jobs")
         let row = jobRow("deploys|j-watch")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(text("Running · ", in: row).waitForExistence(timeout: 5), "j-watch is running")
-        let working = { self.requests().filter { $0.method == "GET" && $0.path == "/api/plugins/hermes-hq-push/cron/working" }.count }
+        let working = { self.requests().filter { $0.method == "GET" && $0.path == "/api/plugins/inkbot-bridge/cron/working" }.count }
         let asked = working()
         XCTAssertGreaterThan(asked, 0, "the list read asks the add-on too")
         try account.control("/__fixture/finish", ["job_id": "j-watch", "bot": "claimed"])
@@ -973,7 +973,7 @@ final class PagesTests: XCTestCase {
         app.buttons["Delete"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(app.alerts["Delete Job?"].exists, "no confirmation: nothing would be sent")
-        let writes = requests().filter { $0.method != "GET" && !$0.path.hasSuffix("/hermes-hq-push/logs") }
+        let writes = requests().filter { $0.method != "GET" && !$0.path.hasSuffix("/inkbot-bridge/logs") }
             .map { $0.method + " " + $0.path }
         XCTAssertTrue(writes.isEmpty, "no write went out (sent: \(writes))")
     }
@@ -1125,7 +1125,7 @@ final class PagesTests: XCTestCase {
 
     /// [offline] Every request that is not a read, leaving out the app's own diagnostic log upload.
     func userWrites() -> [Request] {
-        requests().filter { $0.method != "GET" && $0.path != "/api/plugins/hermes-hq-push/logs" }
+        requests().filter { $0.method != "GET" && $0.path != "/api/plugins/inkbot-bridge/logs" }
     }
 
     @MainActor func jobRow(_ key: String) -> XCUIElement { app.cells["job-row-\(key)"] }

@@ -261,8 +261,8 @@ import UniformTypeIdentifiers
     // MARK: - ANA-12: AddOnChanges URL Validation & Keychain Hygiene / SSHIdentity Concurrency
 
     @Test func addOnChangesURLValidatesPluginAndRepoWithURLComponents() {
-        let validDefault = AddOnChanges.url(plugin: "hermes-hq-push")
-        #expect(validDefault?.absoluteString == "https://api.github.com/repos/mrcharlesiv/hermes-hq-plugins/commits?path=hermes-hq-push&per_page=60")
+        let validDefault = AddOnChanges.url(plugin: "inkbot-bridge")
+        #expect(validDefault?.absoluteString == "https://api.github.com/repos/mrcharlesiv/hermes-hq-plugins/commits?path=inkbot-bridge&per_page=60")
 
         let validCustom = AddOnChanges.url(plugin: "demo_plugin.v2", repo: "example-org/example-plugins")
         #expect(validCustom?.absoluteString == "https://api.github.com/repos/example-org/example-plugins/commits?path=demo_plugin.v2&per_page=60")
@@ -271,7 +271,7 @@ import UniformTypeIdentifiers
             #expect(AddOnChanges.url(plugin: badPlugin) == nil, "Must reject plugin: \(badPlugin)")
         }
         for badRepo in ["", "owner", "owner/repo/extra", "owner/repo?x=1", "../repo", "owner/..", "owner/repo#frag", "owner /repo"] {
-            #expect(AddOnChanges.url(plugin: "hermes-hq-push", repo: badRepo) == nil, "Must reject repo: \(badRepo)")
+            #expect(AddOnChanges.url(plugin: "inkbot-bridge", repo: badRepo) == nil, "Must reject repo: \(badRepo)")
         }
     }
 

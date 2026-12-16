@@ -813,7 +813,7 @@ nonisolated enum QuickTileRoute: Equatable, Sendable {
 }
 
 nonisolated enum QuickTileRules {
-    static let retiredPageID = "plugin-page.hermes-hq-proactive"
+    static let retiredPageID = "plugin-page.hermes-hq-proactive"  // history: stored Favorites id of the retired pre-InkBot page
     static func isRetiredPage(_ id: String?) -> Bool { id == retiredPageID || id == "pinned" }
     static let newerApp = String(localized: "This action needs a newer version of InkBot.")
 

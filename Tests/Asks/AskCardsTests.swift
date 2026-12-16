@@ -650,7 +650,7 @@ struct AskCardsTests {
         #expect(AskCards.cardsUntold(["actCards": true]))
         #expect(!AskCards.cardsUntold(["actCards": true, "actCardsShown": true]))
         #expect(!AskCards.cardsUntold(["actCards": false]))
-        // `askCards` is the add-on's older clarify note (0.9.12), on every add-on since: it never means ask_to_act.
+        // `askCards` is the add-on's older clarify note (0.1.12), on every add-on since: it never means ask_to_act.
         #expect(!AskCards.cardsUntold(["askCards": true, "askCardsShown": false]))
         #expect(!AskCards.cardsUntold(["draftCards": true, "shoppingCards": true]))
         #expect(!AskCards.cardsUntold(nil))

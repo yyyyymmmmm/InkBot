@@ -223,7 +223,7 @@ final class TasksWidgetTests: XCTestCase {
 
     // MARK: Taps on the widget
 
-    static let taskPath = "/api/plugins/hermes-hq-push/tasks/"
+    static let taskPath = "/api/plugins/inkbot-bridge/tasks/"
 
     /// The Large Tasks widget's face (the icon's frame less its name under it), on the Home Screen's page on show.
     @MainActor func largeFace() throws -> CGRect {

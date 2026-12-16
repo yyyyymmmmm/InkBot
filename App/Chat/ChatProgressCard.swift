@@ -289,7 +289,7 @@ final class ChatProgressStore: ObservableObject {
     private static var debugSample: Card? {
         guard debugOn else { return nil }
         let steps: [(String, String)] = [
-            ("Version set to 0.9.90", "completed"), ("Unit tests", "completed"), ("Leak check", "completed"),
+            ("Version set to 0.1.0", "completed"), ("Unit tests", "completed"), ("Leak check", "completed"),
             ("Build the Mac download", "in_progress"), ("Publish release notes", "pending"),
         ]
         return Card(revision: 1, updatedAtMs: (Date().timeIntervalSince1970 - 120) * 1000,

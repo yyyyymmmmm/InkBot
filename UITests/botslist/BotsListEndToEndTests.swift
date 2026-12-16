@@ -199,7 +199,7 @@ extension SettingsEndToEndTests {
                                                     "value": ["sectionId": "sec-work", "sectionName": "Work", "created": 1790000000001, "pinned": true]])
         let list = app.collectionViews["bots.list"]
         let filed = waitUntil(timeout: 90) {
-            if same(self.a.botsMeta("ivy")["sectionId"], "hermes-hq-pinned") { return true }
+            if same(self.a.botsMeta("ivy")["sectionId"], "inkbot-pinned") { return true }
             list.swipeDown()                                                // pull to refresh: the next full roster
             Thread.sleep(forTimeInterval: 3)
             return false

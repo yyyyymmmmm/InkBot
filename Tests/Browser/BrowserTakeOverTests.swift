@@ -1,4 +1,4 @@
-// Bot Info › Browser for a bot whose browser the plugin doesn't run (hermes-hq-browser 3.6.2): `blocked` and
+// Bot Info › Browser for a bot whose browser the plugin doesn't run (inkbot-browser 3.6.2): `blocked` and
 // `can_take_over` parse, the page says why in plain words, and "Let InkBot Run <Bot>'s Browser" shows only when the
 // plugin can take it over. Older plugins (no `blocked`) get a generic sentence and no button.
 
@@ -7,7 +7,7 @@ import Testing
 @testable import InkBot
 
 private func choice(_ extra: [String: Any]) throws -> BrowserChoice {
-    var object: [String: Any] = ["schema": "hermes-hq-browser.choice.v1", "profile": "wren", "mode": "own", "window": "hidden"]
+    var object: [String: Any] = ["schema": "inkbot-browser.choice.v1", "profile": "wren", "mode": "own", "window": "hidden"]
     object.merge(extra) { $1 }
     return try #require(BrowserChoice.parse(try JSONValue.parse(try JSONSerialization.data(withJSONObject: object))))
 }

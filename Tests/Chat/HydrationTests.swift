@@ -270,12 +270,12 @@ struct HydrationTests {
 struct HistoryReadTests {
     @Test func performancePluginRouteFallsBackOnceToCore() async throws {
         let ready: JSONValue = ["replay_epoch": "x", "performance": ["version": 1, "history_display": 1, "history_cursor": 1,
-                                                                    "history_path": "hermes-hq-performance.v1", "history_tool_refs": 1]]
+                                                                    "history_path": "inkbot-bridge-performance.v1", "history_tool_refs": 1]]
         let features = try #require(PerformanceFeatures(ready: ready))
-        #expect(features.routeName == "hermes-hq-performance")
+        #expect(features.routeName == "inkbot-bridge-performance")
         let request = HistoryRequest(storedSessionId: "20260929_120000_aabbcc01", profile: "default", limit: 24)
         let (path, query) = request.plugin(features)
-        #expect(path == "/api/plugins/hermes-hq-performance/sessions/20260929_120000_aabbcc01/messages")
+        #expect(path == "/api/plugins/inkbot-bridge-performance/sessions/20260929_120000_aabbcc01/messages")
         #expect(query.map(\.name) == ["profile", "limit", "order", "include_compacted", "projection", "max_bytes", "tool_refs"])
 
         let client = FakeGatewayClient()

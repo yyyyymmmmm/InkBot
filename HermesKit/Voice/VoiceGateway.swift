@@ -368,7 +368,7 @@ nonisolated extension VoiceGateway {
     private struct KeptGrok: Sendable { var status: GrokLiveStatus?; var at: Date }
     private static let keptGrok = Locked<[String: KeptGrok]>([:])
 
-    /// `GrokLiveWire.statusPath`: nil when the add-on has no such route (older than 0.9.26: 404) or did not answer.
+    /// `GrokLiveWire.statusPath`: nil when the add-on has no such route (older than 0.1.0: 404) or did not answer.
     /// Kept as long as the voice settings.
     static func grokStatus(client: any GatewayClient, profile: String?, now: Date = Date()) async -> GrokLiveStatus? {
         let key = "\(client.account.id)|\(profile ?? "")"

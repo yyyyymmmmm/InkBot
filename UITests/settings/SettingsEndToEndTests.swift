@@ -24,7 +24,7 @@ final class SettingsEndToEndTests: XCTestCase {
         let pin = a.writes("profiles.configure")[0]
         XCTAssertTrue(same(pin["name"], "ivy"))
         let sent = (pin["ui_meta"] as? [String: Any])?["hermes-bots"]
-        XCTAssertTrue(same(sent, ["sectionId": "hermes-hq-pinned", "sectionName": "Pinned", "created": 1790000000001, "pinned": true,
+        XCTAssertTrue(same(sent, ["sectionId": "inkbot-pinned", "sectionName": "Pinned", "created": 1790000000001, "pinned": true,
                                   "pinnedFrom": ["id": "sec-work", "name": "Work"]]), "the §5.2 example: \(String(describing: sent))")
         XCTAssertTrue(same((a.profile("ivy")["revisions"] as? [String: Any])?["hermes-bots"], 2), "revision + 1")
         shot(app, "bots-pinned")
@@ -122,7 +122,7 @@ final class SettingsEndToEndTests: XCTestCase {
         tapMenu(app, "Clients")
         XCTAssertTrue(waitUntil(timeout: 8) { self.a.writes("profiles.configure").count == before + 1 })
         let moved = (a.writes("profiles.configure").last?["ui_meta"] as? [String: Any])?["hermes-bots"] as? [String: Any]
-        XCTAssertTrue(same((moved?["pinnedFrom"] as? [String: Any])?["name"], "Clients") && same(moved?["sectionId"], "hermes-hq-pinned"))
+        XCTAssertTrue(same((moved?["pinnedFrom"] as? [String: Any])?["name"], "Clients") && same(moved?["sectionId"], "inkbot-pinned"))
         XCTAssertTrue(app.cells["bot-tile-default"].exists, "still a tile")
     }
 

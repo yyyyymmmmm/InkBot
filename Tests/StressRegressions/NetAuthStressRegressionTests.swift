@@ -1100,7 +1100,7 @@ struct PushRegistrarRegressionTests {
         "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true,
         "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "draftCards": true,
         "pluginUpdates": true, "task_fields": true, "draftCardsShown": true, "pluginUpdatesChecked": true,
-        "goal_pages": true, "pluginVersion": "0.9.94", "delivery": "Relay",
+        "goal_pages": true, "pluginVersion": "0.1.94", "delivery": "Relay",
     ]
 
     @MainActor @Test func transientOfflineAndServerErrorsKeepRetryTrueWithoutTenMinuteLockout() async {
@@ -1311,7 +1311,7 @@ nonisolated struct NousRenewalLeaseCancellationRegressionTests {
 @Suite("L1, L3, L4: Strict weak ordering, concurrency cap, shared sessions")
 nonisolated struct LowPriorityReliabilityRegressionTests {
     @Test func addOnChangesSatisfiesStrictWeakOrderingWithEquivalentVersions() {
-        let versions = ["1.0", "1.0.0", "1.0.0.0", "0.9.1", "0.9.01", "0.9.10", "0.9.9", "2.0", "2.0.0"]
+        let versions = ["1.0", "1.0.0", "1.0.0.0", "0.1.1", "0.1.01", "0.1.10", "0.1.9", "2.0", "2.0.0"]
         // Verify irreflexivity, asymmetry, and transitivity across every pair and triple.
         for a in versions {
             #expect(!AddOnChanges.isNewer(a, than: a), "irreflexivity violated for \(a)")
@@ -1326,11 +1326,11 @@ nonisolated struct LowPriorityReliabilityRegressionTests {
                 }
             }
         }
-        let subjects = versions.map { "hermes-hq-push \($0): Release \($0)" }
-        let sorted = AddOnChanges.changes(subjects: subjects, plugin: "hermes-hq-push", after: "0.9.0", limit: 20)
+        let subjects = versions.map { "inkbot-bridge \($0): Release \($0)" }
+        let sorted = AddOnChanges.changes(subjects: subjects, plugin: "inkbot-bridge", after: "0.1.0", limit: 20)
         #expect(sorted.count == versions.count)
         #expect(sorted.first?.version == "2.0.0")
-        #expect(sorted.last?.version == "0.9.01" || sorted.last?.version == "0.9.1")
+        #expect(sorted.last?.version == "0.1.01" || sorted.last?.version == "0.1.1")
     }
 
     @Test func linkPreviewsEnforcesMaxInFlightUnderActorReentrancyChurn() async {

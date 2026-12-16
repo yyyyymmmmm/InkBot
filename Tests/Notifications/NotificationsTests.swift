@@ -288,35 +288,15 @@ enum UIImageForTests {
         func row(_ name: String, _ version: String, on: Bool = true) -> PluginInfo {
             PluginInfo.read(.object(["name": .string(name), "version": .string(version), "status": .string(on ? "enabled" : "disabled")]))!
         }
-        #expect(PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.93")]) && PushPolicy.botHasPlugin([row("x", "1"), row("hermes-hq-push", "0.10.0")]))
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.11")]), "0.9.11 has no question cards")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.16")]), "0.9.16: a bot another bot messaged can't ask for a login")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.17")]), "0.9.17: the bot can ask for whichever tab is in front")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.18")]), "0.9.18: the bot has no Device Access tools")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.20")]), "0.9.20: the bot has the Contacts tool only")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.21")]), "0.9.21: the bot's steps never reach a Lock Screen card")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.22")]), "0.9.22: a long reply's end can be held back by iOS")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.23")]), "0.9.23: a quick reply's Done card stays up 15 minutes")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.24")]), "0.9.24: the bot has no task tools, so its chats can't add to Tasks")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.41")]), "0.9.41: a job's pictures can drop out of the bot's Bot Chat summary")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.43")]), "0.9.43: a login card can name another site's tab")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.44")]), "0.9.44: the daily Task ideas run is turned away")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.46")]), "0.9.46: the bot has no draft_message, so it can't show a draft card")
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.93", on: false)]) && !PushPolicy.botHasPlugin([]))
-        // [tiles] A bot reads the tile skill from its own copy: one from before the kit (0.9.50) still writes the page itself.
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.49")]))
-        // [helper-alerts] The alert for a helper's approval goes from the bot's own copy: before 0.9.54 it opens the helper's page.
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.53")]))
-        // [job-report-asks] A bot handling a job's report bridges its approval or question from its own copy: before 0.9.57 nothing shows.
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.56")]))
-        // [vault-session-fix] Each bot's own copy installs the frame wrapper: before 0.9.89 browser_vault autofill crashes on Hermes v0.23.4+.
-        #expect(!PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.88")]))
-        #expect(PushPolicy.everyBotVersion == "0.9.93" && !PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.92")]))
-        #expect(PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.93")]) && PushPolicy.botHasPlugin([row("hermes-hq-push", "0.9.94")]))
+        #expect(PushPolicy.everyBotVersion == "0.1.0" && PushPolicy.wantedVersion == "0.1.0")
+        #expect(PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.0")]) && PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.1")]))
+        #expect(!PushPolicy.botHasPlugin([row("inkbot-bridge", "0.0.9")]), "below the 0.1.0 floor")
+        #expect(!PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.94")]), "a retired-line version is redeployed, not newer")
+        #expect(!PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.0", on: false)]) && !PushPolicy.botHasPlugin([]))
         #expect(PushPolicy.versionAtLeast(PushPolicy.wantedVersion, PushPolicy.everyBotVersion), "the update on offer satisfies every bot")
-        #expect(!PushPolicy.botHasPlugin([row("dispatch-push", "0.9.12")]))
-        #expect(PushPolicy.versionAtLeast("0.9.12", "0.9.9") && PushPolicy.versionAtLeast("0.9.12", "0.9.12") && PushPolicy.versionAtLeast("1.0", "0.9.12"))
-        #expect(!PushPolicy.versionAtLeast("0.9.9", "0.9.12") && !PushPolicy.versionAtLeast("", "0.9.12") && !PushPolicy.versionAtLeast("0.9.x", "0.9.1"))
+        #expect(PushPolicy.versionAtLeast("0.1.2", "0.1.0") && PushPolicy.versionAtLeast("0.1.0", "0.1.0"))
+        #expect(!PushPolicy.versionAtLeast("0.0.9", "0.1.0") && !PushPolicy.versionAtLeast("", "0.1.0") && !PushPolicy.versionAtLeast("0.1.x", "0.1.0"))
+        #expect(!PushPolicy.versionAtLeast("0.1.1", "0.1.0") && !PushPolicy.versionAtLeast("0.1.94", "0.1.0"), "retired lines never meet the floor")
         func bot(_ name: String) -> Bot {
             Bot(id: name.lowercased(), name: name, role: nil, preview: nil, lastActive: nil, isWorking: false, unread: false, pinned: false,
                 pinOrder: nil, sectionName: nil, hidden: false, canonicalSessionId: nil, head: nil)
@@ -364,17 +344,17 @@ enum UIImageForTests {
         let want = PushSetupOffer.neededVersion(main: true)
         #expect(AddOnReminder.notOutHolds(want: want, at: start, now: start.addingTimeInterval(60), needed: want))
         #expect(!AddOnReminder.notOutHolds(want: want, at: start, now: start.addingTimeInterval(25 * 3600), needed: want), "a day later it counts again")
-        #expect(!AddOnReminder.notOutHolds(want: "0.9.1", at: start, now: start, needed: want), "a newer build needs a newer one")
+        #expect(!AddOnReminder.notOutHolds(want: "0.1.1", at: start, now: start, needed: want), "a newer build needs a newer one")
         #expect(!AddOnReminder.notOutHolds(want: want, at: start, now: start.addingTimeInterval(-60), needed: want), "a clock set back")
         #expect(PushSetupOffer.neededVersion(main: false) == PushPolicy.everyBotVersion)
         #expect(PushPolicy.versionAtLeast(PushSetupOffer.neededVersion(main: true), PushPolicy.wantedVersion))
         #expect(PushPolicy.versionAtLeast(PushSetupOffer.neededVersion(main: true), PushPolicy.everyBotVersion))
-        #expect(PushSetupOffer.effectiveMinimum("0.9.94", target: "0.9.96") == "0.9.96")
-        #expect(PushSetupOffer.effectiveMinimum("0.9.94", target: "0.9.89") == "0.9.94")
-        #expect(PushSetupOffer.effectiveMinimum("0.9.94", target: nil) == "0.9.94")
+        #expect(PushSetupOffer.effectiveMinimum("0.1.94", target: "0.1.96") == "0.1.96")
+        #expect(PushSetupOffer.effectiveMinimum("0.1.94", target: "0.1.89") == "0.1.94")
+        #expect(PushSetupOffer.effectiveMinimum("0.1.94", target: nil) == "0.1.94")
         #expect(PushSetupOffer.pushVersionSatisfied(liveVersion: nil, minimum: nil))
-        #expect(!PushSetupOffer.pushVersionSatisfied(liveVersion: "0.9.94", minimum: "0.9.96"), "old running version must wait for restart")
-        #expect(PushSetupOffer.pushVersionSatisfied(liveVersion: "0.9.96", minimum: "0.9.96"))
+        #expect(!PushSetupOffer.pushVersionSatisfied(liveVersion: "0.1.94", minimum: "0.1.96"), "old running version must wait for restart")
+        #expect(PushSetupOffer.pushVersionSatisfied(liveVersion: "0.1.96", minimum: "0.1.96"))
 
         let defaults = try #require(UserDefaults(suiteName: "addon-notout-\(UUID().uuidString)"))
         var clock = start
@@ -443,8 +423,8 @@ enum UIImageForTests {
         update.work()
         update.step(.verify, .active, detail: AddOnUpdate.eachBot)
         update.watch(false)
-        update.end(.on(version: "0.9.49"))
-        #expect(update.steps.allSatisfy { $0.state == .done } && update.headline == "Add-on 0.9.49 Is On" && !update.busy)
+        update.end(.on(version: "0.1.49"))
+        #expect(update.steps.allSatisfy { $0.state == .done } && update.headline == "Add-on 0.1.49 Is On" && !update.busy)
 
         #expect(AddOnUpdate.askInstead("Ivy") == "Ask Ivy Instead")
         #expect(AddOnUpdate.byHandNote("Ivy", on: false).contains("Ivy restarts it") && !AddOnUpdate.byHandNote("Ivy", on: true).contains("Ivy"))
@@ -496,8 +476,8 @@ enum UIImageForTests {
         update.complete([.install, .restart])
         update.step(.verify, .active, detail: AddOnUpdate.eachBot)
         update.watch(false)
-        update.end(.on(version: "0.9.32"))
-        #expect(update.steps.allSatisfy { $0.state == .done } && update.headline == "Add-on 0.9.32 Is On")
+        update.end(.on(version: "0.1.32"))
+        #expect(update.steps.allSatisfy { $0.state == .done } && update.headline == "Add-on 0.1.32 Is On")
         #expect(!update.busy && update.rowStatus == nil)
         update.sheetClosed()
         #expect(update.phase == .idle)
@@ -506,9 +486,9 @@ enum UIImageForTests {
         update.found(setUp: false, why: "", bot: "Hermes", both: false)
         update.work()
         update.step(.install, .done)
-        update.end(.notOut(have: "0.9.31", want: "0.9.32"))
-        #expect(update.headline == "Add-on 0.9.32 Isn’t Out Yet" && !update.showsSteps && !update.hasAction && !update.busy)
-        #expect(AddOnUpdate.line(.notOut(have: "0.9.31", want: "0.9.32"), bot: "Hermes").contains("the newest one out is 0.9.31"))
+        update.end(.notOut(have: "0.1.31", want: "0.1.32"))
+        #expect(update.headline == "Add-on 0.1.32 Isn’t Out Yet" && !update.showsSteps && !update.hasAction && !update.busy)
+        #expect(AddOnUpdate.line(.notOut(have: "0.1.31", want: "0.1.32"), bot: "Hermes").contains("the newest one out is 0.1.31"))
         #expect(!update.steps.contains { $0.state == .active })
         #expect(update.steps.filter { $0.state == .waiting }.allSatisfy { $0.detail == nil }, "no plan left under a step that won't happen")
 
@@ -524,8 +504,7 @@ enum UIImageForTests {
 
 @MainActor private final class FakePlugin {
     var status: Int = 200
-    var statusBody: [String: Any] = ["ok": true, "kinds": ["turnDone", "approval"], "seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "draftCardsShown": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.9.94", "delivery": "Relay"]
-    var legacyStatus: Int = 404
+    var statusBody: [String: Any] = ["ok": true, "kinds": ["turnDone", "approval"], "seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "draftCardsShown": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.1.0", "delivery": "Relay"]
     var calls: [(path: String, method: String, body: [String: Any]?)] = []
     var deviceStatus = 200
     var approvalAnswer: (Int, [String: Any]?) = (200, ["ok": true, "resolved": 1])
@@ -533,7 +512,6 @@ enum UIImageForTests {
     var call: PushRegistrar.Call {
         { [unowned self] path, method, body in
             self.calls.append((path, method, body))
-            if path.hasPrefix(PushPolicy.legacyRoute) { return (self.legacyStatus, self.legacyStatus == 200 ? self.statusBody : nil) }
             if path.hasSuffix("/status") { return (self.status, self.status == 200 ? self.statusBody : nil) }
             if path.contains("/devices/") { return (self.deviceStatus, ["ok": true]) }
             if path.contains("/approvals/") { return self.approvalAnswer }
@@ -582,7 +560,7 @@ enum UIImageForTests {
     @Test func bridgeCardsReadBackAllFiveGroupsWithoutRemoteNotifications() async {
         let (push, _) = registrar("rendererOnly")
         push.availableOverride = false
-        let route = InkBotPluginRoutes.bridge
+        let route = PushPolicy.route
         let flags = ["draftCards", "shoppingCards", "travelCards", "actCards", "alertCards"]
         var body: [String: Any] = ["plugin": "inkbot-bridge"]
         for flag in flags { body[flag] = true }
@@ -611,7 +589,7 @@ enum UIImageForTests {
         let (push, _) = registrar("rendererSwitch")
         let plugin = FakePlugin()
         let body: [String: Any] = ["draftCards": true, "actCards": true, "alertCards": false]
-        let route = InkBotPluginRoutes.bridge
+        let route = PushPolicy.route
         let switched = await push.declareCards(route: route, body: body, call: plugin.call, current: { plugin.calls.isEmpty })
         #expect(!switched)
         #expect(plugin.calls.count == 1)
@@ -684,7 +662,7 @@ enum UIImageForTests {
         #expect((off["kinds"] as? [String: Bool])?["outside"] == false, "Settings › Notifications › Outside Chats off")
     }
 
-    @Test func aMissingPluginLeavesLocalAlertsAndAnOldOneIsOutdated() async {
+    @Test func aMissingPluginLeavesLocalAlertsAndAnIncompleteOneIsOutdated() async {
         let (push, _) = registrar("missing")
         let plugin = FakePlugin()
         plugin.status = 404
@@ -692,10 +670,11 @@ enum UIImageForTests {
         push.setOwner(owner)
         await push.register()
         #expect(!push.active && push.lastPluginState == .missing && !plugin.calls.contains { $0.method == "PUT" })
-        #expect(plugin.calls.map(\.path) == [PushPolicy.route + "/status", PushPolicy.legacyRoute + "/status"])
-        plugin.legacyStatus = 200
+        #expect(plugin.calls.map(\.path) == [PushPolicy.route + "/status"], "only the inkbot-bridge route is asked")
+        plugin.status = 200
+        plugin.statusBody = ["seal": true]
         let state = await push.pluginState()
-        #expect(state.state == .outdated, "an old dispatch-push is offered the update")
+        #expect(state.state == .outdated, "a plugin without the 0.1.0 capability flags is offered the update")
     }
 
     @Test func notificationsOffOrSignOutRemovesTheDevice() async {

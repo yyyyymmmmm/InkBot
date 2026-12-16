@@ -1,4 +1,4 @@
-// Bot Info › Browser › Browser Use Cloud (hermes-hq-browser 3.9): the add-on says it offers it (`features.cloud`),
+// Bot Info › Browser › Browser Use Cloud (inkbot-browser 3.9): the add-on says it offers it (`features.cloud`),
 // reports a bot in the cloud as `blocked: "cloud"` (it runs no Chrome for it), and tells whether the person's API key
 // is saved without ever sending the key back. The page shows the cloud as a choice, not as a problem.
 
@@ -8,7 +8,7 @@ import Testing
 @testable import InkBot
 
 private func choice(_ extra: [String: Any]) throws -> BrowserChoice {
-    var object: [String: Any] = ["schema": "hermes-hq-browser.choice.v1", "profile": "wren", "mode": "own", "window": "hidden"]
+    var object: [String: Any] = ["schema": "inkbot-browser.choice.v1", "profile": "wren", "mode": "own", "window": "hidden"]
     object.merge(extra) { $1 }
     return try #require(BrowserChoice.parse(try JSONValue.parse(try JSONSerialization.data(withJSONObject: object))))
 }
@@ -24,10 +24,10 @@ struct BrowserCloudTests {
 
     @Test func theKeyNeverComesBackOnlyItsLastCharacters() throws {
         let saved = try #require(BrowserCloud.parse(try JSONValue.parse(Data(
-            #"{"schema": "hermes-hq-browser.cloud.v1", "provider": "hq-browser-use", "key_set": true, "key_hint": "…AbCd"}"#.utf8))))
+            #"{"schema": "inkbot-browser.cloud.v1", "provider": "hq-browser-use", "key_set": true, "key_hint": "…AbCd"}"#.utf8))))
         #expect(saved == BrowserCloud(keySet: true, keyHint: "…AbCd"))
         let none = try #require(BrowserCloud.parse(try JSONValue.parse(Data(
-            #"{"schema": "hermes-hq-browser.cloud.v1", "key_set": false, "key_hint": null}"#.utf8))))
+            #"{"schema": "inkbot-browser.cloud.v1", "key_set": false, "key_hint": null}"#.utf8))))
         #expect(none == BrowserCloud(keySet: false, keyHint: nil))
         #expect(BrowserCloud.parse(try JSONValue.parse(Data(#"{"schema": "something.else", "key_set": true}"#.utf8))) == nil)
     }
@@ -38,9 +38,9 @@ struct BrowserCloudTests {
         #expect(BrowserHealth.offersCloudForAll(new))
         #expect(!BrowserHealth.offersCloudForAll(try JSONValue.parse(Data(#"{"features": {"cloud": true}}"#.utf8))), "3.9: the key, no switch")
         let on = try #require(BrowserCloud.parse(try JSONValue.parse(Data(
-            #"{"schema": "hermes-hq-browser.cloud.v1", "key_set": true, "key_hint": "…AbCd", "all": true, "skipped": ["ivy", 3, "juno"]}"#.utf8))))
+            #"{"schema": "inkbot-browser.cloud.v1", "key_set": true, "key_hint": "…AbCd", "all": true, "skipped": ["ivy", 3, "juno"]}"#.utf8))))
         #expect(on.all && on.skipped == ["ivy", "juno"])
-        let older = try #require(BrowserCloud.parse(try JSONValue.parse(Data(#"{"schema": "hermes-hq-browser.cloud.v1", "key_set": true}"#.utf8))))
+        let older = try #require(BrowserCloud.parse(try JSONValue.parse(Data(#"{"schema": "inkbot-browser.cloud.v1", "key_set": true}"#.utf8))))
         #expect(!older.all && older.skipped.isEmpty)
     }
 
@@ -92,7 +92,7 @@ struct BrowserCloudTests {
             client.onREST { method, path, _, _ in
                 if method == "POST", path.hasSuffix("/cloud") {
                     told.withLock { $0 = true }
-                    return Data(#"{"schema": "hermes-hq-browser.cloud.v1", "key_set": false}"#.utf8)
+                    return Data(#"{"schema": "inkbot-browser.cloud.v1", "key_set": false}"#.utf8)
                 }
                 guard path.hasSuffix("/health") else { throw HTTPError(status: 404, body: nil) }
                 let health: JSONValue = ["installed": true, "protocol": 3, "hosted": .bool(told.withLock { $0 }),

@@ -1772,7 +1772,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             let sort = store.settings.sort
             let defaultTitle = currentList != nil ? "My Order" : "Default"
             var sorts: [(String, String, String)] = [("smart", defaultTitle, "hand.draw"), ("due", String(localized: "Due Date"), "calendar"), ("added", String(localized: "Date Added"), "clock")]
-            // [tasks-first] By priority, on an add-on that keeps one (0.9.53).
+            // [tasks-first] By priority, on an add-on that keeps one (0.1.0).
             if store.fieldsSupported || sort == "priority" { sorts.insert(("priority", "Priority", "flag"), at: 2) }
             // Upcoming is by date already, so no Due Date there; a Due Date picked elsewhere reads as Default (by time).
             if current == .upcoming { sorts.removeAll { $0.0 == "due" } }
@@ -2408,7 +2408,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         return config
     }
 
-    // MARK: Lists (the add-on's sections, hermes-hq-push 0.9.36)
+    // MARK: Lists (the add-on's sections, inkbot-bridge 0.1.0)
 
     private func setLayout(sort: String) {
         PagesHaptics.selection()

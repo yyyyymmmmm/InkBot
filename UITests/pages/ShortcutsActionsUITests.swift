@@ -17,7 +17,7 @@ extension PagesTests {
             let open = springboard.buttons["Open"]
             if open.waitForExistence(timeout: 4) { open.tap() }
         }
-        let tasks = "/api/plugins/hermes-hq-push/tasks"
+        let tasks = "/api/plugins/inkbot-bridge/tasks"
 
         // Add Task, your own.
         hook("shortcut-task:-:together:Renew the domain")

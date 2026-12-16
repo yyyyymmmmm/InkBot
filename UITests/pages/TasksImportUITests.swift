@@ -16,7 +16,7 @@ extension PagesTests {
         shot("tasks-import-ask")
         importButton.tap()
 
-        let posted = { self.requests().filter { $0.method == "POST" && $0.path == "/api/plugins/hermes-hq-push/tasks" } }
+        let posted = { self.requests().filter { $0.method == "POST" && $0.path == "/api/plugins/inkbot-bridge/tasks" } }
         XCTAssertTrue(waitUntil(10) { posted().count >= 2 }, "each reminder is sent as a task")
         for request in posted() {
             XCTAssertEqual(request.body?["who"] as? String, "me")

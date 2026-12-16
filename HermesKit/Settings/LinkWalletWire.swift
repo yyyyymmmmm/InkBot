@@ -1,4 +1,4 @@
-// [link-wallet] Wire codec for Stripe Link wallet setup on Hermes's computer (`hermes-hq-push/link_wallet.py`).
+// [link-wallet] Wire codec for Stripe Link wallet setup on Hermes's computer (`inkbot-bridge/link_wallet.py`).
 // Lets a user connect their Link wallet so bots can complete real-world shopping checkouts with one-tap
 // approval in Link. Access tokens and raw card numbers never reach the app.
 //

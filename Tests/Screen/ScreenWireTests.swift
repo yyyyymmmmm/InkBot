@@ -12,7 +12,7 @@ private func value(_ json: String) -> JSONValue { try! JSONValue.parse(Data(json
 struct ScreenWireTests {
     @Test func gatewayTextNeverCarriesTheOldNames() {
         #expect(ScreenWire.plain("Allow Screen Recording for Dispatch Screen on the Mac") == "Allow Screen Recording for InkBot Screen on the Mac")
-        #expect(ScreenWire.plain("  the dispatch-screen plugin is off \n") == "the hermes-hq-screen plugin is off")
+        #expect(ScreenWire.plain("  the inkbot-screen plugin is off \n") == "the inkbot-screen plugin is off")
         #expect(ScreenWire.plain("DISPATCH SCREEN is paused") == "InkBot Screen is paused")
         #expect(ScreenWire.plain("Open Dispatch to continue") == "Open InkBot to continue")
         #expect(ScreenWire.plain("Nothing to change.") == "Nothing to change.")

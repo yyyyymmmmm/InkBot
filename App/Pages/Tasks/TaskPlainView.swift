@@ -554,7 +554,7 @@ struct TaskPlainView: View {
         var out: [Unset] = []
         if task.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !model.editingNotes { out.append(.notes) }
         if offersGoal { out.append(.goal) }   // [goals]
-        // Your own task repeats; one you share does on an add-on that keeps it (0.9.53). A bot's own never does.
+        // Your own task repeats; one you share does on an add-on that keeps it (0.1.0). A bot's own never does.
         if task.repeatRule == nil, task.whoKind == .me || (task.whoKind == .together && model.hasFields) { out.append(.repeats) }
         if model.hasFields {
             if task.priority == 0 { out.append(.priority) }

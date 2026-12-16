@@ -52,7 +52,7 @@ final class GoalPageModel {
     /// The goal rolled up to its bar (you took up the chat).
     var tucked = false { didSet { if tucked != oldValue { syncComposer(); onTuckChange?() } } }
     @ObservationIgnored var onTuckChange: (() -> Void)?
-    /// Keep Going on this device (an add-on before 0.9.66).
+    /// Keep Going on this device (an add-on before 0.1.0).
     var keptHere = GoalKeptHere.all
     /// Goal offers being answered here.
     var answering: Set<String> = []
@@ -496,7 +496,7 @@ final class GoalPageModel {
         InkBotMotion.withAnimation(.snappy) { adding = spot }
     }
 
-    /// Keep Going: `keep: true` on 0.9.66; on this device only before it.
+    /// Keep Going: `keep: true` on 0.1.0; on this device only before it.
     func keepGoing() {
         PagesHaptics.selection()
         GoalKeptHere.remember(goalID)

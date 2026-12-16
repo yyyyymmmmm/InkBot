@@ -231,7 +231,7 @@ nonisolated struct CronJob: Codable, Sendable, Hashable, Identifiable {
     var latestRunStatus: String?
     var latestRunClaimedAt: String?
     /// A bot is still working on what the latest run handed it ("queued" or "claimed"). A Bot Chat job's run closes
-    /// at the handoff, so Hermes's list can't say this: `JobsStore` sets it from the InkBot add-on (0.9.2+).
+    /// at the handoff, so Hermes's list can't say this: `JobsStore` sets it from the InkBot add-on (0.1.0+).
     var botWorking: String?
     // Optional OpenClaw 2026.10.2 job metadata (all optional so older Hermes Codable caches decode cleanly).
     var ocSessionTarget: String? = nil

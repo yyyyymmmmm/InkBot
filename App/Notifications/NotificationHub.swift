@@ -595,7 +595,7 @@ import UIKit
         }
         // [groups] A room member's hidden session: its reply is the room's, which the app alerts itself (and never for a
         // "(pass)"), so the add-on's push for it shows nothing. A "(pass)" pushed for a session the app doesn't know as a
-        // room's (an add-on before 0.9.41, a room from another device) shows nothing either.
+        // room's (an add-on before 0.1.0, a room from another device) shows nothing either.
         if kind == "message.complete", (gatewayAccountId == nil && isRoomMemberSession?(session) == true) || GroupPrompt.isRoomPass(content.body) {
             AppLog.trace("notify", "incoming \(kind) \(AppLog.tag(session)) presented as nothing: a group member's turn")
             return []
@@ -707,7 +707,7 @@ import UIKit
         }
         // [tasks] A task's alert opens its sheet (a pushed one in `dispatch`, this phone's own due reminder at the top).
         let taskInfo: [AnyHashable: Any] = remote.map { $0.reduce(into: [AnyHashable: Any]()) { $0[$1.key] = $1.value } } ?? info
-        // The add-on's alert carries the task's id as its `request` (hermes-hq-push 0.9.32); this phone's own due
+        // The add-on's alert carries the task's id as its `request` (inkbot-bridge 0.1.0); this phone's own due
         // reminder says `task_id`.
         if taskInfo["kind"] as? String == "task", let id = (taskInfo["task_id"] as? String) ?? (taskInfo["request"] as? String), !id.isEmpty {
             let profile = taskInfo["profile"] as? String

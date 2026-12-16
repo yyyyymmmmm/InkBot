@@ -7,10 +7,7 @@ import CoreGraphics
 
 nonisolated enum BrowserWire {
     static let plugin = "/api/plugins/inkbot-browser"
-    static let inkBotPlugin = "/api/plugins/hermes-hq-browser"
-    /// The same plugin under its name before InkBot (dispatch-browser 3.3 and earlier): same protocol, older routes.
-    static let legacyPlugin = "/api/plugins/dispatch-browser"
-    static let pluginRoots = [plugin, inkBotPlugin, legacyPlugin]
+    static let pluginName = "inkbot-browser"
     static let protocolVersion = 3
     static let maxFrameImage = 4 * 1024 * 1024
     static let maxMessage = maxFrameImage + 4096
@@ -31,7 +28,7 @@ nonisolated enum BrowserWire {
     /// `ws(s)://<host>/<prefix>/api/plugins/…?profile=<p>&ticket=<t>` for a plugin socket: the gateway's own scheme
     /// (wss iff https), its path prefix kept, the ticket last (the native shell mints one per socket, as for /api/ws).
     static func socketURL(base: URL, path: String, query: [URLQueryItem], ticket: String) -> URL? {
-        guard pluginRoots.contains(where: { path.hasPrefix($0 + "/") }), !path.contains("?"), !path.contains("#"),
+        guard path.hasPrefix(plugin + "/"), !path.contains("?"), !path.contains("#"),
               var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
         switch parts.scheme?.lowercased() {
         case "https": parts.scheme = "wss"
@@ -97,9 +94,9 @@ nonisolated struct BrowserRow: Sendable, Hashable, Identifiable {
         return row
     }
 
-    /// `dispatch-browser.list.v3` (the plugin kept its wire names under the new name).
+    /// `inkbot-browser.list.v3`.
     static func parseList(_ value: JSONValue) -> [BrowserRow]? {
-        guard value["schema"]?.string == "dispatch-browser.list.v3", let list = value["browsers"]?.array else { return nil }
+        guard value["schema"]?.string == "inkbot-browser.list.v3", let list = value["browsers"]?.array else { return nil }
         return list.prefix(64).compactMap { parse($0) }
     }
 
@@ -238,7 +235,7 @@ nonisolated struct BrowserPageFields: Sendable, Hashable {
     var focus: BrowserFieldKind?
 }
 
-/// Something the watched page has open that Chrome draws outside the page, so no frame shows it (plugin 3.7.0+): the
+/// Something the watched page has open that Chrome draws outside the page, so no frame shows it (inkbot-browser 0.1.0+): the
 /// page's own alert boxes (the page is stopped until one is answered), or a "Sign in with…" account chooser.
 nonisolated struct BrowserPageDialog: Sendable, Hashable {
     nonisolated enum Kind: String, Sendable, Hashable {
@@ -529,7 +526,7 @@ nonisolated enum BrowserHealth {
     static func setup(_ health: JSONValue) -> BrowserSetup {
         let current = health["protocol"]?.int == BrowserWire.protocolVersion
         if health["installed"]?.bool == true { return current && health["features"]?["control"]?.bool == true ? .ready : .update }
-        // Tester report 2026-11-05: 3.7.0 on Hermes 0.22.6+ answers installed false with a drift list (Hermes removed
+        // An add-on switched off by a Hermes change answers installed false with a drift list (Hermes removed
         // internals it reads). A missing package (`missing`, e.g. websockets) is still something an install fixes.
         if current, !hasMissing(health), !(health["drift"]?.array ?? []).isEmpty { return .drift }
         return health["protocol"]?.double != nil ? .update : .missing
@@ -589,18 +586,11 @@ nonisolated enum BrowserHealth {
     }
 }
 
-/// [browser-update] Owner 2026-11-05: "Can we make it something that they can update in the exact same like user
-/// experience as they update our other plugin?" The browser add-on (hermes-hq-browser) is updated by the notification
-/// add-on's update sheet (App/Notifications/AddOnUpdate.swift): the same reminder, row, steps and endings, one restart
-/// for both. This build wants 3.10.0: 3.8.0 was the first that works on Hermes 0.22.6+ (3.7.0 switches itself off there:
-/// `drift`), 3.8.1 makes the chat's "Browsing …" chip name the page the bot is on (tester 2026-11-07: it
-/// said site-a.example, a scheduled job's tab, while Watch Browser showed site-b.example).
-/// 3.9.0 (owner 2026-11-14) adds Browser Use Cloud: Bot Info › Browser's "In the Cloud" section needs it.
-/// 3.10.0 (owner 2026-11-14) adds "Use for All Bots": Settings › Browser Use Cloud's switch needs it.
-/// 3.13.1 (2026-11-27) adds hosted check (3.11.0), ordered drag samples (3.12.0), opt-in on-demand Chrome (3.13.0),
-/// and cleaner manual checkout fallback alongside hermes-hq-push 0.9.89's browser_ask_user alert (3.13.1).
+/// [browser-update] The browser add-on (inkbot-browser) is updated by the notification add-on's update sheet
+/// (App/Notifications/AddOnUpdate.swift): the same reminder, row, steps and endings, one restart for both.
+/// This build wants the 0.1.0 floor of the new product line.
 nonisolated enum BrowserAddOn {
-    static let wantedVersion = "3.13.1"
+    static let wantedVersion = "0.1.0"
 
     /// Why an installed browser add-on needs the update.
     enum Need: String, Codable, Sendable, Equatable {
@@ -636,13 +626,13 @@ nonisolated enum BrowserAddOn {
     }
 }
 
-/// A bot's own Chrome as `/bots` lists it (plugin 3.3+).
+/// A bot's own Chrome as `/bots` lists it.
 nonisolated struct OwnBrowser: Sendable, Equatable {
     var status: String
     var error: String?
 
     static func parse(_ value: JSONValue, profile: String) -> OwnBrowser? {
-        guard value["schema"]?.string == "dispatch-browser.bots.v1", let bots = value["bots"]?.array else { return nil }
+        guard value["schema"]?.string == "inkbot-browser.bots.v1", let bots = value["bots"]?.array else { return nil }
         let bot = bots.first { $0["profile"]?.string == profile }
         return OwnBrowser(status: String((bot?["status"]?.string ?? "unknown").prefix(40)),
                           error: bot?["error"]?.string.flatMap { $0.isEmpty ? nil : String($0.prefix(300)) })

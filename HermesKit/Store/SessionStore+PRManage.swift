@@ -1,4 +1,4 @@
-// [pr-manage] What the owner says about a coding project's chats from the app (add-on 0.9.70): which repository a
+// [pr-manage] What the owner says about a coding project's chats from the app (add-on 0.1.0): which repository a
 // project's branches live in, and that a chat's changes are closed. Owner 2026-11-19: "Should a project have a setup to
 // integrate to a GitHub repo so that everything is linked that way?" and "How do I mark a PR as closed". A gateway
 // without the add-on's routes answers 404 to the first read, `prRepos` stays nil and nothing of this shows.
@@ -42,8 +42,8 @@ nonisolated enum SessionPRReposState: Equatable, Sendable {
 }
 
 extension SessionStore {
-    nonisolated static let prReposPath = "/api/plugins/hermes-hq-push/sessions/pr-repos"
-    nonisolated static let prMarkPath = "/api/plugins/hermes-hq-push/sessions/pr-mark"
+    nonisolated static let prReposPath = "/api/plugins/inkbot-bridge/sessions/pr-repos"
+    nonisolated static let prMarkPath = "/api/plugins/inkbot-bridge/sessions/pr-mark"
 
     /// The gateway takes links and marks (its list of repositories was read).
     var prManage: Bool { prRepos != nil }

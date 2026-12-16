@@ -6,7 +6,7 @@
 // Hermes and I can't see that anything is happening"). Two signals say otherwise:
 //   - the gateway's durable ledger (`session_admissions` / `worker_executions` in state.db) holds the work until it ends;
 //     `hermes serve` refuses a typed send with `SESSION_OWNER_BUSY` from the same read. Hermes's API doesn't expose it:
-//     the InkBot add-on (0.9.6+, `GET sessions/working`) reads it for the app. Authoritative when present.
+//     the InkBot add-on (0.1.0+, `GET sessions/working`) reads it for the app. Authoritative when present.
 //   - without that add-on, the stored rows: the gateway writes each step as it goes, so a newest turn that ends on a
 //     tool step (no words after it), or a stored prompt nobody answered yet, written recently, is still running.
 
@@ -26,12 +26,12 @@ nonisolated enum ExternalTurn {
     /// The add-on's answer for this chat.
     enum LedgerAnswer: Sendable, Equatable {
         case working(Bool)
-        /// 404: no add-on, or one older than 0.9.6.
+        /// 404: no add-on, or one older than 0.1.0.
         case missing
         case failed
     }
 
-    static let ledgerPath = "/api/plugins/hermes-hq-push/sessions/working"
+    static let ledgerPath = "/api/plugins/inkbot-bridge/sessions/working"
     /// A tool step with nothing after it counts as running this long after the newest stored row (a terminal command or
     /// a slow search writes nothing until it returns: 61 s for one search_files on 2026-10-27).
     static let toolWindow: TimeInterval = 600

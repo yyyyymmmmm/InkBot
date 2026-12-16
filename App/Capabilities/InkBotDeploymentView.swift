@@ -291,7 +291,7 @@ private enum KitChange: Identifiable {
                         Text("新增或修改一条记忆，新会话生效。")
                     }
                 } else if availablePromptIDs.contains("MEMORY.md") == false && filter.isEmpty {
-                    Section { Text("更新手机互联到 0.9.106 后可管理 Hermes 原生记忆。").font(Font.inkBot(.footnote)) }
+                    Section { Text("更新手机互联到 0.1.0 后可管理 Hermes 原生记忆。").font(Font.inkBot(.footnote)) }
                 }
             }
             if !history.isEmpty { historySection }
@@ -649,7 +649,7 @@ private enum KitChange: Identifiable {
         switch bridge?.state {
         case "missing": "安装并启用上方的手机互联后，即可查看技能和提示词。"
         case "disabled": "手机互联已安装。请点上方的「启用」，然后重新检查。"
-        case "update": "手机互联需要更新。请更新到 0.9.106 或更高版本，再重启 Hermes 服务和控制面板。"
+        case "update": "手机互联需要更新。请更新到 0.1.0 或更高版本，再重启 Hermes 服务和控制面板。"
         case "blocked": bridge?.detail ?? "请核对旧插件是否仍在运行。"
         case nil: "无法核对手机互联。请检查连接和插件管理权限。"
         default: "手机互联已登记，但控制面板尚未提供技能和提示词。请检查主档案的手机互联版本与启用状态，重启 Hermes 网关和控制面板后再检查。"

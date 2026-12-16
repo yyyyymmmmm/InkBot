@@ -86,14 +86,11 @@ nonisolated final class BrowserCloseOnce: Sendable {
     struct Plugin: Sendable {
         var base: String
         var health: JSONValue
-        var legacy: Bool
         var setup: BrowserSetup { BrowserHealth.setup(health) }
     }
 
     let rest: any GatewayClient
     let sockets: any GatewayPluginSockets
-    /// The plugin name that answered last (a Mac still on the old name isn't asked the new one, a 404, every time).
-    private var base = BrowserWire.plugin
     private var ready: (plugin: Plugin, at: Date)?
     static let healthReuse: TimeInterval = 5 * 60
     private(set) lazy var activity = BrowserActivityChannel(service: self)
@@ -135,31 +132,23 @@ nonisolated final class BrowserCloseOnce: Sendable {
     var debugWatcherCount: Int { watchers.allObjects.count }
     #endif
 
-    /// Only a missing health endpoint permits a legacy probe. All writes and sockets
-    /// use the selected root directly, including the older Dispatch protocol 3 gateway.
+    /// The browser plugin's health, cached for `healthReuse` once ready. A 404 means it isn't installed.
     func plugin(fresh: Bool = false, timeout: TimeInterval = 8) async throws -> Plugin {
         if !fresh, let ready, Date().timeIntervalSince(ready.at) < Self.healthReuse { return ready.plugin }
-        let first = fresh ? BrowserWire.plugin : base
-        let candidates = [first] + BrowserWire.pluginRoots.filter { $0 != first }
-        for candidate in candidates {
-            do {
-                var health = try await json("GET", candidate + "/health", timeout: timeout)
-                base = candidate
-                if hostedGateway, BrowserHealth.knowsHosted(health), !BrowserHealth.hosted(health) {
-                    // [cloud-hosted] It hasn't worked out that it is hosted (its address didn't reach it): said here.
-                    _ = try? await json("POST", candidate + "/cloud", body: .object(["hosted": true]), timeout: timeout)
-                    health = (try? await json("GET", candidate + "/health", timeout: timeout)) ?? health
-                }
-                let found = Plugin(base: candidate, health: health, legacy: candidate == BrowserWire.legacyPlugin)
-                ready = found.setup == .ready ? (found, Date()) : nil
-                return found
-            } catch let error as HTTPError where error.status == 404 {
-                if ready?.plugin.base == candidate { ready = nil }
-                if candidate == candidates.last { throw error }
+        do {
+            var health = try await json("GET", BrowserWire.plugin + "/health", timeout: timeout)
+            if hostedGateway, BrowserHealth.knowsHosted(health), !BrowserHealth.hosted(health) {
+                // [cloud-hosted] It hasn't worked out that it is hosted (its address didn't reach it): said here.
+                _ = try? await json("POST", BrowserWire.plugin + "/cloud", body: .object(["hosted": true]), timeout: timeout)
+                health = (try? await json("GET", BrowserWire.plugin + "/health", timeout: timeout)) ?? health
             }
+            let found = Plugin(base: BrowserWire.plugin, health: health)
+            ready = found.setup == .ready ? (found, Date()) : nil
+            return found
+        } catch let error as HTTPError where error.status == 404 {
+            ready = nil
+            throw error
         }
-        ready = nil
-        throw HTTPError(status: 404, body: nil)
     }
 
     /// The ready answer still within its 5 minutes, without asking (nil when there is none): a viewer opens on it at once.
@@ -233,11 +222,11 @@ nonisolated final class BrowserCloseOnce: Sendable {
 
     /// Browser Use Cloud for Settings, with whether the plugin has "Use for All Bots" (3.10+) and whether Hermes is
     /// hosted (3.11+); nil when it has no cloud.
-    /// Throws `HTTPError` 404 when the add-on isn't there at all (only the old dispatch-browser answers, or nothing is
+    /// Throws `HTTPError` 404 when the add-on isn't there at all (only the old inkbot-browser answers, or nothing is
     /// installed): Settings offers to set it up.
     func cloudSettings() async throws -> (cloud: BrowserCloud, offersAll: Bool, hosted: Bool)? {
         let found = try await plugin()
-        if found.legacy || found.setup == .missing { throw HTTPError(status: 404, body: nil) }
+        if found.setup == .missing { throw HTTPError(status: 404, body: nil) }
         guard found.setup == .ready, BrowserHealth.offersCloud(found.health) else { return nil }
         guard let cloud = BrowserCloud.parse(try await json("GET", found.base + "/cloud")) else { return nil }
         return (cloud, BrowserHealth.offersCloudForAll(found.health), BrowserHealth.hosted(found.health))
@@ -297,7 +286,7 @@ nonisolated struct BrowserChoice: Sendable, Equatable {
     var cloud: Bool { blocked == "cloud" }
 
     static func parse(_ value: JSONValue) -> BrowserChoice? {
-        guard value["schema"]?.string == "hermes-hq-browser.choice.v1", let profile = value["profile"]?.string else { return nil }
+        guard value["schema"]?.string == "inkbot-browser.choice.v1", let profile = value["profile"]?.string else { return nil }
         let source = value["mode"]?.string == "copy" ? value["source"].flatMap(ChromeProfile.parse) : nil
         return BrowserChoice(profile: profile, copy: source,
                              copiedAt: value["copied_at"]?.double.map { Date(timeIntervalSince1970: $0) },
@@ -318,7 +307,7 @@ nonisolated struct BrowserCloud: Sendable, Equatable {
     var skipped: [String] = []
 
     static func parse(_ value: JSONValue) -> BrowserCloud? {
-        guard value["schema"]?.string == "hermes-hq-browser.cloud.v1" else { return nil }
+        guard value["schema"]?.string == "inkbot-browser.cloud.v1" else { return nil }
         return BrowserCloud(keySet: value["key_set"]?.bool ?? false, keyHint: value["key_hint"]?.string.map { String($0.prefix(8)) },
                             all: value["all"]?.bool ?? false,
                             skipped: (value["skipped"]?.array ?? []).prefix(50).compactMap { $0.string.map { String($0.prefix(60)) } })

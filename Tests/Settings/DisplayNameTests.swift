@@ -9,7 +9,7 @@ import Testing
         #expect(DisplayName.title("web-search") == "Web Search")
         #expect(DisplayName.title("github-pr") == "GitHub PR")
         #expect(DisplayName.title("pdf-reader") == "PDF Reader")
-        #expect(DisplayName.title("hermes-hq-browser") == "InkBot Browser")
+        #expect(DisplayName.title("inkbot-browser") == "InkBot Browser")
         #expect(DisplayName.title("server_030") == "Server 030")
         #expect(DisplayName.title("weather") == "Weather")
     }

@@ -1,7 +1,7 @@
 // Rules for `browser.use_real_profile` ("Use My Real Browser Profile").
 //
 // In Hermes (`tools/browser_use_cli.py`), `browser.cdp_url` takes strict precedence over `browser.use_real_profile`.
-// Because InkBot's browser add-on (`hermes-hq-browser`) writes a loopback `browser.cdp_url` (such as
+// Because InkBot's browser add-on (`inkbot-browser`) writes a loopback `browser.cdp_url` (such as
 // `http://127.0.0.1:9222`) into each bot's `config.yaml`, turning `browser.use_real_profile` on without clearing that
 // managed `cdp_url` leaves Hermes attached to InkBot's managed Chrome instead of snapshotting the user's default browser
 // (Chrome, Edge, Brave, or Chromium) with their saved logins.
@@ -52,7 +52,7 @@ nonisolated enum RealBrowserProfile {
     private static let nonCloudProviders: Set<String> = ["", "local", "none", "off", "false", "camofox"]
 
     /// Loopback discovery root (`http://` or `ws://` on `127.0.0.1`, `localhost`, or `[::1]` with a port and no path
-    /// beyond an optional trailing slash), matching `hermes-hq-browser`'s `fleet.LOCAL`.
+    /// beyond an optional trailing slash), matching `inkbot-browser`'s `fleet.LOCAL`.
     static func isManagedLocalCDP(_ raw: String) -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let components = URLComponents(string: trimmed) else { return false }

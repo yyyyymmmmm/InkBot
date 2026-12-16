@@ -2,7 +2,7 @@ import Testing
 @testable import InkBot
 
 @MainActor @Suite("Retired add-ons in Settings")
-struct ProactivityBetaTests {
+struct ProactivePluginTests {
     @Test func oldLinksDoNotRestoreInstallers() {
         let retired = ["proactivity-beta", "proactivity-beta:morning", "proactivity-beta:advanced",
                        "proactivity-beta:history", "more:" + PluginCatalogEntry.gbrainRowID]

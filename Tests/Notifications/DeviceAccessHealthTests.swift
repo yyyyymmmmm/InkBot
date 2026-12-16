@@ -49,7 +49,7 @@ import UIKit
                        headache = "HKCategoryTypeIdentifierHeadache"
 
     @Test func anOlderAddOnsPlanIsTheOldSectionsThatHaveATypeOn() {
-        // An add-on before 0.9.46 asks with the old keys and no format: the old sections, as before.
+        // An add-on before 0.1.46 asks with the old keys and no format: the old sections, as before.
         let shared: Set<String> = [Self.steps, Self.heartRate, Self.glucose]
         #expect(DeviceAccess.healthPlan(request(), shared: shared).legacy == ["steps", "heart"], "nothing asked: every old section with a type on")
         #expect(DeviceAccess.healthPlan(request(["metrics": ["heart"]]), shared: shared).legacy == ["heart"])

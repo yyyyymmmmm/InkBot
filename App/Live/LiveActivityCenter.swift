@@ -15,7 +15,7 @@
 //
 // [live-steps] A turn's card names the step its bot is on (owner, 2026-10-31: "it needs to show the live tool calls"),
 // from `Bot.step` while the app runs. Once iOS suspends the app only a push can change the card, so a turn's activity
-// asks iOS for a push token and hands it to the gateway's add-on (hermes-hq-push 0.9.22+, `liveSteps`, through
+// asks iOS for a push token and hands it to the gateway's add-on (inkbot-bridge 0.1.0+, `liveSteps`, through
 // PushRegistrar), which pushes each new step sealed with this phone's key and ends the card Done when the turn ends.
 
 import Foundation

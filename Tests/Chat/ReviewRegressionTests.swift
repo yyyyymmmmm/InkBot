@@ -882,7 +882,7 @@ struct ReviewDataRegressionTests {
 
     @Test func pluginRouteStaysOffAfterAFallbackUntilTheGatewayRestarts() async throws {
         let ready: JSONValue = ["replay_epoch": "e1", "performance": ["version": 1, "history_display": 1,
-                                                                     "history_path": "hermes-hq-performance.v1"]]
+                                                                     "history_path": "inkbot-bridge-performance.v1"]]
         let features = try #require(PerformanceFeatures(ready: ready))
         let client = FakeGatewayClient(ready: ready)
         let core = try ChatFixtures.data("perf-page-latest-24.json")
@@ -900,7 +900,7 @@ struct ReviewDataRegressionTests {
         #expect(client.restLog.last?.path == "/api/sessions/s1/messages")      // straight to the core route
         client.setReady(["replay_epoch": "e2"])                                 // gateway restarted: try the plugin again
         _ = try await HistoryAPI.fetch(client: client, request: request, features: features, gate: gate)
-        #expect(client.restLog.suffix(2).map(\.path) == ["/api/plugins/hermes-hq-performance/sessions/s1/messages",
+        #expect(client.restLog.suffix(2).map(\.path) == ["/api/plugins/inkbot-bridge-performance/sessions/s1/messages",
                                                           "/api/sessions/s1/messages"])
     }
 

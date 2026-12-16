@@ -1,5 +1,5 @@
 // [device-access] Settings › Device Access: what this phone shares with the bots, and the rules for the requests they
-// send (hermes-hq-push's device_access.py; Contacts in 0.9.19, every other kind in 0.9.21). Pure Foundation;
+// send (inkbot-bridge's device_access.py; Contacts in 0.1.0, every other kind in 0.1.0). Pure Foundation;
 // DeviceAccessCenter applies them and one handler per kind (App/DeviceAccess) does the work. Each kind has switches
 // ("scopes"): Contacts' details, Reminders' See and Add, Health's kinds of data… Everything starts off, the switches are
 // this phone's (not an account's), and this phone checks every request against them, whatever the add-on last heard.
@@ -182,7 +182,7 @@ nonisolated enum DeviceAccess {
             }
             for (name, keys) in shared {
                 guard let kind = Kind(rawValue: name) else { shared[name] = nil; continue }
-                // [health-all-types] Before 0.9.46 Health had four switches (steps, sleep, workouts, heart): each turns
+                // [health-all-types] Before 0.1.0 Health had four switches (steps, sleep, workouts, heart): each turns
                 // into the types it read, so what was shared stays shared and iOS asks nothing new.
                 let kept = (kind == .health ? HealthCatalog.expandingLegacy(keys) : keys).intersection(kind.scopes.map(\.key))
                 shared[name] = kept.isEmpty ? nil : kept
@@ -243,7 +243,7 @@ nonisolated enum DeviceAccess {
                 if !kind.available { keys = [] }
                 if kind == .health {
                     // [health-all-types] The four old switches, each on while one of its types is (an add-on before
-                    // 0.9.46 knows only these), then every type that is on. Types that are off aren't listed.
+                    // 0.1.0 knows only these), then every type that is on. Types that are off aren't listed.
                     var health: [String: Any] = Dictionary(uniqueKeysWithValues: HealthCatalog.legacyKeys.map { ($0, false) })
                     for key in HealthCatalog.legacyOn(keys) { health[key] = true }
                     for key in keys { health[key] = true }
@@ -286,12 +286,12 @@ nonisolated enum DeviceAccess {
     /// Is this gateway's add-on one that takes Device Access?
     static func supported(_ status: [String: Any]?) -> Bool { PushPolicy.deviceAccess(status) }
 
-    /// Does it take every kind (0.9.21's `deviceAccessKinds`), not only Contacts?
+    /// Does it take every kind (0.1.0's `deviceAccessKinds`), not only Contacts?
     static func supportsKinds(_ status: [String: Any]?) -> Bool {
         (status?["deviceAccessKinds"] as? NSNumber)?.boolValue == true
     }
 
-    /// [health-all-types] Does it take every Health type (0.9.46's `deviceAccessHealthTypes`)? An older add-on hears
+    /// [health-all-types] Does it take every Health type (0.1.0's `deviceAccessHealthTypes`)? An older add-on hears
     /// only the four old Health switches, so its bots can read only steps, sleep, workouts and heart rate.
     static func supportsHealthTypes(_ status: [String: Any]?) -> Bool {
         (status?["deviceAccessHealthTypes"] as? NSNumber)?.boolValue == true

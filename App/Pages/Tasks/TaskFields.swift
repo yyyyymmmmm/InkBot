@@ -1,7 +1,7 @@
 // [tasks-first] Step 3 (owner 2026-11-12: "complex enough to handle any task or use case"; mockup 3-task-your-own): what
 // a task manager's task has, each one line on the task's page and only once it is set: an alert before it's due, a
 // start day, a priority (the circle's colour), tags, and your own files, photos and links beside what a bot made. What
-// isn't set waits as quiet words under the who row. All of it needs hermes-hq-push 0.9.53 (`TasksStore.fieldsSupported`,
+// isn't set waits as quiet words under the who row. All of it needs inkbot-bridge 0.1.0 (`TasksStore.fieldsSupported`,
 // `filesSupported`); on an older add-on none of it shows.
 
 import PhotosUI

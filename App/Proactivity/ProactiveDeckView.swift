@@ -211,10 +211,10 @@ nonisolated enum ProactiveDeckLayout {
         return out
     }
 
-    /// [deck-undo] The pill shown right after a Hide: "Hidden · Fewer like this · Undo" (ProactivityBeta's words, as on
+    /// [deck-undo] The pill shown right after a Hide: "Hidden · Fewer like this · Undo" (ProactivePlugin's words, as on
     /// the Favorites card), or without Undo when the plugin can't take a Hide back.
     static func undoLabel(_ row: ProactiveDeckRow) -> String {
-        row.canUndo ? "\(ProactivityBeta.hiddenWords) · \(ProactivityBeta.undoTitle)" : ProactivityBeta.hiddenWords
+        row.canUndo ? "\(ProactivePlugin.hiddenWords) · \(ProactivePlugin.undoTitle)" : ProactivePlugin.hiddenWords
     }
 
     /// The settled pill, and what VoiceOver says for it: "Task hidden", "Tasks hidden", "Started: <title> · 2 hidden".
@@ -842,7 +842,7 @@ nonisolated enum ProactiveDeckLayout {
         undoButton.isHidden = false
         undoButton.frame = frame
         undoButton.isUserInteractionEnabled = row.canUndo
-        undoButton.accessibilityLabel = row.canUndo ? String(localized: "Undo Hide") : ProactivityBeta.hiddenWords
+        undoButton.accessibilityLabel = row.canUndo ? String(localized: "Undo Hide") : ProactivePlugin.hiddenWords
         undoButton.accessibilityTraits = row.canUndo ? .button : .staticText
         undoButton.accessibilityValue = row.deck.tasks.first { $0.id == undoId }?.title
         var c = UIButton.Configuration.plain()
@@ -853,11 +853,11 @@ nonisolated enum ProactiveDeckLayout {
         c.image = UIImage(systemName: "eye.slash", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(15), weight: .semibold))
         c.imagePadding = dp(6)
         c.imageColorTransformer = UIConfigurationColorTransformer { _ in ChatPalette.label3 }
-        var title = AttributedString(ProactivityBeta.hiddenWords,
+        var title = AttributedString(ProactivePlugin.hiddenWords,
                                      attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.label2]))
         if row.canUndo {
             title += AttributedString(" · ", attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.label2]))
-            title += AttributedString(ProactivityBeta.undoTitle,
+            title += AttributedString(ProactivePlugin.undoTitle,
                                       attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.tint]))
         }
         c.attributedTitle = title

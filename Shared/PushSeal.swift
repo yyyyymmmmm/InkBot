@@ -1,7 +1,7 @@
 // Sealed alerts (port of the web app's ios/App/Shared/DispatchSeal.swift, build 240). Compiled into the app and the
-// notification extension. The hermes-hq-push plugin seals each alert with a key this phone made and gave only to its
+// notification extension. The inkbot-bridge plugin seals each alert with a key this phone made and gave only to its
 // own gateway (AES-256-GCM), so Apple and the push relay carry a box they can't open: the visible alert says only
-// "InkBot: New notification". Byte for byte as gateway-plugin/hermes-hq-push/push.py seals them (seal-vectors.json).
+// "InkBot: New notification". Byte for byte as gateway-plugin/inkbot-bridge/push.py seals them (seal-vectors.json).
 // Nothing here logs: alert words, keys and tokens never reach AppLog.
 
 import CryptoKit
@@ -9,7 +9,7 @@ import Foundation
 import Security
 
 nonisolated enum PushSeal {
-    static let aad = Data("dispatch-push seal v1".utf8)
+    static let aad = Data("inkbot-bridge seal v1".utf8)
 
     static func makeKey() -> Data { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) } }
 
@@ -35,7 +35,7 @@ nonisolated enum PushSeal {
     /// Cryptographic proof written into `userInfo` after `NotificationOpener` decrypts a valid seal, so
     /// `PushPolicy.mayAnswer` can distinguish a validly opened sealed alert from an unsealed push delivered
     /// directly (e.g. `mutable-content: 0`) while seal keys exist.
-    static let openedProofKey = "hq_seal_proof"
+    static let openedProofKey = "inkbot_seal_proof"
 
     static func proof(dispatch: [String: Any], key: Data) -> String {
         let account = dispatch["account"] as? String ?? ""

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // Bot Info › Browser (docs/browser-choice-decision.md): Watch Browser, and — when the computer's browser plugin offers
-// it (hermes-hq-browser 3.6+) — the bot's browser profile (its own, or a copy of one of the person's Chrome profiles,
+// it (inkbot-browser 3.6+) — the bot's browser profile (its own, or a copy of one of the person's Chrome profiles,
 // with "Refresh Sign-ins from My Chrome") and "Show as Normal Chrome". An older plugin hides the choice.
 // A bot whose browser the plugin doesn't run (Hermes's own "use real Chrome profile", a removed cdp_url, a Chrome the
 // person runs…) says why at the top; where the plugin can take it over safely (3.6.2+), "Let InkBot Run <Bot>'s

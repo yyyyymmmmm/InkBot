@@ -126,7 +126,7 @@ nonisolated enum AskCards {
     static let cardsPath = "/asks/cards"
 
     /// The add-on has `ask_to_act` (`actCards`) and hasn't heard from such an app (`actCardsShown`). Not `askCards`:
-    /// that older flag is the add-on's clarify note (ask_cards.py, 0.9.12).
+    /// that older flag is the add-on's clarify note (ask_cards.py, 0.1.0).
     static func cardsUntold(_ status: [String: Any]?) -> Bool {
         (status?["actCards"] as? NSNumber)?.boolValue == true && (status?["actCardsShown"] as? NSNumber)?.boolValue != true
     }

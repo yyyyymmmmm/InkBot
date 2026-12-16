@@ -252,7 +252,7 @@ extension CapabilitiesStore {
     }
 
     /// Whether the add-on on this computer puts an approval in front of a tool set to ask (`toolPermissions` in its
-    /// status, hermes-hq-push 0.9.86). Without it the levels would be saved and do nothing, so the page offers
+    /// status, inkbot-bridge 0.1.0). Without it the levels would be saved and do nothing, so the page offers
     /// only on and off. False when the status can't be read.
     func addOnEnforcesToolLevels() async -> Bool { await addOnToolLevels().enforced }
 

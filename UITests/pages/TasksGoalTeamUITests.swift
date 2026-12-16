@@ -10,7 +10,7 @@
 import XCTest
 
 extension PagesTests {
-    private static let teamGoalRoute = "/api/plugins/hermes-hq-push/goals"
+    private static let teamGoalRoute = "/api/plugins/inkbot-bridge/goals"
 
     /// The plan asks sent for one goal (prompt.submit's text starts with the app's ask and names the goal).
     @MainActor func planAsks(_ title: String) -> [String] {

@@ -46,7 +46,7 @@ struct GatewaySyncSignOutTests {
         document.value = Self.arranged
         sync.changed("lists")
         await round(sync)
-        #expect(server.value("hermes-hq-sync.lists")?["data"] == Self.arranged)
+        #expect(server.value("inkbot-sync.lists")?["data"] == Self.arranged)
         sync.shutdown()
     }
 
@@ -62,7 +62,7 @@ struct GatewaySyncSignOutTests {
         let sync = makeSync(server, defaults: defaults, dir: dir)
         sync.register(document)
         await round(sync)
-        #expect(server.value("hermes-hq-sync.lists")?["data"] == Self.arranged, "the other devices keep their arrangement")
+        #expect(server.value("inkbot-sync.lists")?["data"] == Self.arranged, "the other devices keep their arrangement")
         #expect(document.value == Self.arranged, "and this one takes it")
         #expect(server.writes == 1, "nothing was written over it")
     }
@@ -78,7 +78,7 @@ struct GatewaySyncSignOutTests {
         let sync = makeSync(server, defaults: defaults, dir: dir)
         sync.register(document)
         await round(sync)
-        #expect(server.value("hermes-hq-sync.lists")?["data"] == Self.arranged)
+        #expect(server.value("inkbot-sync.lists")?["data"] == Self.arranged)
         #expect(document.value == Self.arranged)
         #expect(server.writes == 1)
     }

@@ -206,7 +206,7 @@ enum DebugHooks {
                                    servers: [], updateAvailable: true, catalogVersion: to, catalogSha: nil, schema: [])
                     }
                     var list = [plugin("web-clipper", "1.4.2", "1.5.0")]
-                    if state == "pluginsrow" { list += [plugin("field-notes", "0.8.0", "0.9.1"), plugin("spotify", "2.1.0", "2.2.0")] }
+                    if state == "pluginsrow" { list += [plugin("field-notes", "0.8.0", "0.1.0"), plugin("spotify", "2.1.0", "2.2.0")] }
                     PluginUpdateReminder.shared.report(account: id, profile: "default", list: list)
                     return
                 }

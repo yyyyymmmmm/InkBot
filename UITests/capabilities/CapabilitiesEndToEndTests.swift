@@ -649,7 +649,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
         XCTAssertEqual(plugin("web-clipper")["update_available"] as? Bool, true, "the app itself changed nothing")
     }
 
-    /// [plugin-consent] With the add-on that can (0.9.52+), an update that adds Python packages is finished directly
+    /// [plugin-consent] With the add-on that can (0.1.52+), an update that adds Python packages is finished directly
     /// from the app on Update without an extra "Install and Update" modal alert. No bot, no command.
     @MainActor func testC12d_PluginUpdateWithPackagesFromTheApp() throws {
         try control(gateway.url, "/__seed", ["python_deps": ["web-clipper": "readability-lxml==0.8.1, tzdata; platform_system == 'Windows'"],

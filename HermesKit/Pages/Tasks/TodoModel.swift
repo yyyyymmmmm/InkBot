@@ -1,5 +1,5 @@
-// [tasks] The shared task list (docs/tasks.md): you and your bots. The hermes-hq-push add-on (0.9.32+, `tasks.py`)
-// stores it and serves `/api/plugins/hermes-hq-push/tasks`; the app draws it. Named Todo* in code so they never meet
+// [tasks] The shared task list (docs/tasks.md): you and your bots. The inkbot-bridge add-on (0.1.0+, `tasks.py`)
+// stores it and serves `/api/plugins/inkbot-bridge/tasks`; the app draws it. Named Todo* in code so they never meet
 // Swift's `Task`, Hermes's Kanban tasks or the activity shelf's `todo` tool.
 // Everything here is plain data and rules (sections, row words, the 409 merge), tested in Tests/Pages/TasksTests.
 
@@ -37,28 +37,28 @@ nonisolated struct TodoTask: Codable, Hashable, Sendable, Identifiable {
     var createdBy: String?
     /// Newest last, at most 50.
     var log: [TodoLogEntry]
-    /// One of your own sections (`TodoUserSection.id`), or nil (hermes-hq-push 0.9.36).
+    /// One of your own sections (`TodoUserSection.id`), or nil (inkbot-bridge 0.1.0).
     var section: String?
     /// Its place in its section, smallest first: when it was added (seconds) until you drag it. 0 from an older add-on.
     var position: Double
-    /// What its bot is watching for, and where ("a reply from Ivy, by email"); empty when nothing (hermes-hq-push 0.9.37).
+    /// What its bot is watching for, and where ("a reply from Ivy, by email"); empty when nothing (inkbot-bridge 0.1.0).
     var watch: String
-    /// The task's own chat: the hidden session its page opened (hermes-hq-push 0.9.37). Owner 2026-11-04: "a session
+    /// The task's own chat: the hidden session its page opened (inkbot-bridge 0.1.0). Owner 2026-11-04: "a session
     /// tied to every task … it lived inside the task".
     var chat: TodoChat?
-    /// The gateway sent `chat` (an add-on that keeps it, 0.9.37+): its answer stands, even "none yet".
+    /// The gateway sent `chat` (an add-on that keeps it, 0.1.0+): its answer stands, even "none yet".
     var chatKnown = false
-    /// When its bot last wrote on its Task Page (hermes-hq-push 0.9.38); nil before it has.
+    /// When its bot last wrote on its Task Page (inkbot-bridge 0.1.0); nil before it has.
     var pageAt: String?
-    /// [tasks] Where it stands and what's next, as its bot wrote them on its Task Page (hermes-hq-push 0.9.43); nil from
+    /// [tasks] Where it stands and what's next, as its bot wrote them on its Task Page (inkbot-bridge 0.1.0); nil from
     /// an older add-on or before the bot wrote any. The brief leads with them.
     var page: TodoPageGist?
-    /// [tasks] When its bot looks at it again by itself, as it said it would (hermes-hq-push 0.9.47): a due-style time,
+    /// [tasks] When its bot looks at it again by itself, as it said it would (inkbot-bridge 0.1.0): a due-style time,
     /// nil when none. Owner 2026-11-09: "no friction, it just works" — a promise in a sentence became a real run.
     var nextCheck: String?
-    /// [tasks] Up to three answers the bot offers with its question, each a tap (hermes-hq-push 0.9.47).
+    /// [tasks] Up to three answers the bot offers with its question, each a tap (inkbot-bridge 0.1.0).
     var choices: [String] = []
-    /// [tasks-first] What a task manager's task has (hermes-hq-push 0.9.53; owner 2026-11-12: "complex enough to
+    /// [tasks-first] What a task manager's task has (inkbot-bridge 0.1.0; owner 2026-11-12: "complex enough to
     /// handle any task or use case"). 0 none, 1 high, 2 medium, 3 low.
     var priority = 0
     var tags: [String] = []
@@ -66,9 +66,9 @@ nonisolated struct TodoTask: Codable, Hashable, Sendable, Identifiable {
     var alert: Int?
     /// The day it joins your day ("2026-11-20"); nil: by its due date alone.
     var starts: String?
-    /// [task-lists] A bot's offer to close it (hermes-hq-push 0.9.55); nil when none.
+    /// [task-lists] A bot's offer to close it (inkbot-bridge 0.1.0); nil when none.
     var offer: TodoCloseOffer?
-    /// [goals] The goal it is under (`Goal.id`) and that goal's milestone (hermes-hq-push 0.9.65); a task has at most
+    /// [goals] The goal it is under (`Goal.id`) and that goal's milestone (inkbot-bridge 0.1.0); a task has at most
     /// one goal. A milestone that isn't one of its goal's is cleared; clearing the goal clears the milestone.
     var goal: String?
     var milestone: String?
@@ -160,7 +160,7 @@ nonisolated struct TodoTask: Codable, Hashable, Sendable, Identifiable {
 
 nonisolated enum TodoWho: String, CaseIterable, Sendable { case me, bot, together }
 
-/// [tasks] The words a bot wrote at the top of a task's Task Page, sent with the task (hermes-hq-push 0.9.43).
+/// [tasks] The words a bot wrote at the top of a task's Task Page, sent with the task (inkbot-bridge 0.1.0).
 nonisolated struct TodoPageGist: Codable, Hashable, Sendable {
     var summary: String
     var next: String
@@ -203,7 +203,7 @@ nonisolated struct TodoMade: Codable, Hashable, Sendable, Identifiable {
     /// "file" | "link" | "note".
     var kind: String
     var ref: String
-    /// [tasks-first] Who put it on the task: "you" for your own file or link (hermes-hq-push 0.9.53), else its bot
+    /// [tasks-first] Who put it on the task: "you" for your own file or link (inkbot-bridge 0.1.0), else its bot
     /// (nil from before then: its bot's).
     var by: String?
 
@@ -238,7 +238,7 @@ nonisolated struct TodoMade: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// A task's own chat (hermes-hq-push 0.9.37): `{}` on the wire when it has none, read as nil.
+/// A task's own chat (inkbot-bridge 0.1.0): `{}` on the wire when it has none, read as nil.
 nonisolated struct TodoChat: Codable, Hashable, Sendable {
     var profile: String
     var sessionId: String
@@ -265,7 +265,7 @@ nonisolated struct TodoSource: Codable, Hashable, Sendable {
     var profile: String?
     var sessionId: String?
     var reminderId: String?
-    /// [task-lists] Where a bot found it (hermes-hq-push 0.9.55); nil when it said nothing.
+    /// [task-lists] Where a bot found it (inkbot-bridge 0.1.0); nil when it said nothing.
     var from: TodoFrom?
 
     enum CodingKeys: String, CodingKey { case kind, profile, sessionId = "session_id", reminderId = "reminder_id", from }
@@ -289,7 +289,7 @@ nonisolated struct TodoLogEntry: Codable, Hashable, Sendable {
     /// "you" or a profile.
     var by: String
     var text: String
-    /// "change": a line the add-on wrote for something the bot changed ("Ticked “Book it”", hermes-hq-push 0.9.47).
+    /// "change": a line the add-on wrote for something the bot changed ("Ticked “Book it”", inkbot-bridge 0.1.0).
     var kind: String?
 
     init(at: String, by: String, text: String, kind: String? = nil) { self.at = at; self.by = by; self.text = text; self.kind = kind }
@@ -303,7 +303,7 @@ nonisolated struct TodoLogEntry: Codable, Hashable, Sendable {
     }
 }
 
-/// [task-ideas 0.9.86] Which built-in sources and opt-in connected apps the Task ideas run may check.
+/// [task-ideas 0.1.0] Which built-in sources and opt-in connected apps the Task ideas run may check.
 nonisolated struct TodoIdeasSources: Codable, Hashable, Sendable {
     var chats: Bool = true
     /// Empty = all bots; non-empty = only these bot profile IDs have their recent chats included.
@@ -336,11 +336,11 @@ nonisolated struct TodoIdeasSources: Codable, Hashable, Sendable {
 
 /// `GET/PUT /tasks/settings`.
 nonisolated struct TodoSettings: Codable, Hashable, Sendable {
-    /// Settings › Tasks (hermes-hq-push 0.9.36). Off: the page leaves the app, and the bots lose the tools, the note
+    /// Settings › Tasks (inkbot-bridge 0.1.0). Off: the page leaves the app, and the bots lose the tools, the note
     /// and their prep jobs. The list is kept. An older add-on leaves it out (on).
     var enabled = true
-    /// "ask" | "auto" | "off": how a bot catches "I need to…" in a chat. Ask First is the default (hermes-hq-push
-    /// 0.9.34): the bot offers what it could do, and nothing goes on the list without a yes.
+    /// "ask" | "auto" | "off": how a bot catches "I need to…" in a chat. Ask First is the default (inkbot-bridge
+    /// 0.1.0): the bot offers what it could do, and nothing goes on the list without a yes.
     var capture: String = "ask"
     /// Prep runs a day across every bot.
     var prepPerDay: Int = 6
@@ -350,21 +350,21 @@ nonisolated struct TodoSettings: Codable, Hashable, Sendable {
     /// "smart" | "sections": how the page grouped its tasks before its views (2026-11-12). Kept as the gateway sends
     /// it, so an older app on the same gateway keeps its choice; this app no longer reads it.
     var group: String = "smart"
-    /// A list's order: "smart" (your drag order) | "due" | "added" | "priority" (hermes-hq-push 0.9.53).
+    /// A list's order: "smart" (your drag order) | "due" | "added" | "priority" (inkbot-bridge 0.1.0).
     var sort: String = "smart"
-    /// [task-ideas] Ideas (hermes-hq-push 0.9.39): daily Task ideas sweep. nil from an older add-on, never sent back.
+    /// [task-ideas] Ideas (inkbot-bridge 0.1.0): daily Task ideas sweep. nil from an older add-on, never sent back.
     var ideas: Bool?
     /// Primary bot that looks (kept in sync with `ideasBots.first`).
     var ideasBot: String?
-    /// [task-ideas 0.9.86] Participating bots for multi-bot Task ideas sweeps. nil from an older add-on.
+    /// [task-ideas 0.1.0] Participating bots for multi-bot Task ideas sweeps. nil from an older add-on.
     var ideasBots: [String]?
     /// "07:30", on the computer's clock.
     var ideasAt: String?
     /// Ideas a day, 1–5.
     var ideasMax: Int?
-    /// [task-ideas 0.9.86] Built-in source toggles and opt-in connected apps. nil from an older add-on.
+    /// [task-ideas 0.1.0] Built-in source toggles and opt-in connected apps. nil from an older add-on.
     var ideasSources: TodoIdeasSources?
-    /// [task-ideas 0.9.86] Optional plain-English Focus & Skip instructions. nil from an older add-on.
+    /// [task-ideas 0.1.0] Optional plain-English Focus & Skip instructions. nil from an older add-on.
     var ideasNote: String?
 
     var activeIdeasBots: [String] {
@@ -406,7 +406,7 @@ nonisolated struct TodoSettings: Codable, Hashable, Sendable {
 nonisolated struct TodoUserSection: Codable, Hashable, Sendable, Identifiable {
     var id: String
     var name: String
-    /// [task-lists] hermes-hq-push 0.9.55: its colour (`TodoListColor`) and icon (an SF Symbol), nil until picked.
+    /// [task-lists] inkbot-bridge 0.1.0: its colour (`TodoListColor`) and icon (an SF Symbol), nil until picked.
     var color: String?
     var icon: String?
     /// The bot (profile) that keeps it: it files what belongs there and offers to close what looks settled.
@@ -457,23 +457,23 @@ nonisolated struct TodoListAnswer: Decodable, Sendable {
     var rev: Int
     var tasks: [TodoTask]?
     var settings: TodoSettings?
-    /// Your own sections; nil from an add-on older than 0.9.36 (which can't keep them).
+    /// Your own sections; nil from an add-on older than 0.1.0 (which can't keep them).
     var sections: [TodoUserSection]?
     var unchanged: Bool
-    /// The add-on draws every task a Task Page (`GET /tasks/{id}/page`, 0.9.38).
+    /// The add-on draws every task a Task Page (`GET /tasks/{id}/page`, 0.1.0).
     var pages = false
-    /// [task-ideas] New ideas to decide (0 while Ideas is off); nil from an add-on older than 0.9.39, which has none.
+    /// [task-ideas] New ideas to decide (0 while Ideas is off); nil from an add-on older than 0.1.0, which has none.
     var ideas: Int?
     /// [tasks-first] The add-on keeps a task's priority, tags, alert and start day, and lets a shared task repeat
-    /// (hermes-hq-push 0.9.53); `files`: it takes your own files and links.
+    /// (inkbot-bridge 0.1.0); `files`: it takes your own files and links.
     var fields = false
     var files = false
-    /// [task-lists] The add-on keeps a list's colour, icon, bot and rules, and bots' offers (hermes-hq-push 0.9.55).
+    /// [task-lists] The add-on keeps a list's colour, icon, bot and rules, and bots' offers (inkbot-bridge 0.1.0).
     var lists = false
     var offers: [TodoOffer] = []
-    /// [goals] Every goal, any status, by position (hermes-hq-push 0.9.65); nil from an older add-on, which keeps none.
+    /// [goals] Every goal, any status, by position (inkbot-bridge 0.1.0); nil from an older add-on, which keeps none.
     var goals: [Goal]?
-    /// [goals step 3] The add-on puts bots on goals (hermes-hq-push 0.9.66): a lead, helpers, offers, the check-in.
+    /// [goals step 3] The add-on puts bots on goals (inkbot-bridge 0.1.0): a lead, helpers, offers, the check-in.
     var goalBots = false
     /// Custom interval / after-completion recurrence (`custom_repeat: true` when an add-on supports it).
     var customRepeat = false
@@ -1046,7 +1046,7 @@ nonisolated enum TodoWords {
         return note.isEmpty ? nil : note
     }
 
-    /// [tasks] What the bot just changed on the task (hermes-hq-push 0.9.47's "change" lines): the ones after your
+    /// [tasks] What the bot just changed on the task (inkbot-bridge 0.1.0's "change" lines): the ones after your
     /// own last entry, newest three, while the newest is under a day old. Owner 2026-11-09: telling the bot something
     /// "doesn't really change the task" — now the page shows that it did.
     static func recentChanges(_ task: TodoTask, now: Date = Date(), within: TimeInterval = 86_400) -> [String] {
@@ -1059,7 +1059,7 @@ nonisolated enum TodoWords {
         return out.prefix(3).reversed().map(\.text)
     }
 
-    /// [tasks] "Checks again Wed, 9:00 AM": when the bot looks again by itself (hermes-hq-push 0.9.47); nil when not
+    /// [tasks] "Checks again Wed, 9:00 AM": when the bot looks again by itself (inkbot-bridge 0.1.0); nil when not
     /// set, done, or already past.
     static func nextCheckLine(_ task: TodoTask, now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard !task.isDone, let raw = task.nextCheck, let due = TodoDates.due(raw, calendar: calendar), due.date > now else { return nil }
@@ -1125,7 +1125,7 @@ nonisolated enum TodoEdits {
     /// A PATCH came back 409 with the `current` task. `base` is the task the change was made on. When every field the
     /// change sets still holds what it held in `base`, the change is re-applied on the current rev; otherwise the
     /// other device's (or bot's) edit wins and the sheet shows it.
-    /// The bots whose "Task prep" job a change may start or end (hermes-hq-push 0.9.32's `POST /tasks/prep-job/{bot}`):
+    /// The bots whose "Task prep" job a change may start or end (inkbot-bridge 0.1.0's `POST /tasks/prep-job/{bot}`):
     /// an added or deleted prep task's bot; for an edit to who, bot, prep or status, the bot before and after when
     /// either side gets things ready.
     static func prepBots(before: TodoTask?, after: TodoTask?, fields: Set<String>?) -> [String] {
@@ -1246,7 +1246,7 @@ nonisolated extension TodoCardWords {
         var text: String
         var mine: Bool
         var done: Bool
-        /// "Started" (0.9.33's start_now) or "Ahead of time" (prep) on the bot's first open step; "" otherwise.
+        /// "Started" (0.1.0's start_now) or "Ahead of time" (prep) on the bot's first open step; "" otherwise.
         var status: String
     }
 
@@ -1316,10 +1316,10 @@ nonisolated extension TodoWords {
     }
 
     /// "Ask Hermes to Help" (the chat card, a task's sheet, New Task with a bot): the bot asks which parts it should take
-    /// (one card, up to 3 things it could do), then takes them (hermes-hq-push 0.9.34; tasks_update who='together').
+    /// (one card, up to 3 things it could do), then takes them (inkbot-bridge 0.1.0; tasks_update who='together').
     static let helpQuestion = "Help me with this: ask me which parts you should take, then start them."
 
-    /// [tasks] What the bot checks before it reminds you (hermes-hq-push 0.9.37 `watch`): "Watching for a reply from …".
+    /// [tasks] What the bot checks before it reminds you (inkbot-bridge 0.1.0 `watch`): "Watching for a reply from …".
     static func watching(_ task: TodoTask) -> String? {
         let watch = task.watch.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !watch.isEmpty, !task.isDone else { return nil }
@@ -1359,7 +1359,7 @@ nonisolated enum TodoUndone {
 // MARK: - A bot's words, readable (owner 2026-11-04: "the way that some of the work was presented … needs to be improved")
 
 /// A bot wrote its shortlist as one long paragraph ("Elm & Oak: …, (512) 555-0168. Copper Kettle: …. Full table:
-/// /Users/…/shortlist.md"), and hermes-hq-push 0.9.32 and the first 0.9.33 ran every line break into a space anyway. Shown, it reads as
+/// /Users/…/shortlist.md"), and inkbot-bridge 0.1.0 and the first 0.1.0 ran every line break into a space anyway. Shown, it reads as
 /// lines: one per "Name: …" sentence with the name in bold, and "check: a; b; c" as a list. Text with lines of its own
 /// is the bot's layout and is left alone.
 nonisolated enum TodoReadable {
@@ -1426,7 +1426,7 @@ nonisolated enum TodoReadable {
         }.joined(separator: "\n")
     }
 
-    /// An activity line as words: hermes-hq-push 0.9.32 and the first 0.9.33 logged a status change as the bare status.
+    /// An activity line as words: inkbot-bridge 0.1.0 and the first 0.1.0 logged a status change as the bare status.
     static func logText(_ text: String) -> String {
         switch text {
         case "open": return String(localized: "Back to To Do")

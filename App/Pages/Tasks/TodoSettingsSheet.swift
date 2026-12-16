@@ -232,7 +232,7 @@ struct TodoSettingsView: View {
         .inkBotGroupedPage()
     }
 
-    /// [task-ideas] Shown when the add-on keeps Ideas (0.9.39+); Where to Look & multi-bot controls appear on 0.9.86+.
+    /// [task-ideas] Shown when the add-on keeps Ideas (0.1.0+); Where to Look & multi-bot controls appear on 0.1.0+.
     @ViewBuilder private var ideasSection: some View {
         let on = model.draft.ideas == true
         let looker = model.draft.ideasBot ?? "default"

@@ -81,7 +81,7 @@ import Testing
             #expect(PluginCatalogEntry.isRetired("hermes-hq-" + name))
         }
         #expect(!PluginCatalogEntry.isRetired("web-clipper"))
-        let payload = Data(#"[{"name":"hermes-hq-browser","repo":"https://example.com/demo"},{"name":"web-clipper","repo":"https://example.com/tools"}]"#.utf8)
+        let payload = Data(#"[{"name":"inkbot-browser","repo":"https://example.com/demo"},{"name":"web-clipper","repo":"https://example.com/tools"}]"#.utf8)
         #expect(try PluginCatalogEntry.decode(payload).map(\.name) == ["web-clipper"])
     }
 
@@ -138,7 +138,7 @@ import Testing
         store.pluginLists = PluginListCache(root: root)
         let services = CapabilitiesFakeServices(store)
         let clipper = try #require(PluginInfo.read(["name": "web-clipper", "version": "1", "key": "catalog:web-clipper"]))
-        let retired = try #require(PluginInfo.read(["name": "hermes-hq-push"]))
+        let retired = try #require(PluginInfo.read(["name": "inkbot-bridge"]))
         store.pluginLists.store([clipper, retired], account: store.client.account, profile: "ivy")
         let ivy = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
         ivy.seedPluginList()

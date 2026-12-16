@@ -43,7 +43,7 @@ nonisolated enum MessageThreading {
     /// Sources that are this app, the gateway's own web chat, or the gateway talking to itself: no line.
     private static let ownSources: Set<String> = [
         "", "webchat", "web", "webchat-ui", "control-ui", "openclaw-control-ui", "ui", "app", "ios", "macos", "internal",
-        "system", "hq", "hermes-hq", "gateway", "api", "rpc", "heartbeat", "cron", "unknown", "none",
+        "system", "inkbot", "inkbot-bridge", "gateway", "api", "rpc", "heartbeat", "cron", "unknown", "none",
     ]
 
     /// A channel id as the line names it ("telegram" → "Telegram"); nil for this app's own sources and for nothing.

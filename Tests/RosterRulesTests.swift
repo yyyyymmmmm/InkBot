@@ -206,13 +206,13 @@ import Testing
         let sections = [RosterSectionRecord(id: "sec-work", name: "Work")]
         let rows = [
             // Filed in Pinned by hand on a desktop (no recorded home): a pin.
-            BotsTest.row("byhand", canonical: BotsTest.session("a", lastActive: 1), meta: ["sectionId": "hermes-hq-pinned"]),
+            BotsTest.row("byhand", canonical: BotsTest.session("a", lastActive: 1), meta: ["sectionId": "inkbot-pinned"]),
             // Unpinned elsewhere, still in Pinned with its home recorded: back home.
             BotsTest.row("unpinned", canonical: BotsTest.session("b", lastActive: 2),
-                         meta: ["pinned": false, "sectionId": "hermes-hq-pinned", "pinnedFrom": ["id": "sec-work", "name": "Work"]]),
+                         meta: ["pinned": false, "sectionId": "inkbot-pinned", "pinnedFrom": ["id": "sec-work", "name": "Work"]]),
             // Unpinned from no section.
             BotsTest.row("loose", canonical: BotsTest.session("c", lastActive: 3),
-                         meta: ["pinned": false, "sectionId": "hermes-hq-pinned", "pinnedFrom": .null]),
+                         meta: ["pinned": false, "sectionId": "inkbot-pinned", "pinnedFrom": .null]),
             // Pinned on a phone whose write has not landed: still a pin (tile).
             BotsTest.row("pinnedwork", canonical: BotsTest.session("d", lastActive: 4), meta: ["pinned": true, "sectionId": "sec-work"]),
         ]
@@ -231,7 +231,7 @@ import Testing
             BotsTest.row("b", meta: ["sectionId": "s1", "sectionName": "Customers"]),
             BotsTest.row("c", meta: ["sectionId": "s2", "sectionName": "Home"]),
             BotsTest.row("d", meta: ["sectionId": "s3"]),                                   // no name: nothing to adopt
-            BotsTest.row("e", meta: ["sectionId": "hermes-hq-pinned", "sectionName": "Pinned"]),
+            BotsTest.row("e", meta: ["sectionId": "inkbot-pinned", "sectionName": "Pinned"]),
         ].map(profile)
         let adopted = RosterBuilder.adoptSections(local, profiles: rows, meta: [:])
         #expect(adopted == [.init(id: "s1", name: "Customers"), .init(id: "s9", name: "Empty"), .init(id: "s2", name: "Home")])

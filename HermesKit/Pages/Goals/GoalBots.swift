@@ -1,4 +1,4 @@
-// [goals] Steps 3 to 5 (docs/goals.md; boards 3, 4 and 5; hermes-hq-push 0.9.66): a bot on a goal, its offers, the
+// [goals] Steps 3 to 5 (docs/goals.md; boards 3, 4 and 5; inkbot-bridge 0.1.0): a bot on a goal, its offers, the
 // weekly check-in and the stall question, as pure rules. The owner's words: "whatever bots I add to it can work to help
 // me achieve that goal." The add-on enforces what a bot may do; these say what the person sees.
 // - One lead per goal; helpers take tasks, not the plan. A face on a card or a row means the bot is on the goal.
@@ -32,7 +32,7 @@ nonisolated extension GoalViews {
 
     /// Board 4's right phone ("A stalled goal, no bot"): an active goal with at least one open task, nothing under it
     /// ticked, its number unmoved and no milestone ticked for 14 days, and made, resumed and kept going more than 14
-    /// days ago. Nil otherwise. `keptHere`: Keep Going on this device (an add-on before 0.9.66 keeps no `kept_at`).
+    /// days ago. Nil otherwise. `keptHere`: Keep Going on this device (an add-on before 0.1.0 keeps no `kept_at`).
     static func stalled(_ goal: Goal, tasks all: [TodoTask], now: Date, keptHere: Date? = nil, calendar: Calendar = .current) -> GoalStall? {
         guard goal.state == .active else { return nil }
         let open = tasks(of: goal, in: all).filter { !$0.isDone }
@@ -76,7 +76,7 @@ nonisolated enum GoalBots {
         return helpers.isEmpty ? line : String(localized: "\(line), with \(ListFormatter.localizedString(byJoining: helpers))")
     }
 
-    /// [goals step 4] The check-in's push carries `request` "goal:<id>" (kind "task", hermes-hq-push 0.9.66): the goal to
+    /// [goals step 4] The check-in's push carries `request` "goal:<id>" (kind "task", inkbot-bridge 0.1.0): the goal to
     /// open. Nil for a task's push (its `request` is the task's id).
     static func pushedGoal(_ request: String?) -> String? {
         guard let request, request.hasPrefix("goal:") else { return nil }

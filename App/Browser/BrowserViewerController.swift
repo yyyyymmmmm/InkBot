@@ -543,9 +543,9 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
     private func check(preferCache: Bool = true) {
         checkTask?.cancel()
         #if DEBUG
-        // [browser-update] `-InkBotDebugAddOnUpdate browseroff`: the "Browser Add-on Is Off" page of a 3.7.0 add-on.
+        // [browser-update] `-InkBotDebugAddOnUpdate browseroff`: the "Browser Add-on Is Off" page of an outdated add-on.
         if Self.debugOff {
-            setup = .drift(.addOnOff(.object(["installed": .bool(false), "protocol": .number(3), "version": .string("3.7.0"),
+            setup = .drift(.addOnOff(.object(["installed": .bool(false), "protocol": .number(3), "version": .string("0.0.9"),
                                               "drift": .array([.string("browser tools unavailable (ImportError)")])])))
             render()
             return
@@ -554,7 +554,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         if preferCache, let cached = service.cachedPlugin {
             plugin = cached
             setup = .ready
-            AppLog.note("browser", "viewer setup ready (cached)\(cached.legacy ? " (old plugin name)" : "")")
+            AppLog.note("browser", "viewer setup ready (cached)")
             updateShown()
             render()
             checkTask = Task { [weak self] in await self?.revalidate() }
@@ -574,7 +574,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
                 case .update: self.setup = .update
                 case .drift: self.setup = .drift(.addOnOff(found.health))
                 }
-                AppLog.note("browser", "viewer setup \(found.setup.rawValue)\(found.legacy ? " (old plugin name)" : "")")
+                AppLog.note("browser", "viewer setup \(found.setup.rawValue)")
             } catch {
                 guard !Task.isCancelled else { return }
                 if BrowserService.isMissing(error) { self.setup = .missing }

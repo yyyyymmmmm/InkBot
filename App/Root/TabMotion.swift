@@ -1076,7 +1076,7 @@ nonisolated extension TabMotion {
         }
     }
 
-    /// [terminal] Terminal (a tab since 0.9.25, found with no motion by TabMotionTests 2026-11-03): the window is typed
+    /// [terminal] Terminal (a tab since 0.1.0, found with no motion by TabMotionTests 2026-11-03): the window is typed
     /// on, pressing down three times like a key, quicker each time, then hops up and springs back.
     private static func terminal(_ art: SymbolArt) -> Motion? {
         guard let whole = art.probe(), let box = whole.bounds() else { return nil }

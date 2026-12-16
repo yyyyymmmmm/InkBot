@@ -986,7 +986,7 @@ import UIKit
         let detail = details?.toolDetail(messageId: messageId, toolId: call.id)
         var source: StepOutputSource?
         if let ref = detail?.payloadRef, let live = chat?.session as? LiveChatSession {
-            source = StepOutputSource(client: live.client, routeName: live.perfFeatures?.routeName ?? "hermes-hq-performance", ref: ref)
+            source = StepOutputSource(client: live.client, routeName: live.perfFeatures?.routeName ?? "inkbot-bridge-performance", ref: ref)
         }
         let page = StepDetailViewController(call: call, detail: detail, source: source)
         page.detailProvider = { [weak details] in details?.toolDetail(messageId: messageId, toolId: call.id) }

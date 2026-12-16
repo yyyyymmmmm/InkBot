@@ -618,7 +618,7 @@ final class TodoSheetModel {
         if let shown = chat.presentedViewController { shown.dismiss(animated: true, completion: finish) } else { finish() }
     }
 
-    /// [tasks] Offered on a task a bot works on (or has written on), once the add-on draws Task Pages (0.9.38).
+    /// [tasks] Offered on a task a bot works on (or has written on), once the add-on draws Task Pages (0.1.0).
     func offersPage(_ task: TodoTask) -> Bool {
         store.pagesSupported && !TodoIDs.isLocal(task.id) && (task.whoKind != .me || task.pageAt != nil)
     }

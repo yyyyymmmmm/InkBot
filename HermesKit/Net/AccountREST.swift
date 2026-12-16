@@ -18,8 +18,6 @@ nonisolated enum AccountREST {
         let began = ContinuousClock.now
         let answer: (Int, Data?)
         do {
-            let resolved = try await auth.pluginPath(path, timeout: timeout)
-            if resolved != path { request.url = try GatewayAddress.endpoint(base: base, path: resolved, query: []) }
             let (data, response) = try await auth.send(request)
             answer = (response.statusCode, data)
             AppLog.trace("net", "account REST \(method) \(AppLog.path(url)): \(answer.0), \(AppLog.ms(since: began))ms")

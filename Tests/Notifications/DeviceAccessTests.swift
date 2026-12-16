@@ -163,7 +163,7 @@ import Testing
         #expect(DeviceAccess.supported(["deviceAccess": true]) && !DeviceAccess.supportsKinds(["deviceAccess": true]))
         #expect(DeviceAccess.supportsKinds(["deviceAccess": true, "deviceAccessKinds": true]))
         #expect(!DeviceAccess.supported(["namedSites": true]))
-        #expect(DeviceAccess.route("X-1") == "/api/plugins/hermes-hq-push/device-access/X-1")
+        #expect(DeviceAccess.route("X-1") == "/api/plugins/inkbot-bridge/device-access/X-1")
     }
 
     @Test func everyRequestHasAKindAndEveryKindItsSwitches() {

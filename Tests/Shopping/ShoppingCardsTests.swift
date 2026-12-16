@@ -70,7 +70,7 @@ struct ShoppingCardsTests {
     // MARK: Ids (the add-on's Python checks against these)
 
     @Test func theIdsAreTheAddOnsOwn() throws {
-        // Vectors for hermes-hq-push: SHA-256 over "Trail Runner 2\nExample Outfitters\nhttps://example.com/p/trail-runner-2"
+        // Vectors for inkbot-bridge: SHA-256 over "Trail Runner 2\nExample Outfitters\nhttps://example.com/p/trail-runner-2"
         // and over "Example Outfitters\n140.39\nUSD\n1 x Trail Runner 2\n2 x Wool Socks", first 8 hex digits.
         #expect(ShoppingCards.productId(title: "Trail Runner 2", store: "Example Outfitters", url: "https://example.com/p/trail-runner-2") == "p-d6dc20a2")
         #expect(ShoppingCards.productId(title: "  Trail Runner 2\n", store: "Example Outfitters ", url: " https://example.com/p/trail-runner-2") == "p-d6dc20a2")
@@ -676,7 +676,7 @@ struct ShoppingCardsTests {
         #expect(CardFollowUps.shouldSend("Cheaper, in navy", now: t.addingTimeInterval(1.5)))
     }
 
-    // MARK: Approve at a payment service (approve_url, add-on 0.9.98)
+    // MARK: Approve at a payment service (approve_url, add-on 0.1.98)
 
     static let approvePage = "https://app.link.com/activity/approve/lsrq_test123"
 

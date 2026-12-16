@@ -45,7 +45,7 @@ struct DraftCardsTests {
     // MARK: The call
 
     @Test func theIdIsTheAddOnsOwn() throws {
-        // hermes-hq-push test_drafts.py holds the same value (drafts.draft_id).
+        // inkbot-bridge test_drafts.py holds the same value (drafts.draft_id).
         #expect(DraftCards.id(app: "Slack", to: "#finance", subject: "", body: body) == "d-0629889e")
         let draft = try #require(DraftCards.draft(call(body: "  " + body + "\n")))
         #expect(draft.id == "d-0629889e")
@@ -276,7 +276,7 @@ struct DraftCardsTests {
         #expect(DraftCards.cardsUntold(["draftCards": true, "pluginUpdates": true]))
         #expect(!DraftCards.cardsUntold(["draftCards": true, "pluginUpdates": true, "draftCardsShown": true]))
         #expect(!DraftCards.cardsUntold(["draftCards": false]))
-        #expect(!DraftCards.cardsUntold(["version": "0.9.46"]))
+        #expect(!DraftCards.cardsUntold(["version": "0.1.46"]))
         #expect(!DraftCards.cardsUntold(nil))
     }
 

@@ -25,7 +25,7 @@ nonisolated struct TasksAPI: Sendable {
         try Self.task(try await PagesREST.send(client, "POST", Self.base, json: .object(fields)))
     }
 
-    /// [tasks-first] `POST /tasks/{id}/attach` (hermes-hq-push 0.9.53): your own link, or a file as base64. The
+    /// [tasks-first] `POST /tasks/{id}/attach` (inkbot-bridge 0.1.0): your own link, or a file as base64. The
     /// answer is the task with it in `made`.
     @concurrent
     func attach(_ id: String, _ body: [String: JSONValue]) async throws -> TodoTask {
@@ -69,11 +69,11 @@ nonisolated struct TasksAPI: Sendable {
         return (try? JSONDecoder().decode(TodoSettings.self, from: data)) ?? settings
     }
 
-    /// `PUT /tasks/sections`: your sections, the whole list in order (hermes-hq-push 0.9.36). One left out is deleted;
+    /// `PUT /tasks/sections`: your sections, the whole list in order (inkbot-bridge 0.1.0). One left out is deleted;
     /// its tasks stay, under no section.
     @concurrent
     func saveSections(_ sections: [TodoUserSection]) async throws -> [TodoUserSection] {
-        // [task-lists] Each list whole (colour, icon, bot, rules): 0.9.55 keeps them, an older add-on reads only id
+        // [task-lists] Each list whole (colour, icon, bot, rules): 0.1.0 keeps them, an older add-on reads only id
         // and name. `checked_at` is the gateway's own.
         let list = JSONValue.array(sections.map { section -> JSONValue in
             guard case .object(var object)? = try? JSONValue.parse(JSONEncoder().encode(section)) else {
@@ -88,12 +88,12 @@ nonisolated struct TasksAPI: Sendable {
         return try JSONDecoder().decode(Answer.self, from: data).sections
     }
 
-    /// [task-lists] `POST /tasks/offers/{id}` (hermes-hq-push 0.9.55): your tap on a bot's offer. `list` false with
+    /// [task-lists] `POST /tasks/offers/{id}` (inkbot-bridge 0.1.0): your tap on a bot's offer. `list` false with
     /// `accept` is "Add, No List".
     @concurrent
     func answerOffer(_ id: String, action: TodoOfferAction, list: Bool = true, goal: (plan: Bool, inGoal: Bool)? = nil) async throws -> TodoOfferAnswer {
         var fields: [String: JSONValue] = ["action": .string(action.rawValue), "list": .bool(list)]
-        // [goals step 3] A goal's offer (0.9.66): "Keep the Goal, No Plan" and "Just Tasks". Sent only for one, so a
+        // [goals step 3] A goal's offer (0.1.0): "Keep the Goal, No Plan" and "Just Tasks". Sent only for one, so a
         // list offer's answer is as it was.
         if let goal { fields["plan"] = .bool(goal.plan); fields["in_goal"] = .bool(goal.inGoal) }
         let body: JSONValue = .object(fields)
@@ -102,14 +102,14 @@ nonisolated struct TasksAPI: Sendable {
     }
 
     /// `POST /tasks/prep-job/{profile}`: that bot's "Task prep" scheduled job made, or removed, to match its open prep
-    /// tasks (hermes-hq-push 0.9.32). A failure is only logged: the bot's own task tools reconcile it again.
+    /// tasks (inkbot-bridge 0.1.0). A failure is only logged: the bot's own task tools reconcile it again.
     @concurrent
     func reconcilePrep(_ profile: String) async {
         do { _ = try await PagesREST.send(client, "POST", Self.base + "/prep-job/" + PagesREST.segment(profile), timeout: 30) }
         catch { AppLog.note("tasks", "prep job for \(profile) not reconciled: \(PagesREST.reason(error))") }
     }
 
-    /// [goals step 5] `/status`: whether this add-on draws Goal Pages (0.9.66's `goal_pages`); nil when it couldn't be read.
+    /// [goals step 5] `/status`: whether this add-on draws Goal Pages (0.1.0's `goal_pages`); nil when it couldn't be read.
     @concurrent
     func addOnDrawsGoalPages() async -> Bool? {
         guard let data = try? await PagesREST.send(client, "GET", PushPolicy.route + "/status", timeout: 15),
@@ -117,7 +117,7 @@ nonisolated struct TasksAPI: Sendable {
         return (body["goal_pages"] as? Bool) == true
     }
 
-    /// [goals step 5] `GET /goals/{id}/page`: the goal's Goal Page (hermes-hq-push 0.9.66), HTML the add-on draws.
+    /// [goals step 5] `GET /goals/{id}/page`: the goal's Goal Page (inkbot-bridge 0.1.0), HTML the add-on draws.
     @concurrent
     func goalPage(_ id: String, names: [String: String]) async throws -> Data {
         let object = JSONValue.object(names.mapValues { .string($0) })
@@ -126,7 +126,7 @@ nonisolated struct TasksAPI: Sendable {
                                         query: [URLQueryItem(name: "names", value: names)], timeout: 20)
     }
 
-    /// `/status`: whether this add-on serves Tasks (0.9.32's `tasks`); nil when it couldn't be read.
+    /// `/status`: whether this add-on serves Tasks (0.1.0's `tasks`); nil when it couldn't be read.
     @concurrent
     func addOnServesTasks() async -> Bool? {
         guard let data = try? await PagesREST.send(client, "GET", PushPolicy.route + "/status", timeout: 15),
@@ -134,7 +134,7 @@ nonisolated struct TasksAPI: Sendable {
         return PushPolicy.tasks(body)
     }
 
-    /// `GET /tasks/{id}/page`: the task's Task Page (hermes-hq-push 0.9.38), HTML drawn from the task and what its bot
+    /// `GET /tasks/{id}/page`: the task's Task Page (inkbot-bridge 0.1.0), HTML drawn from the task and what its bot
     /// wrote on it. `names`: the bots' names as the app shows them, by profile.
     @concurrent
     func page(_ id: String, names: [String: String]) async throws -> Data {
@@ -175,7 +175,7 @@ nonisolated struct TodoSnapshot: Codable, Sendable {
     var offers: [TodoOffer]?
     /// [goals] nil: the add-on keeps no goals.
     var goals: [Goal]?
-    /// [goals step 3] The add-on puts bots on goals (0.9.66), and draws Goal Pages.
+    /// [goals step 3] The add-on puts bots on goals (0.1.0), and draws Goal Pages.
     var goalBots: Bool?
     var goalPages: Bool?
     /// [goals step 3] Goals' offers seen here (a goal's chat card is told only the offer's id; this keeps what it was
@@ -190,7 +190,7 @@ nonisolated struct TodoOfferAnswer: Decodable, Sendable {
     var rev: Int
     var offer: TodoOffer
     var sections: [TodoUserSection]
-    /// [goals step 3] Every goal after the answer (0.9.66; an older add-on sends none).
+    /// [goals step 3] Every goal after the answer (0.1.0; an older add-on sends none).
     var goals: [Goal]?
 }
 
@@ -227,16 +227,16 @@ final class TasksStore {
     private(set) var rev = 0
     /// Your own sections, in order.
     private(set) var sections: [TodoUserSection] = []
-    /// The add-on keeps sections (0.9.36+); an older one is asked to update before the first is made.
+    /// The add-on keeps sections (0.1.0+); an older one is asked to update before the first is made.
     private(set) var sectionsSupported = false
-    /// The add-on draws Task Pages (0.9.38+): a task a bot works on offers its page.
+    /// The add-on draws Task Pages (0.1.0+): a task a bot works on offers its page.
     private(set) var pagesSupported = false
     /// [tasks-first] The add-on keeps a task's priority, tags, alert and start day, and a shared task can repeat
-    /// (0.9.53+): the task's page shows those rows only then (an older add-on would drop them on the floor).
+    /// (0.1.0+): the task's page shows those rows only then (an older add-on would drop them on the floor).
     private(set) var fieldsSupported = false
-    /// The add-on takes your own files and links on a task (0.9.53+).
+    /// The add-on takes your own files and links on a task (0.1.0+).
     private(set) var filesSupported = false
-    /// [task-lists] The add-on keeps a list's colour, icon, bot and rules, and bots' offers (0.9.55+): the Edit List
+    /// [task-lists] The add-on keeps a list's colour, icon, bot and rules, and bots' offers (0.1.0+): the Edit List
     /// sheet shows those rows only then.
     private(set) var listsSupported = false
     /// Bots' offers of a list or a batch of tasks: the ones that wait, and the last day's answered ones.
@@ -244,8 +244,8 @@ final class TasksStore {
     /// [goals] Every goal, any status (optimistic edits applied); docs/goals.md.
     private(set) var goals: [Goal] = [] { didSet { TodoOfferStates.noteGoals(goals) } }
     /// [goals] The add-on keeps goals (`goals` in `GET /tasks`). Without it the page offers the update in Goals' place
-    /// (`goalsNeedAddOn`). Public from hermes-hq-push 0.9.73 as re-published 2026-11-20 and 0.9.74; the "0.9.65" and
-    /// "0.9.66" named here and in goals.py were only ever installed on the owner's computer (PushPolicy.goals).
+    /// (`goalsNeedAddOn`). Public from inkbot-bridge 0.1.0 as re-published 2026-11-20 and 0.1.0; the "0.1.0" and
+    /// "0.1.0" named here and in goals.py were only ever installed on the owner's computer (PushPolicy.goals).
     private(set) var goalsSupported = false
     /// [goals-addon] Tasks work but the add-on keeps no goals: an add-on from before Goals was published. The Goals
     /// pill stays and says to update the add-on (a public tester, 2026-11-20: "can't see Goals in Tasks").
@@ -261,7 +261,7 @@ final class TasksStore {
     /// gateway has let the offer go ("Answered").
     @ObservationIgnored private var seenOffers: [String: TodoOffer] = [:]
     @ObservationIgnored private var goalPagesAsked = false
-    /// [task-ideas] New ideas to decide; nil when the add-on has no Ideas (older than 0.9.39), and the page keeps its
+    /// [task-ideas] New ideas to decide; nil when the add-on has no Ideas (older than 0.1.0), and the page keeps its
     /// Add a task row instead of the To Do | Ideas switch.
     private(set) var ideasCount: Int?
     /// A list is in hand (from disk or the gateway).
@@ -1126,7 +1126,7 @@ final class TasksStore {
         return await patch(taskID, ["steps": TodoWire.steps(steps)])
     }
 
-    // MARK: Your own files and links ([tasks-first], hermes-hq-push 0.9.53)
+    // MARK: Your own files and links ([tasks-first], inkbot-bridge 0.1.0)
 
     /// The largest file a task takes (the add-on's own cap).
     nonisolated static let fileLimit = 10 * 1024 * 1024
@@ -1146,7 +1146,7 @@ final class TasksStore {
         }
         guard !refuse(about: id), task(id) != nil else { return false }
         guard filesSupported else {
-            notice(String(localized: "Files and links on a task need the newest InkBot add-on on your computer (0.9.53 or later)."), about: id)
+            notice(String(localized: "Files and links on a task need the newest InkBot add-on on your computer (0.1.0 or later)."), about: id)
             return false
         }
         let token = nextEditToken(id)
@@ -1171,7 +1171,7 @@ final class TasksStore {
     private func attach(_ id: String, _ body: [String: JSONValue]) async -> Bool {
         guard !refuse(about: id), task(id) != nil else { return false }
         guard filesSupported else {
-            notice(String(localized: "Files and links on a task need the newest InkBot add-on on your computer (0.9.53 or later)."), about: id)
+            notice(String(localized: "Files and links on a task need the newest InkBot add-on on your computer (0.1.0 or later)."), about: id)
             return false
         }
         let token = nextEditToken(id)
@@ -1294,7 +1294,7 @@ final class TasksStore {
         }
     }
 
-    // MARK: Goals ([goals], hermes-hq-push 0.9.65)
+    // MARK: Goals ([goals], inkbot-bridge 0.1.0)
 
     func goal(_ id: String) -> Goal? { goals.first { $0.id == id } }
 
@@ -1314,7 +1314,7 @@ final class TasksStore {
         addGoalFailure = nil
         guard !refuse() else { addGoalFailure = JobsStore.readOnlyNotice; return nil }
         guard goalsSupported else {
-            addGoalFailure = String(localized: "Goals need the newest InkBot add-on on your computer (0.9.74 or later).")   // [goals-addon] PushPolicy.goals
+            addGoalFailure = String(localized: "Goals need the newest InkBot add-on on your computer (0.1.0 or later).")   // [goals-addon] PushPolicy.goals
             notice(addGoalFailure ?? "")
             return nil
         }
@@ -1453,7 +1453,7 @@ final class TasksStore {
         }
     }
 
-    /// [goals step 4] The stall question's Keep Going (`keep: true`). False on an add-on before 0.9.66, which keeps no
+    /// [goals step 4] The stall question's Keep Going (`keep: true`). False on an add-on before 0.1.0, which keeps no
     /// `kept_at` (the page keeps it on this device instead, `GoalKeptHere`).
     @discardableResult
     func keepGoing(_ id: String) async -> Bool {
@@ -1481,7 +1481,7 @@ final class TasksStore {
     func saveSections(_ next: [TodoUserSection]) async -> [TodoUserSection]? {
         guard !refuse() else { return nil }
         guard sectionsSupported else {
-            notice(String(localized: "Sections need the newest InkBot add-on on your computer (0.9.36 or later)."))
+            notice(String(localized: "Sections need the newest InkBot add-on on your computer (0.1.0 or later)."))
             return nil
         }
         let before = sections
@@ -1635,7 +1635,7 @@ final class TasksStore {
     func addSection(named name: String) async -> TodoUserSection? {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return nil }
-        // [task-lists] A new list takes the first colour no list has (0.9.55+; an older add-on keeps only the name).
+        // [task-lists] A new list takes the first colour no list has (0.1.0+; an older add-on keeps only the name).
         let draft = TodoUserSection(id: TodoIDs.local(), name: String(clean.prefix(60)),
                                     color: listsSupported ? TodoLists.nextColor(sections).rawValue : nil)
         guard let saved = await saveSections(sections + [draft]) else { return nil }
@@ -1648,7 +1648,7 @@ final class TasksStore {
     func move(_ ids: [String], to section: String?, position: Double? = nil) async -> Bool {
         guard !refuse() else { return false }
         guard sectionsSupported else {
-            notice(String(localized: "Sections need the newest InkBot add-on on your computer (0.9.36 or later)."))
+            notice(String(localized: "Sections need the newest InkBot add-on on your computer (0.1.0 or later)."))
             return false
         }
         var next = position ?? ((tasks.filter { $0.section == section && !ids.contains($0.id) }.map(\.order).max() ?? Date().timeIntervalSince1970) + 1)

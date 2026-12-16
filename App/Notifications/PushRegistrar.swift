@@ -1,4 +1,4 @@
-// Remote notifications through the gateway's hermes-hq-push plugin (port of the web app's HermesPush, build 240). The
+// Remote notifications through the gateway's inkbot-bridge plugin (port of the web app's HermesPush, build 240). The
 // plugin is optional: without it (404 on both names) local alerts keep working. One registration at a time, for the
 // signed-in account only (push comes from one gateway: a switch removes this device from the gateway left). State keeps
 // the web app's UserDefaults keys, so an update from it carries over. Never logs tokens, keys or alert text: AppLog gets
@@ -30,9 +30,9 @@ import UserNotifications
     private(set) var lastPluginState: PushPolicy.PluginState = .unknown
     /// The latest `pluginVersion` reported by the signed-in gateway's `/status` route (nil until a 200 answer gives one).
     private(set) var lastPluginVersion: String?
-    /// [live-steps] The signed-in gateway's add-on pushes a reply's steps to its Lock Screen card (0.9.22's `liveSteps`).
+    /// [live-steps] The signed-in gateway's add-on pushes a reply's steps to its Lock Screen card (0.1.0's `liveSteps`).
     private(set) var liveStepsOffered = false
-    /// [task-ideas] The last status read said the add-on serves Ideas (0.9.39+).
+    /// [task-ideas] The last status read said the add-on serves Ideas (0.1.0+).
     private(set) var taskIdeasServed = false
     var onStateChange: (() -> Void)?
     /// Posted after each registration attempt: an open Notifications page reads the plugin and "On" again (the setup
@@ -44,8 +44,6 @@ import UserNotifications
     private var epoch = UUID()
     private var ledger: PushLedger
     private var answers: PushAnswers
-    private var routes: [String: String]
-    private var legacyStatus = false
     private var absentUntil = Date.distantPast
     private var token: String?
     private var tokenWaiters: [CheckedContinuation<String?, Never>] = []
@@ -93,7 +91,7 @@ import UserNotifications
             answers = PushAnswers()
             defaults.removeObject(forKey: PushAnswers.legacyDefaultsKey)
         }
-        routes = defaults.dictionary(forKey: "hermes.push.routes") as? [String: String] ?? [:]
+        defaults.removeObject(forKey: "hermes.push.routes")  // history: per-account plugin route names, retired with the old plugin names
     }
 
     // MARK: Identity
@@ -110,7 +108,7 @@ import UserNotifications
     func setOwner(_ owner: String?) {
         guard owner != self.owner else { return }
         self.owner = owner
-        epoch = UUID(); absentUntil = .distantPast; legacyStatus = false; lastPluginState = .unknown; lastPluginVersion = nil
+        epoch = UUID(); absentUntil = .distantPast; lastPluginState = .unknown; lastPluginVersion = nil
         if let owner { ledger.adopt(owner); ledger.switchTo(owner); save() }
     }
 
@@ -126,17 +124,6 @@ import UserNotifications
     func delivers(_ kind: String) -> Bool { active && PushPolicy.delivers(kind, kinds: ledger.kinds) }
     /// The account an alert's answer may go to (nil: none here).
     func sender(_ tag: String?) -> String? { ledger.sender(tag) }
-
-    private func remember(_ route: String, for account: String) {
-        guard routes[account] != route else { return }
-        routes[account] = route
-        if routes.count > 32 { routes = [account: route] }
-        defaults.set(routes, forKey: "hermes.push.routes")
-    }
-
-    private var primaryRoute: String {
-        AppIdentity.current.usesInkBotBridge ? InkBotPluginRoutes.bridge : PushPolicy.route
-    }
 
     // A status reread is decisive even when a PUT timed out. No credentials, notification
     // registration or push settings are involved. A failed verification is retried on reconnect.
@@ -170,17 +157,10 @@ import UserNotifications
 
     private func probe(_ call: Call, account: String) async -> (status: Int, body: [String: Any]?) {
         let admitted = epoch
-        var result = await call(primaryRoute + "/status", "GET", nil)
-        var legacy = false
-        if result.status == 404, !AppIdentity.current.usesInkBotBridge {
-            let old = await call(PushPolicy.legacyRoute + "/status", "GET", nil)
-            if old.status != 404 { result = old; legacy = old.status == 200 }
-        }
+        let result = await call(PushPolicy.route + "/status", "GET", nil)
         guard epoch == admitted, owner == account else { return (0, nil) }
-        if result.status == 200 { remember(legacy ? PushPolicy.legacyRoute : primaryRoute, for: account) }
-        legacyStatus = legacy
-        if result.status == 200, !legacy, let body = result.body {
-            _ = await declareCards(route: primaryRoute, body: body, call: call) {
+        if result.status == 200, let body = result.body {
+            _ = await declareCards(route: PushPolicy.route, body: body, call: call) {
                 self.epoch == admitted && self.owner == account && !Task.isCancelled
             }
         }
@@ -188,17 +168,7 @@ import UserNotifications
     }
 
     private func send(_ call: Call, account: String, _ path: String, _ method: String, _ body: [String: Any]?) async -> (status: Int, body: [String: Any]?) {
-        var result: (status: Int, body: [String: Any]?) = (0, nil)
-        // A device token for InkBot must never be forwarded to a legacy push provider.
-        let candidates = AppIdentity.current.usesInkBotBridge ? [primaryRoute] : PushPolicy.routes(preferring: routes[account])
-        for route in candidates {
-            result = await call(route + path, method, body)
-            if result.status != 404 {
-                if result.status != 0 { remember(route, for: account) }
-                return result
-            }
-        }
-        return result
+        await call(PushPolicy.route + path, method, body)
     }
 
     /// [viewing] An add-on without the route isn't asked again before this.
@@ -302,7 +272,7 @@ import UserNotifications
         guard Date() >= absentUntil else { retry = ledger.needsRemoval(owner); return }
         let status = await probe(call, account: owner)
         guard epoch == admitted else { return }
-        lastPluginState = PushPolicy.pluginState(status: status.status, body: status.body, legacy: legacyStatus)
+        lastPluginState = PushPolicy.pluginState(status: status.status, body: status.body)
         lastPluginVersion = status.status == 200 ? (status.body?["pluginVersion"] as? String) : nil
         liveStepsOffered = status.status == 200 && PushPolicy.liveSteps(status.body)
         onStateChange?()
@@ -350,7 +320,7 @@ import UserNotifications
         guard let call, let owner else { return (.unknown, false, false) }
         let status = await probe(call, account: owner)
         guard owner == self.owner else { return (.unknown, false, false) }
-        let state = PushPolicy.pluginState(status: status.status, body: status.body, legacy: legacyStatus)
+        let state = PushPolicy.pluginState(status: status.status, body: status.body)
         lastPluginState = state
         lastPluginVersion = status.status == 200 ? (status.body?["pluginVersion"] as? String) : nil
         liveStepsOffered = status.status == 200 && PushPolicy.liveSteps(status.body)

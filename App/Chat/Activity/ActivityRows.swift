@@ -470,7 +470,7 @@ nonisolated enum ActivityRows {
         for call in calls where call.state == .done {
             guard case .tasksAdded(let found)? = call.card else { continue }
             if call.name == "tasks_update" {
-                // [tasks] 0.9.33: it changes a task this reply added (the bot took its part right after adding it),
+                // [tasks] 0.1.0: it changes a task this reply added (the bot took its part right after adding it),
                 // or it is the bot taking a part of a task of yours that was already on the list.
                 for later in found {
                     if let i = tasks.firstIndex(where: { $0.id == later.id }) { tasks[i] = tasks[i].updated(by: later) }

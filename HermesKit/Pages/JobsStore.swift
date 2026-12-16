@@ -3,7 +3,7 @@
 // change events, or while work is out), just after each job's start time (`nextDueRead`: only the gateway's own bot's
 // jobs send change events), reconnects, foreground and pull to refresh. These run with Jobs off screen too
 // (only the app being away stops them), so the Jobs tab's spinner (`workingCount`) appears and clears without the
-// page open. Each read also asks the InkBot add-on (0.9.2+, `cron/working`) which jobs a bot is still working on:
+// page open. Each read also asks the InkBot add-on (0.1.0+, `cron/working`) which jobs a bot is still working on:
 // a Bot Chat job's run ends when it hands its output over, and no change event says when the bot is done. Writes:
 // Run Now (§3.6, `CronRunOnce`), Pause / Resume, Delete; each refused with a notice while the gateway is read-only.
 
@@ -40,7 +40,7 @@ nonisolated struct JobsStoreTiming: Sendable {
 @MainActor @Observable
 final class JobsStore {
     nonisolated static let listPath = "/api/cron/jobs"
-    nonisolated static let botWorkingPath = "/api/plugins/hermes-hq-push/cron/working"
+    nonisolated static let botWorkingPath = "/api/plugins/inkbot-bridge/cron/working"
     static let readOnlyNotice = String(localized: "Changes are off for this gateway.")
 
     let client: any GatewayClient
@@ -93,7 +93,7 @@ final class JobsStore {
     @ObservationIgnored private var runOut = false
     /// Job key → what a bot is doing with the output its latest run handed over ("queued", "claimed"), from the add-on.
     @ObservationIgnored private var botWorking: [String: String] = [:]
-    /// The add-on answered 404 (not installed, or older than 0.9.2): not asked again until the gateway reconnects.
+    /// The add-on answered 404 (not installed, or older than 0.1.0): not asked again until the gateway reconnects.
     @ObservationIgnored private var botWorkingMissing = false
     /// Its last read failed: one failure keeps what was known, a second clears it (no Running that never ends).
     @ObservationIgnored private var botWorkingFailed = false
@@ -477,7 +477,7 @@ final class JobsStore {
     nonisolated enum BotWorkingAnswer: Sendable, Equatable {
         /// Job key → "queued" (handed over, waiting its turn) or "claimed" (the bot is on it).
         case jobs([String: String])
-        /// 404: no add-on, or one older than 0.9.2 (or not asked since).
+        /// 404: no add-on, or one older than 0.1.0 (or not asked since).
         case missing
         case failed
     }

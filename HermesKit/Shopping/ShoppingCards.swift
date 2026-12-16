@@ -118,7 +118,7 @@ nonisolated enum ShoppingCards {
         var arrives: String
         var note: String
         /// [shopping] A payment service's page where you approve this payment (a Stripe Link spend request), from
-        /// `approve_url` (add-on 0.9.98): the card's Pay becomes Approve in Link, which opens it. Not part of the id.
+        /// `approve_url` (add-on 0.1.0): the card's Pay becomes Approve in Link, which opens it. Not part of the id.
         var approveURL: URL? = nil
 
         /// "Link" or "PayPal" (an `approveURL` is only ever kept for a service it names).

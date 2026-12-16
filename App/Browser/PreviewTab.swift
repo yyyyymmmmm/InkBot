@@ -10,7 +10,7 @@
 //   * `preview.read {start, count}` reads visible page text in Hermes Desktop's windowed JSON shape.
 //   * `preview.act {action, ref, selector, text, ...}` drives and annotates the page (`drive_preview` /
 //     `annotate_preview`) with live visual highlight cues so you watch Hermes work alongside you.
-// - When a bot also runs its own Chromium via Watch Browser (`hermes-hq-browser`), a quick button lets you jump straight
+// - When a bot also runs its own Chromium via Watch Browser (`inkbot-browser`), a quick button lets you jump straight
 //   into that live Chromium stream.
 
 import SwiftUI

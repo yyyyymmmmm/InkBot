@@ -392,7 +392,7 @@ nonisolated struct SessionPRStatus: Hashable, Sendable {
     var number: Int? = nil
     var url: URL? = nil
     var manual = false
-    /// [pr-multi] Every pull request and branch of the chat's own the answer rests on, newest first (add-on 0.9.75).
+    /// [pr-multi] Every pull request and branch of the chat's own the answer rests on, newest first (add-on 0.1.0).
     /// nil: an add-on that names only the one answer. Empty: a newer add-on with nothing of the chat's to list.
     var items: [SessionPRItem]? = nil
     /// [pr-review-facts] The lead's review facts (HermesKit/Model/PullRequestFacts.swift); nil: not known (an add-on

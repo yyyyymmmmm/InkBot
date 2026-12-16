@@ -447,7 +447,7 @@ final class QuestionsEndToEndTests: XCTestCase {
     // MARK: 23. Tasks, Ask First: the bot offers what it could do; nothing is added without a yes
 
     /// Owner 2026-11-04: "when Hermes picks up that there's a task … ask some questions about some things that it could
-    /// do so that the user can decide what it goes out and does", without the list "flooded". hermes-hq-push 0.9.34's
+    /// do so that the user can decide what it goes out and does", without the list "flooded". inkbot-bridge 0.1.34's
     /// Ask First: one multi-select card, then tasks_add for what was picked; Skip adds nothing. Every look:
     /// TEST_RUNNER_HQN_TASKS_LOOK=dark | desktop | desktop-dark.
     @MainActor func test23_TaskOfferAsksBeforeAdding() throws {

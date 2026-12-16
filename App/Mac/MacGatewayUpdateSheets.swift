@@ -286,7 +286,7 @@ struct MacAddOnUpdateView: View {
     }
 }
 
-/// [addon-whats-new] One add-on in the update, on a card: its name and versions ("0.9.33 → 0.9.40"), then a line per
+/// [addon-whats-new] One add-on in the update, on a card: its name and versions ("0.1.0 → 0.1.0"), then a line per
 /// newer version (expandable past 3), a loading note while fetching, or a clear fallback summary when no lines exist.
 private struct MacAddOnChangesCard: View {
     var item: AddOnUpdate.Changing
@@ -347,7 +347,7 @@ private struct MacAddOnChangesCard: View {
                             .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            // [Mac AAA 2026-11-16] Room for "0.9.40": one column across the cards.
+                            // [Mac AAA 2026-11-16] Room for "0.1.0": one column across the cards.
                             .frame(minWidth: dp(52), alignment: .leading)
                         Text(change.line)
                             .font(Font.inkBot(.subheadline))

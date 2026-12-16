@@ -63,7 +63,7 @@ import Testing
              "title":"Bot Chat","preview":"Done. I pushed the fix and opened PR #412.","started_at":1791266130.0,
              "last_active":1791981234.9,"message_count":388,"live_message_count":171},
            "ui_meta_revisions":{"hermes-bots":12,"dispatch-head":3},
-           "ui_meta":{"hermes-bots":{"pinned":true,"sectionId":"hermes-hq-pinned","sectionName":"Pinned","pinnedFrom":null,"created":1757950000000},
+           "ui_meta":{"hermes-bots":{"pinned":true,"sectionId":"inkbot-pinned","sectionName":"Pinned","pinnedFrom":null,"created":1757950000000},
                       "dispatch-head":{"v":6,"theme":"shape","color":"cobalt","seed":7,"form":"blob","look":"slits"}},
            "has_avatar":true},
           {"name":"ivy","path":"/Users/me/.hermes/profiles/ivy","is_default":false,"model":null,"provider":null,

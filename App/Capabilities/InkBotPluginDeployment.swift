@@ -106,13 +106,32 @@ struct InkBotPluginDeployment {
         return field("version")
     }
 
+    /// Pre-InkBot plugin names that must not run beside their `inkbot-*` replacement (same rule as the main
+    /// chain, which only ever talks to `inkbot-*` routes): an enabled one blocks deployment until disabled.
+    nonisolated static let retiredNames: [String: [String]] = [
+        "inkbot-bridge": ["hermes-hq-push", "dispatch-push"],
+        "inkbot-browser": ["hermes-hq-browser", "dispatch-browser"],
+        "inkbot-proactive": ["hermes-hq-proactive"],
+        "inkbot-screen": ["hermes-hq-screen", "dispatch-screen"],
+    ]
+
     private func conflict(_ id: String, _ list: [PluginInfo]) -> String? {
-        guard let suffix = Self.catalog.first(where: { $0.0 == id })?.3 else { return "未知插件" }
+        guard Self.ids.contains(id) else { return "未知插件" }
         if list.filter({ $0.name == id }).count > 1 { return "检测到同名插件，请先在网关核对安装来源。" }
-        if let old = list.first(where: { $0.enabled && ["hermes-hq-" + suffix, "dispatch-" + suffix].contains($0.name) }) {
+        if let old = list.first(where: { $0.enabled && (Self.retiredNames[id] ?? []).contains($0.name) }) {
             return "请先备份并停用旧插件 \(old.name)，避免重复注册。"
         }
         return nil
+    }
+
+    /// The 0.1.0 reset: a higher version from a retired line (0.9.x, 3.x, a beta) is not "newer" than the
+    /// 0.1.0 release — it must be redeployed onto the new line. A higher 0.1.x is genuinely newer.
+    nonisolated static func isRetiredLine(installed: String, target: String) -> Bool {
+        guard let comparison = AddOnChanges.compareVersions(installed, target), comparison > 0 else { return false }
+        func line(_ version: String) -> [Int] {
+            version.split(separator: "-").first.map { $0.split(separator: ".").prefix(2).compactMap { Int($0) } } ?? []
+        }
+        return line(installed) != line(target)
     }
 
     func check() async throws -> [Item] {
@@ -147,6 +166,10 @@ struct InkBotPluginDeployment {
             if let target = versions[id], let comparison = AddOnChanges.compareVersions(version, target) {
                 if comparison < 0 {
                     items.append(row("update", "\(version) → \(target) · 使用网关记录的来源更新", "更新"))
+                    continue
+                }
+                if Self.isRetiredLine(installed: version, target: target) {
+                    items.append(row("update", "\(version) 是旧版本线 · 请部署 \(target)", "更新"))
                     continue
                 }
                 if comparison > 0 { note += "本地版本较新 · " }
@@ -285,7 +308,8 @@ struct InkBotPluginDeployment {
         }
         if item.state == "disabled", !actual.enabled { throw Failure("插件仍未启用，请在网关检查权限。") }
         if item.state == "update", let target = item.target,
-           (AddOnChanges.compareVersions(actual.version, target) ?? -1) < 0 {
+           (AddOnChanges.compareVersions(actual.version, target) ?? -1) < 0
+            || Self.isRetiredLine(installed: actual.version, target: target) {
             throw Failure("未检测到目标版本，请检查安装来源和网关更新权限。")
         }
         if !actual.enabled { return "已安装 \(actual.version)，请按需启用。" }

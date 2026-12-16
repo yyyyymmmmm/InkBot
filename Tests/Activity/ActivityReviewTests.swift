@@ -341,7 +341,7 @@ struct ActivityReviewTests {
                 == .refused("This output contains binary control data."))
         let client = FakeGatewayClient()
         client.onRest { _, _ in Data(#"{"schema":"tool.content.v1","content":{"files":["a","b"],"ok":true}}"#.utf8) }
-        let source = StepOutputSource(client: client, routeName: "hermes-hq-performance",
+        let source = StepOutputSource(client: client, routeName: "inkbot-bridge-performance",
                                       ref: ["session_id": "s1", "row_id": 7, "profile": "default"])
         let text = try await source.full()
         #expect(ChatJSON.parse(string: text)?["files"] == ["a", "b"], "a decoded object is copied as JSON")

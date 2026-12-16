@@ -51,7 +51,7 @@ extension GatewaySynced {
 }
 
 @MainActor final class GatewaySync {
-    static let keyPrefix = "hermes-hq-sync."
+    static let keyPrefix = "inkbot-sync."
     /// Under the gateway's 64 KB cap per write, with room for the envelope.
     static let maxBytes = 60_000
     static let maxTries = 6

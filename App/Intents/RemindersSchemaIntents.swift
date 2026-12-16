@@ -17,7 +17,7 @@ import GeoToolbox
 // MARK: - The body (pure: the tests read it, on any iOS)
 
 /// What a reminder's fields become: the New Task sheet's body for a task of your own (`TodoWire.newTask`), plus
-/// priority and tags (hermes-hq-push 0.9.53). Links go under the note: a new task has no link field.
+/// priority and tags (inkbot-bridge 0.1.0). Links go under the note: a new task has no link field.
 nonisolated enum ReminderTaskBody {
     static func make(title: String, note: String?, flagged: Bool?, tags: [String], urls: [URL], due: DateComponents?,
                      repeatRule: String?, place: String? = nil, arriving: Bool = true, section: String? = nil,

@@ -1,4 +1,4 @@
-// [drafts] A bot's draft for review (the add-on's `draft_message`, hermes-hq-push 0.9.47 drafts.py): a message the
+// [drafts] A bot's draft for review (the add-on's `draft_message`, inkbot-bridge 0.1.0 drafts.py): a message the
 // bot wrote for the person to send to someone else (Slack, email, a text), drawn in the chat as a card with the text,
 // Send, Edit and Don't Send. The tool sends nothing and doesn't wait: the card is the tool call, and the person's
 // answer goes back as an ordinary message whose first line names the draft:
@@ -75,7 +75,7 @@ nonisolated enum DraftCards {
     /// add-on keeps `draft_message` from its bots, so a draft is never left where nobody sees a card.
     static let cardsPath = "/drafts/cards"
 
-    /// The add-on has `draft_message` (0.9.47's `draftCards`) and hasn't heard from such an app (`draftCardsShown`).
+    /// The add-on has `draft_message` (0.1.0's `draftCards`) and hasn't heard from such an app (`draftCardsShown`).
     static func cardsUntold(_ status: [String: Any]?) -> Bool {
         (status?["draftCards"] as? NSNumber)?.boolValue == true && (status?["draftCardsShown"] as? NSNumber)?.boolValue != true
     }

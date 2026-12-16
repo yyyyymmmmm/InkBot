@@ -34,7 +34,7 @@ nonisolated struct PluginDashboardPage: Sendable, Hashable, Identifiable {
         if let title = DisplayName.inkBotPlugins[name] { return title }
         return switch name {
         case "hermes-achievements": String(localized: "Achievements")
-        case "hermes-hq-proactive": String(localized: "Proactivity (Beta)")
+        case "inkbot-proactive": String(localized: "Proactivity (Beta)")
         default: label
         }
     }

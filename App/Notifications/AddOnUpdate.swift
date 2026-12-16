@@ -1,13 +1,13 @@
 // [addon-progress] Owner 2026-11-04, on a test gateway: Update did nothing they could see for 30 seconds or more, then
 // the main bot's chat opened with a restart request; after the restart the row still said an update was there, and a
 // second tap gave the tap's buzz and nothing else. The app read every bot's add-ons and installed bot by bot with
-// nothing on screen; the newest add-on out (0.9.31) was older than the build asked for (0.9.32), so no restart could
+// nothing on screen; the newest add-on out (0.1.0) was older than the build asked for (0.1.0), so no restart could
 // finish the job; and a tap while a check ran, or when Hermes didn't answer, ended without a word.
 // Now an update shows one sheet from the tap on. Its steps tick off as they finish (Check Hermes; Install, naming the
 // bot and the count; Restart Hermes, naming the bot that does it; Check it's on), and it ends in words: on, up to date,
 // not out yet, couldn't reach Hermes, or Hermes hasn't restarted yet. It may be closed at any point: the update goes on,
 // Settings' row says "Updating…", and a tap there (or on any Update button) brings the sheet back.
-// [browser-update] Owner 2026-11-05: the browser add-on (hermes-hq-browser) updates "in the exact same like user
+// [browser-update] Owner 2026-11-05: the browser add-on (inkbot-browser) updates "in the exact same like user
 // experience", where "they can watch it actually update". The same sheet takes it alone or with the notification
 // add-on (one install pass, one restart): its steps and endings name the add-on, or both, and "Check it's on" reads the
 // browser add-on's /health too (BrowserAddOn.isOn).
@@ -336,7 +336,7 @@ import UIKit
     }
 
     /// [plugin-updates] Loads live + built-in release notes for an InkBot plugin updated through `PluginUpdateFlow`
-    /// (e.g. `hermes-hq-proactive` or any future `hermes-hq-*` plugin), replacing raw commit SHAs with real versions.
+    /// (e.g. `inkbot-proactive` or any future `inkbot-*` plugin), replacing raw commit SHAs with real versions.
     func loadPluginChanges(for plugin: String, from: String?, targetVersion: String?, description: String? = nil) {
         let generation = changesGeneration
         Task { @MainActor [weak self] in
@@ -498,7 +498,7 @@ import UIKit
 
     nonisolated static let pushName = String(localized: "InkBot Add-on")
     nonisolated static let browserName = String(localized: "Browser Add-on")
-    /// "0.9.33 → 0.9.40", "New · 0.9.40" (not there yet), "0.9.33 → newest" (GitHub didn't answer).
+    /// "0.1.0 → 0.1.0", "New · 0.1.0" (not there yet), "0.1.0 → newest" (GitHub didn't answer).
     nonisolated static func versions(from: String?, to: String?, setUp: Bool) -> String? {
         switch (from, to) {
         // [plugin-update-run] A newer build under the same version number ("2.0.1 → 2.0.1" said nothing).
@@ -1178,7 +1178,7 @@ extension View {
     }
 }
 
-/// [addon-whats-new] One add-on in the update: its name and versions ("0.9.33 → 0.9.40"), then a line per newer version
+/// [addon-whats-new] One add-on in the update: its name and versions ("0.1.0 → 0.1.0"), then a line per newer version
 /// (expandable past 3), a loading note while fetching, or a clear fallback summary when no per-version lines exist.
 private struct AddOnChangesSection: View {
     var item: AddOnUpdate.Changing
@@ -1272,7 +1272,7 @@ private struct AddOnChangesSection: View {
                             .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            // [Mac AAA 2026-11-16] Room for "0.9.40": at 44 pt a five-character version ("3.8.0") started its
+                            // [Mac AAA 2026-11-16] Room for "0.1.0": at 44 pt a five-character version ("0.1.0") started its
                             // line 3 pt left of the card above's (one column across the cards).
                             .frame(minWidth: dp(52), alignment: .leading)
                         Text(change.line)
@@ -1374,7 +1374,7 @@ private struct AddOnStepRow: View {
 extension AddOnUpdate {
     /// Puts the sheet in `state` with made-up times: asking, bots, installing, restarting, verifying, on, notout, slow,
     /// unreachable, uptodate, failed. False for a name it doesn't know. [browser-update] `browser-<state>`: the browser
-    /// add-on's update alone (3.7.0, switched off, to 3.8.0); `both-<state>`: with the notification add-on's.
+    /// add-on's update alone (0.0.9, switched off, to 0.1.0); `both-<state>`: with the notification add-on's.
     func demo(_ state: String, bot: String, model: AppModel?) -> Bool {
         settleAnswer(false)
         self.model = model
@@ -1402,8 +1402,8 @@ extension AddOnUpdate {
         case .browser: why = Self.why(nil, browser: .off)
         case .both: why = Self.why(bots ? .bots(["Finance", "Gym"]) : .outdated, browser: .off)
         }
-        version = kind == .browser ? "3.8.0" : "0.9.32"
-        browserVersion = kind == .push ? nil : "3.8.0"
+        version = kind == .browser ? "0.0.9" : "0.1.0"
+        browserVersion = kind == .push ? nil : "0.0.9"
         steps = [
             Step(id: .check, title: Self.checkTitle, state: .done, started: at(74), finished: at(71)),
             Step(id: .install, title: Self.installTitle(setUp: first, both: both, addOns: kind),
@@ -1422,19 +1422,19 @@ extension AddOnUpdate {
         }
         watching = false
         // [addon-whats-new] The update's add-ons, versions and lines, using curated InkBot release notes.
-        let pushLines = AddOnChanges.builtInChanges(plugin: PushPolicy.pluginName, after: first ? nil : "0.9.85", limit: first ? 2 : 10)
-        let browserLines = AddOnChanges.builtInChanges(plugin: PushSetupOffer.browserPlugin, after: "3.11.0", limit: 10)
+        let pushLines = AddOnChanges.builtInChanges(plugin: PushPolicy.pluginName, after: first ? nil : "0.0.9", limit: first ? 2 : 10)
+        let browserLines = AddOnChanges.builtInChanges(plugin: PushSetupOffer.browserPlugin, after: "0.0.9", limit: 10)
         changes = []
         if kind != .browser {
-            changes.append(Changing(plugin: PushPolicy.pluginName, title: Self.pushName, from: first ? nil : "0.9.85", to: AddOnChanges.newest(pushLines) ?? "0.9.91",
+            changes.append(Changing(plugin: PushPolicy.pluginName, title: Self.pushName, from: first ? nil : "0.0.9", to: AddOnChanges.newest(pushLines) ?? "0.1.0",
                                     lines: pushLines, loading: false,
                                     note: bots ? "For Finance and Gym" : nil,
-                                    fallback: AddOnChanges.fallbackSummary(plugin: PushPolicy.pluginName, from: first ? nil : "0.9.85", to: "0.9.91", setUp: first)))
+                                    fallback: AddOnChanges.fallbackSummary(plugin: PushPolicy.pluginName, from: first ? nil : "0.0.9", to: "0.1.0", setUp: first)))
         }
         if kind != .push {
-            changes.append(Changing(plugin: PushSetupOffer.browserPlugin, title: Self.browserName, from: "3.11.0", to: AddOnChanges.newest(browserLines) ?? "3.13.1",
+            changes.append(Changing(plugin: PushSetupOffer.browserPlugin, title: Self.browserName, from: "0.0.9", to: AddOnChanges.newest(browserLines) ?? "0.1.0",
                                     lines: browserLines, loading: false,
-                                    fallback: AddOnChanges.fallbackSummary(plugin: PushSetupOffer.browserPlugin, from: "3.11.0", to: "3.13.1", setUp: false)))
+                                    fallback: AddOnChanges.fallbackSummary(plugin: PushSetupOffer.browserPlugin, from: "0.0.9", to: "0.1.0", setUp: false)))
         }
         switch state {
         case "asking", "bots", "setup":
@@ -1467,11 +1467,11 @@ extension AddOnUpdate {
         case "notout":
             set(.install, .done, from: 71, to: 30)
             if kind == .push {
-                version = "0.9.31"
-                phase = .ended(.notOut(have: "0.9.31", want: "0.9.32"))
+                version = "0.0.9"
+                phase = .ended(.notOut(have: "0.0.9", want: "0.1.0"))
             } else {
-                browserVersion = "3.7.0"
-                phase = .ended(.notOut(have: "3.7.0", want: BrowserAddOn.wantedVersion, browser: true))
+                browserVersion = "0.0.9"
+                phase = .ended(.notOut(have: "0.0.9", want: BrowserAddOn.wantedVersion, browser: true))
             }
         case "slow":
             set(.install, .done, from: 300, to: 260)
@@ -1496,7 +1496,7 @@ extension AddOnUpdate {
             if kind == .push {
                 phase = .ended(.failed(title: Self.stillNeed(["Gym"]), reason: Self.stillNeedReason(count: 1, bot: bot)))
             } else {
-                let health: JSONValue = .object(["version": .string("3.8.0"), "protocol": .number(3), "installed": .bool(false),
+                let health: JSONValue = .object(["version": .string("0.0.9"), "protocol": .number(3), "installed": .bool(false),
                                                  "drift": .array([.string("browser tools unavailable (ImportError)")])])
                 phase = .ended(.failed(title: Self.browserStillOff, reason: Self.browserStillOffReason(health, bot: bot)))
             }
@@ -1519,7 +1519,7 @@ extension AddOnUpdate {
         var cards = [Changing(plugin: "web-clipper", title: "web-clipper", from: "1.4.2", to: "1.5.0", loading: false,
                               note: several ? "For \(bot) and Finance" : nil)]
         if several {
-            cards.append(Changing(plugin: "field-notes", title: "field-notes", from: "0.8.0", to: "0.9.1", loading: false, note: "For \(bot)"))
+            cards.append(Changing(plugin: "field-notes", title: "field-notes", from: "0.8.0", to: "0.1.0", loading: false, note: "For \(bot)"))
             cards.append(Changing(plugin: "spotify", title: "spotify", from: "2.1.0", to: "9f2c1ab", loading: false, note: "For Gym"))
         }
         let names = cards.map(\.plugin)
@@ -1578,16 +1578,16 @@ extension AddOnUpdate {
         byHand = false
         let now = Date()
         beginPluginsForDemo()
-        let lines = AddOnChanges.builtInChanges(plugin: ProactivityBeta.pluginName, after: "0.2.0-beta.2", limit: 10)
+        let lines = AddOnChanges.builtInChanges(plugin: ProactivePlugin.pluginName, after: "0.0.9", limit: 10)
         let card = Changing(
-            plugin: ProactivityBeta.pluginName,
-            title: AddOnChanges.displayTitle(for: ProactivityBeta.pluginName),
-            from: "0.2.0-beta.2",
-            to: AddOnChanges.newest(lines) ?? "0.4.0-beta.2",
+            plugin: ProactivePlugin.pluginName,
+            title: AddOnChanges.displayTitle(for: ProactivePlugin.pluginName),
+            from: "0.0.9",
+            to: AddOnChanges.newest(lines) ?? "0.1.0",
             lines: lines,
             loading: false,
             note: "For \(bot) and Finance",
-            fallback: AddOnChanges.fallbackSummary(plugin: ProactivityBeta.pluginName, from: "0.2.0-beta.2", to: "0.4.0-beta.2", setUp: false)
+            fallback: AddOnChanges.fallbackSummary(plugin: ProactivePlugin.pluginName, from: "0.0.9", to: "0.1.0", setUp: false)
         )
         let titles = [card.title]
         foundPlugins(titles, why: PluginUpdateWords.why(titles), bot: bot, installNote: nil, cards: [card])

@@ -1016,7 +1016,7 @@ struct MessageAlertCardsHonestyTests {
         #expect(alert.place == "#launch")
     }
 
-    /// Vectors shared with the add-on (0.9.98): the same `notify_message` args make the same id on both sides. Trimming
+    /// Vectors shared with the add-on (0.1.98): the same `notify_message` args make the same id on both sides. Trimming
     /// is Foundation's whitespace and newlines (a no-break space and a zero-width space go, a control character stays).
     @Test(arguments: [
         (" Slack ", "Dana Reyes", "#launch\n", "  Can you review the deck by 3? \u{00a0}\n", "n-e0bd3aba"),

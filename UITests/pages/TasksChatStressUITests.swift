@@ -142,7 +142,7 @@ extension PagesTests {
     /// A task's alert on a fresh install whose task list is slow to come: the task opens with its chat once the list
     /// is read (it opened a bare page, no conversation, and stayed one).
     @MainActor func testTasksStress_8_TaskAlertBeforeTheListComes() throws {
-        for _ in 0..<3 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/hermes-hq-push/tasks", "delay": 5]) }
+        for _ in 0..<3 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/inkbot-bridge/tasks", "delay": 5]) }
         app = launchSignedIn(Self.look + ["-InkBotDebugResetAccounts", "YES"])
         debugAlert("task/t_contract")
         let chat = app.tables["chat.table"].firstMatch
@@ -161,7 +161,7 @@ extension PagesTests {
         tab("Bots")
         let moved = "20261119_100000_tcsam02"
         try account.control("/__fixture/task-chat-move", ["task": "t_contract", "session_id": moved])
-        for _ in 0..<2 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/hermes-hq-push/tasks", "delay": 2]) }
+        for _ in 0..<2 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/inkbot-bridge/tasks", "delay": 2]) }
         debugAlert("chat/\(moved)?profile=inbox")
         let bar = app.descendants(matching: .any)["task.bar"].firstMatch
         let opened = bar.waitForExistence(timeout: 20)
@@ -174,7 +174,7 @@ extension PagesTests {
     /// The task's first message made its chat, but saving the link to the task failed: the chat is still the task's,
     /// so its reply's alert opens the task (it opened the chat bare: the gateway's `chat: null` hid the link).
     @MainActor func testTasksStress_10_ChatLinkSaveFailed() throws {
-        try account.control("/__fixture/fail", ["method": "PATCH", "path": "/api/plugins/hermes-hq-push/tasks/t_passport", "status": 500, "count": 5])
+        try account.control("/__fixture/fail", ["method": "PATCH", "path": "/api/plugins/inkbot-bridge/tasks/t_passport", "status": 500, "count": 5])
         app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Renew passport",
                                           "-InkBotDebugResetTaskChats", "YES"])   // a run before left its unsaved link
         let message = app.buttons["task.message"].firstMatch
@@ -199,7 +199,7 @@ extension PagesTests {
         let patched: () -> Bool = {
             let state = (try? self.account.control("/__fixture/state")) ?? [:]
             return ((state["rest"] as? [[String: Any]]) ?? []).contains {
-                ($0["method"] as? String) == "PATCH" && ($0["path"] as? String) == "/api/plugins/hermes-hq-push/tasks/t_passport"
+                ($0["method"] as? String) == "PATCH" && ($0["path"] as? String) == "/api/plugins/inkbot-bridge/tasks/t_passport"
             }
         }
         XCTAssertTrue(waitUntil(10) { patched() }, "the link's save was tried (and failed)")

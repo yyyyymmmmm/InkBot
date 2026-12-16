@@ -8,7 +8,7 @@
 //    opens that sheet for the one plugin.
 // What has an update is whatever Hermes's own list says (`plugins.manage list`: a catalog install behind its pin, a Git
 // install the gateway's daily check found behind). Every list the app reads reports here; a quiet read after launch
-// asks the bots not read in the last six hours. The app's own add-ons (hermes-hq-push, hermes-hq-browser) are left to
+// asks the bots not read in the last six hours. The app's own add-ons (inkbot-bridge, inkbot-browser) are left to
 // the add-on update, which knows the version a build needs.
 
 import Observation
@@ -162,7 +162,7 @@ import UIKit
     private func key(_ account: String) -> String { "plugins.updateReminder.\(account)" }
 
     /// The app's own add-ons, updated by the add-on sheet.
-    nonisolated static let ownAddOns: Set<String> = [PushPolicy.pluginName, PushSetupOffer.browserPlugin, "dispatch-push", "dispatch-browser"]
+    nonisolated static let ownAddOns: Set<String> = [PushPolicy.pluginName, PushSetupOffer.browserPlugin, ProactivePlugin.pluginName, "inkbot-screen"]
 
     /// A plugin this reminder counts: Hermes says it has an update, and it isn't one of the app's add-ons.
     nonisolated static func counts(_ plugin: PluginInfo) -> Bool { plugin.updateAvailable && !ownAddOns.contains(plugin.name) && !PluginCatalogEntry.isRetired(plugin.name) }
@@ -699,7 +699,7 @@ nonisolated enum PluginUpdateWords {
             await Self.waitForInitialConnection(model)
         }
 
-        // If older runs recorded computer-only holds before hermes-hq-push supported automatic package updates (or
+        // If older runs recorded computer-only holds before inkbot-bridge supported automatic package updates (or
         // during a transient /status hiccup), clear them once the add-on confirms it can apply them.
         if let account = model.account?.id,
            model.connection == .ready,
@@ -824,7 +824,7 @@ nonisolated enum PluginUpdateWords {
             if case .consent(let lines) = outcome.result { return (outcome.item, lines) } else { return nil }
         }
         var accepted = Set<String>()
-        // [update-consent-match] What the owner was shown for each plugin: the add-on (0.9.58+) says yes to Hermes's
+        // [update-consent-match] What the owner was shown for each plugin: the add-on (0.1.0+) says yes to Hermes's
         // own question only when Hermes asks about exactly this, and fails closed if anything changed.
         var acceptedLines: [String: [String]] = [:]
         for name in Self.distinct(asking.map(\.0.plugin.name)) {
@@ -1580,14 +1580,14 @@ nonisolated enum PluginUpdateWords {
 
 // MARK: - The add-on applies what Hermes holds for a terminal ([plugin-consent])
 
-/// hermes-hq-push 0.9.52+ (`pluginUpdates` in its status): POST /plugins/update runs Hermes's own `hermes plugins update`
+/// inkbot-bridge 0.1.0+ (`pluginUpdates` in its status): POST /plugins/update runs Hermes's own `hermes plugins update`
 /// on its computer and answers only the exact questions the owner approved in the app; GET /plugins/update/<job> says
 /// how it went. An older add-on, or Hermes on Windows, doesn't offer it, and the ending hands on to the main bot.
 @MainActor enum PluginUpdateConsent {
     static let path = "/plugins/update"
 
     nonisolated static func offered(_ status: [String: Any]?) -> Bool { (status?["pluginUpdates"] as? NSNumber)?.boolValue == true }
-    /// [update-consent-match] hermes-hq-push 0.9.58+ answers Hermes's questions only when they ask about what the app
+    /// [update-consent-match] inkbot-bridge 0.1.0+ answers Hermes's questions only when they ask about what the app
     /// sent (`packages`, `findings`, `capabilities`).
     nonisolated static func checked(_ status: [String: Any]?) -> Bool { (status?["pluginUpdatesChecked"] as? NSNumber)?.boolValue == true }
 
@@ -1617,7 +1617,7 @@ nonisolated enum PluginUpdateWords {
     }
 
     /// [update-consent-match] What the update approves; nil where nothing was supplied yet. `acceptCapabilities` and
-    /// `force` are for an add-on older than 0.9.58, which reads only them.
+    /// `force` are for an add-on older than 0.1.0, which reads only them.
     nonisolated struct Approved: Sendable, Equatable {
         var packages: String?
         var findings: [PluginScanFinding]?
@@ -1643,7 +1643,7 @@ nonisolated enum PluginUpdateWords {
         }
     }
 
-    /// Structured representation of a `held` prompt returned by hermes-hq-push 0.9.58+.
+    /// Structured representation of a `held` prompt returned by inkbot-bridge 0.1.0+.
     nonisolated enum HeldPrompt: Equatable, Sendable {
         case packages(String, changed: Bool)
         case findings([PluginScanFinding], changed: Bool)

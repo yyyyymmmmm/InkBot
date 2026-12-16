@@ -104,7 +104,7 @@ extension PagesTests {
 
     @MainActor func testTasks_TaskPage() throws {
         // Owner 2026-11-05: every task a bot works on has a page that shows everything about it and where it stands,
-        // in one look the add-on draws (hermes-hq-push 0.9.38). Inbox wrote on this one; its chat can ask for more.
+        // in one look the add-on draws (inkbot-bridge 0.1.38). Inbox wrote on this one; its chat can ask for more.
         app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
                                           "-InkBotPagesOpenTask", "Follow up with Ivy on the contract"])
         // The organized task view (owner 2026-11-09): the Task Page opens from ⋯.

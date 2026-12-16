@@ -94,7 +94,7 @@ extension AppModel {
                 !Task.isCancelled && self?.account?.id == id && self?.client === client && self?.connection == .ready
             }
             guard current() else { return }
-            let route = InkBotPluginRoutes.bridge
+            let route = PushPolicy.route
             let call = Self.pushCall(client)
             let status = await call(route + "/status", "GET", nil)
             guard current(), status.status == 200, let body = status.body,

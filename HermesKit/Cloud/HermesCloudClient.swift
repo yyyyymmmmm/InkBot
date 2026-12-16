@@ -502,7 +502,7 @@ actor HermesCloudClient {
     private func initialize() async throws {
         _ = try await post(["jsonrpc": "2.0", "id": .number(Double(takeId())), "method": "initialize",
                             "params": ["protocolVersion": .string(Self.protocolVersion), "capabilities": [:],
-                                       "clientInfo": ["name": "hermes-hq", "version": .string(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0")]]])
+                                       "clientInfo": ["name": "inkbot", "version": .string(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0")]]])
         initialized = true
         _ = try? await post(["jsonrpc": "2.0", "method": "notifications/initialized"])
     }

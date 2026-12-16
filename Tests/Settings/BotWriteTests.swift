@@ -110,7 +110,7 @@ private func makeStore(_ gateway: MetaGateway) async -> BotStore {
         let configure = gateway.client.calls("profiles.configure")
         #expect(configure.count == 1)
         #expect(configure[0].params == ["name": "ivy", "ui_meta": ["hermes-bots": [
-            "sectionId": "hermes-hq-pinned", "sectionName": "Pinned", "created": 1790000000001, "pinned": true,
+            "sectionId": "inkbot-pinned", "sectionName": "Pinned", "created": 1790000000001, "pinned": true,
             "pinnedFrom": ["id": "sec-work", "name": "Work"]]]])
         // A slim read went first (the fresh read, §2.2 step 3).
         let order = gateway.client.calls.map(\.method).filter { $0 == "profiles.list" || $0 == "profiles.configure" }

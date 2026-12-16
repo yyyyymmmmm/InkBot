@@ -317,7 +317,7 @@ nonisolated enum AppLog {
         if s.contains("%") || s.contains(".") && s.count > 12 { return true }
         let digits = s.filter(\.isNumber).count
         if digits >= 3 { return true }
-        if s.count >= 16, digits > 0 || s.contains("_") { return true }   // not a long route word ("hermes-hq-browser")
+        if s.count >= 16, digits > 0 || s.contains("_") { return true }   // not a long route word ("inkbot-browser")
         return s.contains(where: { $0.isUppercase }) && s.count >= 8
     }
 }

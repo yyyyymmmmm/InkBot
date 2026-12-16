@@ -42,7 +42,7 @@ struct TurnState {
     /// `session.info running:false` (or a snapshot saying not running) seen since the turn settled.
     var idleConfirmed = false
     /// [desktop-forward] The send went into the gateway's queue (`prompt.submit` answered `forwarded`: the chat is open
-    /// in the desktop app, or the gateway is running a turn there; add-on 0.9.16, Hermes owner_forward). Its turn runs
+    /// in the desktop app, or the gateway is running a turn there; add-on 0.1.0, Hermes owner_forward). Its turn runs
     /// in the gateway, maybe after the desktop's own reply; this runtime relays only its `message.start` and
     /// `message.complete` and runs nothing itself, so silence and "not running" here say nothing about it.
     var forwarded = false

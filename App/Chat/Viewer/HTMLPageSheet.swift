@@ -1118,7 +1118,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
     /// and buttons in the page's own type (16 pt, so iOS doesn't zoom into a tapped field) and ink, a checkbox or radio
     /// kept on the line of its words, links and checkboxes in the theme's tint, long words and code wrapped rather than
     /// widening the page. All in :where(), so a page that styles any of it keeps its own. The add-on's page check
-    /// (hermes-hq-push skills/html-page/check_page.py, DEFAULTS) draws pages with the same rules: keep the two alike.
+    /// (inkbot-bridge skills/html-page/check_page.py, DEFAULTS) draws pages with the same rules: keep the two alike.
     /// Trait collection carrying the active theme generation, light/dark mode, and contrast for off-screen pages.
     static func pageTraits(dark: Bool, highContrast: Bool = false) -> UITraitCollection {
         UITraitCollection { traits in

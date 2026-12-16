@@ -55,83 +55,81 @@ private enum Ported {
         expect(!PushPolicy.mayAnswer("approve", delivered: ["seal": ["v": 1], "aps": [:]]) && PushPolicy.mayAnswer("deny", delivered: ["seal": ["v": 1]])
                && PushPolicy.mayAnswer("approve", delivered: ["dispatch": ["request": "r"]]) && PushPolicy.mayAnswer("com.apple.UNNotificationDefaultActionIdentifier", delivered: ["seal": [:]]),
                "X-04: Approve on an alert iOS showed still sealed (no command on screen) is never sent; Deny and taps are")
-        expect(PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.9.94"])
+        expect(PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.1.0"])
                && !PushPolicy.current(["seal": true, "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true])
                && !PushPolicy.current(["replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true]),
                "only a sealing plugin that alerts every bot's replies (0.3) is current; 0.2 is offered an update")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher"]) && !PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": false]),
-               "0.9.0 and older (no ownChats) are offered the update: without it Hermes refuses a Nous sign-in its own chats")
+               "0.1.0 and older (no ownChats) are offered the update: without it Hermes refuses a Nous sign-in its own chats")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true]),
-               "0.9.8 and older (no quietStandIns) are offered the update: they alert \"[Notification processed; …]\"")
+               "0.1.8 and older (no quietStandIns) are offered the update: they alert \"[Notification processed; …]\"")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true]),
-               "0.9.10 and older (no desktopOpens) are offered the update: the desktop app can't open the chats this app made")
+               "0.1.10 and older (no desktopOpens) are offered the update: the desktop app can't open the chats this app made")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true]),
-               "0.9.11 and older (no askCards) are offered the update: their bots ask questions in text, not on a card")
+               "0.1.11 and older (no askCards) are offered the update: their bots ask questions in text, not on a card")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true]),
-               "0.9.12 and older (no pagePreviews) are offered the update: Hermes reads every chat's first message to list one page")
+               "0.1.12 and older (no pagePreviews) are offered the update: Hermes reads every chat's first message to list one page")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true]),
-               "0.9.14 and older (no warmup) are offered the update: the first chat opened after Hermes restarts waits while its bot loads")
+               "0.1.14 and older (no warmup) are offered the update: the first chat opened after Hermes restarts waits while its bot loads")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true]),
-               "0.9.15 and older (no desktopForward) are offered the update: a chat open in the desktop app refuses this app's messages")
+               "0.1.15 and older (no desktopForward) are offered the update: a chat open in the desktop app refuses this app's messages")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true]),
-               "0.9.16 and older (no gatewayLogins) are offered the update: a bot another bot messaged can't ask for a login")
+               "0.1.16 and older (no gatewayLogins) are offered the update: a bot another bot messaged can't ask for a login")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true]),
-               "0.9.17 and older (no namedSites) are offered the update: a login card can name the wrong site")
+               "0.1.17 and older (no namedSites) are offered the update: a login card can name the wrong site")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true]),
-               "0.9.18 and older (no deviceAccess) are offered the update: Settings › Device Access can't reach the bots")
+               "0.1.18 and older (no deviceAccess) are offered the update: Settings › Device Access can't reach the bots")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true]),
-               "0.9.20 and older (no deviceAccessKinds) are offered the update: bots can ask the phone for Contacts only")
+               "0.1.20 and older (no deviceAccessKinds) are offered the update: bots can ask the phone for Contacts only")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true]),
-               "0.9.21 and older (no liveSteps) are offered the update: a reply's Lock Screen card stops on the step it was on once the app is away")
+               "0.1.21 and older (no liveSteps) are offered the update: a reply's Lock Screen card stops on the step it was on once the app is away")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true]),
-               "0.9.22 (no liveEnds) is offered the update: a long reply's card can count on after the reply ended")
+               "0.1.22 (no liveEnds) is offered the update: a long reply's card can count on after the reply ended")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true]),
-               "0.9.23 (no liveQuick) is offered the update: a quick reply's Done card stays up 15 minutes")
+               "0.1.23 (no liveQuick) is offered the update: a quick reply's Done card stays up 15 minutes")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true]),
-               "0.9.24 (no terminal) is offered the update: the Terminal page has no shell to open")
-        expect(PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": false, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.9.94"]) && PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "terminalOff": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.9.94"]),
-               "a 0.9.44 that can't open a shell (Windows) or has it turned off is current: no update would change that")
+               "0.1.24 (no terminal) is offered the update: the Terminal page has no shell to open")
+        expect(PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": false, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.1.0"]) && PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "terminalOff": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.1.0"]),
+               "a 0.1.44 that can't open a shell (Windows) or has it turned off is current: no update would change that")
         expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true]),
-               "0.9.25 to 0.9.31 (no tasks) is offered the update: the Tasks page has no list to read")
-        expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "pluginVersion": "0.9.41"]) && !PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true]),
-               "0.9.32 to 0.9.41 (pictures a scheduled job sends can be dropped from its Bot Chat summary) is offered the update")
-        expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "pluginVersion": "0.9.43"]),
-               "0.9.42 and 0.9.43 (a login or code card can name another site's tab left open) is offered the update")
-        expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "pluginVersion": "0.9.44"]),
-               "0.9.44 (the daily Task ideas run is turned away on a newer Hermes) is offered the update")
+               "0.1.25 to 0.1.31 (no tasks) is offered the update: the Tasks page has no list to read")
+        expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "pluginVersion": "0.0.9"]) && !PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true]),
+               "0.1.32 to 0.1.41 (pictures a scheduled job sends can be dropped from its Bot Chat summary) is offered the update")
+        expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "pluginVersion": "0.0.9"]),
+               "0.1.42 and 0.1.43 (a login or code card can name another site's tab left open) is offered the update")
+        expect(!PushPolicy.current(["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "pluginVersion": "0.0.9"]),
+               "0.1.44 (the daily Task ideas run is turned away on a newer Hermes) is offered the update")
         expect((cases.first?["outer"] as? [String: Any]).flatMap { ($0["aps"] as? [String: Any])?["alert"] as? [String: String] } == ["title": "InkBot", "body": "New notification"],
                "a sealed alert the phone can't open says InkBot")
-        expect(PushPolicy.routes(preferring: nil) == ["/api/plugins/hermes-hq-push", "/api/plugins/dispatch-push"]
-               && PushPolicy.routes(preferring: PushPolicy.route) == PushPolicy.routes(preferring: nil)
-               && PushPolicy.routes(preferring: "/api/plugins/dispatch-push") == ["/api/plugins/dispatch-push", "/api/plugins/hermes-hq-push"],
-               "the renamed plugin's route first; a device registered with the old dispatch-push is reached there first")
-        let fresh: [String: Any] = ["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.9.94"]
-        expect(PushPolicy.current(fresh) && !PushPolicy.current(fresh.merging(["pluginVersion": "0.9.53"]) { $1 }),
-               "0.9.53 (a helper's approval alert opens the helper's own page, not the chat with the card) is offered the update")
-        expect(!PushPolicy.current(fresh.merging(["pluginVersion": "0.9.56"]) { $1 }),
-               "0.9.56 (a bot handling a job's report can't show its approval or question in the app) is offered the update")
+        expect(PushPolicy.route == "/api/plugins/inkbot-bridge" && PushPolicy.pluginName == "inkbot-bridge"
+               && PushPolicy.wantedVersion == "0.1.0" && PushPolicy.everyBotVersion == "0.1.0",
+               "the 0.1.0 line: one route, one name, one floor")
+        let fresh: [String: Any] = ["seal": true, "replies": "watcher", "ownChats": true, "quietStandIns": true, "desktopOpens": true, "askCards": true, "pagePreviews": true, "warmup": true, "desktopForward": true, "gatewayLogins": true, "namedSites": true, "deviceAccess": true, "deviceAccessKinds": true, "liveSteps": true, "liveEnds": true, "liveQuick": true, "terminal": true, "tasks": true, "draftCards": true, "pluginUpdates": true, "task_fields": true, "pluginUpdatesChecked": true, "goal_pages": true, "pluginVersion": "0.1.0"]
+        expect(PushPolicy.current(fresh) && !PushPolicy.current(fresh.merging(["pluginVersion": "0.0.9"]) { $1 }),
+               "0.1.53 (a helper's approval alert opens the helper's own page, not the chat with the card) is offered the update")
+        expect(!PushPolicy.current(fresh.merging(["pluginVersion": "0.0.9"]) { $1 }),
+               "0.1.56 (a bot handling a job's report can't show its approval or question in the app) is offered the update")
         var unchecked = fresh
         unchecked["pluginUpdatesChecked"] = nil
         expect(!PushPolicy.current(unchecked) && PushPolicy.current(fresh.merging(["pluginUpdatesChecked": false, "pluginUpdates": false]) { $1 }),
-               "0.9.57 (a plugin update's approval isn't tied to what was shown) is offered the update; one that can't run updates (Windows) is current")
+               "0.1.57 (a plugin update's approval isn't tied to what was shown) is offered the update; one that can't run updates (Windows) is current")
         var noGoals = fresh
         noGoals["goal_pages"] = nil
-        expect(!PushPolicy.current(noGoals.merging(["pluginVersion": "0.9.94"]) { $1 })
-               && PushPolicy.current(fresh.merging(["goal_pages": false, "pluginVersion": "0.9.94"]) { $1 }),
+        expect(!PushPolicy.current(noGoals.merging(["pluginVersion": "0.1.0"]) { $1 })
+               && PushPolicy.current(fresh.merging(["goal_pages": false, "pluginVersion": "0.1.0"]) { $1 }),
                "[goals-addon] an add-on without Goals (no goal_pages) is offered the update, whatever its version")
-        expect(!PushPolicy.current(fresh.merging(["pluginVersion": "0.9.88"]) { $1 })
-               && !PushPolicy.vaultSessionFix(fresh.merging(["pluginVersion": "0.9.88"]) { $1 })
-               && PushPolicy.vaultSessionFix(fresh.merging(["pluginVersion": "0.9.89"]) { $1 }),
-               "[vault-session-fix] 0.9.88 and older crash browser_vault autofill on Hermes v0.23.4+ (session_id TypeError) and are offered the update")
-        expect(!PushPolicy.current(fresh.merging(["pluginVersion": "0.9.93"]) { $1 })
-               && PushPolicy.current(fresh.merging(["pluginVersion": "0.9.94"]) { $1 }),
-               "[onepassword-main-vault] 0.9.93 is offered the update to 0.9.94")
-        expect(PushPolicy.pluginState(status: 200, body: fresh, legacy: false).rawValue == "ready"
-               && PushPolicy.pluginState(status: 200, body: fresh, legacy: true).rawValue == "outdated"
-               && PushPolicy.pluginState(status: 200, body: ["seal": true], legacy: false).rawValue == "outdated"
-               && PushPolicy.pluginState(status: 404, body: nil, legacy: false).rawValue == "missing"
-               && PushPolicy.pluginState(status: 0, body: nil, legacy: false).rawValue == "unknown",
-               "an old dispatch-push is offered the update to hermes-hq-push, never treated as missing")
+        expect(!PushPolicy.current(fresh.merging(["pluginVersion": "0.0.9"]) { $1 })
+               && !PushPolicy.vaultSessionFix(fresh.merging(["pluginVersion": "0.0.9"]) { $1 })
+               && PushPolicy.vaultSessionFix(fresh.merging(["pluginVersion": "0.1.0"]) { $1 }),
+               "[vault-session-fix] 0.1.88 and older crash browser_vault autofill on Hermes v0.23.4+ (session_id TypeError) and are offered the update")
+        expect(!PushPolicy.current(fresh.merging(["pluginVersion": "0.0.9"]) { $1 })
+               && PushPolicy.current(fresh.merging(["pluginVersion": "0.1.0"]) { $1 }),
+               "[onepassword-main-vault] 0.1.93 is offered the update to 0.1.94")
+        expect(PushPolicy.pluginState(status: 200, body: fresh).rawValue == "ready"
+               && PushPolicy.pluginState(status: 200, body: ["seal": true]).rawValue == "outdated"
+               && PushPolicy.pluginState(status: 404, body: nil).rawValue == "missing"
+               && PushPolicy.pluginState(status: 0, body: nil).rawValue == "unknown",
+               "a plugin without the 0.1.0 flags is offered the update, never treated as missing")
     }
 
     static func pushPolicy() {

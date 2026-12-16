@@ -49,7 +49,7 @@ import Testing
     @Test func theAppsOwnAddOnsAreNotCounted() {
         #expect(PluginUpdateReminder.counts(Self.plugin("web-clipper")))
         #expect(!PluginUpdateReminder.counts(Self.plugin("web-clipper", update: false)))
-        for own in [PushPolicy.pluginName, PushSetupOffer.browserPlugin, PushSetupOffer.oldPlugin, "dispatch-browser"] {
+        for own in [PushPolicy.pluginName, PushSetupOffer.browserPlugin, ProactivePlugin.pluginName, "inkbot-screen"] {
             #expect(!PluginUpdateReminder.counts(Self.plugin(own)), "\(own) is the add-on update's")
         }
     }
@@ -80,7 +80,7 @@ import Testing
         reminder.report(account: "A", profile: "default", list: [])
         #expect(reminder.count == 0 && reminder.title == nil)
         // Retired add-ons stay out of the catalog and update reminders.
-        reminder.report(account: "A", profile: "default", list: [Self.plugin(ProactivityBeta.pluginName, version: "0.3.0-beta.3", to: "0e31cd2")])
+        reminder.report(account: "A", profile: "default", list: [Self.plugin(ProactivePlugin.pluginName, version: "0.3.0-beta.3", to: "0e31cd2")])
         #expect(reminder.count == 0 && reminder.footer == nil && !reminder.badged)
     }
 
@@ -89,9 +89,9 @@ import Testing
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let kept = PluginUpdateReminder.Item(name: "web-clipper", from: "1.0", to: "1.1")
-        let old = PluginUpdateReminder.Item(name: "dispatch-browser", from: "1.0", to: "1.1")
+        let old = PluginUpdateReminder.Item(name: "inkbot-browser", from: "1.0", to: "1.1")
         let legacy = PluginUpdateReminder.Saved(
-            items: ["default": [old, kept], "finance": [.init(name: "hermes-hq-proactive", from: "0.3", to: nil)]],
+            items: ["default": [old, kept], "finance": [.init(name: "inkbot-proactive", from: "0.3", to: nil)]],
             read: ["default": 11, "finance": 12],
             computer: ["notes": "2.1"], confirmedCurrent: ["default": ["tasks": "1.1"]])
         let data = try JSONEncoder().encode(legacy)
@@ -264,10 +264,10 @@ import Testing
         #expect(PluginUpdateConsent.result(["state": "failed", "output": ""]) == .failed("Hermes didn’t apply the update."))
     }
 
-    /// The app asks for the add-on that can (0.9.52): one that doesn't say `pluginUpdates` is offered its update; one
+    /// The app asks for the add-on that can: one that doesn't say `pluginUpdates` is offered its update; one
     /// that says false (Hermes on Windows) is current, not offered an update it can never satisfy.
     @Test func theAppAsksForTheAddOnThatAppliesUpdates() {
-        #expect(PushPolicy.versionAtLeast(PushPolicy.wantedVersion, "0.9.52"), "the main bot's copy serves it; no bot needs its own for this")
+        #expect(PushPolicy.wantedVersion == "0.1.0", "the main bot's copy serves it; no bot needs its own for this")
         #expect(!PushPolicy.pluginUpdatesKnown(["draftCards": true]) && !PushPolicy.pluginUpdatesKnown(nil))
         #expect(PushPolicy.pluginUpdatesKnown(["pluginUpdates": true]) && PushPolicy.pluginUpdatesKnown(["pluginUpdates": false]))
         #expect(!PushPolicy.current(["pluginUpdates": true]), "still needs every older flag")
@@ -285,11 +285,11 @@ import Testing
         #expect(tally.declined == ["a"] && tally.reason == nil, "left as it was at the owner's Cancel: not a failure")
     }
 
-    /// [update-consent-match] hermes-plugins#3: the add-on (0.9.58) gets what the owner was shown, and answers Hermes's
+    /// [update-consent-match] hermes-plugins#3: the add-on (0.1.58) gets what the owner was shown, and answers Hermes's
     /// own question yes only when Hermes asks about exactly that; a caution scan is no longer forced through.
     @Test func theAddOnIsToldWhatTheOwnerWasShown() throws {
         #expect(PluginUpdateConsent.checked(["pluginUpdates": true, "pluginUpdatesChecked": true]))
-        #expect(!PluginUpdateConsent.checked(["pluginUpdates": true]), "0.9.52 to 0.9.57: Hermes's own update, forced, as before")
+        #expect(!PluginUpdateConsent.checked(["pluginUpdates": true]), "0.1.52 to 0.1.57: Hermes's own update, forced, as before")
         let caution = PluginResult.read(try Self.row(["ok": false, "scan_blocked": true, "scan_verdict": "caution",
                                                       "scan_findings": [["severity": "high", "category": "network", "file": "clip/fetch.py", "line": 12,
                                                                          "description": "posts data"]]]))
@@ -597,19 +597,18 @@ import Testing
     }
 
     @Test func retiredPluginsAreExcludedAndVersionsNeverShowCommitSHAs() {
-        #expect(PluginCatalogEntry.isRetired("hermes-hq-push"))
-        #expect(PluginCatalogEntry.isRetired("dispatch-push"))
-        #expect(PluginCatalogEntry.isRetired("hermes-hq-browser"))
-        #expect(PluginCatalogEntry.isRetired("dispatch-browser"))
-        #expect(PluginCatalogEntry.isRetired("hermes-hq-proactive"))
+        for old in ["hermes-hq-push", "dispatch-push", "hermes-hq-browser", "dispatch-browser", "hermes-hq-proactive"] {
+            #expect(PluginCatalogEntry.isRetired(old), "retired pre-InkBot name: \(old)")
+        }
+        #expect(!PluginCatalogEntry.isRetired("inkbot-bridge"))
         #expect(!PluginCatalogEntry.isRetired("web-clipper"))
 
-        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("hermes-hq-push", version: "0.9.88", to: "d73b1f2")) == PushPolicy.wantedVersion)
-        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("hermes-hq-push", version: PushPolicy.wantedVersion, to: "d73b1f2")) == "the Latest Version",
+        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("inkbot-bridge", version: "0.0.9", to: "d73b1f2")) == PushPolicy.wantedVersion)
+        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("inkbot-bridge", version: PushPolicy.wantedVersion, to: "d73b1f2")) == "the Latest Version",
                 "raw commit SHA must never appear in the Update button once at or past wantedVersion")
-        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("hermes-hq-push", version: "0.9.94", to: "0.9.96")) == "0.9.96")
-        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("hermes-hq-browser", version: "3.10.0", to: "d73b1f2")) == BrowserAddOn.wantedVersion)
-        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("hermes-hq-browser", version: BrowserAddOn.wantedVersion, to: "d73b1f2")) == "the Latest Version")
+        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("inkbot-bridge", version: "0.1.0", to: "0.1.1")) == "0.1.1")
+        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("inkbot-browser", version: "0.0.9", to: "d73b1f2")) == BrowserAddOn.wantedVersion)
+        #expect(PluginPageModel.updateButtonVersionLabel(for: Self.plugin("inkbot-browser", version: BrowserAddOn.wantedVersion, to: "d73b1f2")) == "the Latest Version")
     }
 
     // MARK: Explicit consent, fail-closed TOCTOU, and transient retries
@@ -675,7 +674,7 @@ import Testing
     }
 
     @Test func addOnConsentFailsClosedOnHeldAndRetriesOnlyTransientErrors() async {
-        // parseHeld decodes all three prompt kinds from hermes-hq-push 0.9.58+.
+        // parseHeld decodes all three prompt kinds from inkbot-bridge 0.1.58+.
         #expect(PluginUpdateConsent.parseHeld(["kind": "capabilities", "changed": false, "now": ["Tools: clip_page"]])
                 == .capabilities(["Tools: clip_page"], changed: false))
         #expect(PluginUpdateConsent.parseHeld(["kind": "findings", "changed": false, "now": [["high", "network", "clip/fetch.py", 12]]])

@@ -1,5 +1,5 @@
 // [tasks] Owner 2026-11-04: "We need a way for users to be able to turn off the tasks feature entirely." Settings ›
-// Tasks off: the gateway is told (every bot loses the tools, the note and the prep jobs: hermes-hq-push 0.9.36), and
+// Tasks off: the gateway is told (every bot loses the tools, the note and the prep jobs: inkbot-bridge 0.1.36), and
 // the page leaves More, staying gone after a relaunch; on brings it back. Run with scripts/e2e-pages.sh
 // (HQN_PAGES_ONLY=testTasks_TurnOffEntirely); every look: TEST_RUNNER_HQN_TASKS_LOOK=dark | desktop | desktop-dark.
 

@@ -1,5 +1,5 @@
 // [tasks-first] Step 3 (owner 2026-11-12: "complex enough to handle any task or use case"; mockup 3-task-your-own):
-// what a task manager's task has, on an add-on that keeps it (hermes-hq-push 0.9.53): priority (the circle's colour),
+// what a task manager's task has, on an add-on that keeps it (inkbot-bridge 0.1.53): priority (the circle's colour),
 // tags, an alert before it's due, a start day, and your own files and links. Each is one row once set; what isn't set
 // waits as quiet words under the who row. An older add-on shows none of it.
 // Run with scripts/e2e-pages.sh (HQN_PAGES_ONLY=testTasks_Fields); HQN_TASKS_LOOK picks the look.
@@ -148,7 +148,7 @@ extension PagesTests {
         XCTAssertFalse(reads.contains { $0.path == "/api/fs/read-text" })
     }
 
-    /// An add-on before 0.9.53 keeps none of it: no rows, no quiet words, no priority in Sort By.
+    /// An add-on before 0.1.53 keeps none of it: no rows, no quiet words, no priority in Sort By.
     @MainActor func testTasks_FieldsNeedTheAddOn() throws {
         try account.control("/__fixture/tasks-mode", ["older_addon": true])
         defer { _ = try? account.control("/__fixture/tasks-mode", ["older_addon": false]) }

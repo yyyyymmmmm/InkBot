@@ -525,7 +525,7 @@ final class TasksWidgetWriter {
     }
 
     /// Cold-launch background fallback: verifies the saved Keychain account matches `accountKey`, loads the task list
-    /// via `ShareSender.rest`, sends `PATCH /api/plugins/hermes-hq-push/tasks/<id>` with `status: "done"`, and updates
+    /// via `ShareSender.rest`, sends `PATCH /api/plugins/inkbot-bridge/tasks/<id>` with `status: "done"`, and updates
     /// `TasksWidgetStore` + reloads widget timelines.
     private func checkOffHeadless(_ id: String, account accountKey: String) async -> Bool {
         let resolved = headlessResolver?(accountKey) ?? Self.liveHeadlessContext(expectedAccountKey: accountKey)

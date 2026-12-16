@@ -1,7 +1,7 @@
 // [1password-allow] Owner 2026-11-16: "it pops up in 1Password to authorize it. I don't have to type in my master
 // password or anything. I just click allow and then it permanently gives it access. I need the same thing in our app."
 //
-// hermes-hq-push 0.9.59 (`onePasswordAllow` in its status; onepassword_allow.py) does it on Hermes's computer with
+// inkbot-bridge 0.1.0 (`onePasswordAllow` in its status; onepassword_allow.py) does it on Hermes's computer with
 // 1Password's own command-line tool: the 1Password app there asks its person to allow it, they pick the vaults here,
 // and a read-only key for those vaults is saved for the bots (1Password calls it a service account). With the key,
 // Hermes's 1Password is never locked. The key never comes to the app. These are the answers of
@@ -158,7 +158,7 @@ nonisolated enum OnePasswordAllowWire {
     // MARK: Every login in the main vault
     // Owner 2026-11-29: "the agent can use every password in their main vault." 1Password lets no key read the
     // Private vault (the other agent apps reach it through 1Password's partner programme), so on the person's tick
-    // its logins move into a vault of their own named Main, which the key reads. hermes-hq-push 0.9.94 says how many
+    // its logins move into a vault of their own named Main, which the key reads. inkbot-bridge 0.1.0 says how many
     // logins Private holds (`private` in the choose answer) and moves them on `move_private`; an older add-on says
     // nothing and the row isn't shown.
 

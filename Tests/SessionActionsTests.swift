@@ -318,7 +318,7 @@ import Testing
         #expect(store.sessions.contains { $0.id == "b" }, "a failed archive puts the row back")
         #expect(SessionActionText.reason(HTTPError(status: 500, body: #"{"detail":"disk full"}"#)) == "disk full")
         #expect(SessionActionText.reason(HTTPError(status: 403, body: #"{"detail":"permission_denied"}"#)) == SessionActionText.refused,
-                "Hermes's bare refusal points at the add-on update (hermes-hq-push 0.9.1)")
+                "Hermes's bare refusal points at the add-on update (inkbot-bridge 0.1.1)")
         #expect(SessionActionText.plain(" permission_denied ") == SessionActionText.refused && SessionActionText.plain("permission denied by policy") == "permission denied by policy")
         // Stress round 1: a call that never answered says so in plain words; the transport's line is the detail.
         let late = RPCError.timedOut("projects.create", after: .seconds(30))

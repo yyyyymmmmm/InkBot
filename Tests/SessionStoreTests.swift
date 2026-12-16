@@ -46,7 +46,7 @@ import Testing
     @Test func pullRequestsAreChunkedAndKeyedByProfile() async throws {
         let client = BotsFakeGatewayClient()
         client.onREST { method, path, _, body in
-            #expect(method == "POST" && path == "/api/plugins/hermes-hq-push/sessions/pr-status")
+            #expect(method == "POST" && path == "/api/plugins/inkbot-bridge/sessions/pr-status")
             let request = try JSONValue.parse(#require(body))
             let sessions = try #require(request["sessions"]?.array)
             #expect(sessions.count <= 32)
@@ -258,8 +258,8 @@ import Testing
         #expect(SessionStore.folderName("/code/app/") == "app" && SessionStore.tidyFolder(" /code/app// ") == "/code/app")
     }
 
-    nonisolated private static let prReposPath = "/api/plugins/hermes-hq-push/sessions/pr-repos"
-    nonisolated private static let prMarkPath = "/api/plugins/hermes-hq-push/sessions/pr-mark"
+    nonisolated private static let prReposPath = "/api/plugins/inkbot-bridge/sessions/pr-repos"
+    nonisolated private static let prMarkPath = "/api/plugins/inkbot-bridge/sessions/pr-mark"
 
     /// [pr-instant] The marks are there the moment the app opens: the last answers are kept on disk and drawn before
     /// anything is asked; a chat whose status wasn't known isn't kept; chunks are asked for together.

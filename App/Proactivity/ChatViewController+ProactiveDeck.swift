@@ -1,8 +1,8 @@
 import UIKit
 
 // [proactive-deck] Chat screen integration for the swipeable "Tasks I could help with:" deck.
-// - Announces native card support (`PUT /api/plugins/hermes-hq-proactive/cards`) once per bot scope.
-// - Syncs hidden/started card states across iPhone & Mac (`GET /api/plugins/hermes-hq-proactive/tasks/states`).
+// - Announces native card support (`PUT /api/plugins/inkbot-proactive/cards`) once per bot scope.
+// - Syncs hidden/started card states across iPhone & Mac (`GET /api/plugins/inkbot-proactive/tasks/states`).
 // - Start pops the card and sends the structured trigger via `sendFromCard` (queued cleanly when the bot is already
 //   working on an earlier card). The message itself marks the card started, here and on the plugin (its
 //   `pre_llm_call` records the start), so a queued Start that is deleted never counts.
@@ -453,7 +453,7 @@ extension ChatViewController {
             guard let self else { return }
             self.rebuildProactiveDecks(also: card.messageId)
             if !restored {
-                InkBotToast.show(ProactivityBeta.undoFailedWords, in: self, identifier: "proactive.deck.hidden")
+                InkBotToast.show(ProactivePlugin.undoFailedWords, in: self, identifier: "proactive.deck.hidden")
             }
         }
         // The pill goes now, even while the plugin is still answering (no-op when the card is already back).

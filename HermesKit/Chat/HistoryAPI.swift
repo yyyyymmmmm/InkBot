@@ -113,7 +113,7 @@ nonisolated struct PerformanceFeatures: Sendable, Equatable {
     var historyToolRefs = false
     /// VOICE: `media_waveform == 1` with a history path: memo waveforms from the plugin (spec 1x-voice §6.3).
     var mediaWaveform = false
-    var routeName = "hermes-hq-performance"
+    var routeName = "inkbot-bridge-performance"
 
     var isActive: Bool { historyDisplay || historyPath }
 
@@ -123,7 +123,7 @@ nonisolated struct PerformanceFeatures: Sendable, Equatable {
         guard let perf = payload?["performance"]?.object, perf["version"]?.int == 1 else { return nil }
         func on(_ key: String) -> Bool { perf[key]?.double == 1 }
         if let path = perf["history_path"]?.string,
-           path.range(of: #"^(hermes-hq|dispatch)-performance\.v1$"#, options: .regularExpression) != nil {
+           path.range(of: #"^inkbot-bridge-performance\.v1$"#, options: .regularExpression) != nil {
             historyPath = true
             routeName = String(path.dropLast(3))
         }

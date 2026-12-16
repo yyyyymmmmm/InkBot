@@ -3,14 +3,14 @@
 // for the bot, how a too-large answer is cut down, and grouping raw sleep samples into nights.
 // App/DeviceAccess/HealthLookup.swift does the actual HealthKit queries and calls into these.
 //
-// [health-all-types] Two answers. An add-on from 0.9.46 on asks with `format: "types"` and gets `types`, one entry per
+// [health-all-types] Two answers. An add-on from 0.1.0 on asks with `format: "types"` and gets `types`, one entry per
 // Health type (HealthCatalog), keyed by its HealthKit identifier. An older add-on knows only the four old switches and
 // gets the four old sections (steps, sleep, workouts, heart), read from whichever of their types are on.
 
 import Foundation
 
 nonisolated extension DeviceAccess {
-    /// The four old sections (an add-on before 0.9.46 asks for these by name).
+    /// The four old sections (an add-on before 0.1.0 asks for these by name).
     static let healthMetricKeys: Set<String> = Set(HealthCatalog.legacyKeys)
     /// At most this many types named in one request.
     static let healthMaxAsked = 250

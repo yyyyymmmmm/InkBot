@@ -378,7 +378,7 @@ enum TasksHub {
     }
 }
 
-/// Which chat is a task's own: the task's `chat` (add-on 0.9.37), else the one this device made for it (an older
+/// Which chat is a task's own: the task's `chat` (add-on 0.1.0), else the one this device made for it (an older
 /// add-on drops the field), else none yet.
 @MainActor
 enum TaskChatLinks {

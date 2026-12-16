@@ -65,7 +65,7 @@ import UIKit
     }
 
     @Test func aPluginsRowSaysPluginNotWhoAddedIt() {
-        let browser = McpServer(name: "browser", transport: "stdio", enabled: true, source: "plugin", plugin: "hermes-hq-browser",
+        let browser = McpServer(name: "browser", transport: "stdio", enabled: true, source: "plugin", plugin: "inkbot-browser",
                                 status: "connected", tools: 12)
         #expect(ConnectorRow.words(browser) == "Connected · 12 tools · Plugin")
         let github = McpServer(name: "github", transport: "http", enabled: true, source: "config", plugin: nil, status: "connected", tools: 5)

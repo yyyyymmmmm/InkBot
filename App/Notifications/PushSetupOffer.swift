@@ -3,8 +3,7 @@ import Foundation
 /// Shared compatibility reads and restart timing used by the general plugin manager.
 /// InkBot never requests installation of gateway companion plugins.
 @MainActor enum PushSetupOffer {
-    nonisolated static let oldPlugin = "dispatch-push"
-    nonisolated static let browserPlugin = "hermes-hq-browser"
+    nonisolated static let browserPlugin = "inkbot-browser"
     nonisolated static let byHandWatch: TimeInterval = 24 * 60 * 60
 
     /// The restart, once only (the web server loads a plugin's routes when it starts).

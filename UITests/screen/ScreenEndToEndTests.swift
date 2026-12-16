@@ -1190,12 +1190,12 @@ final class ScreenEndToEndTests: ScreenTestCase {
         let seen = ledger()
         let attached = (seen["attach"] as? [[String: Any]]) ?? []
         XCTAssertEqual(attached.count, 1)
-        XCTAssertEqual(attached.first?["name"] as? String, "hermes-hq-screen-setup.zip")
+        XCTAssertEqual(attached.first?["name"] as? String, "inkbot-screen-setup.zip")
         XCTAssertEqual(int(attached.first?["bytes"]), 550_200)
         XCTAssertEqual(attached.first?["sha256"] as? String, "71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09")
         let prompt = ((seen["prompts"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
         XCTAssertTrue(prompt.hasPrefix("Set up"), "it starts with the setup prompt: \(prompt.prefix(80))")
-        XCTAssertTrue(prompt.hasSuffix("Installer source: @file:/tmp/fixture/hermes-hq-screen-setup.zip\nSHA-256: 71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09\nSigned helper inside the bundle: hermes-hq-screen-setup/InkBot Screen.app"),
+        XCTAssertTrue(prompt.hasSuffix("Installer source: @file:/tmp/fixture/inkbot-screen-setup.zip\nSHA-256: 71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09\nSigned helper inside the bundle: inkbot-screen-setup/InkBot Screen.app"),
                       "and ends with the three installer lines: \(prompt.suffix(220))")
         XCTAssertFalse(prompt.localizedCaseInsensitiveContains("dispatch"), "the old product name is never sent")
 

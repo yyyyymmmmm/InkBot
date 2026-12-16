@@ -426,7 +426,7 @@ nonisolated struct StressRNG: RandomNumberGenerator {
         #expect(TravelCards.flightId(airline: "Aérolíneas Ñandú ✈️", origin: "GRU", destination: "EZE", depart: "", url: "https://example.com/v?a=1&b=2") == "f-4b1c3781")
         // Spaces around a field, and the airport's case, don't change the id.
         #expect(TravelCards.flight(flight(["airline": "  Example Air ", "origin": " SFO", "destination": "Jfk "]))?.id == "f-166f1510")
-        // The add-on's own vectors (hermes-hq-push test_travel.py).
+        // The add-on's own vectors (inkbot-bridge test_travel.py).
         let theirs = TravelCards.flight(["airline": "Example Air", "origin": "sfo", "destination": " jfk ", "depart_time": "Fri Mar 6, 8:05 AM",
                                          "price": 300, "url": "https://example.com/flights/ex123?fare=main"])
         #expect(theirs?.id == "f-34c7f1d1")

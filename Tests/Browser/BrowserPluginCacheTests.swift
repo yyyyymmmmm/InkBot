@@ -117,21 +117,21 @@ nonisolated private final class QuietServer: GatewayPluginSockets, @unchecked Se
 
     private func healthCalls(_ client: BotsFakeGatewayClient) -> Int { client.restCalls.filter { $0.path.hasSuffix("/health") }.count }
 
-    @Test func discoveryUsesLegacyRoutesOnlyForMissingHealth() async throws {
+    @Test func discoveryAsksOnlyTheInkBotBrowserRoute() async throws {
         let (service, client) = service(sockets: CountingSockets())
         client.onREST { _, path, _, _ in
-            guard path == BrowserWire.inkBotPlugin + "/health" else { throw HTTPError(status: 404, body: nil) }
+            guard path == BrowserWire.plugin + "/health" else { throw HTTPError(status: 404, body: nil) }
             return try cacheReadyHealth.encoded()
         }
-        let hq = try await service.plugin()
-        #expect(hq.base == BrowserWire.inkBotPlugin && !hq.legacy)
-        #expect(healthCalls(client) == 2)
+        let found = try await service.plugin()
+        #expect(found.base == BrowserWire.plugin)
+        #expect(healthCalls(client) == 1)
         client.onREST { _, _, _, _ in throw HTTPError(status: 403, body: nil) }
         await #expect(throws: HTTPError.self) { try await service.plugin(fresh: true) }
-        #expect(healthCalls(client) == 3)
-        client.onREST { _, _, _, _ in try cacheReadyHealth.encoded() }
-        let upgraded = try await service.plugin(fresh: true)
-        #expect(upgraded.base == BrowserWire.plugin)
+        #expect(healthCalls(client) == 2)
+        client.onREST { _, _, _, _ in throw HTTPError(status: 404, body: nil) }
+        await #expect(throws: HTTPError.self) { try await service.plugin(fresh: true) }
+        #expect(service.cachedPlugin == nil, "a missing plugin is not served from the cache")
     }
 
     // MARK: The cached answer

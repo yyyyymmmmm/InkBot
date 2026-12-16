@@ -14,7 +14,7 @@ final class DeviceAccessSettingsModel {
 
     var permissions: [DeviceAccess.Kind: DeviceAccessPermission] = [:]
     var gateway: Gateway = .checking
-    /// [health-all-types] Whether the gateway's add-on takes every Health type (0.9.46); an older one hears only the
+    /// [health-all-types] Whether the gateway's add-on takes every Health type (0.1.0); an older one hears only the
     /// four old switches.
     var healthTypesOnGateway = true
     var pushOn = PushRegistrar.shared.active
@@ -46,15 +46,12 @@ final class DeviceAccessSettingsModel {
         pushOn = PushRegistrar.shared.active
         guard let call = PushRegistrar.shared.call else { gateway = .signedOut; return }
         let status = await call(PushPolicy.route + "/status", "GET", nil)
-        // Audit 09-15: a 404 is the old dispatch-push add-on (update it) or no add-on at all (install it).
-        var legacy = false
-        if status.status == 404 { legacy = await call(PushPolicy.legacyRoute + "/status", "GET", nil).status == 200 }
         if status.status == 200 { healthTypesOnGateway = DeviceAccess.supportsHealthTypes(status.body) }
         gateway = switch status.status {
         case 200 where DeviceAccess.supportsKinds(status.body): .ready
         case 200 where DeviceAccess.supported(status.body): .contactsOnly
         case 200: .needsUpdate
-        case 404: legacy ? .needsUpdate : .missing
+        case 404: .missing
         default: .unreachable
         }
     }
@@ -110,10 +107,10 @@ final class DeviceAccessSettingsModel {
         navigation?.pushViewController(page, animated: true)
     }
 
-    /// [health-all-types] Said under Health's groups while the gateway's add-on is older than 0.9.46.
+    /// [health-all-types] Said under Health's groups while the gateway's add-on is older than 0.1.0.
     var healthGatewayNote: String? {
         guard gateway == .ready, !healthTypesOnGateway else { return nil }
-        return String(localized: "The add-on on your gateway is older than 0.9.46, so your bots can read only steps, sleep, workouts and heart rate until it’s updated.")
+        return String(localized: "The add-on on your gateway is older than 0.1.0, so your bots can read only steps, sleep, workouts and heart rate until it’s updated.")
     }
 
     /// A switch that can't be on here says why, and stays off.

@@ -137,8 +137,8 @@ import UIKit
 
     @Test func whatsNewLinesLeaveOutCodeNames() {
         let lines = AddOnChanges.changes(subjects: [
-            "hermes-hq-browser 3.8.0: works on Hermes 0.22.6 and newer (browser_exec only) and still on 0.22.5 and older; a plugin reload runs the changed code",
-        ], plugin: "hermes-hq-browser", after: "3.7.0")
+            "inkbot-browser 0.1.0: works on Hermes 0.22.6 and newer (browser_exec only) and still on 0.22.5 and older; a plugin reload runs the changed code",
+        ], plugin: "inkbot-browser", after: "0.1.0")
         #expect(lines.first?.line == "Works on Hermes 0.22.6 and newer and still on 0.22.5 and older")
         #expect(AddOnChanges.tidy("faster restarts (see `hermes_cli.plugins`)") == "Faster restarts")
         #expect(AddOnChanges.tidy("fewer reads (e.g. on launch)") == "Fewer reads (e.g. on launch)")

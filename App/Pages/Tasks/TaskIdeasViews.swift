@@ -193,7 +193,7 @@ struct TaskIdeaCard: View {
 }
 
 /// "Suggested by Hermes 3" over the ideas, with when it last looked at its end (a menu with Look Now, Where to Look,
-/// and Ideas Settings) and a compact 1-tap sources strip when the add-on supports Where to Look (0.9.86+).
+/// and Ideas Settings) and a compact 1-tap sources strip when the add-on supports Where to Look (0.1.0+).
 struct TaskIdeasHead: View {
     var botName: String
     var count: Int

@@ -1,4 +1,4 @@
-// [task-ideas] Ideas' other states: an add-on before 0.9.39 (no Suggested row) and then updated (Suggested turns up
+// [task-ideas] Ideas' other states: an add-on before 0.1.39 (no Suggested row) and then updated (Suggested turns up
 // though the list's rev stayed), a list with no tasks (No Tasks on Overview, Suggested still offers Ideas), and the
 // inline card, rows, and expanded card at the largest text sizes. Run with scripts/e2e-pages.sh
 // (HQN_PAGES_ONLY=testTasks_IdeasStates); HQN_TASKS_LOOK picks the look.
@@ -7,7 +7,7 @@ import XCTest
 
 extension PagesTests {
     @MainActor func testTasks_IdeasStates() throws {
-        // An add-on before 0.9.39: Overview has Smart Views, with nothing about Suggested.
+        // An add-on before 0.1.39: Overview has Smart Views, with nothing about Suggested.
         try account.control("/__fixture/tasks-mode", ["older_addon": true])
         app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let today = app.buttons["tasks.view.today"].firstMatch

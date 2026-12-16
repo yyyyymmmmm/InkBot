@@ -3,7 +3,7 @@
 // they reach the gateway the way the Share extension does (`ShareSender.rest`: the Keychain's sign-in, its own
 // throwaway session), for the account the Bots list was last saved for (`AskRoster`).
 //
-//   Add Task  POST <hermes-hq-push>/tasks with the New Task sheet's body (`TodoWire.newTask`): your own task, or one
+//   Add Task  POST <inkbot-bridge>/tasks with the New Task sheet's body (`TodoWire.newTask`): your own task, or one
 //             a bot does (alone, or with you). Returns the task's title.
 //   Run Job   POST /api/cron/jobs/<id>/trigger?profile=<owner> (Run Now's call, `CronRunOnce`); a paused job is paused
 //             again afterwards. With Wait for Result on, the newest run's words (`/runs`) go to the next step.
