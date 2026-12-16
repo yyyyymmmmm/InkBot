@@ -23,8 +23,8 @@ public static class PluginUpdateReminder
     {
         AddOnChanges.PushPluginName,
         AddOnChanges.BrowserPluginName,
-        "dispatch-push",
-        "dispatch-browser",
+        AddOnChanges.ProactivePluginName,
+        AddOnChanges.ScreenPluginName,
     };
 
     public sealed record Item(string Name, string From, string? To);

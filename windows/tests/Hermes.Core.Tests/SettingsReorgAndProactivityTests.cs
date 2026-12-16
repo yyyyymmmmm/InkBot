@@ -146,8 +146,8 @@ public sealed class SettingsReorgAndProactivityTests
 
     private const string ProactivityFullJson = """
     {
-      "plugin": "hermes-hq-proactive",
-      "version": "0.7.0-beta.3",
+      "plugin": "inkbot-proactive",
+      "version": "0.1.0",
       "beta": true,
       "enabled": true,
       "autonomy_mode": "prep",
@@ -173,7 +173,7 @@ public sealed class SettingsReorgAndProactivityTests
 
     private const string ProactivityLegacyJson = """
     {
-      "plugin": "hermes-hq-proactive",
+      "plugin": "inkbot-proactive",
       "version": "0.1.0-beta.1",
       "beta": true,
       "enabled": false,
@@ -188,14 +188,14 @@ public sealed class SettingsReorgAndProactivityTests
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     [Fact]
-    public void ProactivityStatusParsesThe070PayloadAndTheFirstBeta()
+    public void ProactivityStatusParsesTheCurrentPayloadAndTheFirstBeta()
     {
-        Assert.Equal("hermes-hq-proactive", ProactivityBeta.PluginName);
+        Assert.Equal("inkbot-proactive", ProactivityBeta.PluginName);
         Assert.Equal("yyyyymmmmm/hermes-plugins/InkBot/inkbot-proactive", ProactivityBeta.PluginSource);
-        Assert.Equal("/api/plugins/hermes-hq-proactive", ProactivityBeta.Route);
+        Assert.Equal("/api/plugins/inkbot-proactive", ProactivityBeta.Route);
 
         var s = ProactivityStatus.Parse(ProactivityFullJson);
-        Assert.Equal("0.7.0-beta.3", s.Version);
+        Assert.Equal("0.1.0", s.Version);
         Assert.False(ProactivityBeta.NeedsUpdate(s));
         Assert.True(s.Enabled);
         Assert.Equal("UTC", s.Timezone);
@@ -309,7 +309,7 @@ public sealed class SettingsReorgAndProactivityTests
     {
         const string extendedJson = """
         {
-          "version": "0.6.0-beta.7",
+          "version": "0.1.0",
           "enabled": true,
           "timezone": "America/Chicago",
           "settings": {
@@ -410,17 +410,17 @@ public sealed class SettingsReorgAndProactivityTests
         var handler = new StubHandler((req, _) =>
         {
             var path = req.RequestUri!.AbsolutePath;
-            if (req.Method == HttpMethod.Get && path == "/api/plugins/hermes-hq-proactive/status")
+            if (req.Method == HttpMethod.Get && path == "/api/plugins/inkbot-proactive/status")
             {
                 if (req.RequestUri.Query.Contains("profile=missing"))
                     return JsonResponse(HttpStatusCode.NotFound, """{"detail":"Plugin not found"}""");
-                return JsonResponse(HttpStatusCode.OK, """{"version":"0.6.0-beta.3","enabled":true,"counts":{"open_loops":2}}""");
+                return JsonResponse(HttpStatusCode.OK, """{"version":"0.1.0","enabled":true,"counts":{"open_loops":2}}""");
             }
-            if (req.Method == HttpMethod.Patch && path == "/api/plugins/hermes-hq-proactive/settings")
+            if (req.Method == HttpMethod.Patch && path == "/api/plugins/inkbot-proactive/settings")
             {
-                return JsonResponse(HttpStatusCode.OK, """{"status":{"version":"0.6.0-beta.3","enabled":true,"settings":{"checkin_time":"06:30"}}}""");
+                return JsonResponse(HttpStatusCode.OK, """{"status":{"version":"0.1.0","enabled":true,"settings":{"checkin_time":"06:30"}}}""");
             }
-            if (req.Method == HttpMethod.Post && path == "/api/plugins/hermes-hq-proactive/checkin")
+            if (req.Method == HttpMethod.Post && path == "/api/plugins/inkbot-proactive/checkin")
             {
                 if (req.RequestUri.Query.Contains("profile=wren"))
                     return JsonResponse(HttpStatusCode.Conflict, """{"detail":"wren is busy in another chat."}""");
@@ -450,7 +450,7 @@ public sealed class SettingsReorgAndProactivityTests
         var checkIn = await api.CheckInAsync("otto");
         Assert.Equal("d_9", checkIn.DeliveryId);
         Assert.Equal(HttpMethod.Post, handler.Requests[^1].Method);
-        Assert.Equal("/api/plugins/hermes-hq-proactive/checkin", handler.Requests[^1].Path);
+        Assert.Equal("/api/plugins/inkbot-proactive/checkin", handler.Requests[^1].Path);
         Assert.Contains("\"slot\":\"manual\"", handler.Requests[^1].Body);
 
         var busy = await Assert.ThrowsAsync<GatewayException>(() => api.CheckInAsync("wren"));
@@ -593,12 +593,12 @@ public sealed class SettingsReorgAndProactivityTests
         Assert.Equal("full", ProactivityBeta.SpeakUpMode(on: true, overdueFirst: true));
     }
 
-    // ---------------------------------------------------------------- 0.8.0-beta.1 [proactivity-080] (ProactivityBetaTests.swift)
+    // ---------------------------------------------------------------- 0.1.0 [proactivity-080]
 
     private const string Proactivity080Json = """
     {
-      "plugin": "hermes-hq-proactive",
-      "version": "0.8.0-beta.1",
+      "plugin": "inkbot-proactive",
+      "version": "0.1.0",
       "enabled": true,
       "autonomy_mode": "prep",
       "timezone": "UTC",
@@ -629,7 +629,7 @@ public sealed class SettingsReorgAndProactivityTests
     {
         var s = ProactivityStatus.Parse(Proactivity080Json);
         var now = Utc("2026-11-26T10:00:00Z");
-        Assert.Equal("0.8.0-beta.1", s.Version);
+        Assert.Equal("0.1.0", s.Version);
         Assert.True(ProactivityBeta.Supports(s, ProactivityBeta.PauseVersion));
         Assert.True(s.EveningLookahead && s.EveningTime == "21:00" && s.EveningJob == "degraded");
         Assert.Equal(Utc("2026-11-27T00:00:00Z"), s.PausedUntil);
@@ -677,13 +677,20 @@ public sealed class SettingsReorgAndProactivityTests
     public void ProactivityMinimumVersionAndFeatureVersions()
     {
         var s = ProactivityStatus.Parse("{}");
-        Assert.Equal("0.6.0-beta.6", ProactivityBeta.MinimumVersion);
-        foreach (var (version, outdated) in new[] { ("0.1.0-beta.1", true), ("0.6.0-beta.5", true), ("0.6.0-beta.6", false), ("0.6.0", false),
-                     ("0.7.0-beta.3", false), ("0.8.0-beta.1", false), ("dev", false) })
+        Assert.Equal("0.1.0", ProactivityBeta.MinimumVersion);
+        Assert.Equal("0.1.0", ProactivityBeta.NightBeforeVersion);
+        Assert.Equal("0.1.0", ProactivityBeta.PauseVersion);
+        Assert.Equal("0.1.0", ProactivityBeta.PageOnlyVersion);
+        Assert.Equal("0.1.0", ProactivityBeta.GBrainVersion);
+        // The 0.1.0 reset: a higher version from a retired line is not newer, it must be redeployed.
+        foreach (var (version, outdated) in new[] { ("0.1.0-beta.1", true), ("0.0.9", true), ("0.1.0", false), ("0.1.1", false),
+                     ("0.8.0-beta.1", true), ("3.13.1", true), ("dev", false) })
             Assert.True(ProactivityBeta.NeedsUpdate(s with { Version = version }) == outdated, version);
-        s = s with { Version = "0.7.0-beta.3" };
+        s = s with { Version = "0.1.0" };
         Assert.True(ProactivityBeta.Supports(s, ProactivityBeta.NightBeforeVersion));
-        Assert.False(ProactivityBeta.Supports(s, ProactivityBeta.PauseVersion));
+        Assert.True(ProactivityBeta.Supports(s, ProactivityBeta.PauseVersion));
+        Assert.False(ProactivityBeta.Supports(s with { Version = "0.0.9" }, ProactivityBeta.PauseVersion));
+        Assert.False(ProactivityBeta.Supports(s with { Version = "0.8.0-beta.1" }, ProactivityBeta.PauseVersion));
     }
 
     [Fact]
@@ -727,7 +734,7 @@ public sealed class SettingsReorgAndProactivityTests
         Assert.False(ProactivityBeta.QuietClashes(s with { FindsGoTo = "page" }).Any);
         Assert.False(ProactivityBeta.QuietClashes(s with { AutonomyMode = "observe" }).Any);
         // A plugin without the night-before heads-up never clashes on it.
-        var old = ProactivityStatus.Parse(ProactivityFullJson) with { Version = "0.6.0-beta.7", EveningLookahead = true, EveningTime = "23:00" };
+        var old = ProactivityStatus.Parse(ProactivityFullJson) with { Version = "0.0.9", EveningLookahead = true, EveningTime = "23:00" };
         Assert.False(ProactivityBeta.QuietClashes(old).Evening);
     }
 
@@ -791,8 +798,8 @@ public sealed class SettingsReorgAndProactivityTests
         Assert.Equal("Check-ins, heads-ups and nudges stay on the Proactivity page", ProactivityBeta.SpeakUpSubtitle(s, "Otto"));
         Assert.Equal("On · Only on the Proactivity page", ProactivityBeta.Headline(s with { QuietHoursActive = true }, now, Us).Words);
         // An older plugin still posted check-ins with "page": nothing changes there.
-        Assert.False(ProactivityBeta.PageOnly(s with { Version = "0.7.0-beta.3" }));
-        Assert.Equal("Check-ins, heads-ups and nudges in Otto’s chat", ProactivityBeta.SpeakUpSubtitle(s with { Version = "0.7.0-beta.3" }, "Otto"));
+        Assert.False(ProactivityBeta.PageOnly(s with { Version = "0.0.9" }));
+        Assert.Equal("Check-ins, heads-ups and nudges in Otto’s chat", ProactivityBeta.SpeakUpSubtitle(s with { Version = "0.0.9" }, "Otto"));
         Assert.False(ProactivityBeta.PageOnly(s with { FindsGoTo = "chat" }));
         Assert.Equal("Keeping track quietly", ProactivityBeta.SpeakUpSubtitle(s with { AutonomyMode = "observe" }, "Otto"));
     }
@@ -895,7 +902,7 @@ public sealed class SettingsReorgAndProactivityTests
     public async Task ProactivityPatchAnswerCarriesFirstScanStarted()
     {
         var handler = new StubHandler((_, _) => JsonResponse(HttpStatusCode.OK,
-            """{"ok": true, "first_scan_started": true, "status": {"version": "0.8.0-beta.1", "enabled": true}}"""));
+            """{"ok": true, "first_scan_started": true, "status": {"version": "0.1.0", "enabled": true}}"""));
         using var session = MakeSession(handler);
         var s = await new ProactivityBetaApi(session).UpdateSettingsAsync(new JsonObject { ["enabled"] = true });
         Assert.True(s.Enabled && s.FirstScanStarted);
@@ -960,18 +967,18 @@ public sealed class SettingsReorgAndProactivityTests
     [Fact]
     public void ProactivityDecodesLegacySourceWithoutListingIt()
     {
-        var off = ProactivityStatus.Parse("""{"version":"0.8.0-beta.3","gbrain_available":true,"settings":{"scan_recent_chats":true,"scout_tools_enabled":true,"watch_all_bots":true,"gbrain_enabled":false}}""");
+        var off = ProactivityStatus.Parse("""{"version":"0.1.0","gbrain_available":true,"settings":{"scan_recent_chats":true,"scout_tools_enabled":true,"watch_all_bots":true,"gbrain_enabled":false}}""");
         Assert.True(ProactivityBeta.Supports(off, ProactivityBeta.GBrainVersion));
         Assert.True(off.GBrainAvailable);
         Assert.False(off.GBrainEnabled);
         Assert.Equal("All on", ProactivityBeta.SourcesSummary(off, isMainBot: true));
         Assert.Equal("Your chats, Connected apps, Other bots", ProactivityBeta.SourcesList(off, isMainBot: true));
 
-        var on = ProactivityStatus.Parse("""{"version":"0.8.0-beta.3","gbrain_available":true,"settings":{"scan_recent_chats":true,"scout_tools_enabled":true,"watch_all_bots":true,"gbrain_enabled":true}}""");
+        var on = ProactivityStatus.Parse("""{"version":"0.1.0","gbrain_available":true,"settings":{"scan_recent_chats":true,"scout_tools_enabled":true,"watch_all_bots":true,"gbrain_enabled":true}}""");
         Assert.Equal("All on", ProactivityBeta.SourcesSummary(on, isMainBot: true));
         Assert.Equal("Your chats, Connected apps, Other bots", ProactivityBeta.SourcesList(on, isMainBot: true));
 
-        var older = ProactivityStatus.Parse("""{"version":"0.8.0-beta.2","settings":{"scan_recent_chats":true,"scout_tools_enabled":true,"watch_all_bots":true}}""");
+        var older = ProactivityStatus.Parse("""{"version":"0.0.9","settings":{"scan_recent_chats":true,"scout_tools_enabled":true,"watch_all_bots":true}}""");
         Assert.False(ProactivityBeta.Supports(older, ProactivityBeta.GBrainVersion));
         Assert.Equal("All on", ProactivityBeta.SourcesSummary(older, isMainBot: true));
     }

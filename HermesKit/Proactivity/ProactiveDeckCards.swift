@@ -19,7 +19,7 @@
 // [proactivity-080] Only the newest deck in a chat can be started: an older one settles ("Replaced by newer
 // suggestions"), and so does a card the plugin expired unanswered (`expired` in `/tasks/states`). This works with any
 // plugin, because the app works out which deck is newest itself. After a Hide the chat says "Hidden · Fewer like
-// this" with Undo for 5 seconds (`POST /tasks/<id>/unhide`, plugin 0.8.0 and later).
+// this" with Undo for 5 seconds (`POST /tasks/<id>/unhide`, plugin 0.1.0 and later).
 
 import CryptoKit
 import Foundation

@@ -14,7 +14,7 @@ import UIKit
 // - After a Hide the deck says "Hidden · Fewer like this · Undo" in its intro's place for 5 seconds (under VoiceOver,
 //   until the next Hide or the deck leaving the screen), on the newest deck only. Undo takes back a Hide that has not
 //   gone out yet on this device alone; one the plugin already heard goes back through `POST /tasks/<id>/unhide`,
-//   which only plugin 0.8.0 and later have, and the card returns once the plugin answers (so it can't be started
+//   which only plugin 0.1.0 and later have, and the card returns once the plugin answers (so it can't be started
 //   before then). On an older plugin (by its version, or a 404) the pill shows without Undo.
 // - An Undo made on another device reaches this one: a card hidden here that the plugin has pending again (listed as
 //   pending, or left out of a whole `/tasks/states` list) is back, unless this device still has its Hide to send.

@@ -11,7 +11,7 @@ using Hermes.Core.Rpc;
 namespace Hermes.Core.Tests;
 
 /// Parity tests for Wave 5B:
-/// - Clear HQ Plugin Updates (`AddOnChanges`, `AddOnReminder`)
+/// - Clear InkBot Plugin Updates (`AddOnChanges`, `AddOnReminder`)
 /// - Plugin Update Opt-Out & Serialized One-at-a-Time Reads (`PluginListCache`, `CapabilitiesApi.PluginsAsync`, `PluginUpdateReminder`, `PluginUpdateConsent`)
 /// - Connector Tool Levels (`McpToolPermission`, `McpToolFilter`, `CapabilitiesApi.{AddOnToolLevelsAsync, SaveToolPoliciesAsync, RevealEnvAsync}`)
 public class CapabilitiesAndPluginUpdatesParityTests
@@ -68,38 +68,42 @@ public class CapabilitiesAndPluginUpdatesParityTests
     }
 
     [Fact]
-    public void AddOnChangesIdentifiesHQPluginsAndDisplayMetadata()
+    public void AddOnChangesIdentifiesInkBotPluginsAndDisplayMetadata()
     {
-        Assert.True(AddOnChanges.IsInkBotPlugin("hermes-hq-push"));
-        Assert.True(AddOnChanges.IsInkBotPlugin("hermes-hq-browser"));
-        Assert.True(AddOnChanges.IsInkBotPlugin("hermes-hq-proactive"));
-        Assert.True(AddOnChanges.IsInkBotPlugin("  HERMES-HQ-FUTURE  "));
+        Assert.True(AddOnChanges.IsInkBotPlugin("inkbot-bridge"));
+        Assert.True(AddOnChanges.IsInkBotPlugin("inkbot-browser"));
+        Assert.True(AddOnChanges.IsInkBotPlugin("inkbot-proactive"));
+        Assert.True(AddOnChanges.IsInkBotPlugin("inkbot-screen"));
+        Assert.True(AddOnChanges.IsInkBotPlugin("  INKBOT-FUTURE  "));
+        Assert.False(AddOnChanges.IsInkBotPlugin("hermes-hq-push"));
         Assert.False(AddOnChanges.IsInkBotPlugin("web-clipper"));
         Assert.False(AddOnChanges.IsInkBotPlugin(""));
         Assert.False(AddOnChanges.IsInkBotPlugin(null));
 
-        Assert.Equal("Hermes HQ Add-on", AddOnChanges.DisplayTitle("hermes-hq-push"));
-        Assert.Equal("Browser Add-on", AddOnChanges.DisplayTitle("hermes-hq-browser"));
-        Assert.Equal("Proactivity (Beta)", AddOnChanges.DisplayTitle("hermes-hq-proactive"));
+        Assert.Equal("Mobile Link", AddOnChanges.DisplayTitle("inkbot-bridge"));
+        Assert.Equal("Browser", AddOnChanges.DisplayTitle("inkbot-browser"));
+        Assert.Equal("Proactive", AddOnChanges.DisplayTitle("inkbot-proactive"));
+        Assert.Equal("Screen Sharing", AddOnChanges.DisplayTitle("inkbot-screen"));
         Assert.Equal("Weather Now", AddOnChanges.DisplayTitle("weather-now"));
 
-        Assert.Equal(["hermes-hq-proactive", "Proactivity"], AddOnChanges.CommitAliases("hermes-hq-proactive"));
-        Assert.Equal(["hermes-hq-push"], AddOnChanges.CommitAliases("hermes-hq-push"));
+        Assert.Equal(["inkbot-proactive"], AddOnChanges.CommitAliases("inkbot-proactive"));
+        Assert.Equal(["inkbot-bridge"], AddOnChanges.CommitAliases("inkbot-bridge"));
 
-        Assert.Equal("0.9.94", AddOnChanges.DefaultTargetVersion("hermes-hq-push"));
-        Assert.Equal("3.13.1", AddOnChanges.DefaultTargetVersion("hermes-hq-browser"));
-        Assert.Equal("0.8.0-beta.4", AddOnChanges.DefaultTargetVersion("hermes-hq-proactive"));
+        Assert.Equal("0.1.0", AddOnChanges.DefaultTargetVersion("inkbot-bridge"));
+        Assert.Equal("0.1.0", AddOnChanges.DefaultTargetVersion("inkbot-browser"));
+        Assert.Equal("0.1.0", AddOnChanges.DefaultTargetVersion("inkbot-proactive"));
+        Assert.Null(AddOnChanges.DefaultTargetVersion("hermes-hq-push"));
         Assert.Null(AddOnChanges.DefaultTargetVersion("web-clipper"));
 
         Assert.Equal(
-            "https://api.github.com/repos/yyyyymmmmm/hermes-plugins/commits?path=InkBot%2Fhermes-hq-push&per_page=60",
-            AddOnChanges.CommitsUrl("hermes-hq-push")!.ToString());
+            "https://api.github.com/repos/yyyyymmmmm/hermes-plugins/commits?path=InkBot%2Finkbot-bridge&per_page=60",
+            AddOnChanges.CommitsUrl("inkbot-bridge")!.ToString());
     }
 
     [Fact]
     public void AddOnChangesComparesPreReleaseSemverAndDetectsCommitShas()
     {
-        Assert.True(AddOnChanges.IsValidVersion("0.9.91"));
+        Assert.True(AddOnChanges.IsValidVersion("0.1.0"));
         Assert.True(AddOnChanges.IsValidVersion("v0.4.0-beta.2+build.9"));
         Assert.False(AddOnChanges.IsValidVersion(""));
         Assert.False(AddOnChanges.IsValidVersion("0.4.0-"));
@@ -118,11 +122,16 @@ public class CapabilitiesAndPluginUpdatesParityTests
         Assert.True(AddOnChanges.VersionAtLeast("0.4.0-beta.2", "0.4.0-beta.2"));
         Assert.True(AddOnChanges.VersionAtLeast("0.4.0", "0.4.0-beta.2"));
         Assert.False(AddOnChanges.VersionAtLeast("0.4.0-beta.1", "0.4.0-beta.2"));
+        // The 0.1.0 reset: retired-line versions never meet the 0.1.0 floor.
+        Assert.True(AddOnChanges.VersionAtLeast("0.1.0", "0.1.0"));
+        Assert.False(AddOnChanges.VersionAtLeast("0.9.106", "0.1.0"));
+        Assert.False(AddOnChanges.VersionAtLeast("3.13.2", "0.1.0"));
+        Assert.False(AddOnChanges.VersionAtLeast("0.8.0-beta.5", "0.1.0"));
 
         Assert.True(AddOnChanges.IsCommitSha("9f2c1ab"));
         Assert.True(AddOnChanges.IsCommitSha("0123456789abcdef0123456789abcdef01234567"));
         Assert.False(AddOnChanges.IsCommitSha("012345")); // too short
-        Assert.False(AddOnChanges.IsCommitSha("0.9.91")); // contains dot
+        Assert.False(AddOnChanges.IsCommitSha("0.1.0")); // contains dot
         Assert.False(AddOnChanges.IsCommitSha("zzzzzzz")); // non-hex
         Assert.False(AddOnChanges.IsCommitSha(null));
     }
@@ -131,66 +140,63 @@ public class CapabilitiesAndPluginUpdatesParityTests
     public void AddOnChangesParsesTidiesMergesAndFormatsFallbackSummaries()
     {
         Assert.Equal("After an update the app reads it", AddOnChanges.Tidy("after an update the app reads it; internal details"));
-        Assert.Equal("Fixes takeover", AddOnChanges.Tidy("fixes takeover (browser_exec only) (owner 2026-11-23) (hermes-hq-app#413)"));
+        Assert.Equal("Fixes takeover", AddOnChanges.Tidy("fixes takeover (browser_exec only) (owner 2026-11-23) (inkbot#413)"));
         Assert.Equal("Turned off entirely", AddOnChanges.Tidy("turned off entirely (tools hidden; rest"));
 
         string[] subjects =
         [
-            "hermes-hq-push 0.9.95: follow-up wording fix",
-            "hermes-hq-push 0.9.95: Adds brand new feature; extra detail (issue #12)",
-            "hermes-hq-push 0.9.89 & hermes-hq-browser 3.13.1: Joint compatibility update",
-            "Proactivity 0.5.0-beta.1: Smarter morning brief",
-            "hermes-hq-push 0.9.80: Already installed",
+            "inkbot-bridge 0.1.2: follow-up wording fix",
+            "inkbot-bridge 0.1.2: Adds brand new feature; extra detail (issue #12)",
+            "inkbot-bridge 0.1.1 & inkbot-browser 0.1.1: Joint compatibility update",
+            "inkbot-proactive 0.1.1: Smarter morning brief",
+            "inkbot-bridge 0.1.0: Already installed",
         ];
 
-        var push = AddOnChanges.Changes(subjects, "hermes-hq-push", after: "0.9.88", limit: 10);
+        var push = AddOnChanges.Changes(subjects, "inkbot-bridge", after: "0.1.0", limit: 10);
         Assert.Equal(2, push.Count);
-        Assert.Equal("0.9.95", push[0].Version);
+        Assert.Equal("0.1.2", push[0].Version);
         Assert.Equal("Adds brand new feature", push[0].Line); // older commit for same version wins
-        Assert.Equal("0.9.89", push[1].Version);
+        Assert.Equal("0.1.1", push[1].Version);
         Assert.Equal("Joint compatibility update", push[1].Line);
 
-        var browser = AddOnChanges.Changes(subjects, "hermes-hq-browser", after: "3.13.0", limit: 10);
+        var browser = AddOnChanges.Changes(subjects, "inkbot-browser", after: "0.1.0", limit: 10);
         Assert.Single(browser);
-        Assert.Equal("3.13.1", browser[0].Version);
+        Assert.Equal("0.1.1", browser[0].Version);
 
-        var proactive = AddOnChanges.Changes(subjects, "hermes-hq-proactive", after: "0.4.0-beta.2", limit: 10);
+        var proactive = AddOnChanges.Changes(subjects, "inkbot-proactive", after: "0.1.0", limit: 10);
         Assert.Single(proactive);
-        Assert.Equal("0.5.0-beta.1", proactive[0].Version);
+        Assert.Equal("0.1.1", proactive[0].Version);
 
         // JSON Parse + Merge with curated notes
-        var json = """[{"commit":{"message":"hermes-hq-push 0.9.99: Future release\n\nBody line"}}]""";
-        var parsed = AddOnChanges.Parse(json, "hermes-hq-push", after: "0.9.89", limit: 10);
-        var merged = AddOnChanges.Merge(parsed, "hermes-hq-push", after: "0.9.89", limit: 10);
-        Assert.Equal("0.9.99", merged[0].Version);
-        Assert.Equal("0.9.94", merged[1].Version);
-        Assert.Equal("0.9.93", merged[2].Version);
-        Assert.Equal("0.9.92", merged[3].Version);
+        var json = """[{"commit":{"message":"inkbot-bridge 0.1.1: Future release\n\nBody line"}}]""";
+        var parsed = AddOnChanges.Parse(json, "inkbot-bridge", after: "0.0.9", limit: 10);
+        var merged = AddOnChanges.Merge(parsed, "inkbot-bridge", after: "0.0.9", limit: 10);
+        Assert.Equal(2, merged.Count);
+        Assert.Equal("0.1.1", merged[0].Version);
+        Assert.Equal("0.1.0", merged[1].Version);
 
-        // Curated notes populated for all first-party plugins
-        Assert.NotEmpty(AddOnChanges.BuiltInChanges("hermes-hq-push", after: null));
-        Assert.NotEmpty(AddOnChanges.BuiltInChanges("hermes-hq-browser", after: null));
-        Assert.NotEmpty(AddOnChanges.BuiltInChanges("hermes-hq-proactive", after: null));
-        Assert.NotEmpty(AddOnChanges.BuiltInChanges("hermes-hq-gbrain", after: null));
-        Assert.Equal("GBrain (Beta)", AddOnChanges.DisplayTitle("hermes-hq-gbrain"));
-        Assert.Equal("0.1.0-beta.2", AddOnChanges.DefaultTargetVersion("hermes-hq-gbrain"));
-        Assert.Equal("0.1.0-beta.2", Assert.Single(AddOnChanges.BuiltInChanges("hermes-hq-gbrain", after: "0.1.0-beta.1")).Version);
-        Assert.Equal("0.8.0-beta.4", Assert.Single(AddOnChanges.BuiltInChanges("hermes-hq-proactive", after: "0.8.0-beta.3")).Version);
+        // Curated notes populated for all four first-party plugins, reset to the 0.1.0 line
+        foreach (var plugin in new[] { "inkbot-bridge", "inkbot-browser", "inkbot-proactive", "inkbot-screen" })
+            Assert.Equal("0.1.0", Assert.Single(AddOnChanges.BuiltInChanges(plugin, after: null)).Version);
+        Assert.Empty(AddOnChanges.BuiltInChanges("inkbot-bridge", after: "0.1.0"));
+        Assert.Empty(AddOnChanges.BuiltInChanges("hermes-hq-push", after: null));
+        Assert.Empty(AddOnChanges.BuiltInChanges("hermes-hq-gbrain", after: null));
 
         // BestTargetVersion never prefers a raw commit SHA over a real version
-        Assert.Equal("0.8.0-beta.4", AddOnChanges.BestTargetVersion(null, "9f2c1ab", "hermes-hq-proactive"));
-        Assert.Equal("0.9.99", AddOnChanges.BestTargetVersion("0.9.99", "0.9.74", "hermes-hq-push"));
-        Assert.Equal("0.9.91", AddOnChanges.BestTargetVersion("0.9.80", "0.9.91", "hermes-hq-push"));
+        Assert.Equal("0.1.0", AddOnChanges.BestTargetVersion(null, "9f2c1ab", "inkbot-proactive"));
+        Assert.Equal("0.1.0", AddOnChanges.BestTargetVersion("0.1.0-beta.2", "9f2c1ab", "inkbot-proactive"));
+        Assert.Equal("0.1.2", AddOnChanges.BestTargetVersion("0.1.2", "0.1.0", "inkbot-bridge"));
+        Assert.Equal("0.1.1", AddOnChanges.BestTargetVersion("0.1.0", "0.1.1", "inkbot-bridge"));
 
-        Assert.Equal("0.9.33 → 0.9.40", AddOnChanges.VersionLine("0.9.33", "0.9.40", setUp: false));
-        Assert.Equal("0.9.40 · newer build", AddOnChanges.VersionLine("0.9.40", "0.9.40", setUp: false));
-        Assert.Equal("New · 0.9.40", AddOnChanges.VersionLine(null, "0.9.40", setUp: true));
-        Assert.Equal("To 0.9.40", AddOnChanges.VersionLine(null, "0.9.40", setUp: false));
-        Assert.Equal("0.9.33 → newest", AddOnChanges.VersionLine("0.9.33", null, setUp: false));
+        Assert.Equal("0.0.9 → 0.1.0", AddOnChanges.VersionLine("0.0.9", "0.1.0", setUp: false));
+        Assert.Equal("0.1.0 · newer build", AddOnChanges.VersionLine("0.1.0", "0.1.0", setUp: false));
+        Assert.Equal("New · 0.1.0", AddOnChanges.VersionLine(null, "0.1.0", setUp: true));
+        Assert.Equal("To 0.1.0", AddOnChanges.VersionLine(null, "0.1.0", setUp: false));
+        Assert.Equal("0.0.9 → newest", AddOnChanges.VersionLine("0.0.9", null, setUp: false));
         Assert.Null(AddOnChanges.VersionLine(null, null, setUp: false));
 
-        Assert.Contains("remaining bots", AddOnChanges.FallbackSummary("hermes-hq-push", "0.9.91", "0.9.91", setUp: false, botsNote: "For Ivy"));
-        Assert.Contains("Proactivity (Beta)", AddOnChanges.FallbackSummary("hermes-hq-proactive", null, "0.4.0-beta.2", setUp: true));
+        Assert.Contains("remaining bots", AddOnChanges.FallbackSummary("inkbot-bridge", "0.1.0", "0.1.0", setUp: false, botsNote: "For Ivy"));
+        Assert.Contains("Proactive", AddOnChanges.FallbackSummary("inkbot-proactive", null, "0.1.0", setUp: true));
     }
 
     [Fact]
@@ -206,18 +212,18 @@ public class CapabilitiesAndPluginUpdatesParityTests
             Assert.Null(AddOnReminder.TargetVersion);
             Assert.Null(AddOnReminder.Summary);
 
-            AddOnReminder.Update("0.9.70", "0.9.91", "New features");
+            AddOnReminder.Update("0.0.9", "0.1.0", "New features");
             Assert.True(AddOnReminder.HasUpdate);
-            Assert.Equal("0.9.91", AddOnReminder.TargetVersion);
+            Assert.Equal("0.1.0", AddOnReminder.TargetVersion);
             Assert.Equal("New features", AddOnReminder.Summary);
             Assert.Equal(1, notifications);
 
             // Idempotent update does not re-fire
-            AddOnReminder.Update("0.9.70", "0.9.91", "New features");
+            AddOnReminder.Update("0.0.9", "0.1.0", "New features");
             Assert.Equal(1, notifications);
 
             // Current version clears reminder
-            AddOnReminder.Update("0.9.91", "0.9.91");
+            AddOnReminder.Update("0.1.0", "0.1.0");
             Assert.False(AddOnReminder.HasUpdate);
             Assert.Null(AddOnReminder.TargetVersion);
             Assert.Null(AddOnReminder.Summary);
@@ -440,7 +446,7 @@ public class CapabilitiesAndPluginUpdatesParityTests
                 var profile = p.Text("profile")!;
                 queried.Add(profile);
                 if (profile == "ivy") throw new GatewayException("timeout", "slow");
-                return Task.FromResult(N("""{"plugins":[{"name":"web-clipper","version":"1.0.0","status":"enabled","update_available":true,"catalog_version":"1.2.0"},{"name":"hermes-hq-push","version":"0.9.80","status":"enabled","update_available":true,"catalog_version":"0.9.91"}]}"""));
+                return Task.FromResult(N("""{"plugins":[{"name":"web-clipper","version":"1.0.0","status":"enabled","update_available":true,"catalog_version":"1.2.0"},{"name":"inkbot-bridge","version":"0.1.0","status":"enabled","update_available":true,"catalog_version":"0.1.1"}]}"""));
             };
 
             // Opt-out blocks automatic sweep
@@ -455,7 +461,7 @@ public class CapabilitiesAndPluginUpdatesParityTests
             Assert.Equal(2, count);
             Assert.Equal(["default", "ivy"], queried);
 
-            // Own add-ons (hermes-hq-push) excluded; only third-party web-clipper counts
+            // Own add-ons (inkbot-bridge) excluded; only third-party web-clipper counts
             Assert.Equal(1, PluginUpdateReminder.AvailableCount);
             Assert.Equal("1 Update", PluginUpdateReminder.BadgeLabel);
 
