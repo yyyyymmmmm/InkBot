@@ -162,7 +162,7 @@ targets:
         # InkBot includes one default and fourteen alternate Home Screen icons.
         "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS[sdk=iphone*]": YES
         "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]": >-
-          AppIcon-InkDot AppIcon-WingBot AppIcon-Glow AppIcon-InkSwift AppIcon-StarMatrix AppIcon-PixelBird AppIcon-PaperKite AppIcon-FeatherTrail AppIcon-BlueSwift AppIcon-PenNib AppIcon-Tides AppIcon-Letter AppIcon-Orbit AppIcon-NightFlight
+          AppIcon-InkDot AppIcon-WingBot AppIcon-Glow AppIcon-InkSwift AppIcon-StarMatrix AppIcon-PixelBird AppIcon-PaperKite AppIcon-ChatWing AppIcon-BlueSwift AppIcon-PenNib AppIcon-Tides AppIcon-Letter AppIcon-Orbit AppIcon-NightFlight
         GENERATE_INFOPLIST_FILE: NO
         # [mac] The Mac app is this target built with Mac Catalyst (scripts/build-mac.sh): the iPad layout scaled to
         # the Mac, the same bundle ID (one App Store record for both), and the sandboxed entitlements.

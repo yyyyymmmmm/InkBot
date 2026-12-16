@@ -814,9 +814,12 @@ struct SignInView: View {
         FirstRunScroll {
             VStack(spacing: 0) {
                 header
-                    .padding(.top, centred ? 0 : dp(12))
+                    .padding(.top, centred ? 0 : dp(4))
                     .padding(.bottom, dp(InkBotSpacing.regionGap))
                 VStack(alignment: .leading, spacing: dp(16)) {
+                    if !confirming && model.pendingPairing == nil && !model.behindAccess {
+                        enginePicker
+                    }
                     if confirming {
                         serverSummary
                     } else if model.engine == .hermes || model.behindAccess {
@@ -866,7 +869,7 @@ struct SignInView: View {
                     if model.engine == .hermes || model.behindAccess, let error = model.error, !error.isEmpty, !errorAtField {
                         errorLine(error)
                     }
-                    if model.engine == .openclaw {
+                    if model.engine == .openclaw && (model.pendingPairing != nil || model.behindAccess) {
                         Button(String(localized: "Other connection methods")) {
                             nearby = false
                             model.leftForGuide()
@@ -921,6 +924,7 @@ struct SignInView: View {
             .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.note)
             .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.notice)
         }
+        .background(Color.hqPage.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented: $showOpenClawQRScanner) {
             OpenClawQRScannerSheet(
@@ -1044,20 +1048,23 @@ struct SignInView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(confirming ? String(localized: "Confirm and sign in") :
-                 model.engine == .openclaw ? String(localized: "Connect OpenClaw") :
-                 String(localized: "Connect an assistant"))
-                .font(Font.hq(.largeTitle, weight: .hqBold)).accessibilityAddTraits(.isHeader)
+        VStack(spacing: dp(10)) {
+            InkBotConnectionMark(side: 68)
+                .background { FeatherHalo(compact: true) }
+                .padding(.bottom, dp(12))
+            Text(confirming ? String(localized: "Sign in to Hermes") : String(localized: "Connect an agent"))
+                .font(Font.hq(.title, weight: .hqBold)).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("sign-in-heading")
             if model.pendingPairing != nil {
                 Text(model.address)
-            } else if model.engine == .hermes {
+            } else {
                 Text(confirming ? String(localized: "Check the server address before signing in.") :
-                     String(localized: "Enter a Hermes or OpenClaw address, or paste an OpenClaw setup code."))
-                    .foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                        String(localized: "Choose where your agent runs"))
+                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
             }
-        }.frame(maxWidth: dp(440), alignment: .leading)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: dp(440))
     }
 
     private var serverSummary: some View {
@@ -1092,30 +1099,17 @@ struct SignInView: View {
 
     private var connectionMethods: some View {
         VStack(alignment: .leading, spacing: 0) {
-            method(DeviceWord.isMac ? SignInCopy.OpenClaw.chooseQRImageButton : String(localized: "Scan OpenClaw QR code"),
-                   "qrcode.viewfinder", "sign-in-openclaw-scan-qr", action: openClawScan)
-            Divider()
-            method(String(localized: "Find nearby OpenClaw"), "wifi", "sign-in-nearby") {
-                focus = nil
-                model.address = ""
-                model.engine = .openclaw
-                model.selectOpenClawEntry(.choices)
-                nearby = true
-                openClawDiscovery.start()
-            }
             if let cloud = model.onCloud {
+                method(String(localized: "Sign in to Hermes Cloud"), "cloud", "sign-in-cloud", action: cloud)
                 Divider()
-                method("Hermes Cloud", "cloud", "sign-in-cloud", action: cloud)
             }
-            Divider()
             DisclosureGroup(isExpanded: $advanced) {
-                enginePicker
                 if !model.accessOpen {
                     method("Cloudflare Access", "lock.shield", "sign-in-access-open") { model.accessOpen = true }
                 }
                 if let ssh = model.onSSH { method("SSH", "terminal", "sign-in-ssh", action: ssh) }
             } label: {
-                Label(String(localized: "Advanced connection options"), systemImage: "slider.horizontal.3")
+                Label(String(localized: "Advanced connection"), systemImage: "slider.horizontal.3").foregroundStyle(Color.hqLabel)
                     .frame(minHeight: 52)
             }
         }
@@ -1131,9 +1125,11 @@ struct SignInView: View {
                 (GatewayEngine.hermes.displayName, GatewayEngine.hermes),
                 (GatewayEngine.openclaw.displayName, GatewayEngine.openclaw),
             ],
-            selection: $model.engine
+            selection: Binding(get: { model.engine }, set: { engine in
+                focus = nil
+                model.engine = engine
+            })
         )
-        .frame(maxWidth: dp(210))
         .frame(maxWidth: .infinity, minHeight: dp(44), alignment: .leading)
         .disabled(model.busy != nil)
         .accessibilityIdentifier("sign-in-engine-picker")
@@ -1141,8 +1137,8 @@ struct SignInView: View {
 
     private var addressField: some View {
         let isOpenClaw = model.engine == .openclaw
-        let label = isOpenClaw ? SignInCopy.OpenClaw.addressLabel : String(localized: "Address or setup code")
-        let placeholder = isOpenClaw ? SignInCopy.OpenClaw.addressPlaceholder : "studio.example.com"
+        let label = isOpenClaw ? SignInCopy.OpenClaw.addressLabel : String(localized: "Server address")
+        let placeholder = isOpenClaw ? SignInCopy.OpenClaw.addressPlaceholder : "https://"
         return VStack(alignment: .leading, spacing: dp(6)) {
             Text(label).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel2)
             HStack(spacing: dp(12)) {
@@ -1182,7 +1178,11 @@ struct SignInView: View {
                     .accessibilityIdentifier("sign-in-paste")
                 }
             }
-            .fieldStyle(height: max(fieldHeight, dp(60)), invalid: model.addressInvalid)
+            .fieldStyle(height: max(fieldHeight, dp(56)), invalid: model.addressInvalid)
+            if !isOpenClaw && !model.addressInvalid {
+                Text(String(localized: "Use the remote access address from Hermes on your computer."))
+                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).padding(.top, 4)
+            }
             if model.addressInvalid, let error = model.error, !error.isEmpty {
                 errorLine(error).padding(.top, dp(4))
             }
@@ -1230,12 +1230,12 @@ struct SignInView: View {
         let empty = model.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return Button(action: addressSubmitted) {
             // The field's own spinner shows the check; the button only says so.
-            Text(model.checking ? String(localized: "Checking…") : String(localized: "Continue")).font(Font.hq(.headline))
-                .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
+            HStack(spacing: 12) {
+                Text(model.checking ? String(localized: "Checking…") : String(localized: "Continue"))
+                if !model.checking { Image(systemName: "arrow.right").accessibilityHidden(true) }
+            }
         }
-        .hqGlassProminentButtonStyle()
-        .tint(Color.hqTint)
-        .controlSize(.large)
+        .buttonStyle(FeatherButtonStyle())
         .disabled(empty || model.checking || model.busy != nil)
         .accessibilityIdentifier("sign-in-continue")
     }
@@ -1395,30 +1395,48 @@ struct SignInView: View {
 
                 switch model.openClawEntry {
                 case .choices:
-                    Text("Pairing Method")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
-                    Button(action: openClawScan) {
-                        Label(SignInCopy.OpenClaw.scanQRButton, systemImage: "qrcode.viewfinder")
-                            .font(Font.hq(.headline))
-                            .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
+                    VStack(spacing: 0) {
+                        method(DeviceWord.isMac ? SignInCopy.OpenClaw.chooseQRImageButton : String(localized: "Scan QR code"),
+                               "qrcode.viewfinder", "sign-in-openclaw-scan-qr", action: openClawScan)
+                        Divider()
+                        method(String(localized: "Enter device code"), "link", "sign-in-openclaw-paste-toggle") {
+                            model.selectOpenClawEntry(.setupCode)
+                            focus = .openClawSetupCode
+                        }
+                        Divider()
+                        method(String(localized: "Find nearby devices"), "wifi", "sign-in-nearby") {
+                            focus = nil
+                            nearby = true
+                            openClawDiscovery.start()
+                        }
+                        Divider()
+                        method(String(localized: "Advanced connection"), "slider.horizontal.3", "sign-in-openclaw-manual-toggle") {
+                            model.selectOpenClawEntry(.manual)
+                            focus = .address
+                        }
                     }
-                    .hqGlassProminentButtonStyle()
-                    .tint(Color.hqTint)
-                    .controlSize(.large)
+                    .padding(.horizontal, 16)
+                    .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: 18))
                     .disabled(model.busy != nil)
-                    .accessibilityIdentifier("sign-in-openclaw-scan-qr")
                 case .setupCode:
                     openClawPasteCodeCard
                 case .manual:
                     openClawManualCard
                 }
 
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: dp(10)) { openClawAlternateActions }
-                    VStack(spacing: dp(10)) { openClawAlternateActions }
+                if model.openClawEntry != .choices {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: dp(10)) { openClawAlternateActions }
+                        VStack(spacing: dp(10)) { openClawAlternateActions }
+                    }
+                    .disabled(model.busy != nil)
+                    method(String(localized: "Find nearby devices"), "wifi", "sign-in-nearby") {
+                        focus = nil
+                        model.selectOpenClawEntry(.choices)
+                        nearby = true
+                        openClawDiscovery.start()
+                    }.disabled(model.busy != nil)
                 }
-                .disabled(model.busy != nil)
 
                 if nearby, !openClawDiscovery.localNetworkDenied, openClawDiscovery.gateways.isEmpty {
                     Text(String(localized: "Searching on this network. If nothing appears, check Wi-Fi or paste a setup code."))

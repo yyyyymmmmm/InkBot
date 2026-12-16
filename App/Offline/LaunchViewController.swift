@@ -14,6 +14,7 @@ final class LaunchViewController: UIViewController {
     static let captionOffset: CGFloat = MacIdiom.pt(118)
     static let captionWidth: CGFloat = MacIdiom.pt(300)
 
+    weak var arrivalCover: UIView?
     var onTryAgain: (() -> Void)?
     var onDifferentGateway: (() -> Void)?
     /// "Change Address or Sign In" needs a gateway to start from.
@@ -171,6 +172,7 @@ final class LaunchViewController: UIViewController {
 
     private func apply(animated: Bool) {
         let showSpinner = shown.spinner && shown.phase == .shown
+        if showSpinner || shown.actions || !shown.status.isEmpty { arrivalCover?.isHidden = true }
         if showSpinner, !spinner.isAnimating { spinner.startAnimating() }
         let fade = {
             self.spinner.alpha = showSpinner ? 1 : 0

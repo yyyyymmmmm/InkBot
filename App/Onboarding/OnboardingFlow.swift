@@ -94,6 +94,7 @@ final class OnboardingNavigationController: UINavigationController {
         let navigation = OnboardingNavigationController()
         navigation.view.backgroundColor = HQPalette.page
         navigationController = navigation
+        navigation.delegate = navigation
         self.actions = actions ?? .live { [weak navigation] in navigation }
         formModel = SignInScreen.model(driver: driver, initialAddress: address, initialUsername: username, notice: notice) { [weak lifetime] outcome in
             // The compatibility read can outlive the scene's original sign-in flow. A sheet still
@@ -271,6 +272,14 @@ final class OnboardingNavigationController: UINavigationController {
         let controller = OnboardingStepController(step: .connect) {
             SignInView(model: model)
         }
+        if case .root = mode {
+            let help = UIBarButtonItem(image: UIImage(systemName: "book"), primaryAction: UIAction { [weak self] _ in
+                self?.go(.start)
+            })
+            help.accessibilityLabel = String(localized: "Connection guide")
+            help.accessibilityIdentifier = "sign-in.guide"
+            controller.navigationItem.rightBarButtonItem = help
+        }
         form = controller
         return controller
     }
@@ -294,4 +303,96 @@ final class OnboardingNavigationController: UINavigationController {
         navigationController.interactivePopGestureRecognizer?.isEnabled != false
             && navigationController.interactiveContentPopGestureRecognizer?.isEnabled != false
     }
+}
+
+extension OnboardingNavigationController: UINavigationControllerDelegate {
+    func navigationController(_ navigationController: UINavigationController,
+                              animationControllerFor operation: UINavigationController.Operation,
+                              from fromVC: UIViewController, to toVC: UIViewController) -> UIViewControllerAnimatedTransitioning? {
+        guard let source = fromVC as? OnboardingStepController, let target = toVC as? OnboardingStepController,
+              (source.step == .welcome && target.step == .connect) ||
+              (source.step == .connect && target.step == .welcome) else { return nil }
+        return FeatherTransition()
+    }
+}
+
+/// Move one high-resolution copy between live anchors. Leave native back gestures and guide pushes to UIKit.
+final class FeatherTransition: NSObject, UIViewControllerAnimatedTransitioning {
+    static func mark(in view: UIView) -> FeatherImage? {
+        if let image = view as? FeatherImage { return image }
+        for child in view.subviews {
+            if let image = mark(in: child) { return image }
+        }
+        return nil
+    }
+
+    func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval {
+        HQMotion.reduced ? HQMotion.fade : 0.51
+    }
+
+    func animateTransition(using context: UIViewControllerContextTransitioning) {
+        guard let from = context.view(forKey: .from), let to = context.view(forKey: .to),
+              let next = context.viewController(forKey: .to) else {
+            context.completeTransition(false)
+            return
+        }
+        let container = context.containerView
+        to.frame = context.finalFrame(for: next)
+        container.addSubview(to)
+        to.layoutIfNeeded()
+        to.alpha = 0
+        Self.glide(in: container, source: Self.mark(in: from), target: Self.mark(in: to),
+                   duration: transitionDuration(using: context), changes: {
+            to.alpha = 1
+        }, completion: {
+            if context.transitionWasCancelled { to.removeFromSuperview() }
+            context.completeTransition(!context.transitionWasCancelled)
+        })
+    }
+
+    @discardableResult static func glide(in container: UIView, source: UIView?, target: UIView?, duration: TimeInterval,
+                                         changes: @escaping () -> Void, completion: @escaping () -> Void) -> FeatherImage? {
+        var movingMark: FeatherImage?
+        let reduced = HQMotion.reduced
+        let animator = UIViewPropertyAnimator(duration: reduced ? HQMotion.fade : duration,
+                                              controlPoint1: CGPoint(x: 0.32, y: 0.04),
+                                              controlPoint2: CGPoint(x: 0.18, y: 1))
+        if !reduced, let source, let target, source.window != nil, target.window != nil,
+           !source.isHidden, !target.isHidden, !source.bounds.isEmpty, !target.bounds.isEmpty {
+            let start = source.convert(source.bounds, to: container)
+            let end = target.convert(target.bounds, to: container)
+            if container.bounds.contains(start.centerPoint), container.bounds.contains(end.centerPoint) {
+                let copy = FeatherImage()
+                movingMark = copy
+                copy.frame = start
+                container.addSubview(copy)
+                copy.layoutIfNeeded()
+                source.isHidden = true
+                let opacity = target.alpha
+                target.alpha = 0
+                let scale = end.width / start.width
+                animator.addAnimations {
+                    copy.center = end.centerPoint
+                    copy.transform = CGAffineTransform(scaleX: scale, y: scale)
+                }
+                animator.addCompletion { _ in
+                    source.isHidden = false
+                    target.alpha = opacity
+                    if !(target is FeatherImage) {
+                        UIView.animate(withDuration: HQMotion.move, animations: { copy.alpha = 0 }) { _ in copy.removeFromSuperview() }  // motion-ok: opacity only, inside the non-reduced branch
+                    } else {
+                        copy.removeFromSuperview()
+                    }
+                }
+            }
+        }
+        animator.addAnimations(changes)
+        animator.addCompletion { _ in completion() }
+        animator.startAnimation()
+        return movingMark
+    }
+}
+
+private extension CGRect {
+    var centerPoint: CGPoint { CGPoint(x: midX, y: midY) }
 }

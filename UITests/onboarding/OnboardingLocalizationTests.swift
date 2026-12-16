@@ -22,19 +22,13 @@ final class OnboardingLocalizationTests: XCTestCase {
     @MainActor func testSimplifiedChineseFirstRun() {
         let app = launch()
         let start = app.buttons["onboarding.welcome.start"]
-        XCTAssertEqual(start.label, "连接我的助手")
+        XCTAssertEqual(start.label, "开始使用")
         capture("Welcome")
-        app.buttons["onboarding.welcome.demo"].tap()
-        app.buttons["demo.run"].tap()
-        let item = app.buttons["今天 · 分享新版设计稿"]
-        XCTAssertTrue(item.waitForExistence(timeout: 6))
-        item.tap()
-        capture("Example")
-        app.buttons["demo.done"].tap()
+        XCTAssertFalse(app.buttons["onboarding.welcome.demo"].exists)
         start.tap()
         let address = app.textFields["sign-in-address"]
         XCTAssertTrue(address.waitForExistence(timeout: 6))
-        XCTAssertEqual(address.label, "地址或配对码")
+        XCTAssertEqual(address.label, "服务器地址")
         XCTAssertFalse(app.buttons["sign-in-continue"].isEnabled)
         XCTAssertFalse(app.buttons["sign-in-nous"].exists)
         capture("Connect")
@@ -57,13 +51,29 @@ final class OnboardingLocalizationTests: XCTestCase {
         XCTAssertTrue(enter.waitForExistence(timeout: 5))
         enter.tap()
         XCTAssertTrue(app.staticTexts["sign-in-heading"].waitForExistence(timeout: 6))
-        XCTAssertEqual(app.staticTexts["sign-in-heading"].label, "连接 OpenClaw")
+        XCTAssertEqual(app.staticTexts["sign-in-heading"].label, "连接智能体")
         capture("Code")
+    }
+
+    @MainActor func testBackAndSwitchEngine() {
+        let app = launch()
+        let start = app.buttons["onboarding.welcome.start"]
+        start.tap()
+        let openClaw = app.buttons["OpenClaw"].firstMatch
+        XCTAssertTrue(openClaw.waitForExistence(timeout: 6))
+        openClaw.tap()
+        XCTAssertTrue(app.buttons["sign-in-openclaw-scan-qr"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["sign-in-openclaw-paste-toggle"].exists)
+        XCTAssertTrue(app.buttons["sign-in-nearby"].exists)
+        app.buttons["Hermes"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 6))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
     }
 
     @MainActor func testEnglishWelcome() {
         let app = launch(chinese: false)
-        XCTAssertEqual(app.buttons["onboarding.welcome.start"].label, "Connect my assistant")
+        XCTAssertEqual(app.buttons["onboarding.welcome.start"].label, "Get Started")
         app.buttons["onboarding.welcome.start"].tap()
         let field = app.textFields["sign-in-address"]
         XCTAssertTrue(field.waitForExistence(timeout: 6))

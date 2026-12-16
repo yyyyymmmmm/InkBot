@@ -10,9 +10,9 @@ struct AppIconTests {
     static let catalog = repo.appending(path: "App/Resources/Assets.xcassets")
 
     @Test func installedNamesAndPreviewOrder() {
-        let alternatives = ["InkDot", "WingBot", "Glow", "InkSwift", "StarMatrix", "PixelBird", "PaperKite", "FeatherTrail", "BlueSwift", "PenNib", "Tides", "Letter", "Orbit", "NightFlight"]
+        let alternatives = ["InkDot", "WingBot", "Glow", "InkSwift", "StarMatrix", "PixelBird", "PaperKite", "ChatWing", "BlueSwift", "PenNib", "Tides", "Letter", "Orbit", "NightFlight"]
         #expect(AppIconChoice.all.count == 15)
-        #expect(AppIconChoice.inkBot.themeID == "chatWing")
+        #expect(AppIconChoice.inkBot.themeID == "featherTrail")
         #expect(AppIconChoice.all.map(\.id) == ["AppIcon"] + alternatives.map { "AppIcon-" + $0 })
         #expect(AppIconChoice.all.map(\.thumbnail) == ["IconThumb-Default"] + alternatives.map { "IconThumb-" + $0 })
         #expect(AppIconChoice.choice(named: nil) == .inkBot)

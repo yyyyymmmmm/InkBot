@@ -107,6 +107,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     private let slowClock = SlowLoadClock()
     private var rolloverTimer: Timer?
     private var inkHeader: InkBotHeader?
+    var arrivalAvatar: UIView? { inkHeader?.arrivalAvatar }
     /// Settings stream (1x-settings §4.6): the gateway switcher on the title.
     private var titleSwitcher: GatewayTitleSwitcher?
     /// Row actions (nil without a sessions store: the M1 Open Chat menu).

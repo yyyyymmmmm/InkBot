@@ -183,6 +183,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
     private var driver: SignInServiceDriver?
     /// [onboarding] The welcome, guide and sign-in form while they are the root (App/Onboarding/OnboardingFlow.swift).
     private var onboarding: OnboardingFlow?
+    private var arrival: FeatherArrival?
     /// [onboarding] "Update Hermes on Your Gateway" is the root: the sign-in is saved, the app not yet shown.
     private var updateShowing = false
     /// [whats-new] True when the scene connected from a link, notification, quick action, or intent (don't cover it).
@@ -433,6 +434,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
             return
         }
         let signedIn = tabs != nil
+        if signedIn { arrival?.remove(); arrival = nil }
         if case .session(let id) = link, window?.rootViewController is LaunchViewController {
             // The account store can still be loading. Never carry this link across a sign-in form.
             pendingSession = (id, model.signIn.currentAccount?.id)
@@ -596,6 +598,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
     /// [offline] Called by the launch coordinator once the account is active and worth showing.
     func showApp(_ account: GatewayAccount) {
         guard let model else { return }
+        if arrival?.accountID != account.id || launchedFromExternalSource || pendingSession != nil ||
+            pendingJobKey != nil || pendingConnect != nil || pendingMarketplace != nil {
+            arrival?.remove()
+            arrival = nil
+        }
         launchedFromExternalSource = false
         OnboardingGate.signedInBefore = true            // [onboarding] a later signed-out start opens on the form
         onboarding = nil; updateShowing = false
@@ -652,6 +659,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         }
         CATransaction.commit()
         let root = builtRoot!
+        arrival?.reveal(over: root)
         #if targetEnvironment(macCatalyst)
         MacTasksWindow.accountChanged()               // [mac-tasks-window] refresh open Tasks window for the active gateway
         #endif
@@ -756,18 +764,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
     }
 
     private func finishConnection(_ account: GatewayAccount) {
-        let first = !OnboardingGate.signedInBefore && !launchedFromExternalSource && pendingMarketplace == nil && pendingJobKey == nil && pendingConnect == nil
-        launch?.signedIn(account, typed: true) { [weak self, weak model, accountID = account.id] in
-            guard first, let model, let root = self?.pendingTabs(for: model, accountID: accountID),
-                  root.services is any BotChatStarting,
-                  let bot = InkBotHeader.currentBot(in: root.services) else { return }
-            let sessions = root.sessionsViewController
-            sessions.loadViewIfNeeded()
-            guard sessions.store?.readOnlyGateway == false,
-                  sessions.navigationController?.topViewController === sessions else { return }
-            root.select(.sessions)
-            sessions.organizer?.newChat(profile: bot.id)
+        if !OnboardingGate.signedInBefore, !launchedFromExternalSource, pendingMarketplace == nil,
+           pendingJobKey == nil, pendingConnect == nil, pendingSession == nil, let window {
+            arrival = FeatherArrival(account: account)
+            arrival?.begin(in: window)
         }
+        launch?.signedIn(account, typed: true)
     }
 
     /// [onboarding] After a typed sign-in to an older Hermes than this app needs (§5.15): the full screen, before the
@@ -797,6 +799,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         guard let window else { return }
         transitionGeneration += 1
         let generation = transitionGeneration
+        if let arrival, let cover = arrival.cover,
+           controller is LaunchViewController || controller is MainTabController || controller is RootSplitController {
+            transitionCover?.removeFromSuperview()
+            transitionCover = nil
+            window.rootViewController = controller
+            arrival.restoreLayers(in: window)
+            (controller as? LaunchViewController)?.arrivalCover = cover
+            return
+        }
+        arrival?.remove()
+        arrival = nil
         guard let fade, window.rootViewController != nil else {
             transitionCover?.removeFromSuperview()
             transitionCover = nil

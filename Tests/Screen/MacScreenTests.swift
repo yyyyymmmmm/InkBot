@@ -231,3 +231,22 @@ nonisolated final class SlowRestClient: GatewayClient, Sendable {
         #expect(!capture.lowercased().contains("dispatch"))
     }
 }
+
+struct ComputerTargetTests {
+    @Test func onlyMacDesktopUsesGatewayName() {
+        let mac = ScreenStatus(supported: true, display: "This Mac")
+        let sandbox = ScreenStatus(supported: true, display: ":7", placement: "terminal")
+        let desktop = ScreenStatus(supported: true, display: ":8")
+        #expect(InkBotComputerTarget.desktop(mac, host: "demo") == "Mac · demo")
+        #expect(InkBotComputerTarget.desktop(sandbox, host: "demo") == "终端沙箱桌面")
+        #expect(InkBotComputerTarget.desktop(desktop, host: "demo") == "虚拟桌面")
+        #expect(InkBotComputerTarget.desktop(nil, host: "demo") == "未能确认桌面")
+        #expect(InkBotComputerTarget.host(["hostname": "bad\nname"]) == nil)
+    }
+    @Test func cloudSupportsBothLists() {
+        let machine: JSONValue = ["id": "a", "name": "Demo"]
+        let group: JSONValue = ["state": "ready", "machines": [machine]]
+        #expect(CloudMachinesSnapshot.read(["accounts": [group]]).machines.first?.id == "a")
+        #expect(CloudMachinesSnapshot.read(["machines": [machine]]).machines.first?.id == "a")
+    }
+}

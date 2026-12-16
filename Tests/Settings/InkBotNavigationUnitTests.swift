@@ -57,7 +57,7 @@ import UIKit
     }
 
     @Test func themeControlsFollowThePaletteOnBothSides() {
-        let ids = ["pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"]
+        let ids = ["featherBlue", "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"]
         for side in ThemeSide.allCases {
             let choices = SkinCatalog.offered(in: ThemeState(side: side))
             #expect(choices.map(\.id) == ids)
@@ -82,7 +82,7 @@ import UIKit
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = ThemeStore(defaults: defaults)
-        #expect(store.loadAppearance().skinID == "pineMist")
+        #expect(store.loadAppearance().skinID == "featherBlue")
         #expect(!store.loadAppearance().plainReplies)
         store.setMessageColour(.custom(0x175696))
         store.setColors(AppearanceColors(paper: .soft))

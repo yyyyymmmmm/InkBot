@@ -71,7 +71,7 @@ nonisolated struct Skin: Sendable, Hashable, Identifiable {
 
 nonisolated enum SkinCatalog {
     static let iosID = "ios"
-    static let defaultID = "pineMist"
+    static let defaultID = "featherBlue"
     static let openClawDefaultID = defaultID
     static let desktopDefaultID = defaultID
     static let oldDefaultID = "nous"

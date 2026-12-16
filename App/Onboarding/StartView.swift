@@ -18,7 +18,6 @@ struct StartView: View {
         self.go = go; self.fill = fill; self.cloud = cloud; self.access = access; self.openClaw = openClaw; self.ssh = ssh
     }
 
-    @State private var preview = false
 
     var body: some View {
         GuidePage(id: "onboarding.start", heading: String(localized: "Connection guide")) {
@@ -58,11 +57,9 @@ struct StartView: View {
                 if let access { action(String(localized: "Use Cloudflare Access"), access) }
                 if ssh { action(String(localized: "Connect over SSH")) { go(.ssh) } }
             }
-            action(String(localized: "Try an offline example")) { preview = true }
         } footer: {
             GuideActionButton(title: String(localized: "Go to connection"), id: "onboarding.start.connect") { go(.connect) }
         }
-        .sheet(isPresented: $preview) { DemoTask() }
     }
 
     private func topic<Body: View>(_ icon: String, _ title: String, _ id: String, @ViewBuilder body: @escaping () -> Body) -> some View {

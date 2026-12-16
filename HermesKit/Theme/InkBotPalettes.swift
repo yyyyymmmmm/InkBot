@@ -18,7 +18,12 @@ nonisolated extension SkinCatalog {
     }
 
     static let inkBotThemes: [Skin] = [
-        Skin(id: defaultID, label: String(localized: "Pine Mist"), description: "", sansFamily: nil,
+        Skin(id: defaultID, label: String(localized: "Feather Blue"), description: "", sansFamily: nil,
+             light: colors(page: 0xFFFFFF, sidebar: 0xF4F7FC, text: 0x1C2430,
+                           mine: 0xE6EFFF, send: 0x245DE5, reply: 0xF4F5F8, link: 0x245DE5),
+             dark: colors(page: 0x14171D, sidebar: 0x1A1E25, text: 0xE8ECF3,
+                          mine: 0x2A3D5D, send: 0x91B5FF, reply: 0x232830, link: 0x91B5FF)),
+        Skin(id: "pineMist", label: String(localized: "Pine Mist"), description: "", sansFamily: nil,
              light: colors(page: 0xF5F6F0, sidebar: 0xE8EDE5, text: 0x293833,
                            mine: 0xD6ECE1, send: 0x006D5B, reply: 0xFDFEF9, link: 0x006D5B),
              dark: colors(page: 0x141F1D, sidebar: 0x263631, text: 0xD7E3DD,

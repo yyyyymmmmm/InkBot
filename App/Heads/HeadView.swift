@@ -263,6 +263,7 @@ final class HeadView: UIView {
     private var photoView: UIImageView?
     /// Whether the bot's photo is what shows (the head under it is hidden and still).
     var showsPhoto: Bool { photoView?.isHidden == false }
+    var onPhotoVisibilityChanged: (() -> Void)?
     /// [updates] An update mark (an update line's faces, its card's member faces): a small dot-matrix head is drawn on
     /// its coarser drawn grid (`MatrixHead.coarseBelow`). Every other head draws as ever.
     let mark: Bool
@@ -452,6 +453,7 @@ final class HeadView: UIView {
             photoView.image = nil
         }
         guard was != showsPhoto else { return }
+        onPhotoVisibilityChanged?()
         CATransaction.begin()
         CATransaction.setDisableActions(true)       // no cross-fade
         stage.isHidden = showsPhoto

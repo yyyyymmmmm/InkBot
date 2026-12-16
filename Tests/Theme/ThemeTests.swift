@@ -70,6 +70,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
 @Suite struct SkinCatalogTests {
     // Independent reference values, in picker order. Page, sidebar, body, outgoing, send, reply, link.
     private static let reference: [(id: String, light: [UInt32], dark: [UInt32])] = [
+        ("featherBlue", [0xFFFFFF, 0xF4F7FC, 0x1C2430, 0xE6EFFF, 0x245DE5, 0xF4F5F8, 0x245DE5],
+         [0x14171D, 0x1A1E25, 0xE8ECF3, 0x2A3D5D, 0x91B5FF, 0x232830, 0x91B5FF]),
         ("pineMist", [0xF5F6F0, 0xE8EDE5, 0x293833, 0xD6ECE1, 0x006D5B, 0xFDFEF9, 0x006D5B],
          [0x141F1D, 0x263631, 0xD7E3DD, 0x20463C, 0x6DD7B7, 0x202E2A, 0x6DD7B7]),
         ("ios", [0xFFFFFF, 0xF2F2F7, 0x19191C, 0xE9E9EE, 0x005AC8, 0xF5F5F7, 0x004DBE],
@@ -90,16 +92,16 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
          [0x191817, 0x100F0F, 0xF2F0E5, 0x253B37, 0x69C9BA, 0x282623, 0x69C9BA]),
     ]
 
-    @Test func bothGatewaysShareExactlyNineAdaptiveThemes() throws {
+    @Test func bothGatewaysShareExactlyTenAdaptiveThemes() throws {
         let ids = Self.reference.map(\.id)
-        #expect(SkinCatalog.defaultID == "pineMist" && ThemeState.default.skinID == "pineMist")
+        #expect(SkinCatalog.defaultID == "featherBlue" && ThemeState.default.skinID == "featherBlue")
         #expect(SkinCatalog.all.map(\.id) == ids)
         #expect(SkinCatalog.inkBotThemes == SkinCatalog.all)
         #expect(SkinCatalog.openClaw == SkinCatalog.all)
-        let labels = [String(localized: "Pine Mist"), "iOS", "Notion", "GitHub", "Codex", "Claude", "VS Code", "DeepSeek", String(localized: "Paper")]
+        let labels = [String(localized: "Feather Blue"), String(localized: "Pine Mist"), "iOS", "Notion", "GitHub", "Codex", "Claude", "VS Code", "DeepSeek", String(localized: "Paper")]
         #expect(SkinCatalog.all.map(\.label) == labels)
         for side in ThemeSide.allCases {
-            #expect(SkinCatalog.defaultID(for: side) == "pineMist")
+            #expect(SkinCatalog.defaultID(for: side) == "featherBlue")
             #expect(SkinCatalog.list(for: side) == SkinCatalog.all)
             #expect(side.skins == SkinCatalog.all)
             for desktop in [true, false] {
@@ -161,9 +163,9 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     @Test func retiredChoicesMigrateOnlyOnRead() {
         let suite = defaults()
         let store = ThemeStore(defaults: suite)
-        let replacements = ["inkbot": "pineMist", "nous": "pineMist", "midnight": "github", "rose-pine": "notion",
+        let replacements = ["inkbot": "featherBlue", "nous": "featherBlue", "midnight": "github", "rose-pine": "notion",
                             "wheat": "claude", "cyberpunk": "vscode", "factory-dark": "deepseek",
-                            "graphite": "codex", "olive": "paper", "unknown": "pineMist"]
+                            "graphite": "codex", "olive": "paper", "unknown": "featherBlue"]
         for side in ThemeSide.allCases {
             store.setSide(side)
             let key = ThemeStore.skinKey(for: side)
@@ -819,7 +821,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let store = ThemeStore(defaults: defaults())
         store.migrate()
         #expect(store.load() == ThemeState.default)
-        #expect(store.load().skinID == "pineMist" && !store.load().desktopLook && !store.load().highContrast && store.load().uiScalePercent == 100)
+        #expect(store.load().skinID == "featherBlue" && !store.load().desktopLook && !store.load().highContrast && store.load().uiScalePercent == 100)
     }
 
     @Test func choicesSurviveAReload() {

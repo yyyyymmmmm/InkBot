@@ -245,3 +245,22 @@ nonisolated enum ScreenWire {
         return out + "."
     }
 }
+
+// Only a verified Mac display belongs to the named gateway host.
+nonisolated enum InkBotComputerTarget {
+    static func host(_ value: JSONValue?) -> String? {
+        guard let name = value?["hostname"]?.string, !name.isEmpty, name.count <= 255,
+              name.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || "._-".unicodeScalars.contains($0) }),
+              name.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+        return name
+    }
+
+    static func desktop(_ status: ScreenStatus?, host: String?) -> String {
+        guard let status else { return "未能确认桌面" }
+        guard status.supported else { return "未报告可用桌面" }
+        if status.placement == "terminal" { return "终端沙箱桌面" }
+        if status.isMac { return host.map { "Mac · " + $0 } ?? "网关 Mac · 主机名未知" }
+        if status.display?.hasPrefix(":") == true { return "虚拟桌面" }
+        return "桌面位置未确认"
+    }
+}

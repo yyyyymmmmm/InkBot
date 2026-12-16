@@ -7,6 +7,7 @@ import UIKit
 /// The stream's public seam for other streams (presence's Computer group and Watch notices, groups' room menu).
 @MainActor enum ScreenHooks {
     /// What a bot's Screen entry opens: the live Screen, the latest screenshots, or not known yet.
+    static var currentService: () -> ScreenService? = { nil }
     static var kind: (Bot) -> ScreenKind = { _ in .unknown }
     /// The bot's screen is running and the bot itself is in control.
     static var isLive: (Bot) -> Bool = { _ in false }
@@ -28,10 +29,12 @@ private struct ScreenInfoRow: View {
     weak var host: UIViewController?
     /// Bot Info stays open under the Screen (#94): when the Screen closes, the row shows what it learned (Live).
     @State private var seen = 0
+    @State private var target: String?
 
     var body: some View {
         let _ = seen
         let kind = ScreenHooks.kind(bot)
+        let service = ScreenHooks.currentService()
         Button {
             // Over Bot Info, as Watch Browser opens: closing the Screen comes back to the bot's page (UX study #94).
             if let host { ScreenHooks.open(bot, host) }
@@ -41,7 +44,12 @@ private struct ScreenInfoRow: View {
                 Label {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text(kind.menuTitle).foregroundStyle(Color.hqLabel)
-                        Text(Self.subtitle(kind)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        if let target, kind != .screenshots {
+                            Text(verbatim: target).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                                .lineLimit(1).truncationMode(.middle).privacySensitive()
+                        } else {
+                            Text(Self.subtitle(kind)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        }
                     }
                 } icon: {
                     Image(systemName: kind.symbol).foregroundStyle(Color.hqLabel)
@@ -53,6 +61,25 @@ private struct ScreenInfoRow: View {
             .padding(.vertical, dp(4))
         }
         .accessibilityIdentifier("bot-info.screen")
+        .task(id: [service?.accountId ?? "", bot.id, service?.status(for: bot.id)?.display ?? "", service?.status(for: bot.id)?.placement ?? ""]) {
+            target = nil
+            guard let service, !bot.id.isEmpty, kind != .screenshots else { return }
+            let status: ScreenStatus?
+            if let known = service.status(for: bot.id) {
+                status = known
+            } else {
+                let value = try? await service.client.call("display.status", ScreenWire.profileParams(bot.id), timeout: .seconds(6))
+                status = ScreenStatus.parse(value)
+            }
+            guard let status, status.supported, !Task.isCancelled else { return }
+            var name: String?
+            if status.isMac {
+                let stats = try? await PagesREST.json(service.client, "GET", "/api/system/stats", timeout: 6)
+                name = InkBotComputerTarget.host(stats)
+            }
+            guard !Task.isCancelled, ScreenHooks.currentService() === service, !service.client.isShutDown else { return }
+            target = InkBotComputerTarget.desktop(status, host: name)
+        }
         .onReceive(NotificationCenter.default.publisher(for: ScreenService.knownChanged)) { _ in seen &+= 1 }
     }
 
@@ -124,6 +151,7 @@ extension AppModel {
 
     /// Bots › a bot's menu › Watch Screen / View Screen / Latest Screenshots, Bot Info's Screen tile and Computer row.
     func registerScreenMenu() {
+        ScreenHooks.currentService = { [weak self] in self?.screen }
         ScreenHooks.kind = { [weak self] bot in self?.screen?.kind(for: bot.id) ?? .unknown }
         ScreenHooks.isLive = { [weak self] bot in self?.screen?.tone(for: bot.id) == .live }
         ScreenHooks.open = { [weak self] bot, host in self?.openScreen(bot, from: host) }

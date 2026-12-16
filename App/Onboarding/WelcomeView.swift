@@ -1,145 +1,259 @@
 import SwiftUI
 
-/// A brand mark, independent of both the chosen Home Screen icon and the connected agent's avatar.
+/// A real view in the layout gives the transition its endpoints, including in split view and at large text sizes.
+final class FeatherImage: UIImageView {
+    init() {
+        super.init(image: UIImage(named: "AppIcon-Preview"))
+        clipsToBounds = true
+        layer.cornerCurve = .circular
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.white.withAlphaComponent(0.68).cgColor
+        isAccessibilityElement = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.width / 2
+    }
+}
+
+private struct FeatherAnchor: UIViewRepresentable {
+    func makeUIView(context: Context) -> FeatherImage { FeatherImage() }
+    func updateUIView(_ view: FeatherImage, context: Context) {}
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: FeatherImage, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
+    }
+}
+
 struct InkBotConnectionMark: View {
     let side: CGFloat
 
     var body: some View {
-        Image("AppIcon-Preview")
-            .renderingMode(.original)
-            .resizable()
-            .scaledToFit()
+        FeatherAnchor()
             .frame(width: side, height: side)
-            .clipShape(RoundedRectangle(cornerRadius: side * 0.2237, style: .continuous))
+            .shadow(color: Color.hqTint.opacity(0.18), radius: side * 0.13, y: side * 0.06)
             .accessibilityHidden(true)
     }
 }
 
-/// One welcome for the signed-out stack on all three platforms, with both existing setup paths.
-struct WelcomeView: View {
-    let go: (OnboardingStep) -> Void
-    @State private var preview = false
-    @State private var appeared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// Static artwork. Only its container moves, with no timer or idle animation.
+struct FeatherHalo: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    var compact = false
 
     var body: some View {
-        GeometryReader { bounds in
-            ScrollView {
-                VStack(spacing: 16) {
-                    HStack {
-                        InkBotConnectionMark(side: 34)
-                        Text(verbatim: "InkBot").font(Font.hq(.title3, weight: .hqBold)).accessibilityIdentifier("onboarding.welcome")
-                        Spacer()
-                        Button { go(.start) } label: {
-                            Label(String(localized: "Help"), systemImage: "questionmark.circle").frame(minHeight: 44)
-                        }.accessibilityIdentifier("onboarding.welcome.help")
-                    }
-                    Spacer(minLength: 0)
-                    Button { preview = true } label: {
-                        VStack(spacing: dp(InkBotSpacing.sectionGap)) {
-                            Text(DemoTask.request)
-                                .padding(14).background(Color.hqTint, in: RoundedRectangle(cornerRadius: dp(HQRadius.bubble)))
-                                .foregroundStyle(Color.hqOnTintFill)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                            HStack(spacing: 12) {
-                                Image(systemName: "doc.text.fill").font(Font.hq(.title)).foregroundStyle(Color.hqTintText)
-                                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                                    Text(DemoTask.title).font(Font.hq(.headline))
-                                    Text(String(localized: "3 action items · Ready")).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
-                                }
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.hqGreen)
-                            }
-                            .padding(dp(InkBotSpacing.cardInset)).background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: 22))
-                            .shadow(color: .blue.opacity(0.10), radius: 18, y: 8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .offset(y: appeared || reduceMotion ? 0 : 12)
-                            Label(String(localized: "Try the example"), systemImage: "play.circle")
-                                .font(Font.hq(.subheadline)).foregroundStyle(Color.hqTintText).frame(minHeight: 44)
-                        }
-                        .padding(.top, 16)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("onboarding.welcome.demo")
-                    .background {
-                        ZStack {
-                            ForEach(0..<3) { i in
-                                Circle().stroke(Color.hqTint.opacity(0.1)).scaleEffect(1.1 + CGFloat(i) * 0.33)
-                            }
-                        }.accessibilityHidden(true).allowsHitTesting(false)
-                    }
-                    Spacer(minLength: 0)
-                    Text(String(localized: "Keep work moving away from your desk"))
-                        .font(Font.hq(.title, weight: .hqBold)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-                    Text(DeviceWord.isMac
-                         ? String(localized: "Connect Hermes or OpenClaw to assign tasks, track progress and review results.")
-                         : String(localized: "Connect Hermes or OpenClaw to assign tasks, track progress and review results on the go."))
-                        .foregroundStyle(Color.hqLabel2).lineSpacing(4).multilineTextAlignment(.center)
-                    Spacer(minLength: 8)
-                    GuideActionButton(title: String(localized: "Connect my assistant"), id: "onboarding.welcome.start") { go(.connect) }
-                    Button(String(localized: "No assistant yet? See the setup guide")) { go(.start) }
-                        .frame(minHeight: 44).accessibilityIdentifier("onboarding.welcome.guide")
+        Canvas { context, size in
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            let blue = Color.hqTint
+            let white = Color.white.opacity(scheme == .dark ? 0.22 : 0.72)
+            let glow = Gradient(colors: [blue.opacity(0.4), Color.cyan.opacity(0.08), .clear])
+            context.fill(Path(ellipseIn: CGRect(x: -245, y: -245, width: 490, height: 490)),
+                         with: .radialGradient(glow, center: .zero, startRadius: 32, endRadius: 242))
+            for i in 0..<4 {
+                let r = CGFloat(93 + 22 * i)
+                let ring = Path(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r))
+                context.stroke(ring, with: .color(i.isMultiple(of: 2) ? blue.opacity(0.18) : white), lineWidth: 0.8)
+            }
+            for i in 0..<2 {
+                var lines = Path()
+                for j in 0..<32 {
+                    let f = CGFloat(j) / 31
+                    lines.move(to: CGPoint(x: -315, y: 95 - f * 155))
+                    lines.addCurve(to: CGPoint(x: 315, y: -125 + f * 120),
+                                   control1: CGPoint(x: -103, y: -150 + f * 229),
+                                   control2: CGPoint(x: 106, y: 130 - f * 190))
                 }
-                .padding(.vertical, 12).frame(maxWidth: 410).padding(.horizontal, 24)
-                .frame(maxWidth: .infinity, minHeight: bounds.size.height)
-            }.scrollBounceBehavior(.basedOnSize)
+                let angle: CGFloat = i == 0 ? -0.26 : -0.22
+                context.stroke(lines.applying(CGAffineTransform(rotationAngle: angle)),
+                               with: .color(i == 0 ? blue.opacity(0.18) : white), lineWidth: 0.6)
+            }
+            for j in 0..<238 {
+                let a = CGFloat(j) * 2.399963
+                let r = CGFloat(81 + (j * 919) % 163)
+                let d = 0.8 + CGFloat(j % 4) * 0.3
+                let dot = CGRect(x: cos(a) * r, y: sin(a) * r * 0.85, width: d, height: d)
+                context.fill(Path(ellipseIn: dot), with: .color(blue.opacity(0.35 * (244 - r) / 163)))
+            }
         }
-        .background(LinearGradient(colors: [Color.hqTint.opacity(0.08), .clear], startPoint: .top, endPoint: .center)
-            .background(Color.hqPage).ignoresSafeArea())
-        .tint(Color.hqTintText)
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.65)) { appeared = true } }
-        .sheet(isPresented: $preview) { DemoTask() }
+        .frame(width: 600, height: 500)
+        .mask(LinearGradient(colors: [.clear, .black, .black, .black, .clear], startPoint: .leading, endPoint: .trailing))
+        .scaleEffect(compact ? 0.51 : 1)
+        .opacity(reduceTransparency ? 0 : compact ? 0.42 : 1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
-struct DemoTask: View {
-    static let request = String(localized: "Turn my meeting notes into tasks")
-    static let title = String(localized: "Meeting checklist")
-    @Environment(\.dismiss) private var dismiss
-    @State private var done: Set<Int> = []
-    @State private var started = false
-    @State private var ready = false
-    private let items = [
-        String(localized: "Today · Share the new design"),
-        String(localized: "Wednesday · Schedule usability tests"),
-        String(localized: "Friday · Review feedback")
-    ]
+struct FeatherButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Font.hq(.headline))
+            .foregroundStyle(Color.hqOnTintFill)
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 55)
+            .background(Color.hqTint, in: Capsule())
+            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .shadow(color: Color.hqTint.opacity(0.18), radius: 12, y: 6)
+            .opacity(enabled ? configuration.isPressed ? 0.84 : 1 : 0.5)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.98 : 1)
+            .animation(reduced ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+struct WelcomeView: View {
+    let go: (OnboardingStep) -> Void
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text(String(localized: "Today we’ll share the new design. Let’s schedule tests on Wednesday and review feedback on Friday."))
-                } header: { Text(String(localized: "Sample meeting notes")) }
-                if started {
-                    Text(Self.request).foregroundStyle(Color.hqTintText)
-                    if ready {
-                        Section(Self.title) {
-                            ForEach(items.indices, id: \.self) { index in
-                                Button {
-                                    if !done.insert(index).inserted { done.remove(index) }
-                                } label: {
-                                    Label(items[index], systemImage: done.contains(index) ? "checkmark.circle.fill" : "circle")
-                                        .strikethrough(done.contains(index))
-                                }.accessibilityAddTraits(done.contains(index) ? .isSelected : [])
-                            }
+        FeatherPage(guide: { go(.start) }, action: { go(.connect) })
+    }
+}
+
+struct FeatherPage: View {
+    var engine: GatewayEngine?
+    var guide: (() -> Void)?
+    var waiting = false
+    let action: () -> Void
+
+    var body: some View {
+        GeometryReader { bounds in
+            let height = bounds.size.height
+            let space = min(1, max(0.55, height / 742))
+            ScrollView {
+                VStack(spacing: 0) {
+                    HStack {
+                        Spacer()
+                        if let guide {
+                            Button(action: guide) {
+                                Label(String(localized: "Connection guide"), systemImage: "book")
+                                    .font(Font.hq(.subheadline, weight: .medium))
+                                    .frame(minHeight: 44)
+                            }.accessibilityIdentifier("onboarding.welcome.guide")
                         }
-                    } else { ProgressView(String(localized: "Organizing notes…")) }
+                    }.frame(minHeight: 44)
+                    InkBotConnectionMark(side: 156 * space)
+                        .background { FeatherHalo().scaleEffect(space) }
+                        .padding(.top, max(12, 114 * space - 44))
+                    VStack(spacing: 14) {
+                        if let engine {
+                            Text(engine == .hermes ? String(localized: "Hermes is ready") : String(localized: "OpenClaw is ready"))
+                                .font(Font.hq(.title, weight: .hqBold))
+                                .accessibilityIdentifier("onboarding.ready")
+                        } else {
+                            Text(verbatim: "InkBot").font(Font.hq(.largeTitle, weight: .hqBold))
+                                .accessibilityIdentifier("onboarding.welcome")
+                            Text(String(localized: "Connect your AI agent"))
+                                .font(Font.hq(.body)).foregroundStyle(Color.hqLabel2)
+                        }
+                    }
+                    .opacity(waiting ? 0 : 1).accessibilityHidden(waiting)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, (engine == nil ? 80 : 44) * space)
+                    Spacer(minLength: 40)
+                    Button(action: action) {
+                        HStack(spacing: 12) {
+                            Text(engine == nil ? String(localized: "Get Started") : String(localized: "Enter InkBot"))
+                            Image(systemName: "arrow.right").accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(FeatherButtonStyle())
+                    .disabled(waiting).opacity(waiting ? 0 : 1).accessibilityHidden(waiting)
+                    .accessibilityIdentifier(engine == nil ? "onboarding.welcome.start" : "onboarding.enter")
+                    if engine == nil {
+                        Text(String(localized: "Supports Hermes and OpenClaw"))
+                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).padding(.top, 16)
+                    }
                 }
-                Section {
-                    Button(started ? String(localized: "Reset example") : Self.request) {
-                        done.removeAll()
-                        ready = false
-                        started.toggle()
-                    }.accessibilityIdentifier("demo.run")
-                } footer: { Text(String(localized: "This offline example uses sample data. Closing it clears your changes.")) }
+                .padding(.horizontal, 28).padding(.bottom, engine == nil ? 22 : 54)
+                .frame(maxWidth: 470, minHeight: height)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
             }
-            .hqGroupedPage()
-            .task(id: started) {
-                guard started else { return }
-                do { try await Task.sleep(for: .milliseconds(550)); ready = true } catch {}
-            }
-            .navigationTitle(String(localized: "Offline example"))
-            .toolbar { Button(String(localized: "Done")) { dismiss() }.accessibilityIdentifier("demo.done") }
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .foregroundStyle(Color.hqLabel)
+        .tint(Color.hqTintText)
+        .background(LinearGradient(colors: [Color.hqTint.opacity(0.04), .clear, .clear],
+                                   startPoint: .top, endPoint: .bottom).background(Color.hqPage).ignoresSafeArea())
+    }
+}
+
+/// One scene-local cover spans the storage check and the first list. A slow connection always
+/// yields to the launch gate's existing progress, recovery and gateway-switching controls.
+@MainActor @Observable final class FeatherArrival {
+    let accountID: String
+    private let engine: GatewayEngine
+    private var waiting = true
+    private weak var sessions: SessionsViewController?
+    private(set) var cover: UIView?
+    private var leaving = false
+    private weak var movingMark: FeatherImage?
+
+    init(account: GatewayAccount) {
+        accountID = account.id
+        engine = account.engine
+    }
+
+    private struct ArrivalPage: View {
+        weak var arrival: FeatherArrival?
+
+        var body: some View {
+            if let arrival {
+                FeatherPage(engine: arrival.engine, waiting: arrival.waiting, action: { [weak arrival] in arrival?.enter() })
+                    .animation(HQMotion.swiftUI(.easeOut(duration: HQMotion.move), fades: true), value: arrival.waiting)
+            }
+        }
+    }
+
+    func begin(in window: UIWindow) {
+        window.endEditing(true)
+        let source = window.rootViewController?.viewIfLoaded.flatMap { FeatherTransition.mark(in: $0) }
+        let overlay = UIHostingConfiguration { ArrivalPage(arrival: self) }.margins(.all, 0).makeContentView()
+        cover = overlay
+        overlay.frame = window.bounds
+        overlay.autoresizingMask = [.flexibleHeight, .flexibleWidth]
+        overlay.accessibilityViewIsModal = true
+        overlay.alpha = 0
+        window.addSubview(overlay)
+        overlay.layoutIfNeeded()
+        movingMark = FeatherTransition.glide(in: window, source: source, target: FeatherTransition.mark(in: overlay),
+                               duration: 0.51, changes: { overlay.alpha = 1 }, completion: {})
+    }
+
+    func restoreLayers(in window: UIWindow) {
+        if let cover { window.addSubview(cover) }
+        if let movingMark { window.addSubview(movingMark) }
+    }
+
+    func reveal(over tabs: MainTabController) {
+        tabs.select(.sessions)
+        sessions = tabs.sessionsViewController
+        cover?.isHidden = false
+        waiting = false
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
+    }
+
+    private func enter() {
+        guard !waiting, !leaving, let cover, let window = cover.window else { return }
+        leaving = true
+        window.layoutIfNeeded()
+        movingMark = FeatherTransition.glide(in: window, source: FeatherTransition.mark(in: cover),
+                               target: sessions?.arrivalAvatar, duration: 0.62, changes: {
+            cover.alpha = 0
+        }, completion: { [weak self] in
+            self?.remove()
+            UIAccessibility.post(notification: .screenChanged, argument: nil)
+        })
+    }
+
+    func remove() {
+        cover?.removeFromSuperview()
+        cover = nil
+        if !leaving { movingMark?.removeFromSuperview() }
     }
 }

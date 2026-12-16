@@ -12,11 +12,11 @@ private func defaults() -> UserDefaults {
 }
 
 @Suite struct OpenClawThemeTests {
-    private let ids = ["pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"]
+    private let ids = ["featherBlue", "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"]
 
     @Test func bothGatewaysOfferOnlyInkBotPalettes() {
         for side in ThemeSide.allCases {
-            #expect(SkinCatalog.defaultID(for: side) == "pineMist")
+            #expect(SkinCatalog.defaultID(for: side) == "featherBlue")
             #expect(SkinCatalog.list(for: side).map(\.id) == ids)
             #expect(SkinCatalog.offered(in: ThemeState(side: side)).map(\.id) == ids)
             for skin in side.skins {
@@ -34,10 +34,10 @@ private func defaults() -> UserDefaults {
         let suite = defaults()
         let store = ThemeStore(defaults: suite)
         store.migrate()
-        #expect(store.load().skinID == "pineMist")
+        #expect(store.load().skinID == "featherBlue")
         store.pick(skin: "notion")
         store.setSide(.openClaw)
-        #expect(store.load().skinID == "pineMist")
+        #expect(store.load().skinID == "featherBlue")
         store.pick(skin: "deepseek")
         #expect(suite.string(forKey: ThemeStore.Key.openClawSkin) == "deepseek")
         #expect(suite.string(forKey: ThemeStore.Key.skin) == "notion")
@@ -49,9 +49,9 @@ private func defaults() -> UserDefaults {
         restored.setSide(.openClaw)
         #expect(restored.load().skinID == "deepseek")
         restored.reset()
-        #expect(restored.load().side == .openClaw && restored.load().skinID == "pineMist")
+        #expect(restored.load().side == .openClaw && restored.load().skinID == "featherBlue")
         restored.setSide(.hermes)
-        #expect(restored.load().skinID == "pineMist")
+        #expect(restored.load().skinID == "featherBlue")
     }
 
     @Test func legacyIdsAreMappedOnReadOnly() {
@@ -66,9 +66,9 @@ private func defaults() -> UserDefaults {
                 #expect(suite.string(forKey: key) == "github")
                 #expect(SkinCatalog.skin(retired, on: side) == nil)
             }
-            for (old, current) in [("oc-tide", side == .openClaw ? "github" : "pineMist"),
-                                   ("oc-phosphor", side == .openClaw ? "vscode" : "pineMist"),
-                                   ("inkbot", "pineMist"), ("retired", "pineMist"), ("midnight", "github")] {
+            for (old, current) in [("oc-tide", side == .openClaw ? "github" : "featherBlue"),
+                                   ("oc-phosphor", side == .openClaw ? "vscode" : "featherBlue"),
+                                   ("inkbot", "featherBlue"), ("retired", "featherBlue"), ("midnight", "github")] {
                 suite.set(old, forKey: key)
                 let state = store.loadAppearance()
                 #expect(state.skinID == current)

@@ -1,16 +1,16 @@
 {
   "files": {
-    "App/Resources/Assets.xcassets/AppIcon-Preview.imageset/AppIcon-Preview-Dark.png": "10090704599da7b284cd6da2cde5ab38cf11b908f7db3c4a6606ea4153c8054e",
-    "App/Resources/Assets.xcassets/AppIcon-Preview.imageset/AppIcon-Preview.png": "5c2f5dec6ae016712622ab447e18cbd58a246c72cf31f58047ee5d3b928b2905",
-    "App/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024-dark.png": "10090704599da7b284cd6da2cde5ab38cf11b908f7db3c4a6606ea4153c8054e",
-    "App/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024-tinted.png": "4e7c8c722dfd9b41b257958ef091faa84f1a6a6cc461b6fd3e8ad135e9e2fe3e",
-    "App/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png": "5c2f5dec6ae016712622ab447e18cbd58a246c72cf31f58047ee5d3b928b2905",
-    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon-dark@1x.png": "907370d96bfd011659ecf4da2729ec4c4c01e7e35ada968d4ecd21cf75082c0d",
-    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon-dark@2x.png": "14bb8849616a99dfc09032d5e1ce124ee9a4f0cbc718b52cb881300b1c2b76f9",
-    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon-dark@3x.png": "e3d56cda2df327499019bf79512a2d45d353798632295b81e4da86e08fd9c81a",
-    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon@1x.png": "195901f2576a624321e17fb431ab697376d7b4bd704cad2668ad44ad31985e22",
-    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon@2x.png": "7547ebe85e51476a6ad45aa80549fba809e2c5ab98fb06a598c595d73f8d8ffe",
-    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon@3x.png": "64e71ecefc579dbb781721fdb8f14ab03fdd8bedd163be6fbe5f282a8b4bb725"
+    "App/Resources/Assets.xcassets/AppIcon-Preview.imageset/AppIcon-Preview-Dark.png": "ad5dc538ab13cbd9458317283dfec6e311cfce2b091afc8a2b242040e5e425c8",
+    "App/Resources/Assets.xcassets/AppIcon-Preview.imageset/AppIcon-Preview.png": "be2ef0b23643acf21e4324217104b656be6a847aed3ad4acd438dae9a93b3416",
+    "App/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024-dark.png": "ad5dc538ab13cbd9458317283dfec6e311cfce2b091afc8a2b242040e5e425c8",
+    "App/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024-tinted.png": "c6657b7f9ecb55bd4fdd51a1736074fd65dd4aa8a207f97540945280a93b58f7",
+    "App/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png": "be2ef0b23643acf21e4324217104b656be6a847aed3ad4acd438dae9a93b3416",
+    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon-dark@1x.png": "cbd0062c9c809e49a8f2e342a27f7c64850c75051bff00d5ce788880ae316e23",
+    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon-dark@2x.png": "aaf4749099b83532a19a475efb3ce46955bcde4d8837807ca3d7e0f9ab288f59",
+    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon-dark@3x.png": "e233668df224e6b6cd6e610b3154c7dde666550b1a0651dfaed499f872326fb0",
+    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon@1x.png": "d69752f22491cf3ad072f6c6137be66ff564acdfc618677524f9bd83d7261ff2",
+    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon@2x.png": "3bafb67f14f9c6bb47e72f9ada76662020af29b1b7538a67140556fdbb6085b3",
+    "App/Resources/Assets.xcassets/LaunchIcon.imageset/launch-icon@3x.png": "9a08e2d4e3b8d99472002c4caba2362e7554a70a0da18d5831f3b46002769dca"
   },
   "icon": "InkBot"
 }

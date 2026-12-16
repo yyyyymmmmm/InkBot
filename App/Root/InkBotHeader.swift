@@ -166,6 +166,7 @@ enum InkBotHeaderMetrics {
     private(set) var addButton = UIButton(type: .system)
     private(set) var secondaryButton = UIButton(type: .system)
     private let identity = InkBotIdentityButton()
+    var arrivalAvatar: UIView? { isHidden || identity.faceHidden ? nil : identity.avatar }
     private var gatewaySwitcher: GatewayTitleSwitcher?
     private let titleText: String
     init(host: UIViewController, services: any AppServices, scrollView: UIScrollView?,
@@ -570,6 +571,8 @@ enum InkBotHeaderMetrics {
 /// The same account-aware bot identity is used on the list and in its conversation.
 @MainActor final class InkBotIdentityButton: UIButton {
     private let face = HeadView(frame: .zero)
+    let avatar = UIView()
+    private let feather = FeatherImage()
     private let namePlate: UIVisualEffectView = {
         let glass = UIGlassEffect(style: .regular)
         glass.isInteractive = true
@@ -597,7 +600,11 @@ enum InkBotHeaderMetrics {
         face.accessibilityElementsHidden = true
         namePlate.isUserInteractionEnabled = false
         addSubview(namePlate)
-        addSubview(face)
+        avatar.isUserInteractionEnabled = false
+        addSubview(avatar)
+        avatar.addSubview(face)
+        avatar.addSubview(feather)
+        face.onPhotoVisibilityChanged = { [weak self] in self?.refreshAvatar() }
         namePlate.contentView.addSubview(botName)
         namePlate.contentView.addSubview(dot)
         chevron.tintColor = HQPalette.label2
@@ -614,11 +621,16 @@ enum InkBotHeaderMetrics {
         let name = bot?.name ?? String(localized: "Bots")
         botName.text = name
         face.isHidden = bot == nil
+        avatar.isHidden = bot == nil
         if let bot {
             let stamp = FaceStamp(account: services.account?.id, profile: bot.id, head: bot.head, working: bot.isWorking)
             if stamp != faceStamp {
+                let previous = faceStamp
                 faceStamp = stamp
                 face.configure(raw: bot.head, profile: bot.id, accountId: stamp.account, working: bot.isWorking, follows: true)
+                if previous?.head != stamp.head || previous?.profile != stamp.profile || previous?.account != stamp.account {
+                    refreshAvatar()
+                }
             }
         } else {
             faceStamp = nil
@@ -634,10 +646,20 @@ enum InkBotHeaderMetrics {
         accessibilityValue = String(localized: "Gateway") + " " + state
     }
 
+    private func refreshAvatar() {
+        let custom = face.showsPhoto || Head.parse(faceStamp?.head) != nil
+        let update = {
+            self.feather.alpha = custom ? 0 : 1
+            self.face.alpha = custom ? 1 : 0
+        }
+        if window == nil || HQMotion.reduced { update() }
+        else { UIView.animate(withDuration: 0.38, delay: 0, options: [.beginFromCurrentState], animations: update) }
+    }
+
     // Keep the transparent area beside the avatar clear for the toolbar.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event) else { return false }
-        return point.y >= namePlate.frame.minY - 4 || face.frame.contains(point)
+        return point.y >= namePlate.frame.minY - 4 || avatar.frame.contains(point)
     }
 
     func place(in width: CGFloat, compact: Bool) {
@@ -659,8 +681,10 @@ enum InkBotHeaderMetrics {
         let identityWidth = max(pillWidth, side)
         frame = CGRect(x: (width - identityWidth) / 2, y: 0, width: identityWidth,
                        height: compact ? action : InkBotHeaderMetrics.expandedIdentity)
-        face.frame = CGRect(x: compact ? 6 : (identityWidth - side) / 2, y: compact ? (action - side) / 2 : 0,
+        avatar.frame = CGRect(x: compact ? 6 : (identityWidth - side) / 2, y: compact ? (action - side) / 2 : 0,
                             width: side, height: side)
+        face.frame = avatar.bounds
+        feather.frame = avatar.bounds
         namePlate.cornerConfiguration = compact ? .capsule() : .uniformCorners(radius: .fixed(12))
         namePlate.frame = CGRect(x: (identityWidth - pillWidth) / 2, y: compact ? 0 : InkBotHeaderMetrics.expandedIdentity - InkBotHeaderMetrics.plate,
                                  width: pillWidth, height: compact ? action : InkBotHeaderMetrics.plate)

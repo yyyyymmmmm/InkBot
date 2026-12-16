@@ -54,6 +54,8 @@ final class ScreenViewerController: UIViewController {
     private var appeared = false
     private var covered = false
     private var gone = false
+    private var targetHost: String?
+    private var targetRead: Task<Void, Never>?
     private var inCompact = false
     private var savedView: ScreenView?
     private var touchedView = false
@@ -372,7 +374,22 @@ final class ScreenViewerController: UIViewController {
         var fallbackReason: ScreenSession.Fallback?
         if case .fallback(let reason) = phase { fallbackReason = reason }
 
-        let label = session.label
+        if live && session.isMac && targetRead == nil {
+            let client = service.client
+            targetRead = Task { [weak self] in
+                let stats = try? await PagesREST.json(client, "GET", "/api/system/stats", timeout: 6)
+                guard let self, !Task.isCancelled, !gone, !client.isShutDown else { return }
+                targetHost = InkBotComputerTarget.host(stats)
+                render()
+            }
+        } else if !live || !session.isMac {
+            targetRead?.cancel()
+            targetRead = nil
+            targetHost = nil
+        }
+        let target = InkBotComputerTarget.desktop(session.status, host: targetHost)
+        let label = live ? [target, session.isMac ? session.status?.geometry : session.label]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") : session.label
         navigationItem.subtitle = (fallbackReason != nil || inCompact || label.isEmpty) ? nil : label
         stage.screenLabel = label
         stage.accessibilityValue = label

@@ -57,6 +57,14 @@ nonisolated struct CloudMachinesSnapshot: Sendable, Equatable {
     var stale: Bool
 
     static func read(_ value: JSONValue) -> CloudMachinesSnapshot {
+        if let accounts = value["accounts"]?.array {
+            let rows = accounts.flatMap { $0["machines"]?.array ?? [] }
+                .filter { $0["missing"]?.bool != true }.compactMap(CloudMachineAgent.read)
+            return CloudMachinesSnapshot(
+                accountId: accounts.count == 1 ? accounts.first?["account"]?["id"]?.string : nil,
+                loggedIn: !accounts.isEmpty, machines: rows,
+                stale: accounts.contains { $0["state"]?.string != "ready" || $0["errorCode"]?.string != nil })
+        }
         let rows = (value["machines"]?.array ?? value["agents"]?.array ?? []).compactMap(CloudMachineAgent.read)
         return CloudMachinesSnapshot(
             accountId: RosterText.trimmed(value["account_id"]) ?? RosterText.trimmed(value["accountId"]),

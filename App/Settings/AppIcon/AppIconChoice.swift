@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// The installed chat icon stays first. Each alternate has its own silhouette.
+/// The Feather Trail icon stays first. Each alternate has its own silhouette.
 /// The 504 px previews are independent of the appearance selected for chat.
 nonisolated struct AppIconChoice: Identifiable, Hashable, Sendable {
     let themeID: String
@@ -14,12 +14,12 @@ nonisolated struct AppIconChoice: Identifiable, Hashable, Sendable {
         self.themeID = themeID
         self.displayName = displayName
         let suffix = themeID.prefix(1).uppercased() + themeID.dropFirst()
-        id = themeID == "chatWing" ? Self.primary : "AppIcon-" + suffix
-        thumbnail = themeID == "chatWing" ? "IconThumb-Default" : "IconThumb-" + suffix
+        id = themeID == "featherTrail" ? Self.primary : "AppIcon-" + suffix
+        thumbnail = themeID == "featherTrail" ? "IconThumb-Default" : "IconThumb-" + suffix
     }
 
     static let primary = "AppIcon"
-    static let inkBot = AppIconChoice("chatWing", String(localized: "Chat Wing"))
+    static let inkBot = AppIconChoice("featherTrail", String(localized: "Feather Trail"))
     static let all: [AppIconChoice] = [
         inkBot,
         .init("inkDot", String(localized: "Ink Dot")),
@@ -29,7 +29,7 @@ nonisolated struct AppIconChoice: Identifiable, Hashable, Sendable {
         .init("starMatrix", String(localized: "Star Matrix")),
         .init("pixelBird", String(localized: "Pixel Bird")),
         .init("paperKite", String(localized: "Paper Kite")),
-        .init("featherTrail", String(localized: "Feather Trail")),
+        .init("chatWing", String(localized: "Chat Wing")),
         .init("blueSwift", String(localized: "Blue Swift")),
         .init("penNib", String(localized: "Pen Nib")),
         .init("tides", String(localized: "Tides")),

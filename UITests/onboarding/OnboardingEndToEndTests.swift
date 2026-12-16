@@ -20,6 +20,39 @@ final class OnboardingEndToEndTests: XCTestCase {
         try a.control("/__onboarding/reset", [:])
     }
 
+    @MainActor func testFeatherFirstConnection() throws {
+        try a.control("/__settings/desktop-edit", ["profile": "default", "key": "dispatch-head", "value": NSNull()])
+        launch(["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        tap("onboarding.welcome.start")
+        let address = app.textFields["sign-in-address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 10))
+        address.tap()
+        address.typeText(a.url)
+        tap("sign-in-continue")
+        let username = app.textFields["sign-in-username"]
+        XCTAssertTrue(username.waitForExistence(timeout: 10))
+        username.tap()
+        username.typeText(a.username)
+        let password = app.secureTextFields["sign-in-password"]
+        password.tap()
+        password.typeText(a.password)
+        tapSignIn()
+        let enter = app.buttons["onboarding.enter"]
+        XCTAssertTrue(enter.waitForExistence(timeout: 30))
+        shot("ready")
+        enter.tap()
+        let identity = app.buttons["inkbot.identity"].firstMatch
+        XCTAssertTrue(identity.waitForExistence(timeout: 10))
+        XCTAssertTrue(enter.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(identity.frame.midX, app.frame.midX, accuracy: 2)
+        shot("sessions")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        XCTAssertTrue(identity.waitForExistence(timeout: 20))
+        XCTAssertFalse(enter.exists)
+    }
+
     // MARK: - O01 Welcome
 
     @MainActor func testO01_WelcomeAndFirstSteps() throws {
