@@ -561,7 +561,7 @@ private enum KitChange: Identifiable {
             guard let item = plugins.first(where: { $0.action != nil }) else { break }
             let before = item.state
             await prepare(item)
-            guard let pending, case .plugin(let ready) = pending else { return }
+            guard let current = pending, case .plugin(let ready) = current else { return }
             pending = nil
             await apply(.plugin(ready))
             if review != nil { return }
