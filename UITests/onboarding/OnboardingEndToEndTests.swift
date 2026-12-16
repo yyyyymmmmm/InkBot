@@ -233,7 +233,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         XCTAssertEqual(status.label, "Copied. Paste it into your chat with Hermes.")
         let copied = read(out, "copy.txt") ?? ""
         XCTAssertTrue(copied.hasPrefix("Please connect this computer to InkBot, the iPhone app for Hermes"), copied)
-        XCTAssertTrue(copied.contains("curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --agent"))
+        XCTAssertTrue(copied.contains("no public one-command setup source"))
         XCTAssertTrue(copied.contains("my phone doesn't need Tailscale"))
         shot("04-hermes-copied")
 
@@ -273,7 +273,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         start(); tap("onboarding.hermes.myself"); tap("onboarding.where.mac")
         XCTAssertEqual(heading("onboarding.mac-1").label, "Get the setup command onto your Mac.")
         XCTAssertEqual(app.navigationBars.staticTexts.firstMatch.label, "Step 1 of 3")
-        let command = "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh"
+        let command = "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead."
         XCTAssertEqual(app.staticTexts["onboarding.mac-1.command"].label, command)
         XCTAssertEqual(app.buttons["onboarding.mac-1.share"].label, "Send to Your Mac…")
         shot("05-mac-1")
@@ -322,7 +322,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         tap("onboarding.linux-1.copy")
         XCTAssertTrue(app.staticTexts["onboarding.linux-1.status"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["onboarding.linux-1.status"].label, "Copied. Paste it into the terminal on that computer, or your SSH session to it.")
-        XCTAssertEqual(read(out, "copy.txt"), "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh")
+        XCTAssertEqual(read(out, "copy.txt"), "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.")
         tap("onboarding.linux-1.next")
         XCTAssertTrue(heading("onboarding.linux-2").waitForExistence(timeout: 5))
         XCTAssertFalse(text(containing: "your Mac").exists, "no Mac words on the Linux path")
@@ -899,13 +899,13 @@ final class OnboardingEndToEndTests: XCTestCase {
         tap("onboarding.hermes.copy")
         XCTAssertTrue(app.staticTexts["onboarding.hermes.status"].waitForExistence(timeout: 5))
         let copied = read(out, "copy.txt") ?? ""
-        XCTAssertTrue(copied.contains("connect.sh | sh -s -- --agent --private"), copied)
+        XCTAssertTrue(copied.contains("no public one-command setup source"), copied)
         XCTAssertFalse(copied.contains("doesn't need Tailscale"), copied)
 
         // The choice carries to the Mac guide: the private command, and the phone's Tailscale asked for.
         tap("onboarding.hermes.myself"); tap("onboarding.where.mac")
         XCTAssertEqual(app.switches["onboarding.mac-1.tailnet"].value as? String, "1", "still on")
-        let command = "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --private"
+        let command = "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead."
         XCTAssertEqual(app.staticTexts["onboarding.mac-1.command"].label, command)
         shot("26-mac-1-tailnet")
         tap("onboarding.mac-1.copy")
@@ -922,7 +922,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         back(); back()
         reveal(app.switches["onboarding.mac-1.tailnet"])
         app.switches["onboarding.mac-1.tailnet"].tap()
-        XCTAssertTrue(waitUntil(timeout: 5) { self.app.staticTexts["onboarding.mac-1.command"].label == "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh" })
+        XCTAssertTrue(waitUntil(timeout: 5) { self.app.staticTexts["onboarding.mac-1.command"].label == "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead." })
         assertNothingForbidden()
     }
 

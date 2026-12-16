@@ -28,22 +28,20 @@ nonisolated enum OnboardingCopy {
 
     // MARK: Commands and messages
 
-    static let connectCommand = "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh"
-    static let connectPage = "github.com/mrcharlesiv/hermes-hq"
+    /// No public one-command setup source yet (owner 2026-12-16): the upstream one-command entry is removed, and
+    /// every place that handed over that command now says so and points at the manual setup instead.
+    static let connectCommand = String(localized: "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.")
 
     /// The message for the person's own Hermes (`HERMES_CONNECT_PROMPT`). Text for an agent: straight apostrophes, and
     /// "the iPhone app" on every device, as the web's.
     static let hermesConnectPrompt = """
         Please connect this computer to InkBot, the iPhone app for Hermes, so I can reach you from anywhere and sign in with my Nous account.
 
-        Run this in your terminal, on this computer itself (if your terminal runs in a container, sandbox or another machine, stop and tell me):
-        \(connectCommand) -s -- --agent
-
-        It's safe to run again and again. Each time it either finishes or prints a NEXT STEP. If the next step is for you, do it. If it's for me (a link to open, a code, or a command that needs my password), send it to me word for word and wait until I say I've done it. Then run the command again, until it says DONE.
+        There's no public one-command setup source for InkBot yet, so please set it up manually on this computer itself (if your terminal runs in a container, sandbox or another machine, stop and tell me): install Tailscale and sign in, share Hermes with `tailscale serve --bg 9119`, turn on sign-in in ~/.hermes/.env, and start Hermes with `hermes dashboard --no-open`. If a step needs me (a link to open, a code, or a password), send it to me word for word and wait until I say I've done it.
 
         It uses Tailscale on this computer (free) to give it an address my phone can reach; my phone doesn't need Tailscale. Never send me files from this computer, and put any file path you mention in backticks.
 
-        When it says DONE, send me the address it prints and tell me to paste it into InkBot and tap Sign in with Nous. If it says it can't run on this computer, tell me why.
+        When you're done, send me the address and tell me to paste it into InkBot and tap Sign in with Nous. If it can't run on this computer, tell me why.
         """
 
     /// `SETUP_COMMANDS`: placeholders only; the app never writes a real secret anywhere.
@@ -275,7 +273,7 @@ static let after = String(localized: "After you install it, come back here and \
             heading1: String(localized: "Get the setup command onto \(it)."),
             lead1: (mac ? String(localized: "You’ll paste one line into Terminal on \(onMac ? "the Mac running Hermes" : "your Mac").") : String(localized: "You’ll paste one line into a terminal on the computer running Hermes, or into an SSH session to it.")) + String(localized: " It sets up everything else for you."),
             share: mac && !onMac ? String(localized: "Send to Your Mac…") : String(localized: "Send…"),
-            footnote1: String(localized: "Or \(mac ? (onMac ? "on the other Mac" : "on your Mac") : "on the computer you’ll type it on"), open **\(connectPage)** in a web browser and copy the command from there."),
+            footnote1: String(localized: "There's no public source for a one-command setup yet, so use Set It Up Myself instead."),
             heading2: mac ? String(localized: "Run it in Terminal on \(it).") : String(localized: "Run it in a terminal there."),
             steps2: mac ? [
                 String(localized: "Open **Terminal**: press [[⌘ Space]], type **Terminal**, then press [[Return]]."),
@@ -319,10 +317,9 @@ static let after = String(localized: "After you install it, come back here and \
     enum Tailnet {
         static let toggleTitle = String(localized: "This \(device) already uses Tailscale")
         static let toggleText = String(localized: "Keep Hermes off the internet: only devices on your Tailscale network can reach it.")
-        static let command = connectCommand + " -s -- --private"
+        static let command = connectCommand
         static let prompt = hermesConnectPrompt
             .replacingOccurrences(of: "so I can reach you from anywhere", with: "so I can reach you from my phone over Tailscale")
-            .replacingOccurrences(of: "\(connectCommand) -s -- --agent", with: "\(connectCommand) -s -- --agent --private")
             .replacingOccurrences(of: "It uses Tailscale on this computer (free) to give it an address my phone can reach; my phone doesn't need Tailscale.",
                                   with: "It uses Tailscale on this computer (free) and keeps the address off the internet: only devices on my Tailscale network can reach it. My phone already runs Tailscale, so sign this computer in to the same Tailscale account.")
         static let letHermesSteps = [

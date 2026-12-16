@@ -78,7 +78,6 @@ struct OnboardingCopyTests {
 
     @Test func commandsAndMessagesAreByteForByte() {
         #expect(OnboardingCopy.connectCommand == WebGuideStrings.connectCommand)
-        #expect(OnboardingCopy.connectPage == WebGuideStrings.connectPage)
         #expect(OnboardingCopy.hermesConnectPrompt == NativeGuideStrings.branded(WebGuideStrings.hermesConnectPrompt))
         #expect(OnboardingCopy.setupStepsText == NativeGuideStrings.branded(WebGuideStrings.setupStepsText))
         #expect(OnboardingCopy.setupStepsText.hasSuffix("web-dashboard\n"), "the trailing newline is the web's")
@@ -91,7 +90,8 @@ struct OnboardingCopyTests {
         #expect(OnboardingCopy.Links.dashboard == WebGuideStrings.links["dashboard"])
         #expect(OnboardingCopy.Links.tailscaleServe == WebGuideStrings.links["tailscale"])
         #expect(OnboardingCopy.Links.tailscaleApp == WebGuideStrings.links["tailscaleApp"])
-        #expect(OnboardingCopy.hermesConnectPrompt.contains(OnboardingCopy.connectCommand + " -s -- --agent"))
+        #expect(OnboardingCopy.hermesConnectPrompt.contains("no public one-command setup source"))
+        #expect(!OnboardingCopy.connectCommand.contains("http"))
     }
 
     /// The four `.env` lines appear in the same order in the manual page, the copied steps and the message for Hermes.
@@ -200,11 +200,11 @@ struct TailscaleCopyTests {
     /// doesn't need Tailscale.
     @Test func tailnetOnlyCopy() {
         let t = OnboardingCopy.Tailnet.self
-        #expect(t.command == "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --private")
-        #expect(t.prompt.contains(OnboardingCopy.connectCommand + " -s -- --agent --private\n"))
+        #expect(t.command == OnboardingCopy.connectCommand)
+        #expect(t.prompt.contains("no public one-command setup source"))
         #expect(t.prompt.contains("only devices on my Tailscale network can reach it. My phone already runs Tailscale, so sign this computer in to the same Tailscale account."))
         #expect(t.prompt.contains("so I can reach you from my phone over Tailscale"))
-        #expect(!t.prompt.contains("doesn't need Tailscale") && t.prompt.hasSuffix("If it says it can't run on this computer, tell me why."))
+        #expect(!t.prompt.contains("doesn't need Tailscale") && t.prompt.hasSuffix("If it can't run on this computer, tell me why."))
         #expect(t.letHermesSteps.count == OnboardingCopy.LetHermes.steps.count && t.letHermesSteps[1].contains("same account as this \(DeviceWord.name)"))
         for kind in OnboardingCopy.QuickKind.allCases {
             let plain = OnboardingCopy.quick(kind), same = OnboardingCopy.quick(kind, tailnetOnly: false), priv = OnboardingCopy.quick(kind, tailnetOnly: true)

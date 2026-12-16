@@ -137,7 +137,7 @@ Both `project.yml` and `project-original.yml` pick sources up by folder; a new f
   and bottom, with line-height set."). Choice rows have a 76 pt minimum height (`W:src/connection.css:109`).
 * **Width and scrolling.** Content is a `ScrollView`, 24 pt side margins, `maxWidth: 440` centred (as the form). The
   action buttons sit at the end of the content, not pinned, so at accessibility sizes they are reached by scrolling.
-* **Words.** "gateway" is not used on the welcome or the guide (`MEM:onboarding-clarity.md`: "“gateway” is avoided in
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
   onboarding because in Hermes it means the Telegram bridge."). The form, the Update screen and the Keychain messages
   keep the web's own wording, which does say "gateway". The word "Dispatch" appears nowhere.
 * **Icons.** The web's line icons become SF Symbols: `desktopcomputer`, `iphone` (`ipad` on iPad), `lock`,
@@ -208,7 +208,7 @@ Identifiers: `onboarding.welcome`, `onboarding.welcome.start`, `onboarding.welco
 
 **Wire.** None.
 
-**Owner.** `MEM:onboarding-clarity.md`: "make the onboarding process clearer, dumb it down so that EVERYONE will get it
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 right." and "Get Started → `hermes` screen: Copy Message / Send… (share sheet into Telegram/Discord), then I Have the
 Address → form."
 
@@ -314,13 +314,13 @@ shows the exact sentence. Rows keep 14 pt vertical padding at every text size (s
 5. Primary `I Have the Address` → `go(.connect)`; secondary `Set It Up Myself` → `go(.where)`.
 
 The message (`OnboardingCopy.hermesConnectPrompt`), exact, with `connectCommand` =
-`curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh`:
+`One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.`:
 
 ```text
 Please connect this computer to InkBot, the iPhone app for Hermes, so I can reach you from anywhere and sign in with my Nous account.
 
 Run this in your terminal, on this computer itself (if your terminal runs in a container, sandbox or another machine, stop and tell me):
-curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --agent
+One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.
 
 It's safe to run again and again. Each time it either finishes or prints a NEXT STEP. If the next step is for you, do it. If it's for me (a link to open, a code, or a command that needs my password), send it to me word for word and wait until I say I've done it. Then run the command again, until it says DONE.
 
@@ -338,9 +338,9 @@ Feedback (R10): Copy Message → `Copied. Paste it into your chat with Hermes.` 
 Identifiers: `onboarding.hermes`, `onboarding.hermes.copy`, `.share`, `.show-message`, `.message`, `.status`,
 `.have-address`, `.myself`.
 
-**Wire.** None. The app never fetches `connect.sh`; it only hands the text over.
+**Wire.** None. There is no public one-command setup source yet; the app hands over the manual-setup notice instead of a command.
 
-**Owner.** `MEM:onboarding-clarity.md`: "This needs to be something you can have your agent do for you. This isn't easy
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 enough." and, after the first real run leaked a file path into Telegram, the follow-up now in the message: "Never send
 me files from this computer, and put any file path you mention in backticks." `MEM:hermes-setup-prompt.md`: "keep the
 prompt and `SETUP_COMMANDS` in sync (test checks order)."
@@ -361,12 +361,11 @@ prompt and `SETUP_COMMANDS` in sync (test checks order)."
 
 **`mac1`** — bar title `Step 1 of 3`, heading `Get the setup command onto your Mac.`
 * Paragraph: `You’ll paste one line into Terminal on your Mac. It sets up everything else for you.`
-* Command card: block `curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh`;
+* Command card: block `One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.`;
   buttons `Copy` and `Send to Your Mac…`; status line.
   Copy → `Copied. If this iPhone and your Mac use the same Apple Account, press ⌘V in Terminal on your Mac to paste it.`
   or `Couldn’t copy. Tap Send to Your Mac… instead.` Send failing → `Couldn’t open sharing. Tap Copy instead.`
-* Footnote: `Or on your Mac, open ` **`github.com/mrcharlesiv/hermes-hq`** ` in a web browser and copy the command from there.`
-  (bold text, not a link: it is something to type on the Mac).
+* Footnote: `There's no public source for a one-command setup yet, so use Set It Up Myself instead.`
 * Primary `Next` → `mac2`.
 
 **`mac2`** — bar title `Step 2 of 3`, heading `Run it in Terminal on your Mac.`
@@ -394,7 +393,7 @@ with the flow on screen it calls `showForm(address:)` (§5.2). In the `native` i
 Identifiers: `onboarding.mac-1` (`.copy`, `.share`, `.status`, `.next`), `onboarding.mac-2` (`.trouble`, `.next`),
 `onboarding.mac-3` (`.type-address`).
 
-**Owner.** `MEM:onboarding-clarity.md`: "Mac: 3 screens (Copy or Send to Your Mac… share sheet; Terminal keys +
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 troubleshooting; scan the QR code)." and "Keep the in-app guide in sync with what dispatch-connect prints."
 
 **Acceptance.** The three screens show every string; Copy leaves exactly the command on the pasteboard; Send to Your
@@ -413,7 +412,7 @@ VoiceOver as words.
 * Command card: the same command; buttons `Copy` and `Send…`.
   Copy → `Copied. Paste it into the terminal on that computer, or your SSH session to it.` or
   `Couldn’t copy. Tap Send… instead.` Send failing → `Couldn’t open sharing. Tap Copy instead.`
-* Footnote: `Or on the computer you’ll type it on, open ` **`github.com/mrcharlesiv/hermes-hq`** ` in a web browser and copy the command from there.`
+* Footnote: `There's no public source for a one-command setup yet, so use Set It Up Myself instead.`
 * `Next` → `linux2`.
 
 **`linux2`** — `Step 2 of 3`, heading `Run it in a terminal there.`
@@ -433,7 +432,7 @@ VoiceOver as words.
 
 Identifiers: `onboarding.linux-1/2/3` with the same suffixes as the Mac screens.
 
-**Owner.** `MEM:onboarding-clarity.md`: "The app question is now Mac / Linux or a server / Windows / given an address."
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 and (rejecting Tailscale on the phone for this path) "the whole purpose of sign in with nous is so that you don't have
 to use tailscale".
 
@@ -728,7 +727,7 @@ func signInWithNous(address: String, label: String?) async throws
 name is given; Hermes answers 4000-style refusals for unknown parameters on the socket and must not be sent strays
 anywhere).
 
-**Owner.** `MEM:onboarding-clarity.md`: "The form is 'Sign in to Hermes' / Address / Name."
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 
 **Fixture.** `onboarding-gateway.py` on 9990 (§8) for the password path; the reference Nous fixture on 9992/9993 for
 the Nous path.
@@ -1004,7 +1003,7 @@ bytes that are not a saved-accounts record. To sign in afterwards: `onboarding-g
 ### 5.17 R17 (L105) — Tailscale explanation copy throughout
 
 **Web.** The sentences that say what Tailscale is for and where it runs, added after the owner said of the setup
-(`MEM:onboarding-clarity.md`): "you just don't explain that in the set up at all" — "the app screens, support page,
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 message for Hermes and every tool step say why. Nous = only you get in; Tailscale = an address your phone can reach,
 on the computer only." `W:docs/remote-access.md:125` adds: "Install Tailscale on the computer and sign in. Not on the
 phone." The public address the setup creates is a Tailscale Funnel address (`W:docs/remote-access.md:3`); the app's
@@ -1389,8 +1388,8 @@ The `offline` stream replaces `LaunchViewController.showProblem` with a full off
 3. **The check before entering** changes the moment the success haptic plays and adds a wait. If the stress tester's
    item 6 shows more than 150 ms on a healthy fixture, the read should start in parallel with the Keychain save
    rather than after it, never be dropped.
-4. **The public repository path** in the command (`mrcharlesiv/hermes-hq`) is the owner's and must stay in step with
-   it (`MEM:onboarding-clarity.md`: "The repo is now named `mrcharlesiv/hermes-hq`."). The app only prints it.
+4. **No public one-command source** (owner 2026-12-16): the upstream command entry is removed; the card and the
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 5. **The App Store link and Safari sheet cannot be fully exercised on a simulator**; the tests check what the app
    asks iOS to open. One tap of Get Tailscale on a real phone is worth doing at the TestFlight stage.
 6. **The QR step in the `native` identity** names a link no tool prints for that scheme; only the `original` identity
@@ -1545,11 +1544,11 @@ already tailnet-only, but the Mac and Linux one command always opened Funnel and
 
 * **DECISION D38: one switch, "This iPhone already uses Tailscale", on the first screen of each path that gives the
   one command** (Let Hermes set it up, and step 1 of the Mac and Linux guides). On, the command becomes
-  `connect.sh | sh -s -- --private` and the message for Hermes runs it with `--agent --private`. The words that say
+  the same no-public-source notice, and the message for Hermes asks for a manual setup. The words that say
   the phone doesn't need Tailscale give way to ones asking for the same Tailscale account and for Tailscale left
   connected on the phone. The choice lives on the flow (`SetupReach`), so it carries from one screen to the next, and
   it starts off each time the guide opens. Copy and Send hand over what the card shows (`GuideFeedback.text`).
-* **The setup side** (hermes-ios `gateway-edge/`, published to github.com/mrcharlesiv/hermes-hq): `--private` runs the
+* **The setup side** (historical): `--private` ran the
   same steps (Nous sign-in, gatekeeper, QR code) but shares the address with `tailscale serve` instead of
   `tailscale funnel`. It's saved as `"reach": "private"` in the gatekeeper's config, so a plain re-run keeps it;
   `--public` switches back. `status` and `off` know both kinds. Nous sign-in is unchanged because it all happens in
