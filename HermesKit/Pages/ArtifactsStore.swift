@@ -34,6 +34,15 @@ final class ArtifactsStore {
     private(set) var lastPass: Date?
     /// Files and images the gateway couldn't find or place this run (in memory; Refresh clears it).
     private(set) var unavailable: Set<String> = []
+    /// The scope's scheduled jobs by id, for naming a cron run's artifacts after the job's current name
+    /// (`ArtifactJobNames`): read with each pass, and on its own for Bot Info's Artifacts tab.
+    private(set) var jobNames = ArtifactJobNames.empty
+
+    /// What a row calls the chat an artifact came from: its job's current name for a cron run, else the
+    /// chat's own title.
+    func displayTitle(_ record: ArtifactRecord) -> String {
+        jobNames.title(for: record) ?? record.sessionTitle
+    }
 
     @ObservationIgnored var onChange: (() -> Void)?
     /// A notice for `seconds` ("Skipped 2 of 30 recent sessions…", "Couldn’t list Ivy’s chats…").
@@ -54,6 +63,8 @@ final class ArtifactsStore {
     @ObservationIgnored var displayName: (String) -> String = { $0 == "default" ? "Hermes" : $0 }
 
     @ObservationIgnored private var passGeneration = 0
+    /// Which job-names read is current: a scope change or a newer read drops an older answer.
+    @ObservationIgnored private var jobNamesGeneration = 0
     /// Which store a pass ran on, for the log (a second store would start from its own index).
     @ObservationIgnored private lazy var storeTag = String(UInt(bitPattern: ObjectIdentifier(self).hashValue) & 0xFFFF, radix: 16)
     @ObservationIgnored private var pass: Task<Void, Never>?
@@ -115,6 +126,8 @@ final class ArtifactsStore {
         AppLog.trace("pages", "artifacts scope \(scope) -> \(next)")
         scope = next
         passGeneration += 1
+        jobNamesGeneration += 1
+        jobNames = .empty   // the old scope's jobs say nothing about this scope's (never a false "deleted")
         pass?.cancel()
         refreshing = false
         loadError = nil
@@ -148,7 +161,33 @@ final class ArtifactsStore {
         pass = Task { [weak self] in
             await self?.runPass(generation)
         }
+        refreshJobNames()
         onChange?()
+    }
+
+    /// The scope's job list (`GET /api/cron/jobs?profile=`), for `jobNames`. A failed read keeps the
+    /// names already known; with none known, rows keep their chats' own titles.
+    func refreshJobNames() {
+        jobNamesGeneration += 1
+        let generation = jobNamesGeneration, scope = self.scope, client = self.client
+        Task { [weak self] in
+            guard let names = await Self.readJobNames(client, scope: scope) else { return }
+            guard let self, generation == self.jobNamesGeneration, scope == self.scope else { return }
+            guard names != self.jobNames else { return }
+            self.jobNames = names
+            self.onChange?()
+        }
+    }
+
+    @concurrent
+    nonisolated static func readJobNames(_ client: any GatewayClient, scope: String) async -> ArtifactJobNames? {
+        do {
+            let json = try await PagesREST.json(client, "GET", JobsStore.listPath,
+                                                query: [URLQueryItem(name: "profile", value: scope)], timeout: 60)
+            return ArtifactJobNames(jobs: CronJob.list(json))
+        } catch {
+            return nil
+        }
     }
 
     private func runPass(_ generation: Int) async {
@@ -303,6 +342,8 @@ final class ArtifactsStore {
 
     func reset() {
         passGeneration += 1
+        jobNamesGeneration += 1
+        jobNames = .empty
         pass?.cancel()
         index.cancel()
         refreshing = false

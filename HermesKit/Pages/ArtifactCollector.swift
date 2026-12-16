@@ -549,7 +549,8 @@ nonisolated enum ArtifactCollector {
                         ?? normalizeTimestamp(session.startedAt) ?? now
                     found[key] = out.count
                     out.append(ArtifactRecord(id: key, kind: kind, value: value, href: href(value), label: label(value, kind: kind),
-                                              sessionId: session.id, profile: session.profile, sessionTitle: title, timestamp: stamp))
+                                              sessionId: session.id, profile: session.profile, sessionTitle: title, timestamp: stamp,
+                                              cronJobId: session.resolvedCronJobId, sessionSource: session.source))
                 }
             }
         }

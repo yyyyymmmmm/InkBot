@@ -463,6 +463,85 @@ struct ArtifactListWordsTests {
     }
 }
 
+/// A cron run's artifacts follow the server: the job's current name by `cron_job_id`, the run's own
+/// title marked deleted once the job is gone, and no renaming before a job list has loaded.
+struct ArtifactJobNamesTests {
+    private func job(_ id: String, _ name: String, profile: String = "default") -> CronJob {
+        var job = CronJob(id: id)
+        job.name = name
+        job.profile = profile
+        return job
+    }
+
+    private func record(sessionId: String, title: String, profile: String? = "default",
+                        cronJobId: String? = nil, source: String? = "cron") -> ArtifactRecord {
+        ArtifactRecord(id: "r", kind: .file, value: "/tmp/report.md", href: "/tmp/report.md", label: "report.md",
+                       sessionId: sessionId, profile: profile, sessionTitle: title, timestamp: 1_000,
+                       cronJobId: cronJobId, sessionSource: source)
+    }
+
+    @Test func aCronRunIsNamedAfterItsJobsCurrentName() {
+        let names = ArtifactJobNames(jobs: [job("j-1", "weekly-kpi-report")])
+        // Renamed since the run: the server's name now, in the Jobs page's words.
+        let run = record(sessionId: "cron_j-1_20261216_080300", title: "old-name · Dec 16 08:03", cronJobId: "j-1")
+        #expect(names.title(for: run) == "Weekly KPI report")
+        // A kept record with no stored job link still finds its job from the run session's id.
+        let kept = record(sessionId: "cron_j-1_20261216_080300", title: "old-name · Dec 16 08:03")
+        #expect(names.title(for: kept) == "Weekly KPI report")
+    }
+
+    @Test func aDeletedJobKeepsTheRunsOwnTitleMarkedDeleted() {
+        let names = ArtifactJobNames(jobs: [job("j-2", "other-job")])
+        let run = record(sessionId: "cron_j-1_20261216_080300", title: "Weekly Report · Dec 16 08:03", cronJobId: "j-1")
+        #expect(names.title(for: run) == "Weekly Report · Deleted job")
+    }
+
+    @Test func nothingIsRenamedOrCalledDeletedBeforeAJobListLoads() {
+        let run = record(sessionId: "cron_j-1_20261216_080300", title: "Weekly Report · Dec 16 08:03", cronJobId: "j-1")
+        #expect(ArtifactJobNames.empty.title(for: run) == nil)
+    }
+
+    @Test func ordinaryChatsAndScriptOutputAreNotNamedAfterAJob() {
+        let names = ArtifactJobNames(jobs: [job("j-1", "weekly-report")])
+        let chat = record(sessionId: "chat-1", title: "Planning", source: nil)
+        #expect(names.title(for: chat) == nil)
+        // A script job's output row is not a session: the library does not force a job name onto it.
+        #expect(ArtifactJobNames.jobId(fromSessionId: "cron_output:j-1:2026-12-16_08-03-00", source: "cron_output") == nil)
+        #expect(ArtifactJobNames.jobId(fromSessionId: "cron_j-1_20261216_080300", source: "telegram") == nil)
+    }
+
+    @Test func jobIdsRepeatAcrossProfiles() {
+        let names = ArtifactJobNames(jobs: [job("j-1", "alpha-report", profile: "research"),
+                                            job("j-1", "beta-report", profile: "finance")])
+        let run = record(sessionId: "cron_j-1_20261216_080300", title: "old · Dec 16 08:03",
+                         profile: "finance", cronJobId: "j-1")
+        #expect(names.title(for: run) == "Beta report")
+    }
+
+    @Test func theCollectorKeepsTheServersJobLink() {
+        let row = ArtifactSessionRow(id: "cron_j-1_20261216_080300", profile: "default", title: "old · Dec 16 08:03",
+                                     preview: nil, messageCount: 1, lastActive: 1000, startedAt: 1000,
+                                     source: "cron", cronJobId: "j-1", cronExecutionId: "e-9")
+        let found = ArtifactCollector.collect(session: row, messages: [assistant("Done.\nMEDIA:/tmp/generated/report.pdf")])
+        #expect(found.first?.cronJobId == "j-1" && found.first?.sessionSource == "cron")
+    }
+
+    @Test func sessionAndRunRowsReadTheServersCronFields() throws {
+        let row = try #require(ArtifactSessionRow(json: ["id": "cron_j-1_20261216_080300", "source": "cron",
+                                                         "cron_job_id": "j-1", "cron_execution_id": "e-9"],
+                                                  listedProfile: "default"))
+        #expect(row.resolvedCronJobId == "j-1" && row.cronExecutionId == "e-9")
+        let run = try #require(CronRun(json: ["id": "cron_j-1_20261216_080300", "source": "cron",
+                                              "cron_job_id": "j-1", "cron_execution_id": "e-9"]))
+        #expect(run.cronJobId == "j-1" && run.cronExecutionId == "e-9")
+        // A script run's row carries neither; a legacy run only the job.
+        let script = try #require(CronRun(json: ["id": "cron_output:j-1:2026-12-16_08-03-00", "source": "cron_output"]))
+        #expect(script.cronJobId == nil && script.cronExecutionId == nil)
+        let legacy = try #require(CronRun(json: ["id": "cron_j-1_20261215_080300", "source": "cron", "cron_job_id": "j-1"]))
+        #expect(legacy.cronJobId == "j-1" && legacy.cronExecutionId == nil)
+    }
+}
+
 @MainActor
 struct ArtifactIndexTests {
     private func row(_ id: String, _ last: Double, profile: String = "default", count: Int? = 1) -> ArtifactSessionRow {

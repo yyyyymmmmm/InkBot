@@ -332,6 +332,11 @@ nonisolated struct CronRun: Codable, Sendable, Hashable, Identifiable {
     var endedAt: Double?
     var isActive: Bool = false
     var profile: String?
+    /// The server's own link from this run to its job (`cron_job_id` / `cron_execution_id`): an agent run
+    /// carries both, a legacy run only the job, a script (`no_agent`) `cron_output` row neither (its row id
+    /// encodes the job instead). Optional so older caches decode cleanly.
+    var cronJobId: String? = nil
+    var cronExecutionId: String? = nil
     // Optional OpenClaw 2026.10.2 run log fields (for `cron.history` & run telemetry).
     var ocRunId: String? = nil
     var ocRunAtMs: Int? = nil
@@ -358,6 +363,8 @@ nonisolated struct CronRun: Codable, Sendable, Hashable, Identifiable {
         endedAt = json["ended_at"]?.pgSeconds
         isActive = json["is_active"]?.bool ?? false
         profile = json["profile"]?.string
+        cronJobId = json["cron_job_id"]?.pgString
+        cronExecutionId = json["cron_execution_id"]?.pgString
         ocRunId = json["oc_run_id"]?.string
         ocRunAtMs = json["oc_run_at_ms"]?.int
         ocSessionKey = json["oc_session_key"]?.string
@@ -627,11 +634,27 @@ nonisolated struct ArtifactSessionRow: Codable, Sendable, Hashable {
     /// `cwd` as sent: nil when the row has no `cwd` key, "" when present and empty (§5.4 phone fixes).
     var cwd: String?
     var cwdPresent: Bool = false
+    /// Where the chat came from (`source`: "cron" for a scheduled job's run) and, when the gateway sends
+    /// them, the server's own job link (`cron_job_id` / `cron_execution_id`, as on a run row). The Artifacts
+    /// page names a cron run by its job's current name, never by the title frozen when the run started.
+    var source: String? = nil
+    var cronJobId: String? = nil
+    var cronExecutionId: String? = nil
 
     init(id: String, profile: String? = nil, title: String? = nil, preview: String? = nil, messageCount: Int? = nil,
-         lastActive: Double? = nil, startedAt: Double? = nil, cwd: String? = nil, cwdPresent: Bool = false) {
+         lastActive: Double? = nil, startedAt: Double? = nil, cwd: String? = nil, cwdPresent: Bool = false,
+         source: String? = nil, cronJobId: String? = nil, cronExecutionId: String? = nil) {
         self.id = id; self.profile = profile; self.title = title; self.preview = preview; self.messageCount = messageCount
         self.lastActive = lastActive; self.startedAt = startedAt; self.cwd = cwd; self.cwdPresent = cwdPresent
+        self.source = source; self.cronJobId = cronJobId; self.cronExecutionId = cronExecutionId
+    }
+
+    /// The job this chat is a run of: the server's `cron_job_id` when it sends one, else the job id the
+    /// server encodes in a run session's id (`cron_<jobid>_<YYYYmmdd_HHMMSS>`, §3.7). Script
+    /// (`cron_output`) rows are not sessions and never reach here.
+    var resolvedCronJobId: String? {
+        if let cronJobId, !cronJobId.pgTrim.isEmpty { return cronJobId.pgTrim }
+        return ArtifactJobNames.jobId(fromSessionId: id, source: source)
     }
 
     init?(json: JSONValue, listedProfile: String?) {
@@ -644,6 +667,9 @@ nonisolated struct ArtifactSessionRow: Codable, Sendable, Hashable {
         messageCount = json["message_count"]?.int
         lastActive = json["last_active"]?.double
         startedAt = json["started_at"]?.double
+        source = json["source"]?.string
+        cronJobId = json["cron_job_id"]?.pgString
+        cronExecutionId = json["cron_execution_id"]?.pgString
         if let object = json.object, let value = object["cwd"] {
             cwdPresent = true
             cwd = value.string ?? ""
@@ -677,6 +703,12 @@ nonisolated struct ArtifactRecord: Codable, Sendable, Hashable, Identifiable {
     var timestamp: Double     // ms
     /// [morepages] How many times this chat named the file or link (3x-morepages §2, D-M2): the row shows "×N" past 1.
     var repeats: Int = 1
+    /// The scheduled job whose run made this, by the server's `cron_job_id` (nil for an ordinary chat, and
+    /// for a script job's output, which the library does not name after a job). The row shows that job's
+    /// current name (`ArtifactJobNames`); `sessionTitle` stays the run's own title, for a deleted job.
+    var cronJobId: String? = nil
+    /// The chat's `source` ("cron" for a job run), kept so a kept record can still find its job.
+    var sessionSource: String? = nil
 }
 
 // [morepages] An index kept by an older build has no `repeats`: it reads as 1 (in an extension, so the memberwise
@@ -694,6 +726,8 @@ nonisolated extension ArtifactRecord {
         sessionTitle = try c.decode(String.self, forKey: .sessionTitle)
         timestamp = try c.decode(Double.self, forKey: .timestamp)
         repeats = max(1, (try? c.decodeIfPresent(Int.self, forKey: .repeats)) ?? 1)
+        cronJobId = try c.decodeIfPresent(String.self, forKey: .cronJobId)
+        sessionSource = try c.decodeIfPresent(String.self, forKey: .sessionSource)
     }
 
     /// "×3" on a file or link row named more than once; nil for one mention and for images (the grid is its own list).

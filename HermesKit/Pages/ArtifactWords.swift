@@ -72,3 +72,64 @@ nonisolated enum ArtifactListWords {
         return (String(localized: "No \(Kind) in Recent Chats"), String(localized: "\(what) appear here. Artifacts looks through the 50 most recent chats of each bot."))
     }
 }
+
+/// A scheduled job's current name for the Artifacts page, from the server's job list
+/// (`GET /api/cron/jobs`): a cron run's artifacts are named after the job as it is called now
+/// (`JobWords.humanJobTitle`, the Jobs page's own rule), not the title frozen when the run started.
+/// A job the list no longer holds was deleted: its runs keep their own title, marked deleted.
+/// Until a list has loaded (or when reading it failed) nothing is renamed and nothing is called
+/// deleted, so an offline visit never invents a deletion.
+nonisolated struct ArtifactJobNames: Sendable, Equatable {
+    /// "<profile>|<job id>" → the job's current name, as the Jobs page says it. Ids repeat across profiles.
+    private(set) var titles: [String: String] = [:]
+    /// A job list has loaded for this scope, so a missing job really is gone.
+    private(set) var loaded = false
+
+    static let empty = ArtifactJobNames()
+
+    init() {}
+
+    init(jobs: [CronJob]) {
+        // The Jobs page's spelling of words other jobs' names use ("GBrain"), so both pages agree.
+        let casing = JobWords.knownWordCasing(jobs.map(JobWords.jobTitle))
+        for job in jobs {
+            titles[job.key] = JobWords.humanJobTitle(JobWords.jobTitle(job), casing: casing)
+        }
+        loaded = true
+    }
+
+    /// The job a run session belongs to, from the id the server gives it
+    /// (`cron_<jobid>_<YYYYmmdd_HHMMSS>`); nil for any other chat. A `cron_output` script row is not a
+    /// session and is never named after a job here: its output is read on the job's own page.
+    static func jobId(fromSessionId id: String, source: String?) -> String? {
+        if let source, !source.isEmpty, source != "cron" { return nil }
+        guard id.hasPrefix("cron_"), !id.hasPrefix("cron_output") else { return nil }
+        let rest = String(id.dropFirst("cron_".count))
+        // <jobid>_<YYYYmmdd>_<HHMMSS>: the stamp is the last two underscore pieces; a job id may hold
+        // underscores and dashes of its own.
+        let pieces = rest.split(separator: "_", omittingEmptySubsequences: false).map(String.init)
+        guard pieces.count >= 3 else { return nil }
+        let day = pieces[pieces.count - 2], time = pieces[pieces.count - 1]
+        guard day.count == 8, day.allSatisfy(\.isNumber), time.count == 6, time.allSatisfy(\.isNumber) else { return nil }
+        let jobId = pieces.dropLast(2).joined(separator: "_")
+        return jobId.isEmpty ? nil : jobId
+    }
+
+    /// What the row calls the chat this artifact came from: the job's current name for a cron run, its
+    /// own title marked "Deleted job" when the job is gone, and nil (keep `sessionTitle`) for an
+    /// ordinary chat or before any job list has loaded.
+    func title(for record: ArtifactRecord) -> String? {
+        let jobId = record.cronJobId.flatMap { $0.pgTrim.isEmpty ? nil : $0.pgTrim }
+            ?? Self.jobId(fromSessionId: record.sessionId, source: record.sessionSource)
+        guard let jobId, loaded else { return nil }
+        let profile = (record.profile ?? "").pgTrim
+        if let name = titles[(profile.isEmpty ? "default" : profile) + "|" + jobId] { return name }
+        // A kept record from before profiles were stamped: the job id alone, when only one job holds it.
+        if profile.isEmpty {
+            let matches = titles.filter { $0.key.hasSuffix("|" + jobId) }
+            if matches.count == 1 { return matches.values.first }
+        }
+        let own = ArtifactListWords.parts(sessionTitle: record.sessionTitle, timestamp: record.timestamp).chat
+        return own.isEmpty ? String(localized: "Deleted job") : String(localized: "\(own) · Deleted job")
+    }
+}

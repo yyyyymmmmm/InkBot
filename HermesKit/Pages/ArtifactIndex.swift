@@ -123,7 +123,8 @@ final class ArtifactIndex {
             guard let value else { return "" }
             return value.rounded() == value && abs(value) < 9e15 ? String(Int64(value)) : String(value)
         }
-        return "\(session.messageCount.map(String.init) ?? "")|\(number(session.lastActive))|\(session.title ?? "")"
+        let cron = session.resolvedCronJobId.map { "|cron:\($0)" } ?? ""
+        return "\(session.messageCount.map(String.init) ?? "")|\(number(session.lastActive))|\(session.title ?? "")\(cron)"
     }
 
     /// A stamp for the log: the count and time as they are, the title as its length.

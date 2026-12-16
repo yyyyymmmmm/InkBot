@@ -81,6 +81,7 @@ final class BotArtifactsModel {
     func load() {
         guard !asked else { return }
         asked = true
+        store.refreshJobNames()   // a cron run's row says its job's current name, as the library does
         Task { [weak self] in
             guard let self else { return }
             await self.store.index.ready()
@@ -90,6 +91,8 @@ final class BotArtifactsModel {
             AppLog.trace("pages", "bot info artifacts: \(self.records.count) for one bot")
         }
     }
+
+    func displayTitle(_ record: ArtifactRecord) -> String { store.displayTitle(record) }
 
     func context(_ pin: ArtifactPin) -> MediaContext {
         MediaContext(accountId: store.account.id, profile: pin.profile, storedSessionId: pin.sessionId)
@@ -266,7 +269,7 @@ struct BotArtifactsSection: View {
                 .background(RoundedRectangle(cornerRadius: InkBotShape.radius(8, .card), style: .continuous).fill(Color.inkBotFill3))
             VStack(alignment: .leading, spacing: 1) {
                 Text(record.label).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
-                Text(ArtifactListWords.subtitle(sessionTitle: record.sessionTitle, timestamp: record.timestamp))
+                Text(ArtifactListWords.subtitle(sessionTitle: model.displayTitle(record), timestamp: record.timestamp))
                     .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             Spacer(minLength: 0)

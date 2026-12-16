@@ -1269,7 +1269,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let when = Date(timeIntervalSince1970: record.timestamp / 1000).formatted(date: .abbreviated, time: .shortened)
         let url = ArtifactFiles.previewURL(account: store.account, record: record)
         let bytes = fileSizes[record.id] ?? (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
-        var info = [Category.of(record).title, when, PagesNames.botName(profile, bots: services?.bots ?? []), record.sessionTitle]
+        var info = [Category.of(record).title, when, PagesNames.botName(profile, bots: services?.bots ?? []), store.displayTitle(record)]
         if let bytes { info.append(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)) }
         let alert = UIAlertController(title: record.label, message: info.filter { !$0.isEmpty }.joined(separator: "\n"), preferredStyle: .alert)
         if let context = MorePages.context, context.account.id == store.account.id {
@@ -1447,7 +1447,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }.margins(.all, 0)
         cell.accessibilityIdentifier = "artifact-tile-\(record.label)"
         cell.isAccessibilityElement = true
-        cell.accessibilityLabel = (hosted ? String(localized: "\(record.label), on another site, \(record.sessionTitle)") : String(localized: "\(record.label), \(record.sessionTitle)"))
+        cell.accessibilityLabel = (hosted ? String(localized: "\(record.label), on another site, \(store.displayTitle(record))") : String(localized: "\(record.label), \(store.displayTitle(record))"))
             + (pinned ? String(localized: ", pinned") : "")
         cell.accessibilityTraits = .button
         #if targetEnvironment(macCatalyst)
@@ -1457,13 +1457,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     private func configureRow(_ cell: UICollectionViewListCell, _ record: ArtifactRecord, missing: Bool) {
-        let subtitle = ArtifactListWords.subtitle(sessionTitle: record.sessionTitle, timestamp: record.timestamp)
+        let subtitle = ArtifactListWords.subtitle(sessionTitle: store.displayTitle(record), timestamp: record.timestamp)
         let busy = openingRow == record.id
         let pinned = !missing && pins.isPinned(record)
         let card = isGrid && !missing
         cell.contentConfiguration = UIHostingConfiguration {
             ArtifactRowView(record: record, subtitle: subtitle, busy: busy, missing: missing, pinned: pinned, card: card,
-                            edge: ArtifactListWords.parts(sessionTitle: record.sessionTitle, timestamp: record.timestamp)) { [weak self, weak cell] in
+                            edge: ArtifactListWords.parts(sessionTitle: store.displayTitle(record), timestamp: record.timestamp)) { [weak self, weak cell] in
                 self?.menu(for: record, missing: missing, anchor: cell) ?? UIMenu(children: [])
             }
         }.inkBotMargins().margins(.all, 0)
@@ -1546,7 +1546,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private func matches(_ record: ArtifactRecord) -> Bool {
         let words = query.pgTrim.lowercased()
         guard !words.isEmpty else { return true }
-        return [record.label, record.value, record.sessionTitle].contains { $0.lowercased().contains(words) }
+        return [record.label, record.value, record.sessionTitle, store.displayTitle(record)].contains { $0.lowercased().contains(words) }
     }
 
     /// Reuse the library record for collections and previews. Pins from older chats
@@ -2123,7 +2123,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let client = store.client
         let profile = record.profile ?? "default"
         let bot = PagesNames.botName(profile, bots: services?.bots ?? [])
-        let origin = [bot, record.sessionTitle].filter { !$0.isEmpty }.joined(separator: " · ")
+        let origin = [bot, store.displayTitle(record)].filter { !$0.isEmpty }.joined(separator: " · ")
         let page = InkFilePage(name: record.label, origin: origin) { [weak self] in
             guard let self, self.services?.account?.id == account.id else { throw CancellationError() }
             let data = try await ArtifactFiles.download(client, record)
