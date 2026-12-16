@@ -182,7 +182,7 @@ struct WebAuthRuntimeTests {
     @Test func theSheetIsMadeAndStartsThroughTheRuntime() async throws {
         let url = try #require(URL(string: "http://127.0.0.1:9/authorize?state=x"))
         let handler: @convention(block) @Sendable (NSURL?, NSError?) -> Void = { _, _ in }
-        let session = try #require(WebAuthRuntime.makeSession(url: url, customScheme: "hermeshq-native", handler: handler))
+        let session = try #require(WebAuthRuntime.makeSession(url: url, customScheme: "inkbot", handler: handler))
         #expect(NSStringFromClass(type(of: session)).contains("ASWebAuthenticationSession"))
         // The iOS 27.2 SDK's session does not start without a window on screen to present from (27.0's did).
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

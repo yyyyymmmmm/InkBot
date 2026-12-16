@@ -52,7 +52,7 @@ struct MemoUploaderTests {
         #expect(attach["profile"] == "ivy")
         #expect(attach["name"] == "voice-memo.wav")
         let staged = try #require(attach["path"]?.string)
-        #expect(staged.hasPrefix("/Users/owner/.dispatch-attachments/") && staged.hasSuffix("/voice-memo.wav"))
+        #expect(staged.hasPrefix("/Users/owner/.inkbot-attachments/") && staged.hasSuffix("/voice-memo.wav"))
         let delete = try #require(client.entries("DELETE /api/files").first?.body.flatMap { try? JSONValue.parse($0) })
         #expect(delete["path"]?.string == (staged as NSString).deletingLastPathComponent)
         #expect(delete["recursive"] == true)
@@ -103,9 +103,9 @@ struct MemoUploaderTests {
     @Test func multipartBodyIsByteExact() async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "voice-memo-\(UUID().uuidString).m4a")
         try Data([0x00, 0x01, 0xFF]).write(to: file)
-        let body = try await MemoUploader.multipartBody(file: file, destination: "/r/.dispatch-attachments/U2/voice-memo.m4a",
+        let body = try await MemoUploader.multipartBody(file: file, destination: "/r/.inkbot-attachments/U2/voice-memo.m4a",
                                                         filename: "voice-memo.m4a", boundary: "hermes-U1")
-        var expected = Data("--hermes-U1\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n/r/.dispatch-attachments/U2/voice-memo.m4a\r\n".utf8)
+        var expected = Data("--hermes-U1\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n/r/.inkbot-attachments/U2/voice-memo.m4a\r\n".utf8)
         expected.append(Data("--hermes-U1\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\nfalse\r\n".utf8))
         expected.append(Data("--hermes-U1\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voice-memo.m4a\"\r\nContent-Type: application/octet-stream\r\n\r\n".utf8))
         expected.append(Data([0x00, 0x01, 0xFF]))
@@ -114,11 +114,11 @@ struct MemoUploaderTests {
     }
 
     @Test func stagingCopyStaysWhenTheGatewayKeptItInPlace() async throws {
-        #expect(MemoUploader.stagedCopyReleased(uploaded: true, storedPath: "/h/.hermes/attachments/v.m4a", folder: "/h/.dispatch-attachments/U"))
-        #expect(!MemoUploader.stagedCopyReleased(uploaded: false, storedPath: "/h/.hermes/attachments/v.m4a", folder: "/h/.dispatch-attachments/U"))
-        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: "/h/.dispatch-attachments/U/v.m4a", folder: "/h/.dispatch-attachments/U"))
-        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: "/h/.dispatch-attachments/U", folder: "/h/.dispatch-attachments/U"))
-        #expect(!MemoUploader.stagedCopyReleased(uploaded: nil, storedPath: "/x.m4a", folder: "/h/.dispatch-attachments/U"))
+        #expect(MemoUploader.stagedCopyReleased(uploaded: true, storedPath: "/h/.hermes/attachments/v.m4a", folder: "/h/.inkbot-attachments/U"))
+        #expect(!MemoUploader.stagedCopyReleased(uploaded: false, storedPath: "/h/.hermes/attachments/v.m4a", folder: "/h/.inkbot-attachments/U"))
+        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: "/h/.inkbot-attachments/U/v.m4a", folder: "/h/.inkbot-attachments/U"))
+        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: "/h/.inkbot-attachments/U", folder: "/h/.inkbot-attachments/U"))
+        #expect(!MemoUploader.stagedCopyReleased(uploaded: nil, storedPath: "/x.m4a", folder: "/h/.inkbot-attachments/U"))
 
         let (client, memo) = try setUp()
         client.onCall { method, params, attempt in

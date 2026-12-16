@@ -33,7 +33,7 @@ final class ShareEndToEndTests: XCTestCase {
     private var host: XCUIApplication!
     private var hostIsProbe = true
 
-    private static let probeId = "com.charlesmcdowell.hqshareprobe"
+    private static let probeId = "com.inkbot.shareprobe"
     private static let ivyStored = "20260929_120000_aabbcc02", hermesStored = "20260929_120000_aabbcc01"
     private static let link = "https://example.com/articles/quiet-mornings?id=7"
 
@@ -63,7 +63,7 @@ final class ShareEndToEndTests: XCTestCase {
             throw XCTSkip("Run through scripts/e2e-share.sh (TEST_RUNNER_HQN_SHARE_MEDIA, TEST_RUNNER_HQN_SHARE_GROUP).")
         }
         media = URL(fileURLWithPath: mediaPath)
-        folder = URL(fileURLWithPath: groupPath).appendingPathComponent("Library/Application Support/Dispatch Share", isDirectory: true)
+        folder = URL(fileURLWithPath: groupPath).appendingPathComponent("Library/Application Support/InkBot Share", isDirectory: true)
         shots = environment["HQN_UI_SHOTS"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
         try account.control("/__fixture/share-reset", [:])
         // Every test starts at the usual type size in the run's appearance (light, or dark with HQN_SHARE_DARK=1),

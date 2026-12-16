@@ -54,7 +54,7 @@ nonisolated struct TasksWidgetIndex: Codable, Equatable, Sendable {
     var tint: Int? = nil
     var tintDark: Int? = nil
 
-    static let kind = "ai.hermes.hq.tasks"
+    static let kind = "com.inkbot.app.tasks"
     static let defaultView = "today"
 
     static func displayName(for key: String, savedName: String) -> String {

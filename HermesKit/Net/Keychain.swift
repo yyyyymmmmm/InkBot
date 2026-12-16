@@ -1,5 +1,5 @@
-// The sign-in's Keychain item (spec 01 §2.4.1, decision D3): service `ai.hermes.hqnative.gateway` (the `original`
-// identity: the web app's own `ai.hermes.ios.gateway`, so an update from it keeps people signed in), account `primary`, the app's default access group, `AfterFirstUnlockThisDeviceOnly` (was `WhenUnlocked…`: a renewal in the background while locked could not be saved, and the next launch, an update, was signed out with the spent token; the first write after an update moves an old item over), the `SavedAccounts` JSON. Every
+// The sign-in's Keychain item (spec 01 §2.4.1, decision D3): service `com.inkbot.app.gateway`, account
+// `primary`, the app's default access group, `AfterFirstUnlockThisDeviceOnly` (was `WhenUnlocked…`: a renewal in the background while locked could not be saved, and the next launch, an update, was signed out with the spent token; the first write after an update moves an old item over), the `SavedAccounts` JSON. Every
 // read-modify-write runs in one lane, so a renewal written off the main thread never loses a sign-in's write.
 
 import Foundation
@@ -13,7 +13,7 @@ nonisolated struct AccountVault: Sendable {
     /// Tests: stands in for the phone's lock state (`isLocked`).
     var lockedForTests: (@Sendable () -> Bool)?
 
-    /// This build's item (AppIdentity: InkBot Native's own, or the web app's in the original record).
+    /// This build's item (AppIdentity).
     static let app = AccountVault(service: AppIdentity.current.keychainService, account: "primary",
                                   signedOutKey: AppIdentity.current.signedOutKey)
 
@@ -28,7 +28,7 @@ nonisolated struct AccountVault: Sendable {
         return try work()
     }
     /// Writes that need not hold up their caller (a cookie renewal on a response) go out on this queue, in order.
-    private static let laterQueue = DispatchQueue(label: "ai.hermes.hqnative.vault", qos: .utility)
+    private static let laterQueue = DispatchQueue(label: "com.inkbot.app.vault", qos: .utility)
 
     private func baseQuery(group: String? = KeychainGroups.group(for: .share)) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,

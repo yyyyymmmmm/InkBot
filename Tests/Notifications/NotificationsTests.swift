@@ -132,7 +132,7 @@ enum UIImageForTests {
         #expect(NotificationRules.link(URL(string: "hermes://connect?url=http://mac.local")!, scheme: "hermes") == nil, "https only")
         #expect(NotificationRules.link(URL(string: "hermes://connect?url=https://user:pw@mac.example.com")!, scheme: "hermes") == nil)
         #expect(NotificationRules.link(URL(string: "hermes://connect?url=https://localhost")!, scheme: "hermes") == nil, "a host with a dot")
-        #expect(NotificationRules.link(URL(string: "hermeshq-native://session/abc")!, scheme: "hermeshq-native") == .session("abc"))
+        #expect(NotificationRules.link(URL(string: "inkbot://session/abc")!, scheme: "inkbot") == .session("abc"))
         #expect(NotificationRules.link(URL(string: "https://session/abc")!, scheme: "hermes") == nil)
         #expect(NotificationRules.link(URL(string: "hermes://composio/x")!, scheme: "hermes") == nil)
     }
@@ -879,17 +879,15 @@ enum UIImageForTests {
     }
 }
 
-// MARK: - Identity and the web app's sign-in
+// MARK: - Identity and the sign-in item
 
 @Suite(.serialized) struct IdentityTests {
     @Test func identityComesFromInfoPlist() {
-        let original = AppIdentity.from(["InkBotIdentity": "original", "InkBotKeychainService": "ai.hermes.ios.gateway", "InkBotSignedOutKey": "dispatch.vault.signedOut",
-                                         "InkBotAppGroup": "group.com.charlesmcdowell.dispatch", "CFBundleDisplayName": "InkBot",
-                                         "CFBundleURLTypes": [["CFBundleURLSchemes": ["hermes"]]]], bundleId: "com.charlesmcdowell.dispatch")
-        #expect(original == .original && original.canPush)
-        let native = AppIdentity.from(["InkBotIdentity": "native", "InkBotAppGroup": ""], bundleId: "com.charlesmcdowell.hermeshq.native")
-        #expect(native.kind == .native && native.appGroup == nil && !native.canPush && native.keychainService == "ai.hermes.hqnative.gateway")
-        #expect(AppIdentity.from([:], bundleId: nil) == .native, "a test host without the keys is native")
+        let identity = AppIdentity.from(["InkBotKeychainService": "com.inkbot.app.gateway", "InkBotSignedOutKey": "inkbot.vault.signedOut",
+                                         "InkBotAppGroup": "group.com.inkbot.app", "CFBundleDisplayName": "InkBot",
+                                         "CFBundleURLTypes": [["CFBundleURLSchemes": ["inkbot"]]]], bundleId: "com.inkbot.app")
+        #expect(identity == .inkBot && identity.usesInkBotBridge)
+        #expect(AppIdentity.from([:], bundleId: nil) == .inkBot, "a test host without the keys is InkBot's own")
         #expect(AppIdentity.current.keychainService == AccountVault.app.service)
     }
 
@@ -905,8 +903,8 @@ enum UIImageForTests {
             return Array(lines[(start + 1)...].prefix { $0.hasPrefix("      ") })
         }
         let debug = block("Debug"), release = block("Release")
-        #expect(debug.contains { $0.contains(#""HQ_KEYCHAIN_SERVICE[sdk=macosx*]": $(HQ_KEYCHAIN_SERVICE_$(HQ_IDENTITY)).debug"#) })
-        #expect(debug.contains { $0.contains(#""HQ_SIGNED_OUT_KEY[sdk=macosx*]": $(HQ_SIGNED_OUT_KEY_$(HQ_IDENTITY)).debug"#) })
+        #expect(debug.contains { $0.contains(#""HQ_KEYCHAIN_SERVICE[sdk=macosx*]": $(HQ_KEYCHAIN_SERVICE).debug"#) })
+        #expect(debug.contains { $0.contains(#""HQ_SIGNED_OUT_KEY[sdk=macosx*]": $(HQ_SIGNED_OUT_KEY).debug"#) })
         #expect(!release.contains { $0.contains("HQ_KEYCHAIN_SERVICE") || $0.contains("HQ_SIGNED_OUT_KEY") }, "the download keeps the web app's item")
         // Only Debug overrides it: base names the web app's item for every SDK.
         let overrides = lines.filter { $0.contains("HQ_KEYCHAIN_SERVICE[") }
@@ -916,7 +914,7 @@ enum UIImageForTests {
         let reset = try #require(hooks.range(of: "guard defaults.bool(forKey: \"InkBotDebugResetAccounts\")"))
         let wipe = try #require(hooks.range(of: "AccountVault.app.removeAll()"))
         let between = hooks[reset.upperBound..<wipe.lowerBound]
-        #expect(between.contains("AppIdentity.current.bundleId == AppIdentity.pushTopic") && between.contains("return"))
+        #expect(between.contains("AppIdentity.current.bundleId == AppIdentity.appBundleId") && between.contains("return"))
     }
 
     /// The web app's Keychain item (build 240's `SavedAccounts`, written by ios/App/App/HermesNative.swift): a password
@@ -949,7 +947,7 @@ enum UIImageForTests {
     }
 
     @Test func aPendingWebSignOutIsHonoured() throws {
-        let vault = AccountVault(service: "ai.hermes.hqnative.gateway.tests.web-signout", signedOutKey: "hqn.tests.dispatch.vault.signedOut")
+        let vault = AccountVault(service: "com.inkbot.app.gateway.tests.web-signout", signedOutKey: "inkbot.tests.web-signout.signedOut")
         defer { vault.removeAll() }
         write(Self.webItem, to: vault)
         UserDefaults.standard.set(true, forKey: vault.signedOutKey)

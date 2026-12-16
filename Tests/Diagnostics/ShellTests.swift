@@ -5,7 +5,7 @@ import UIKit
 
 /// Background modes (parity L1025, docs/spec/3x-diagnostics.md §14, acceptance G1). The unit tests are hosted by the
 /// built app, so `Bundle.main` is the app's own bundle: run under both identities
-/// (`scripts/diagnostics-unit.sh <udid>` and `HQ_IDENTITY=original scripts/diagnostics-unit.sh <udid>`).
+/// (`scripts/diagnostics-unit.sh <udid>`).
 @Suite struct BackgroundModesTests {
     /// [talk-background] `audio` keeps a live voice conversation going with the app away (docs/spec/3x-talk-background.md).
     /// [tile-widgets] `fetch` is the widgets' background app refresh (App/Widgets/WidgetRefresh.swift, D-14.1 amended).
@@ -17,7 +17,7 @@ import UIKit
     /// One identifier only: the widgets' refresh. Anything else wants its own amendment to D-14.1.
     @Test func theOnlyBackgroundTaskSchedulerIdentifierIsTheWidgetsRefresh() {
         let ids = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String]
-        #expect(ids == ["ai.hermes.hq.widgets.refresh"])
+        #expect(ids == ["com.inkbot.app.widgets.refresh"])
     }
 
     @Test func theHostIsTheApp() {
@@ -242,7 +242,7 @@ import UIKit
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         for path in ["HermesKit/Voice/MemoRecorder.swift", "HermesKit/Voice/TalkCapture.swift"] {
             let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
-            #expect(!source.contains("subsystem: \"com.charlesmcdowell"), "\(path) names no fixed bundle id")
+            #expect(!source.contains("subsystem: \"com."), "\(path) names no fixed bundle id")
         }
     }
 }

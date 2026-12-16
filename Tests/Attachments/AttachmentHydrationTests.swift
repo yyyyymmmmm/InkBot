@@ -178,7 +178,7 @@ struct AttachmentHydrationTests {
         var local = MessageMeta()
         local.attachments = [
             MessageAttachment(kind: .image, source: .local(draftId: "D1"), name: "photo.jpg", pixelWidth: 3024, pixelHeight: 4032,
-                              uploadedPath: "/r/.dispatch-attachments/F/photo.jpg"),
+                              uploadedPath: "/r/.inkbot-attachments/F/photo.jpg"),
             MessageAttachment(kind: .file, source: .local(draftId: "D2"), name: "report.pdf"),
         ]
         let localMessage = ChatMessage(id: "stored-row-900-user", role: .user, parts: [.text("look")], timestamp: Date(), rowId: 900)
@@ -192,7 +192,7 @@ struct AttachmentHydrationTests {
         #expect(back.meta["stored-row-101-user"]?.attachments.first?.source == .gateway(path: "/fixture/media/chart.png"))
         let restored = try #require(back.meta[localMessage.id]?.attachments)
         #expect(restored.count == 1)
-        #expect(restored.first?.source == .gateway(path: "/r/.dispatch-attachments/F/photo.jpg"))
+        #expect(restored.first?.source == .gateway(path: "/r/.inkbot-attachments/F/photo.jpg"))
         #expect(restored.first?.pixelWidth == 3024)
         let fox = try #require(page.messages.first { m in m.parts.contains { if case .tool(let c) = $0 { return c.id == "gen-fox" } else { return false } } })
         #expect(back.meta[fox.id]?.tools["gen-fox"]?.generatedImage?.source == "/fixture/media/fox.png")

@@ -24,7 +24,7 @@ private func reviewFile(_ center: AttachmentCenter, kind: DraftAttachment.Kind, 
 @MainActor
 private func uploadedFile(_ center: AttachmentCenter, kind: DraftAttachment.Kind, name: String, scope: String) throws -> DraftAttachment {
     var a = try reviewFile(center, kind: kind, name: name)
-    a.upload = .uploaded(path: "/r/.dispatch-attachments/\(a.id)/\(name)", folder: "/r/.dispatch-attachments/\(a.id)")
+    a.upload = .uploaded(path: "/r/.inkbot-attachments/\(a.id)/\(name)", folder: "/r/.inkbot-attachments/\(a.id)")
     center.add(a, scope: scope, profile: "default")
     return a
 }

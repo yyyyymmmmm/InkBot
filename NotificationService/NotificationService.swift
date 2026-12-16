@@ -1,4 +1,4 @@
-// The notification service extension (original identity only; com.charlesmcdowell.dispatch.notifications). Opens sealed
+// The notification service extension (com.inkbot.app.notifications). Opens sealed
 // alerts from the hermes-hq-push plugin before iOS shows them; the work is NotificationOpener's (Shared/, unit-tested in
 // the app's tests). Never logs.
 //

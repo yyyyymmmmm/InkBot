@@ -25,7 +25,7 @@ nonisolated final class KeptErrors: @unchecked Sendable {
     let build: String
     /// Made once per process: what tells this run's errors from an earlier run's.
     let run: String
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.kepterrors", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inkbot.app.kepterrors", qos: .utility)
     private var cached: Kept?
     private var dirty = false
     private var flushItem: DispatchWorkItem?

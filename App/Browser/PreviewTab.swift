@@ -2317,7 +2317,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         guard navigationType == .linkActivated, isMainFrame,
               let scheme = url.scheme?.lowercased(),
               allowedExternalSchemes.contains(scheme) else { return false }
-        let blocked: Set<String> = [AppIdentity.current.urlScheme.lowercased(), "hermes", "hermeshq-native", "file", "javascript", "shortcuts"]
+        let blocked: Set<String> = [AppIdentity.current.urlScheme.lowercased(), "hermes", "file", "javascript", "shortcuts"]
         return !blocked.contains(scheme)
     }
 

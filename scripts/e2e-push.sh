@@ -4,8 +4,8 @@
 # Usage: scripts/e2e-push.sh SIM_UDID
 #   Starts the fixture on 127.0.0.1:${HQN_PUSH_PORT:-9810} (9810-9819 only; refuses a busy port), writes its invented
 #   credentials to build/fixtures/e2e-push.json (0600, never printed), runs -only-testing:InkBotUITests/
-#   PushEndToEndTests (HQN_PUSH_ONLY="test1_…,…" narrows it) and stops the fixture. HQ_IDENTITY=original tests the
-#   original record's build. Use your own simulator, never one signed in to a real gateway.
+#   PushEndToEndTests (HQN_PUSH_ONLY="test1_…,…" narrows it) and stops the fixture. Use your own simulator,
+#   never one signed in to a real gateway.
 set -e
 cd "$(dirname "$0")/.."
 SIM=${1:?usage: scripts/e2e-push.sh SIM_UDID}
@@ -15,8 +15,7 @@ mkdir -p $FIX && chmod 700 $FIX
 # HQN_ANY_PORT=1: another range (integration and ship runs use their own ports).
 if [[ -z "$HQN_ANY_PORT" ]] && (( PORT < 9810 || PORT > 9819 )); then echo "HQN_PUSH_PORT must be in 9810-9819"; exit 1; fi
 if lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then echo "port $PORT is already in use"; exit 1; fi
-[[ ${HQ_IDENTITY:-native} == original ]] && { export HQ_ORIGINAL=YES; BUNDLE=com.charlesmcdowell.dispatch; } \
-  || { unset HQ_ORIGINAL; BUNDLE=com.charlesmcdowell.hermeshq.native; }
+BUNDLE=com.inkbot.app
 rm -f $FIX/e2e-push.json
 python3 scripts/fixtures/push-gateway.py --port $PORT --credentials $FIX/e2e-push.json --sim $SIM --bundle $BUNDLE \
   > $FIX/e2e-push.log 2>&1 &

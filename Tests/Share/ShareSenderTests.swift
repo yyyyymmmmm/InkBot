@@ -44,12 +44,12 @@ import Testing
             #expect(gateway.event(label)?.text.hasPrefix("profile=ivy\n") == true, "\(label)")
         }
         #expect(gateway.sockets.map(\.absoluteString) == ["wss://\(gateway.host):8642/api/ws?ticket=ticket-1"])
-        // Uploads go to <root>/.dispatch-attachments/<UUID>/<name>, one folder each; the attach calls name those paths.
+        // Uploads go to <root>/.inkbot-attachments/<UUID>/<name>, one folder each; the attach calls name those paths.
         let uploads = gateway.events.filter { $0.label == "POST /api/files/upload-stream" }
         #expect(uploads.allSatisfy { $0.headers["Content-Type"]?.hasPrefix("multipart/form-data; boundary=hermes-") == true && $0.timeout == 120 })
         let image = try #require(gateway.event("image.attach")?.text), file = try #require(gateway.event("file.attach")?.text)
-        #expect(image.range(of: "^/fixture/uploads/\\.dispatch-attachments/[0-9A-F-]{36}/p01\\.jpg$", options: .regularExpression) != nil, "\(image)")
-        #expect(file.range(of: "^/fixture/uploads/\\.dispatch-attachments/[0-9A-F-]{36}/note\\.txt$", options: .regularExpression) != nil, "\(file)")
+        #expect(image.range(of: "^/fixture/uploads/\\.inkbot-attachments/[0-9A-F-]{36}/p01\\.jpg$", options: .regularExpression) != nil, "\(image)")
+        #expect(file.range(of: "^/fixture/uploads/\\.inkbot-attachments/[0-9A-F-]{36}/note\\.txt$", options: .regularExpression) != nil, "\(file)")
         #expect((image as NSString).deletingLastPathComponent != (file as NSString).deletingLastPathComponent)
         #expect(uploads.count == 2 && uploads[0].text.contains(image) && uploads[1].text.contains(file))
         #expect(uploads[1].text.contains("a note") && uploads[0].bodyBytes > 3000)
@@ -407,7 +407,7 @@ import Testing
         let uploaded = uploadedFolders(gateway)
         #expect(uploaded.count == 2 && Set(uploaded).count == 2)
         #expect(removedFolders(gateway) == uploaded)                              // one each, the folder and nothing wider
-        #expect(uploaded.allSatisfy { $0.range(of: "^/fixture/uploads/\\.dispatch-attachments/[0-9A-F-]{36}$", options: .regularExpression) != nil })
+        #expect(uploaded.allSatisfy { $0.range(of: "^/fixture/uploads/\\.inkbot-attachments/[0-9A-F-]{36}$", options: .regularExpression) != nil })
         let removals = gateway.events.filter { $0.label == "DELETE /api/files" }
         #expect(removals.allSatisfy { $0.keys == ["path", "recursive"] && $0.text.hasPrefix("profile=ivy\n") && $0.timeout == 5 })
         #expect(gateway.closed == 1 && gateway.count("prompt.submit") == 0)

@@ -51,7 +51,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
         let ups = uploads()
         for u in ups {
             let path = u["path"] as? String ?? ""
-            XCTAssertNotNil(path.range(of: #"^/fixture/uploads/\.dispatch-attachments/[0-9A-F-]{36}/[^/]+$"#, options: .regularExpression), path)
+            XCTAssertNotNil(path.range(of: #"^/fixture/uploads/\.inkbot-attachments/[0-9A-F-]{36}/[^/]+$"#, options: .regularExpression), path)
         }
         let photo = try XCTUnwrap(ups.first { ($0["path"] as? String)?.hasSuffix("/photo-gps.jpg") == true }, "the HEIC arrives as photo-gps.jpg")
         XCTAssertEqual(photo["jpeg"] as? Bool, true)

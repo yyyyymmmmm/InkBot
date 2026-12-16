@@ -8,7 +8,7 @@
 import UIKit
 
 @MainActor enum ChatMenuBar {
-    static let identifier = UIMenu.Identifier("com.hermeshq.menu.chat")
+    static let identifier = UIMenu.Identifier("com.inkbot.app.menu.chat")
     static let chatRow = #selector(AppDelegate.inkBotChatRow(_:))
     static let attach = #selector(AppDelegate.inkBotAttachFiles(_:))
     static let memo = #selector(AppDelegate.inkBotRecordMemo(_:))

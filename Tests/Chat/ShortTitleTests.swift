@@ -71,7 +71,7 @@ import Testing
         #expect(ShortTitle.isPlaceholder("@image:/Users/me/a.jpg", firstMessage: ""))
         #expect(!ShortTitle.isPlaceholder("Top bar color fix", firstMessage: first))
         // The stored row: words, then the picture's ref line; only the words name the chat.
-        let stored = first + "\n@image:/Users/me/.dispatch-attachments/63982030/clipboard.jpg"
+        let stored = first + "\n@image:/Users/me/.inkbot-attachments/63982030/clipboard.jpg"
         #expect(ChatText.trimmed(ShortTitle.namingText(stored)) == first)
     }
 }

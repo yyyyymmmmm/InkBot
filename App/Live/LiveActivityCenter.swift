@@ -3,8 +3,8 @@
 // through `LiveActivityDriver`, a seam the unit tests fill with a recorder.
 //
 // Shown only in a build that carries the widget extension (InkBotTalkActivity — the same one that already draws
-// Talk's own Live Activity, docs/spec/3x-talk-background.md, embedded only in the original identity's build). Reusing
-// it is the point: no App ID of its own, nothing to turn on. Without that extension — the native identity's build, and
+// Talk's own Live Activity, docs/spec/3x-talk-background.md, embedded in the app). Reusing
+// it is the point: no App ID of its own, nothing to turn on. Without that extension — a build that lacks it, and
 // the Mac — `isOffered` is false: nothing starts and Settings shows no switch.
 //
 // Updates come from the app itself: while it runs, and in the background time it already has (the socket's 20 s grace,
@@ -462,7 +462,7 @@ import ActivityKit
     /// clear-out that follows it reach the card in that order.
     private var last: Task<Void, Never>?
     /// [live-steps] Whether a turn's activity asks for a push token (the add-on pushes its steps): the build can get
-    /// pushes at all (PushRegistrar.available — the original identity).
+    /// pushes at all (PushRegistrar.available).
     var wantsPushTokens: () -> Bool = { PushRegistrar.available }
     var onPushToken: (@MainActor (LiveActivitySubject, String, String) -> Void)?
 

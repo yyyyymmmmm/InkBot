@@ -72,7 +72,7 @@ final class BrowserLastPages {
     private var memory: [String: BrowserLastPage] = [:]
     private var dirty: Set<String> = []
     private var writers: [String: Task<Void, Never>] = [:]
-    private let disk = DispatchQueue(label: "ai.hermes.hqnative.browser.lastpage", qos: .utility)
+    private let disk = DispatchQueue(label: "com.inkbot.app.browser.lastpage", qos: .utility)
 
     init(folder: URL = URL.cachesDirectory.appending(path: "browser-last-page", directoryHint: .isDirectory),
          writeEvery: Duration = .seconds(3)) {

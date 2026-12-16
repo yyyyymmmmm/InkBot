@@ -7,7 +7,6 @@
 #   them to the runner as TEST_RUNNER_HQN_UI_CREDENTIALS and the screenshot folder as TEST_RUNNER_HQN_SHOTS_DIR
 #   (default build/shots/composer), runs ComposerUITests RUNS times and stops only the fixture it started (by PID).
 #   HQN_COMPOSER_ONLY="test1_…,test4_…" narrows the run. HQN_COMPOSER_DARK=1 runs in dark. Derived data: ${HQN_DD:-build/dd}.
-#   HQ_IDENTITY=original runs against the shipped identity's project.
 #   Use this stream's own simulator (HQN-m9-composer; the stress tester uses HQN-m9-composer-s). Never the default one.
 set -e
 cd "$(dirname "$0")/.."
@@ -35,7 +34,6 @@ for i in {1..50}; do [[ -s $CRED ]] && lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/n
 [[ -s $CRED ]] || { echo "the fixture did not start (see $FIX/composer-$PORT.log)"; exit 1; }
 echo "composer fixture on 127.0.0.1:$PORT (pid $PID)"
 
-[[ ${HQ_IDENTITY:-native} == original ]] && export HQ_ORIGINAL=YES || unset HQ_ORIGINAL
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_COMPOSER_ONLY" ]]; then

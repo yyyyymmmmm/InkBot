@@ -21,8 +21,7 @@
 		<key>CFBundleURLName</key><string>$(HQ_URL_NAME)</string>
 		<key>CFBundleURLSchemes</key><array><string>$(HQ_URL_SCHEME)</string></array>
 	</dict></array>
-	<!-- Which App Store identity this build is (project.yml HQ_IDENTITY; HermesKit/Net/AppIdentity.swift reads these). -->
-	<key>InkBotIdentity</key><string>$(HQ_IDENTITY)</string>
+	<!-- InkBot's identity values (project.yml; HermesKit/Net/AppIdentity.swift reads these). -->
 	<key>InkBotKeychainService</key><string>$(HQ_KEYCHAIN_SERVICE)</string>
 	<key>InkBotSignedOutKey</key><string>$(HQ_SIGNED_OUT_KEY)</string>
 	<key>InkBotAppGroup</key><string>$(HQ_APP_GROUP)</string>
@@ -32,7 +31,7 @@
 	<!-- [talk-background] audio: a voice conversation goes on with the app away (docs/spec/3x-talk-background.md). -->
 	<key>UIBackgroundModes</key><array><string>audio</string><string>remote-notification</string><string>fetch</string></array>
 	<!-- The Home Screen widget background refresh (App/Widgets/WidgetRefresh.swift). -->
-	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>ai.hermes.hq.widgets.refresh</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.inkbot.app.widgets.refresh</string></array>
 	<!-- [talk-background] The conversation Live Activity (Lock Screen, Dynamic Island). -->
 	<key>NSSupportsLiveActivities</key><true/>
 	<!-- [live-steps] A reply card gets each step the gateway add-on pushes (a larger budget of prompt updates). -->

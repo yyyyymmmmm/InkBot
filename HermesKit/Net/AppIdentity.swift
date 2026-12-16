@@ -1,16 +1,12 @@
-// Which App Store identity this build is (project.yml `HQ_IDENTITY`, docs/parity-240.md "Moving InkBot Native into the same
-// App Store record"): `native` = InkBot Native's own record (com.charlesmcdowell.hermeshq.native), `original` = the InkBot
-// record the web app shipped in (com.charlesmcdowell.dispatch). The build writes the values into Info.plist (InkBotIdentity…);
-// everything that differs between the two reads them here: the Keychain item of the sign-in, the pending sign-out mark,
-// the URL scheme, the App Group and whether push can work at all (the relay and the hermes-hq-push plugin accept only the
-// original topic).
+// InkBot's own identity (project.yml): one bundle id (com.inkbot.app), URL scheme (inkbot://), Keychain
+// service and App Group. The upstream dual identity (native/original) is retired. The build writes the
+// values into Info.plist (InkBotKeychainService…); everything that needs them reads them here: the
+// Keychain item of the sign-in, the pending sign-out mark, the URL scheme, the App Group and whether
+// push can work at all (only a build provisioned for APNs, INKBOT_APNS, registers).
 
 import Foundation
 
 nonisolated struct AppIdentity: Sendable, Equatable {
-    enum Kind: String, Sendable { case native, original }
-
-    var kind: Kind
     var bundleId: String
     var keychainService: String
     var signedOutKey: String
@@ -18,23 +14,18 @@ nonisolated struct AppIdentity: Sendable, Equatable {
     var appGroup: String?
     var displayName: String
 
-    /// The APNs topic the push relay (push.getdispatchapp.com) and the hermes-hq-push plugin accept (plugin TOPIC).
-    static let pushTopic = "com.charlesmcdowell.dispatch"
+    /// InkBot's bundle id (project.yml HQ_APP_BUNDLE_ID).
+    static let appBundleId = "com.inkbot.app"
 
-    static let native = AppIdentity(kind: .native, bundleId: "com.charlesmcdowell.hermeshq.native",
-                                    keychainService: "ai.hermes.hqnative.gateway", signedOutKey: "hqnative.vault.signedOut",
-                                    urlScheme: "hermeshq-native", appGroup: nil, displayName: "InkBot")
-    /// The web app's own values (build 240): an update keeps people signed in and registered for push.
-    static let original = AppIdentity(kind: .original, bundleId: "com.charlesmcdowell.dispatch",
-                                      keychainService: "ai.hermes.ios.gateway", signedOutKey: "dispatch.vault.signedOut",
-                                      urlScheme: "hermes", appGroup: "group.com.charlesmcdowell.dispatch", displayName: "InkBot")
+    static let inkBot = AppIdentity(bundleId: appBundleId,
+                                    keychainService: "com.inkbot.app.gateway", signedOutKey: "inkbot.vault.signedOut",
+                                    urlScheme: "inkbot", appGroup: "group.com.inkbot.app", displayName: "InkBot")
 
-    /// This build's identity, from Info.plist (a test host without the keys reads as `native`).
+    /// This build's identity, from Info.plist (a test host without the keys reads as InkBot's own).
     static let current: AppIdentity = from(Bundle.main.infoDictionary ?? [:], bundleId: Bundle.main.bundleIdentifier)
 
     static func from(_ info: [String: Any], bundleId: String?) -> AppIdentity {
-        let kind = Kind(rawValue: info["InkBotIdentity"] as? String ?? "") ?? .native
-        var identity = kind == .original ? Self.original : Self.native
+        var identity = Self.inkBot
         if let bundleId, !bundleId.isEmpty { identity.bundleId = bundleId }
         if let service = info["InkBotKeychainService"] as? String, !service.isEmpty { identity.keychainService = service }
         if let key = info["InkBotSignedOutKey"] as? String, !key.isEmpty { identity.signedOutKey = key }
@@ -46,11 +37,12 @@ nonisolated struct AppIdentity: Sendable, Equatable {
     }
 
     /// Enable only in an InkBot target provisioned for APNs and the matching notification extension.
-    var usesInkBotBridge: Bool { bundleId == "app.inkbot.ios" }
+    var usesInkBotBridge: Bool { bundleId == Self.appBundleId }
     var canPush: Bool {
         #if INKBOT_APNS
-        if usesInkBotBridge { return true }
+        return usesInkBotBridge
+        #else
+        return false
         #endif
-        return bundleId == Self.pushTopic
     }
 }

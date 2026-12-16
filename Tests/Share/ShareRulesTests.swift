@@ -122,7 +122,7 @@ import Testing
     }
 
     @Test func stagedCopyRuleMatchesTheApp() {
-        let folder = "/fixture/uploads/.dispatch-attachments/ABC"
+        let folder = "/fixture/uploads/.inkbot-attachments/ABC"
         let cases: [(Bool?, String?)] = [
             (true, "/fixture-home/attachments/note.txt"), (true, folder + "/note.txt"), (true, folder), (false, "/elsewhere/x"),
             (nil, "/elsewhere/x"), (true, nil), (true, ""), (true, folder + "-other/note.txt"),
@@ -141,11 +141,11 @@ import Testing
         #expect(ShareRules.query(["b": "2", "a": "1"]) == "a=1&b=2")
     }
 
-    @Test func storageNamesStayAsBuild240WroteThem() {
-        // Spec D10: nobody sees them, and files written by build 240 are read after the update.
-        #expect(ShareIdentity.folderPath == "Library/Application Support/Dispatch Share")
-        #expect(ShareIdentity.stagingFolder == ".dispatch-attachments")
-        #expect(ShareIdentity.temporaryPrefix == "dispatch-share-")
+    @Test func storageNamesAreInkBotsOwn() {
+        // Spec D10: nobody sees them.
+        #expect(ShareIdentity.folderPath == "Library/Application Support/InkBot Share")
+        #expect(ShareIdentity.stagingFolder == ".inkbot-attachments")
+        #expect(ShareIdentity.temporaryPrefix == "inkbot-share-")
         #expect(ShareIdentity.keychainAccount == "primary")
         #expect(ShareIdentity.keychainService == AppIdentity.current.keychainService)
         #expect(ShareIdentity.appGroup == AppIdentity.current.appGroup)

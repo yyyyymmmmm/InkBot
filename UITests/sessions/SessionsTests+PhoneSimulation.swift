@@ -611,7 +611,7 @@ extension SessionsTests {
             ["role": "user", "content": "Can you call the restaurant and book a table for two at 7?"],
             ["role": "assistant", "content": "[Call +12125550142](hermes://\(link))"],
         ]]])
-        let app = try phoneChat(samplehost, scenario: "busy", extra: ["-HQNDebugOpenLink", "hermeshq-native://" + link])
+        let app = try phoneChat(samplehost, scenario: "busy", extra: ["-HQNDebugOpenLink", "inkbot://" + link])
         // The debug hook opened the link through the system, as another app would: refused.
         let notice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Open this call suggestion in your InkBot chat.")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "a call link from outside the app is refused")

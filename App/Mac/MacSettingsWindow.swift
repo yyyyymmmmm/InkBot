@@ -7,7 +7,7 @@ import UIKit
 /// Add Provider…, Sidebar Settings…, Manage Gateways…) routes through this facade.
 @MainActor enum MacSettingsWindow {
     static let configurationName = "Settings"
-    static let activityType = "com.hermeshq.settings-window"
+    static let activityType = "com.inkbot.app.settings-window"
 
     /// Legacy external Settings scene (always nil now that Settings lives in-window).
     static var scene: UIWindowScene? {

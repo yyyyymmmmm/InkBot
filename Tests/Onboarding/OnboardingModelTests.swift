@@ -116,7 +116,7 @@ import UIKit
 
     @Test func onlySecureWebLinksOpen() {
         #expect(GuideActions.opens(URL(string: "https://tailscale.com/docs")!))
-        for bad in ["http://tailscale.com", "javascript:alert(1)", "file:///etc/hosts", "tel:911", "hermeshq://connect?url=x", "https://"] {
+        for bad in ["http://tailscale.com", "javascript:alert(1)", "file:///etc/hosts", "tel:911", "otherapp://connect?url=x", "https://"] {
             #expect(!GuideActions.opens(URL(string: bad)!), "\(bad)")
         }
         for address in [OnboardingCopy.Links.hermes, OnboardingCopy.Links.dashboard, OnboardingCopy.Links.tailscaleServe,

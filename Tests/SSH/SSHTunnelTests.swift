@@ -218,7 +218,7 @@ struct SSHSignInTests {
             vault = Fixtures.testVault("ssh-\(name)")
             vault.removeAll()
             tunnels = SSHTunnels(observesForeground: false)
-            identity = SSHIdentity(service: "ai.hermes.hqnative.gateway.tests.ssh-\(name)")
+            identity = SSHIdentity(service: "com.inkbot.app.gateway.tests.ssh-\(name)")
             identity.remove()
             service = SignInService(store: AccountStore(vault: vault), tunnels: tunnels, identity: identity)
         }

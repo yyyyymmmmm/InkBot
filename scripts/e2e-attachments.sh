@@ -41,7 +41,7 @@ done
 echo "attachments fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 
 xcrun simctl bootstatus $SIM -b >/dev/null 2>&1 || true
-xcrun simctl privacy $SIM grant photos-add com.charlesmcdowell.hermeshq.native >/dev/null 2>&1 || true
+xcrun simctl privacy $SIM grant photos-add com.inkbot.app >/dev/null 2>&1 || true
 
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q   # integration: parallel suites share one project
 ONLY=()

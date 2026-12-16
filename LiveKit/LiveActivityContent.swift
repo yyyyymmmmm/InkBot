@@ -230,9 +230,9 @@ nonisolated enum LiveActivityTiming {
 }
 
 /// Whether this build carries the widget extension that draws a reply's or a job's Live Activity: the same
-/// `InkBotTalkActivity` that already draws Talk's (docs/spec/3x-talk-background.md), embedded only in the original
-/// identity's build (project-original.yml). Reusing it is the point: its bundle ID is already registered and already
-/// ships, so this needs no App ID of its own and nothing new to turn on (docs/owner-todo/live-activity.md). Never the Mac.
+/// `InkBotTalkActivity` that already draws Talk's (docs/spec/3x-talk-background.md), embedded in the app.
+/// Reusing it is the point: no App ID of its own and nothing new to turn on (docs/owner-todo/live-activity.md).
+/// Never the Mac.
 nonisolated enum LiveActivityBuild {
     static let extensionName = "InkBotTalkActivity.appex"
     static let extensionEmbedded: Bool = {

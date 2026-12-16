@@ -10,7 +10,7 @@ import os
 import Synchronization
 
 nonisolated enum Signposts {
-    static let subsystem = Bundle.main.bundleIdentifier ?? "ai.hermes.hqnative"
+    static let subsystem = Bundle.main.bundleIdentifier ?? "com.inkbot.app"
 
     enum Category: String, CaseIterable, Sendable {
         case launch = "Launch", session = "Session", socket = "Socket"

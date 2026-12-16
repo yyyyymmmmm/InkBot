@@ -381,7 +381,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
         }
     }
 
-    /// A share that failed before its prompt went leaves its uploads in `<files root>/.dispatch-attachments/<UUID>/`,
+    /// A share that failed before its prompt went leaves its uploads in `<files root>/.inkbot-attachments/<UUID>/`,
     /// and every Try Again uploads them again into new folders (up to ten files of the attachment limit each time).
     /// They are removed here, best effort: one short request per folder, given up at the first one the gateway does
     /// not answer, so the failure itself is never held back for long. Never after prompt.submit was written (the bot

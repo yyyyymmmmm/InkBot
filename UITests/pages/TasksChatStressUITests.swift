@@ -223,7 +223,7 @@ extension PagesTests {
 
     /// An alert's tap, as `NotificationHub` hands it on (App/Debug/AlertDebugHooks.swift; DEBUG builds only).
     @MainActor private func debugAlert(_ path: String) {
-        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "inkbot"
         XCUIDevice.shared.system.open(URL(string: "\(scheme)://debug-alert/\(path)")!)
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 3) { open.tap() }
@@ -267,7 +267,7 @@ extension PagesTests {
     }
 
     @MainActor private func openContractChatLink() {
-        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "inkbot"
         XCUIDevice.shared.system.open(URL(string: "\(scheme)://session/20261104_090000_tcsam01")!)
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 3) { open.tap() }

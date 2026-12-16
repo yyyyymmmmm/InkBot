@@ -15,7 +15,7 @@ final class IntentsEndToEndTests: XCTestCase {
     private var app: XCUIApplication!
     private var folder = ""
     private static let environment = ProcessInfo.processInfo.environment
-    private static let scheme = environment["HQN_UI_SCHEME"] ?? "hermeshq-native"
+    private static let scheme = environment["HQN_UI_SCHEME"] ?? "inkbot"
     private static let appName = environment["HQN_UI_APP_NAME"] ?? "InkBot"
     private static let ivyChat = "20260929_120000_aabbcc02"
     /// The simulator's own appearance, set by scripts/e2e-intents.sh for its last pass (`xcrun simctl ui … appearance`):

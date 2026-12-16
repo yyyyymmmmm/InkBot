@@ -506,7 +506,7 @@ extension LiveGatewayClient: GatewayFileTransfers {
 /// NWPathMonitor, coalesced: a change is reported once the path stayed put for 2 s (spec 01 §13.7).
 nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `queue`.
     private let monitor = NWPathMonitor()
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.path")
+    private let queue = DispatchQueue(label: "com.inkbot.app.path")
     private let report: @Sendable (PathChange) -> Void
     private var settled: String?
     private var latest: String?

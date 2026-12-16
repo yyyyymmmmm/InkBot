@@ -13,9 +13,6 @@
 #   HQN_SHOTS_DARK=1 runs dark, HQN_UI_DESKTOPLOOK=1 in the Desktop Look). Only the fixtures this script started are stopped.
 #   HQN_E2E_ONLY="testP1_…,testP6_…" runs only those tests. HQN_E2E_ITERATIONS=20 runs each chosen test that many
 #   times in one go (xcodebuild -test-iterations). The simulator is required: there is no default one.
-#   HQ_IDENTITY=original tests the original record's build (the one that may show a sender's picture on an alert:
-#   testP21b_…); give it its own HQN_DD so the two builds do not rebuild each other, and never run both at once in
-#   one worktree (they share the generated project).
 set -e
 cd "$(dirname "$0")/.."
 SIM=${1:-$HQ_SIM}
@@ -69,7 +66,6 @@ find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Shared/AppGr
 done
 [[ -e $FIX/photoheads-files-$SIM ]] || echo "could not put a picture in the simulator's On My iPhone (testP11b_… will skip)"
 
-[[ ${HQ_IDENTITY:-native} == original ]] && export HQ_ORIGINAL=YES || unset HQ_ORIGINAL
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:InkBotUITests/PhotoHeadsEndToEndTests/$t); done
@@ -78,7 +74,7 @@ for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:InkBotUITests/PhotoHeads
 STATUS=0
 TEST_RUNNER_HQN_PHOTOHEADS_A=$PWD/$FIX/photoheads-a.json TEST_RUNNER_HQN_PHOTOHEADS_B=$PWD/$FIX/photoheads-b.json \
 TEST_RUNNER_HQN_PHOTOHEADS_OLD=$PWD/$FIX/photoheads-old.json TEST_RUNNER_HQN_PHOTOHEADS_MEDIA=$MEDIA \
-TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} TEST_RUNNER_HQN_UI_DESKTOPLOOK=${HQN_UI_DESKTOPLOOK:-0} TEST_RUNNER_HQN_IDENTITY=${HQ_IDENTITY:-native} \
+TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} TEST_RUNNER_HQN_UI_DESKTOPLOOK=${HQN_UI_DESKTOPLOOK:-0} \
   xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet $ONLY \
   > build/last-e2e-photoheads.log 2>&1 || STATUS=$?

@@ -2,7 +2,7 @@
 // roster and faces current for the sheet, clears them when nobody (or somebody else) is signed in, and opens the chat a
 // share just went to when InkBot next comes to the front.
 //
-// Every hook is a no-op in a build without the App Group (the native identity: `ShareStore()` is nil).
+// Every hook is a no-op in a build without the App Group (a build without the group: `ShareStore()` is nil).
 
 import Foundation
 
@@ -10,7 +10,7 @@ import Foundation
 /// temporary folder and a fake opener.
 @MainActor
 enum ShareInbox {
-    /// This build's App Group folder, looked up once (nil in the native identity).
+    /// This build's App Group folder, looked up once (nil without the group).
     static let store: ShareStore? = ShareStore()
 
     /// `account`: the signed-in account's key (`StoredAccount.key`), asked only when a note is there; nil keeps the

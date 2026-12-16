@@ -1,6 +1,5 @@
 #!/bin/zsh
-# [share] Runs only the Share extension's unit and fixture tests (Tests/Share), in the InkBot identity unless
-# HQ_IDENTITY=native. Usage: scripts/test-share.sh SIM_UDID [Suite ...]
+# [share] Runs only the Share extension's unit and fixture tests (Tests/Share). Usage: scripts/test-share.sh SIM_UDID [Suite ...]
 #
 # The fixture suite (ShareFixtureTests) runs only while this stream's stand-in gateway is up:
 #   python3 scripts/fixtures/share-gateway.py --port 9911 --redirect-port 9913 --credentials build/fixtures/share-it.json \
@@ -14,7 +13,6 @@ SUITES=("$@")
 (( ${#SUITES} )) || SUITES=(ShareRulesTests ShareStoreTests ShareKeychainTests ShareFailureTests ShareReachTests ShareMultipartTests
                            ShareMediaTests ShareItemLoaderTests ShareSheetStateTests ShareSenderTests ShareRosterRowsTests
                            ShareRosterWriterTests ShareInboxTests ShareStressTests ShareFixtureTests)
-[[ ${HQ_IDENTITY:-original} == original ]] && export HQ_ORIGINAL=YES || unset HQ_ORIGINAL
 xcodegen generate -q
 mkdir -p build
 ONLY=()

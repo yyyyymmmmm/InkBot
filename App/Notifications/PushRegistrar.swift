@@ -99,7 +99,7 @@ import UserNotifications
     // MARK: Identity
 
     /// Signed builds must use a supported notification topic.
-    /// DEBUG: `-InkBotDebugPushAnyTopic YES` lets a fixture plugin register the native identity too.
+    /// DEBUG: `-InkBotDebugPushAnyTopic YES` lets a fixture plugin register this build too.
     static var available: Bool {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "InkBotDebugPushAnyTopic") { return true }

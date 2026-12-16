@@ -128,7 +128,7 @@ import UniformTypeIdentifiers
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        let vault = PushAnswersVault(service: "ai.hermes.hqnative.tests.push.answers.\(suffix)", account: "pending")
+        let vault = PushAnswersVault(service: "com.inkbot.app.tests.push.answers.\(suffix)", account: "pending")
         vault.remove()
         defer { vault.remove() }
 
@@ -277,7 +277,7 @@ import UniformTypeIdentifiers
 
     @Test func sshIdentityKeyIsNonSynchronizableAndConcurrentFirstUseReturnsSameKey() async throws {
         let suffix = UUID().uuidString.prefix(8)
-        let identity = SSHIdentity(service: "ai.hermes.hqnative.tests.ssh.\(suffix)")
+        let identity = SSHIdentity(service: "com.inkbot.app.tests.ssh.\(suffix)")
         identity.remove()
         defer { identity.remove() }
 

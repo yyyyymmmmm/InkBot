@@ -70,7 +70,7 @@ nonisolated enum Fixtures {
     }
 
     static func testVault(_ name: String) -> AccountVault {
-        AccountVault(service: "ai.hermes.hqnative.gateway.tests.\(name)", signedOutKey: "hqnative.tests.\(name).signedOut")
+        AccountVault(service: "com.inkbot.app.gateway.tests.\(name)", signedOutKey: "inkbot.tests.\(name).signedOut")
     }
 }
 

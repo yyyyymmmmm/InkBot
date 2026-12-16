@@ -124,7 +124,7 @@ final class Backdrop {
     /// Monotonically incremented on every source change so an in-flight `setPhoto` can never adopt a superseded file.
     @ObservationIgnored private var generation: UInt64 = 0
     /// Serial queue ordering all backdrop photo writes and removals in `folder`.
-    private nonisolated static let ioQueue = DispatchQueue(label: "ai.hermes.hq.backdrop-io", qos: .userInitiated)
+    private nonisolated static let ioQueue = DispatchQueue(label: "com.inkbot.app.backdrop-io", qos: .userInitiated)
     /// Test seam overriding the disk write step inside `setPhoto`.
     @ObservationIgnored var photoWriter: @Sendable (CGImage, URL) throws -> String = Backdrop.write
 

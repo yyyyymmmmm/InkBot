@@ -266,16 +266,11 @@ func equal(_ a: Any?, _ b: Any?) -> Bool {
 
 /// The app's own folders, read from the test runner (the simulator shares one disk): where the bots' photos are kept.
 enum AppFiles {
-    /// Whether the run tests the original record's build (scripts/e2e-photoheads.sh with HQ_IDENTITY=original).
-    static var isOriginal: Bool { ProcessInfo.processInfo.environment["HQN_IDENTITY"] == "original" }
-
-    /// The data container of the app under test: the identity this run builds first, the other one when a simulator
-    /// only has that.
+    /// The data container of the app under test (com.inkbot.app).
     static func container() -> URL? {
         // The runner's home is …/data/Containers/Data/Application/<runner id>; the app's container is a sibling.
         let containers = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
-        let native = "com.charlesmcdowell.hermeshq.native", original = "com.charlesmcdowell.dispatch"
-        let ids = isOriginal ? [original, native] : [native, original]
+        let ids = ["com.inkbot.app"]
         guard let entries = try? FileManager.default.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil) else { return nil }
         var found: [String: URL] = [:]
         for entry in entries {

@@ -134,8 +134,8 @@ enum DebugHooks {
         #if targetEnvironment(macCatalyst)
         // [mac] The InkBot identity's Debug build shares its data folder with the website's download on the same Mac
         // (same bundle ID): a reset here deleted the owner's chats, drafts, favourites and prompts. Its sign-in is kept
-        // apart (project.yml `.debug`), the rest can't be; test with the native identity, whose folder is its own.
-        if AppIdentity.current.bundleId == AppIdentity.pushTopic {
+        // apart (project.yml `.debug`), the rest can't be; test resets are refused on the Mac.
+        if AppIdentity.current.bundleId == AppIdentity.appBundleId {
             AppLog.note("debug", "reset refused: this Mac build shares the download's data folder")
             return
         }

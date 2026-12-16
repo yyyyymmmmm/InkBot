@@ -7,7 +7,7 @@ import Synchronization
 
 nonisolated enum PagesCache {
     /// One serial queue for every page cache write (and `flush()` for tests and backgrounding).
-    static let writer = DispatchQueue(label: "hermeshq.pages-cache", qos: .utility)
+    static let writer = DispatchQueue(label: "com.inkbot.app.pages-cache", qos: .utility)
 
     static var root: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first

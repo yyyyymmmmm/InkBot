@@ -11,7 +11,7 @@ import UIKit
 /// The same file opened again brings its window forward. Like the Settings window it is a scene of its own
 /// (`UIApplicationSupportsMultipleScenes` is on for the Mac only) and isn't reopened at the next launch.
 @MainActor enum MacFileWindow {
-    static let activityType = "com.hermeshq.file-window"
+    static let activityType = "com.inkbot.app.file-window"
     private static let userInfoKey = "InkBotFileWindow"
     private static let pathKey = "path"
     private static let startTimeKey = "startTime"

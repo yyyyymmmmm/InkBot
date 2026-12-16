@@ -3,7 +3,7 @@
 // write what happened where a test can read it. Compiled out of Release.
 //
 // Launch arguments (cold launch; each also works as the last part of `<scheme>://debug-intent/<word>` on a running app,
-// e.g. `xcrun simctl openurl <udid> "hermeshq-native://debug-intent/voice-note:ivy"`):
+// e.g. `xcrun simctl openurl <udid> "inkbot://debug-intent/voice-note:ivy"`):
 // - `-InkBotDebugIntent voice-note:<profile>`           perform `RecordVoiceNoteIntent` with an entity MADE for that profile
 //                                                   (its own catalog lookup is what runs)
 // - `-InkBotDebugIntent legacy-memo:<profile>`          `DispatchMemoIntent`, entity id `epoch + ":bot:" + key`

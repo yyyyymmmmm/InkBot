@@ -46,9 +46,8 @@ else
   ONLY=(-only-testing:InkBotUITests/PagesTests)
 fi
 FAILED=0
-# HQN_URL_SCHEME: the build's own link scheme (project.yml HQ_URL_SCHEME_*), so a link a test opens reaches this app,
-# not another identity's copy on the same simulator.
-TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-pages.json TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_URL_SCHEME=${HQ_ORIGINAL:+hermes} \
+# HQN_URL_SCHEME: the build's own link scheme (project.yml HQ_URL_SCHEME), so a link a test opens reaches this app.
+TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-pages.json TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_URL_SCHEME=inkbot \
   xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet $ONLY \
   > build/last-e2e-pages.log 2>&1 && STATUS=0 || STATUS=$?

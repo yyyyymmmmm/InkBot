@@ -86,7 +86,7 @@ nonisolated enum InlineCameraLogic {
     private let defaults: UserDefaults
     private let onBack: (() -> Void)?
 
-    private let sessionQueue = DispatchQueue(label: "ai.hermes.hqnative.inline-camera", qos: .userInitiated)
+    private let sessionQueue = DispatchQueue(label: "com.inkbot.app.inline-camera", qos: .userInitiated)
     nonisolated(unsafe) private let captureSession = AVCaptureSession()
     nonisolated(unsafe) private let photoOutput = AVCapturePhotoOutput()
     nonisolated(unsafe) private var activeInput: AVCaptureDeviceInput?

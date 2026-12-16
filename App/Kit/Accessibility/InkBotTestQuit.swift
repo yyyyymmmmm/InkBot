@@ -13,7 +13,7 @@ import Foundation
 
 nonisolated enum InkBotTestQuit {
     /// The Darwin notification a UI test posts from its tear-down (the Darwin notify center); it never leaves the simulator.
-    nonisolated static let notification = "ai.hermes.hqnative.uitest.quit"
+    nonisolated static let notification = "com.inkbot.app.uitest.quit"
     nonisolated(unsafe) private static var source: DispatchSourceSignal?
 
     /// Both handlers run off the main actor (the signal source on a background queue), so nothing here may be

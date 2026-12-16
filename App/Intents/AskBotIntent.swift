@@ -12,7 +12,7 @@ import Foundation
 import os
 import UniformTypeIdentifiers
 
-/// The bots Ask Bot can reach, with their Bot Chats: a `ShareRoster` kept in the app's own defaults (the native identity
+/// The bots Ask Bot can reach, with their Bot Chats: a `ShareRoster` kept in the app's own defaults (a build without the group
 /// has no App Group), written whenever the Bots list changes. Names and routing ids only, never a message or a secret.
 nonisolated enum AskRoster {
     static let key = "hq.intents.askRoster"

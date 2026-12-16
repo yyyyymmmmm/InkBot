@@ -16,8 +16,6 @@ if not phones:
     sys.exit("No available iPhone simulator. Pass a simulator UDID or set HQ_SIM.")
 print(phones[0]["udid"])')
 fi
-# HQ_IDENTITY=original builds the legacy distribution identity (project-original.yml); default: native.
-[[ ${HQ_IDENTITY:-native} == original ]] && export HQ_ORIGINAL=YES || unset HQ_ORIGINAL
 xcodegen generate -q
 mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/

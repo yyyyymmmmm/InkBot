@@ -75,7 +75,7 @@ nonisolated final class ComposioStub: URLProtocol, @unchecked Sendable {
         _ = try await client.readSession("trs_1")
         let page = try await client.toolkits(session: "trs_1", search: "g mail", slugs: ["gmail", "slack"], cursor: "0", limit: 30, connectedOnly: true)
         #expect(page.next == "30" && page.items.first?.account?.isActive == true && page.items.first?.connected == true)
-        let link = try await client.link(session: "trs_1", toolkit: "gmail", callback: "hermeshq-native://composio/callback")
+        let link = try await client.link(session: "trs_1", toolkit: "gmail", callback: "inkbot://composio/callback")
         #expect(link.accountID == "ca_2")
         #expect(try await client.account("ca_2").isActive == false)
         try await client.disconnect("ca_2")

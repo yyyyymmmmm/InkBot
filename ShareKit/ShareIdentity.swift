@@ -11,20 +11,19 @@ import Foundation
 /// Which App Group and Keychain item this build uses. Both targets' Info.plist carry the same two keys, filled from the
 /// same build settings (`InkBotAppGroup`, `InkBotKeychainService`).
 nonisolated enum ShareIdentity {
-    /// `group.com.charlesmcdowell.dispatch` in the InkBot record; nil in the native identity (it has no App Group).
+    /// `group.com.inkbot.app`; nil only in a build whose Info.plist carries no group.
     static let appGroup: String? = value("InkBotAppGroup")
-    /// The app's sign-in item: service `ai.hermes.ios.gateway` in the InkBot record, account `primary`.
-    static let keychainService: String = value("InkBotKeychainService") ?? "ai.hermes.ios.gateway"
+    /// The app's sign-in item: service `com.inkbot.app.gateway`, account `primary`.
+    static let keychainService: String = value("InkBotKeychainService") ?? "com.inkbot.app.gateway"
     static let keychainAccount = "primary"
 
-    /// Storage names stay as build 240 wrote them (spec D10): nobody sees them, and a roster, a remembered bot or a
-    /// last-sent note written by build 240 is read by this build after the update.
-    static let folderPath = "Library/Application Support/Dispatch Share"
+    /// Storage names (spec D10): nobody sees them.
+    static let folderPath = "Library/Application Support/InkBot Share"
     /// The folder on the gateway that staged uploads go to, and the prefix of this process's temporary folders.
-    static let stagingFolder = ".dispatch-attachments"
-    static let temporaryPrefix = "dispatch-share-"
+    static let stagingFolder = ".inkbot-attachments"
+    static let temporaryPrefix = "inkbot-share-"
 
-    /// The shared folder, or nil when this build has no App Group (the native identity, a build without the entitlement).
+    /// The shared folder, or nil when this build has no App Group.
     static func folder(_ manager: FileManager = .default) -> URL? {
         guard let appGroup, let container = manager.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return nil }
         return container.appendingPathComponent(folderPath, isDirectory: true)

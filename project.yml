@@ -1,14 +1,12 @@
 name: InkBot
-# Default to native. Preserve the original bundle, Keychain and URL scheme for compatible builds.
-#   HQ_IDENTITY=original scripts/build.sh      (sets HQ_ORIGINAL=YES for xcodegen; project-original.yml is included)
+# One identity: InkBot's own (com.inkbot.app). The upstream dual-identity table (native/original) is retired;
+# the extensions the original record alone embedded are embedded here.
 include:
-  - path: project-original.yml
-    enable: ${HQ_ORIGINAL}
   # Keep both the store and internal builds universal. The store variant adds APP_STORE.
   - path: project-appstore.yml
     enable: ${HQ_APP_STORE}
 options:
-  bundleIdPrefix: com.charlesmcdowell
+  bundleIdPrefix: com.inkbot
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -22,31 +20,16 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     MARKETING_VERSION: "1.0.9"
     CURRENT_PROJECT_VERSION: "6"
-    # Identity tables: HQ_X = $(HQ_X_$(HQ_IDENTITY)). project-original.yml sets HQ_IDENTITY_CHOICE.
-    HQ_IDENTITY: $(HQ_IDENTITY_CHOICE:default=native)
-    HQ_APP_BUNDLE_ID_native: com.charlesmcdowell.hermeshq.native
-    HQ_APP_BUNDLE_ID_original: com.charlesmcdowell.dispatch
-    HQ_APP_BUNDLE_ID: $(HQ_APP_BUNDLE_ID_$(HQ_IDENTITY))
-    HQ_DISPLAY_NAME_native: InkBot
-    HQ_DISPLAY_NAME_original: InkBot
-    HQ_DISPLAY_NAME: $(HQ_DISPLAY_NAME_$(HQ_IDENTITY))
+    # InkBot's own identity (HermesKit/Net/AppIdentity.swift reads the Info.plist copies).
+    HQ_APP_BUNDLE_ID: com.inkbot.app
+    HQ_DISPLAY_NAME: InkBot
     "HQ_DISPLAY_NAME[sdk=macosx*]": InkBot
     "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES   # [mac] notarization (the website's download) needs it
-    HQ_URL_SCHEME_native: hermeshq-native
-    HQ_URL_SCHEME_original: hermes
-    HQ_URL_SCHEME: $(HQ_URL_SCHEME_$(HQ_IDENTITY))
-    HQ_URL_NAME_native: com.charlesmcdowell.hermeshq.native
-    HQ_URL_NAME_original: com.charlesmcdowell.dispatch.session
-    HQ_URL_NAME: $(HQ_URL_NAME_$(HQ_IDENTITY))
-    HQ_KEYCHAIN_SERVICE_native: ai.hermes.hqnative.gateway
-    HQ_KEYCHAIN_SERVICE_original: ai.hermes.ios.gateway
-    HQ_KEYCHAIN_SERVICE: $(HQ_KEYCHAIN_SERVICE_$(HQ_IDENTITY))
-    HQ_SIGNED_OUT_KEY_native: hqnative.vault.signedOut
-    HQ_SIGNED_OUT_KEY_original: dispatch.vault.signedOut
-    HQ_SIGNED_OUT_KEY: $(HQ_SIGNED_OUT_KEY_$(HQ_IDENTITY))
-    HQ_APP_GROUP_native: ""
-    HQ_APP_GROUP_original: group.com.charlesmcdowell.dispatch
-    HQ_APP_GROUP: $(HQ_APP_GROUP_$(HQ_IDENTITY))
+    HQ_URL_SCHEME: inkbot
+    HQ_URL_NAME: com.inkbot.app.session
+    HQ_KEYCHAIN_SERVICE: com.inkbot.app.gateway
+    HQ_SIGNED_OUT_KEY: inkbot.vault.signedOut
+    HQ_APP_GROUP: group.com.inkbot.app
     # Device family table, as the identity table: project-appstore.yml sets HQ_DEVICES_CHOICE = iphone.
     HQ_DEVICES: $(HQ_DEVICES_CHOICE:default=universal)
     HQ_DEVICE_FAMILY_universal: "1,2"
@@ -62,8 +45,8 @@ settings:
     Debug:
       HQ_APS_ENVIRONMENT: development
       # Keep Debug Mac sign-in and sign-out separate from Release.
-      "HQ_KEYCHAIN_SERVICE[sdk=macosx*]": $(HQ_KEYCHAIN_SERVICE_$(HQ_IDENTITY)).debug
-      "HQ_SIGNED_OUT_KEY[sdk=macosx*]": $(HQ_SIGNED_OUT_KEY_$(HQ_IDENTITY)).debug
+      "HQ_KEYCHAIN_SERVICE[sdk=macosx*]": $(HQ_KEYCHAIN_SERVICE).debug
+      "HQ_SIGNED_OUT_KEY[sdk=macosx*]": $(HQ_SIGNED_OUT_KEY).debug
     Release:
       HQ_APS_ENVIRONMENT: production
       # [mac-size] Optimize Release binaries and asset catalogs for size without sacrificing runtime quality.
@@ -147,10 +130,14 @@ targets:
         product: NIOCore
       - package: SwiftNIO   # [ssh]
         product: NIOPosix
+      - target: InkBotNotifications
+      - target: InkBotShare          # [share]
+      - target: InkBotTalkActivity   # [talk-background] iPhone and iPad only: no Live Activities on the Mac
+        destinationFilters: [iOS]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID)
-        CODE_SIGN_ENTITLEMENTS: App/Identity/InkBot-$(HQ_IDENTITY).entitlements
+        CODE_SIGN_ENTITLEMENTS: App/Identity/InkBot.entitlements
         PRODUCT_NAME: InkBot
         TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] iPhone and iPad (docs/spec/3x-ipad.md §4.1)
         INFOPLIST_FILE: App/Info.plist
@@ -169,18 +156,17 @@ targets:
         SUPPORTS_MACCATALYST: YES
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
-        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Identity/InkBot-$(HQ_IDENTITY)-mac.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Identity/InkBot-mac.entitlements
         # Keep the Swift module stable for test imports and the scene delegate.
         "PRODUCT_NAME[sdk=macosx*]": InkBot
         PRODUCT_MODULE_NAME: InkBot
-        # Use the same display name for both identities.
+        # The display name.
         HQ_BUNDLE_DISPLAY_NAME: $(HQ_DISPLAY_NAME)
         "HQ_BUNDLE_DISPLAY_NAME[sdk=macosx*]": InkBot
       configs:
         Release:
           LD_EXPORT_SYMBOLS: NO
-  # The notification service extension (sealed alerts, bot faces). Embedded only in the original identity
-  # (project-original.yml): only that topic gets pushes. Built for the unit tests in both (its logic lives in Shared/).
+  # The notification service extension (sealed alerts, bot faces), embedded in the app.
   # [live] Also carries LiveKit, so a "reply finished" push can try to end the matching Live Activity there and then
   # (NotificationService.swift) instead of waiting for the app to reopen.
   InkBotNotifications:
@@ -197,7 +183,7 @@ targets:
         INFOPLIST_FILE: NotificationService/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
-        # [mac] Built for the Mac too (the original identity embeds it there): sandboxed, as every Mac extension must be.
+        # [mac] Built for the Mac too: sandboxed, as every Mac extension must be.
         SUPPORTS_MACCATALYST: YES
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": NotificationService/NotificationService-mac.entitlements
@@ -205,8 +191,7 @@ targets:
         TARGETED_DEVICE_FAMILY: $(HQ_DEVICE_FAMILY)   # [m9/ipad] must match the app
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
-  # [share] InkBot in other apps' share sheets (docs/spec/3x-share.md). Embedded only in the original identity
-  # (project-original.yml): only that record has the App Group and the .share App ID. Built for the tests in both.
+  # [share] InkBot in other apps' share sheets (docs/spec/3x-share.md), embedded in the app.
   InkBotShare:
     type: app-extension
     platform: iOS
@@ -228,7 +213,7 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
   # [talk-background] The voice conversation's Live Activity (docs/spec/3x-talk-background.md): Lock Screen and Dynamic
-  # Island. Embedded only in the original identity (project-original.yml), on iPhone and iPad; never on the Mac.
+  # Island. Embedded in the app, on iPhone and iPad; never on the Mac.
   # [live] Also vends a long reply's or a job's Live Activity (docs/spec/3x-presence.md §17, docs/spec/3x-jobs.md §12)
   # from the same WidgetBundle (TalkActivityWidget.swift) — reusing this already-registered extension on purpose, so
   # that feature needs no App ID or profile of its own (docs/owner-todo/live-activity.md).
@@ -264,7 +249,7 @@ targets:
     sources: [TestSupport/ShareProbe]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.charlesmcdowell.hqshareprobe
+        PRODUCT_BUNDLE_IDENTIFIER: com.inkbot.shareprobe
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES   # a SwiftUI app without it shows nothing

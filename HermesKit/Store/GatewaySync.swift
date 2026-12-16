@@ -72,7 +72,7 @@ extension GatewaySynced {
     private let knownURL: URL?
     private var knownDirty = false
     private var knownSaveWork: DispatchWorkItem?
-    nonisolated private static let knownDiskQueue = DispatchQueue(label: "hermeshq.gateway-sync-known", qos: .utility)
+    nonisolated private static let knownDiskQueue = DispatchQueue(label: "com.inkbot.app.gateway-sync-known", qos: .utility)
     private var stateCache: [String: State] = [:]
     private var lastRaw: [String: JSONValue?] = [:]
     private var adopting: Set<String> = []

@@ -53,7 +53,7 @@ nonisolated final class LogUploader: @unchecked Sendable {
     static let maxBatchFailures = 8
     static let maxString = 120
 
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.logupload", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inkbot.app.logupload", qos: .utility)
     /// The outbox files (see the top). Never taken on the main thread.
     private let files = NSLock()
     /// The fields below; never held across file work, and taken after `files` when both are.

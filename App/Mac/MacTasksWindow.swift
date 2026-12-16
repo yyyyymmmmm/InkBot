@@ -7,7 +7,7 @@ import UIKit
 /// (`UIApplicationSupportsMultipleScenes` is enabled on Mac only) and is not restored on cold launch.
 @MainActor enum MacTasksWindow {
     static let configurationName = "Tasks"
-    static let activityType = "com.hermeshq.tasks-window"
+    static let activityType = "com.inkbot.app.tasks-window"
     static let userInfoKey = "InkBotTasksWindow"
     static let frameKey = "InkBotMacTasksWindowFrame"
 

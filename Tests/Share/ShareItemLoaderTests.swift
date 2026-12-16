@@ -29,7 +29,7 @@ import UniformTypeIdentifiers
             let file = try #require(item.file)
             #expect(file.path.hasPrefix(folder.path + "/"))
             #expect(file.deletingLastPathComponent().deletingLastPathComponent().path == folder.path)
-            #expect(folder.lastPathComponent.hasPrefix("dispatch-share-"))
+            #expect(folder.lastPathComponent.hasPrefix("inkbot-share-"))
             let data = try Data(contentsOf: file)
             #expect(ShareTestMedia.carriesNothing(data))
             #expect(item.bytes == data.count && item.bytes > 0)
@@ -323,8 +323,8 @@ import UniformTypeIdentifiers
 
     @Test func staleFoldersAreSweptAndFreshOnesKept() throws {
         let temporary = ShareTemp.folder("loader-sweep")
-        let old = temporary.appendingPathComponent("dispatch-share-OLD", isDirectory: true)
-        let fresh = temporary.appendingPathComponent("dispatch-share-FRESH", isDirectory: true)
+        let old = temporary.appendingPathComponent("inkbot-share-OLD", isDirectory: true)
+        let fresh = temporary.appendingPathComponent("inkbot-share-FRESH", isDirectory: true)
         let other = temporary.appendingPathComponent("someone-elses-folder", isDirectory: true)
         for folder in [old, fresh, other] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -338,7 +338,7 @@ import UniformTypeIdentifiers
         #expect(FileManager.default.fileExists(atPath: fresh.path))
         #expect(FileManager.default.fileExists(atPath: other.path))                    // only this extension's own
         let made = ShareItemLoader.newFolder(in: temporary)
-        #expect(made.lastPathComponent.hasPrefix("dispatch-share-") && made.deletingLastPathComponent().path == temporary.path)
+        #expect(made.lastPathComponent.hasPrefix("inkbot-share-") && made.deletingLastPathComponent().path == temporary.path)
         #expect(!FileManager.default.fileExists(atPath: made.path))                    // made only when something is staged
     }
 }

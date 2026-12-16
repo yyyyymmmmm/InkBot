@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")/.."
 SIM=${1:-${HQ_SIM:-1BE77711-F7EF-4BE6-AE1B-2D4DE84525D2}}
 PORT=9726
-BUNDLE=com.charlesmcdowell.hermeshq.native
+BUNDLE=com.inkbot.app
 OUT=.build/shots
 mkdir -p $OUT
 CREDS=build/fixtures/voice-dev.json

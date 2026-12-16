@@ -338,7 +338,7 @@ struct PreviewTabStressRegressionTests {
         let blocked = [
             URL(string: "\(AppIdentity.current.urlScheme)://chat/otto")!,
             URL(string: "hermes://settings")!,
-            URL(string: "hermeshq-native://pair?code=123")!,
+            URL(string: "inkbot://pair?code=123")!,
             URL(string: "file:///etc/passwd")!,
             URL(string: "javascript:alert(1)")!,
             URL(string: "shortcuts://run-shortcut?name=test")!,

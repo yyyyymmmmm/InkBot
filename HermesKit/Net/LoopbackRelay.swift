@@ -35,7 +35,7 @@ nonisolated final class LoopbackRelay: @unchecked Sendable { // State lives on `
     static var page: String { "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>\(String(localized: "Signed in"))</title><body style=\"font:17px -apple-system,system-ui;margin:3rem 1.5rem;text-align:center\"><h2>&#10003; \(String(localized: "Signed in"))</h2><p>\(String(localized: "Return to InkBot to finish connecting."))</p>" }
 
     private let headDeadline: TimeInterval
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.oauth-relay")
+    private let queue = DispatchQueue(label: "com.inkbot.app.oauth-relay")
     private var entries: [String: Entry] = [:]
     private var next = 1
 

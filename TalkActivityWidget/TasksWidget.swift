@@ -29,7 +29,7 @@ nonisolated struct TasksWidgetEntry: TimelineEntry, Sendable {
 }
 
 nonisolated struct TasksWidgetProvider: AppIntentTimelineProvider {
-    static let log = Logger(subsystem: "ai.hermes.hq.widgets", category: "tasks")
+    static let log = Logger(subsystem: "com.inkbot.app.widgets", category: "tasks")
 
     func placeholder(in context: Context) -> TasksWidgetEntry { TasksSample.entry() }
 

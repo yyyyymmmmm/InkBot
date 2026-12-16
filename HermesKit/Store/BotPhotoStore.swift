@@ -64,7 +64,7 @@ nonisolated struct BotPhotoIndexFile: Codable, Sendable {
 /// One serial background queue for the picture files, so a write, a removal and a read of one file never cross.
 nonisolated final class BotPhotoDisk: @unchecked Sendable {
     static let shared = BotPhotoDisk()
-    private let queue = DispatchQueue(label: "hermeshq.bot-photos", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inkbot.app.bot-photos", qos: .utility)
     private let indexLock = NSLock()
     private var pendingIndexes: [URL: UUID] = [:]
 

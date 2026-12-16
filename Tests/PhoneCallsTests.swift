@@ -52,7 +52,7 @@ nonisolated extension samplehostStub.Seen {
 nonisolated final class PhoneCallsTests: XCTestCase {
     static let key = "KEYTEST"
     static let callID = "v3:sim+call/1"
-    let store = PhoneKeyStore(service: "ai.hermes.hqnative.tests.samplehost")
+    let store = PhoneKeyStore(service: "com.inkbot.app.tests.samplehost")
 
     override func tearDown() { store.removeAll(); super.tearDown() }
 

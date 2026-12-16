@@ -21,9 +21,9 @@ struct MultipartBodyTests {
         let dir = tempDir()
         let source = dir.appending(path: "a.pdf")
         try Data("xyz".utf8).write(to: source)
-        let built = try MultipartBody.build(source: source, destination: "/r/.dispatch-attachments/F/a.pdf", filename: "a.pdf",
+        let built = try MultipartBody.build(source: source, destination: "/r/.inkbot-attachments/F/a.pdf", filename: "a.pdf",
                                             boundary: "hermes-B", in: dir)
-        let expected = "--hermes-B\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n/r/.dispatch-attachments/F/a.pdf\r\n"
+        let expected = "--hermes-B\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n/r/.inkbot-attachments/F/a.pdf\r\n"
             + "--hermes-B\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\nfalse\r\n"
             + "--hermes-B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.pdf\"\r\n"
             + "Content-Type: application/octet-stream\r\n\r\nxyz\r\n--hermes-B--\r\n"
@@ -48,7 +48,7 @@ struct MultipartBodyTests {
         let dir = tempDir()
         let source = dir.appending(path: "a.png")
         try Data("xyz".utf8).write(to: source)
-        let destination = #"C:\Users\Ann\.hermes\files/.dispatch-attachments/F/a.png"#
+        let destination = #"C:\Users\Ann\.hermes\files/.inkbot-attachments/F/a.png"#
         let built = try MultipartBody.build(source: source, destination: destination, filename: "a.png", boundary: "hermes-B", in: dir)
         let body = String(decoding: try Data(contentsOf: built.url), as: UTF8.self)
         #expect(body.contains("name=\"path\"\r\n\r\n" + destination + "\r\n"))
@@ -202,7 +202,7 @@ struct AttachmentNamingTests {
     }
 
     @Test func stagedCopyReleasedTable() {
-        let folder = "/r/.dispatch-attachments/F"
+        let folder = "/r/.inkbot-attachments/F"
         #expect(AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: "/home/.hermes/attachments/a.pdf", folder: folder))
         #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: folder + "/a.pdf", folder: folder))
         #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: folder, folder: folder))
@@ -756,10 +756,10 @@ struct FailedTileRetryTests {
 struct WindowsGatewayPathTests {
     /// The gateway answers with backslashes for a folder the app named with slashes: a copy still inside it stays.
     @Test func aCopyInsideTheStagingFolderStays() {
-        let folder = #"C:\Users\Ann\.hermes\files/.dispatch-attachments/F"#
-        #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.dispatch-attachments\F\a.png"#, folder: folder))
+        let folder = #"C:\Users\Ann\.hermes\files/.inkbot-attachments/F"#
+        #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.inkbot-attachments\F\a.png"#, folder: folder))
         #expect(AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\uploads\a.png"#, folder: folder))
-        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.dispatch-attachments\F\m.m4a"#, folder: folder))
+        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.inkbot-attachments\F\m.m4a"#, folder: folder))
     }
 }
 

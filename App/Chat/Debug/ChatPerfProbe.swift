@@ -3,7 +3,7 @@ import os
 
 /// Timing marks for the chat (signposts + console lines in DEBUG). `pushStart` is set by whoever pushes the chat.
 enum ChatPerf {
-    static let log = OSLog(subsystem: "com.charlesmcdowell.hermeshq.native", category: "chat")
+    static let log = OSLog(subsystem: "com.inkbot.app", category: "chat")
     static var pushStart: CFTimeInterval?
 
     static func mark(_ name: String) {

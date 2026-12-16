@@ -9,7 +9,7 @@ Prints each run in ms, then the median. Touches only the simulator it is given.
 import re, statistics, subprocess, sys, time
 
 udid = sys.argv[1]
-bundle = sys.argv[2] if len(sys.argv) > 2 else 'com.charlesmcdowell.hermeshq.native'
+bundle = sys.argv[2] if len(sys.argv) > 2 else 'com.inkbot.app'
 runs = int(sys.argv[3]) if len(sys.argv) > 3 else 5
 extra = sys.argv[4:]
 values = []

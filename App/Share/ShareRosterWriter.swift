@@ -19,7 +19,7 @@ nonisolated struct SharePhoto: Sendable, Equatable {
 
 @MainActor
 final class ShareRosterWriter {
-    /// This build's writer; nil-store (the native identity has no App Group) makes every call a no-op.
+    /// This build's writer; nil-store (no App Group) makes every call a no-op.
     static let shared = ShareRosterWriter(store: ShareStore())
 
     static let debounce: TimeInterval = 0.8

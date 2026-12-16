@@ -41,7 +41,7 @@ nonisolated final class HTTPTransport: Sendable {
         let delegate = TransportDelegate()
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
-        queue.name = "ai.hermes.hqnative.http"
+        queue.name = "com.inkbot.app.http"
         self.delegate = delegate
         self.jar = config.httpCookieStorage
         self.bulk = URLSession(configuration: config, delegate: delegate, delegateQueue: queue)

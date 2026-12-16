@@ -555,7 +555,7 @@ nonisolated private struct HeadlessRequestState: Sendable {
 
 private func withIsolatedWidgetVault(_ body: () async throws -> Void) async rethrows {
     let saved = WidgetVault.testPrefix
-    WidgetVault.testPrefix = "ai.hermes.hq.widget-stress-\(UUID().uuidString.prefix(8))."
+    WidgetVault.testPrefix = "com.inkbot.app.widget-stress-\(UUID().uuidString.prefix(8))."
     defer {
         TasksWidgetStore.removeAll()
         WidgetVault.testPrefix = saved

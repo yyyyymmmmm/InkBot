@@ -23,7 +23,7 @@ final class QuickActionsUITests: MorePagesCase {
 
     /// A debug hook word on the running app (App/Intents/IntentsDebugHooks.swift), as the intents tests send them.
     @MainActor private func hook(_ word: String) {
-        let scheme = ProcessInfo.processInfo.environment["HQN_UI_SCHEME"] ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_UI_SCHEME"] ?? "inkbot"
         XCUIDevice.shared.system.open(URL(string: "\(scheme)://debug-intent/\(word)")!)
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 4) { open.tap() }

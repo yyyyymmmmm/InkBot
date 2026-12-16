@@ -3,7 +3,7 @@
 # gateway (scripts/fixtures/share-gateway.py). docs/spec/3x-share.md §10.4.
 #
 # Usage: scripts/e2e-share.sh SIM_UDID [RUNS]
-#   Always the InkBot identity (HQ_ORIGINAL=YES): only that build embeds the extension.
+#   The app embeds the Share extension.
 #   Starts the fixture on 127.0.0.1:${HQN_SHARE_PORT:-9910} and a second gateway on ${HQN_SHARE_PORT_B:-9914}
 #   (9910-9919 only; refuses a busy port), writes their invented credentials to build/fixtures/share*.json (0600, never
 #   printed), makes the invented media, builds for testing, checks the built extension
@@ -33,9 +33,8 @@ DD=${HQN_DD:-build/dd}
 FIX=build/fixtures
 FIXTURE_DIR=${HQN_FIXTURE_DIR:-${HQN_REF:+$HQN_REF/scripts}}
 FIXTURE_DIR=${FIXTURE_DIR:-$PWD/windows/ci/fixtures}
-BUNDLE=com.charlesmcdowell.dispatch
-GROUP_ID=group.com.charlesmcdowell.dispatch
-export HQ_ORIGINAL=YES
+BUNDLE=com.inkbot.app
+GROUP_ID=group.com.inkbot.app
 mkdir -p $FIX build/shots && chmod 700 $FIX
 
 USED=($PORT $PORT_B)

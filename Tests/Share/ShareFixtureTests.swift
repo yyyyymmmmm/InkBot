@@ -222,7 +222,7 @@ nonisolated struct ShareFixtureAccount: Sendable {
 
         // What reached the gateway's disk: both uploads under the staging folder, the photo a plain JPEG.
         #expect(state.uploads.count == 2)
-        #expect(state.uploads.allSatisfy { ($0["path"]?.string ?? "").hasPrefix("/fixture/uploads/.dispatch-attachments/") && $0["status"]?.int == 200 })
+        #expect(state.uploads.allSatisfy { ($0["path"]?.string ?? "").hasPrefix("/fixture/uploads/.inkbot-attachments/") && $0["status"]?.int == 200 })
         let photo = try #require(state.uploads.first)
         #expect(photo["jpeg"]?.bool == true && photo["gps"]?.bool == false && photo["camera"]?.bool == false)
         #expect((photo["path"]?.string ?? "").hasSuffix("/photo.jpg"))

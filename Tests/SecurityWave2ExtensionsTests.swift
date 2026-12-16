@@ -112,10 +112,8 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
         let widgetsGroup = "$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).widgets"
         let shareGroup = "$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).share"
 
-        for appEnt in ["App/Identity/InkBot-native.entitlements",
-                       "App/Identity/InkBot-original.entitlements",
-                       "App/Identity/InkBot-native-mac.entitlements",
-                       "App/Identity/InkBot-original-mac.entitlements"] {
+        for appEnt in ["App/Identity/InkBot.entitlements",
+                       "App/Identity/InkBot-mac.entitlements"] {
             let plist = try Self.readPlist(appEnt)
             let groups = try #require(plist["keychain-access-groups"] as? [String], "\(appEnt)")
             #expect(groups.first == appGroup, "\(appEnt) must keep primary app group first")
@@ -159,7 +157,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
 
     @Test func accountVaultMigratesLegacyDefaultGroupItemToShareGroup() throws {
         let suffix = UUID().uuidString.prefix(8)
-        let service = "ai.hermes.hqnative.gateway.tests.migrate.\(suffix)"
+        let service = "com.inkbot.app.gateway.tests.migrate.\(suffix)"
         let vault = AccountVault(service: service, signedOutKey: "hqn.tests.migrate.\(suffix)")
         defer { vault.removeAll() }
 
@@ -216,7 +214,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
         }
 
         let savedPrefix = WidgetVault.testPrefix
-        WidgetVault.testPrefix = "ai.hermes.hq.widget-sec-test-\(UUID().uuidString.prefix(8))."
+        WidgetVault.testPrefix = "com.inkbot.app.widget-sec-test-\(UUID().uuidString.prefix(8))."
         defer {
             WidgetVault.deleteAll(service: WidgetVault.service(WidgetVault.previewsService))
             WidgetVault.testPrefix = savedPrefix

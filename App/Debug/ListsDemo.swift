@@ -244,7 +244,7 @@ extension FakeAppServices: PagesServices {
         if let demoGateway { return demoGateway }
         let stored = StoredAccount(url: "http://127.0.0.1:9", username: "demo")
         let client = LiveGatewayClient(stored: stored, transport: HTTPTransport(cookies: true),
-                                       vault: AccountVault(service: "ai.hermes.hqnative.demo", signedOutKey: "hqn.demo.signedOut"),
+                                       vault: AccountVault(service: "com.inkbot.app.demo", signedOutKey: "hqn.demo.signedOut"),
                                        verified: true)
         demoGateway = client
         return client

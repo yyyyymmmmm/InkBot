@@ -86,7 +86,7 @@ nonisolated enum VoiceWire {
         return made
     }
 
-    static func leaseName(_ lease: Lease, installId: String) -> String { "hqnative:\(lease.rawValue):\(installId)" }
+    static func leaseName(_ lease: Lease, installId: String) -> String { "inkbot:\(lease.rawValue):\(installId)" }
 
     static func leaseBody(active: Bool, name: String) -> Data {
         (try? JSONSerialization.data(withJSONObject: ["active": active, "lease": name], options: [.sortedKeys])) ?? Data()

@@ -296,7 +296,7 @@ nonisolated enum PhoneChatNote {
         let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasSuffix(")"), trimmed.contains("://phone-call?to=") else { return nil }
         // The same chat can be read on Windows, the shipping app, or the native build.
-        for matching in Set([scheme, "hermes", "hermeshq-native"]) where trimmed.contains("(\(matching)://phone-call?to=") {
+        for matching in Set([scheme, "hermes", "inkbot"]) where trimmed.contains("(\(matching)://phone-call?to=") {
             let notes = [text(scheme: matching), legacyGreetingText(scheme: matching), legacyRound1Text(scheme: matching),
                          legacyText(scheme: matching, includesName: true), legacyText(scheme: matching, includesName: false)]
             guard let note = notes.first(where: trimmed.hasSuffix) else { continue }

@@ -67,7 +67,7 @@ extension XCTestCase {
     @MainActor @discardableResult func a11yQuit(_ app: XCUIApplication = XCUIApplication(), timeout: TimeInterval = 30) -> Bool {
         guard app.state != .notRunning && app.state != .unknown else { return true }
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                                             CFNotificationName("ai.hermes.hqnative.uitest.quit" as CFString), nil, nil, true)
+                                             CFNotificationName("com.inkbot.app.uitest.quit" as CFString), nil, nil, true)
         // `app.state` can stay "running" long after a process that ended itself is gone (seen: 90 s), so the Home
         // Screen coming back counts as well: its icons can only be touched when no app is in front.
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard").icons.firstMatch

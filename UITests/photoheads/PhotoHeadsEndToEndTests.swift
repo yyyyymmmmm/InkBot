@@ -799,8 +799,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
 
     /// L819's alert half, as far as a simulator goes (no pushed alert reaches one from a gateway): a reply that lands
     /// while the app is on the Home Screen is posted by the app itself with the bot as its sender. In the build that
-    /// may send Communication Notifications (the original record's: HQ_IDENTITY=original) the sender's picture is the
-    /// bot's photo; the other build has no such entitlement and iOS shows the app's icon.
+    /// may send Communication Notifications, so the sender's picture is the bot's photo.
     @MainActor func testP21b_AReplyWhileAwayAlertsWithThePhoto() throws {
         try a.control("/__photoheads/reply-delay", ["seconds": 10])
         let app = launch()
@@ -832,7 +831,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         let screenshot = springboard.screenshot()
         let frame = banner.frame, screen = springboard.frame.size
         XCTAssertTrue(banner.label.localizedCaseInsensitiveContains("Ivy"), "the alert is from Ivy: \(banner.label)")
-        let identity = AppFiles.isOriginal ? "original" : "native"
+        let identity = "inkbot"
         let mode = ProcessInfo.processInfo.environment["HQN_SHOTS_DARK"] == "1" ? "dark" : "light"
         if let dir = ProcessInfo.processInfo.environment["HQN_SHOTS"], !dir.isEmpty {
             try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("photoheads-alert-reply-while-away-\(identity)-\(mode).png"))
@@ -846,11 +845,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         let pixels = try XCTUnwrap(Pixels(image, points: screen))
         let band = CGRect(x: 0, y: max(0, frame.minY - 40), width: screen.width, height: frame.height + 80)
         let photoRun = pixels.longestRun(of: .photoA, in: band)
-        if AppFiles.isOriginal {
-            XCTAssertGreaterThanOrEqual(photoRun, 14, "the sender's picture is Ivy's photo (banner \(frame))")
-        } else {
-            XCTAssertLessThan(photoRun, 14, "this build sends no sender picture: if it starts to, assert the photo here (banner \(frame))")
-        }
+        XCTAssertGreaterThanOrEqual(photoRun, 14, "the sender's picture is Ivy's photo (banner \(frame))")
         app.activate()
         XCTAssertTrue(cell(app, "ivy").waitForExistence(timeout: 10))
     }
@@ -1365,10 +1360,9 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         dismissSavePassword(app, wait: 3)
     }
 
-    /// The original record's build offers to set notifications up when the gateway has no push plugin (the stand-in
+    /// The app offers to set notifications up when the gateway has no push plugin (the stand-in
     /// has none): declined, so it never takes a tap.
     @MainActor func dismissSetupOffer(_ app: XCUIApplication) {
-        guard AppFiles.isOriginal else { return }
         let offer = app.alerts.firstMatch
         if offer.waitForExistence(timeout: 6), offer.buttons["Not Now"].exists { offer.buttons["Not Now"].tap() }
     }

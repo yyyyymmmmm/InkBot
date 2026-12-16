@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<!-- [mac] The Mac app (Mac Catalyst) of the Hermes HQ record: InkBot-original.entitlements under macOS's key names,
-     plus the sandbox rules of InkBot-native-mac.entitlements. -->
+<!-- [mac] The Mac app (Mac Catalyst): InkBot.entitlements under macOS's key names, inside the App Sandbox the
+     Mac App Store asks for. Gateways and the Nous loopback catch (LoopbackRelay) need the network both ways; photos,
+     voice and Talk need the camera and microphone; attachments come from files the owner picks. -->
 <dict>
-	<!-- Role-scoped Keychain access groups: primary app group first (app-only secrets + legacy migration source),
+	<!-- Role-scoped Keychain access groups: primary app group first (app-only secrets),
 	     plus scoped groups shared only with the extensions that need them (.push, .widgets, .share). -->
 	<key>keychain-access-groups</key>
 	<array>
@@ -19,7 +20,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.charlesmcdowell.dispatch</string>
+		<string>group.com.inkbot.app</string>
 	</array>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
@@ -42,10 +43,5 @@
 	<true/>
 	<key>com.apple.security.personal-information.calendars</key>
 	<true/>
-	<!-- [autofill] Share gethermeshq.com with password managers on native login fields. -->
-	<key>com.apple.developer.associated-domains</key>
-	<array>
-		<string>webcredentials:gethermeshq.com</string>
-	</array>
 </dict>
 </plist>

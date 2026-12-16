@@ -106,7 +106,7 @@ nonisolated enum KeychainGroups {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var baseGroup: String?
     nonisolated(unsafe) private static var resolved: [Scope: String?] = [:]
-    private static let probeService = "ai.hermes.hq.keychain-group-probe"
+    private static let probeService = "com.inkbot.app.keychain-group-probe"
 
     /// Strips any known extension suffix (`.push`, `.widgets`, `.share`) to recover `<prefix><appBundleId>`.
     static func base(from rawGroup: String) -> String? {
@@ -214,7 +214,7 @@ nonisolated enum KeychainGroups {
 /// (an update keeps registrations working), stored in the dedicated `.push` access group shared only with the
 /// notification and Live Activity extensions; readable after first unlock (alerts arrive on a locked phone), never synced.
 nonisolated enum PushSealKeys {
-    static let service = "ai.hermes.ios.push-seal"
+    static let service = "com.inkbot.app.push-seal"
 
     private static func baseQuery(_ account: String? = nil, group: String? = KeychainGroups.group(for: .push)) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
@@ -313,9 +313,9 @@ nonisolated enum PushSealKeys {
 
 /// What the notification extension did with each push, as counts (Settings › Notifications shows them): opened; no key
 /// here; Keychain still locked after a restart; unreadable; not sealed; out of time; opened without a saved face. Counts
-/// and the last time only, never a payload. Same Keychain item as the web app (`ai.hermes.ios.push-diagnostics`).
+/// and the last time only, never a payload. Same Keychain item as the web app (`com.inkbot.app.push-diagnostics`).
 nonisolated enum PushAlertDiagnostics {
-    static let service = "ai.hermes.ios.push-diagnostics"
+    static let service = "com.inkbot.app.push-diagnostics"
     private static func item(group: String? = KeychainGroups.group(for: .push)) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: "counts", kSecAttrSynchronizable as String: false]

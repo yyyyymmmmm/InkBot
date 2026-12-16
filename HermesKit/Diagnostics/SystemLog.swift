@@ -83,7 +83,7 @@ nonisolated final class SystemLog: @unchecked Sendable {
         let windowStart = max(since, until.addingTimeInterval(-Self.maxLookbackSeconds))
         do {
             let store = try OSLogStore(scope: .currentProcessIdentifier)
-            let predicate = NSPredicate(format: "(messageType == error OR messageType == fault) AND NOT (subsystem BEGINSWITH %@)", "ai.hermes.hqnative")
+            let predicate = NSPredicate(format: "(messageType == error OR messageType == fault) AND NOT (subsystem BEGINSWITH %@)", "com.inkbot.app")
             let entries = try store.getEntries(at: store.position(date: windowStart), matching: predicate)
             var collected: [Entry] = []
             var scanned = 0

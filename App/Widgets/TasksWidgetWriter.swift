@@ -78,7 +78,7 @@ final class TasksWidgetWriter {
     private weak var watched: TasksStore?
     private var writePending = false
     /// Serial background queue for routine Keychain writes so `scheduleWrite()` never blocks the main thread.
-    private static let ioQueue = DispatchQueue(label: "ai.hermes.hq.tasks-widget-io", qos: .utility)
+    private static let ioQueue = DispatchQueue(label: "com.inkbot.app.tasks-widget-io", qos: .utility)
     /// Tasks ticked on a widget whose save is on its way: shown ticked where they stood (as the page's `ticking`).
     private var ticking: [String: TodoTask] = [:]
     /// [battery] Deduplicates `SessionStrip.listChanged` so 250 ms tool-step pushes don't rebuild 24 widget frames

@@ -73,7 +73,7 @@ TEST_RUNNER_HQN_A11Y_SETTINGS=$PWD/$FIX/a11y-settings.json TEST_RUNNER_HQN_A11Y_
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" $LOG | tail -30
 grep -h "\[a11y-soft\]\|\[a11y-visited\]\|\[measure\]" $LOG 2>/dev/null | sort -u | cut -c1-600 | head -60 || true
 # How every instance of the app ended during the tests, from the simulator's own log.
-APPID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' ${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app/Info.plist 2>/dev/null || echo hermeshq)
+APPID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' ${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app/Info.plist 2>/dev/null || echo com.inkbot.app)
 EXITS=build/last-e2e-$TAG-exits.txt
 xcrun simctl spawn $SIM log show --start "$STARTED" --style compact --predicate 'process == "launchd_sim" AND eventMessage CONTAINS "exited due"' 2>/dev/null \
   | grep -F "UIKitApplication:$APPID" | sed -E 's/^([0-9-]+ [0-9:.]+).*(exited due.*)$/\1 \2/' > $EXITS || true

@@ -1,7 +1,7 @@
 // [live] Settings › Notifications › Show Progress on Lock Screen, and a long turn's Live Activity, end to end against the
 // settings fixture (POST /__settings/turn makes a reply's turn run long). The app's "debug.live" probe
 // (`-InkBotDebugLiveProbe YES`) says what is on show. Two builds:
-//   HQ_ORIGINAL=YES TEST_RUNNER_HQN_LIVE=1 HQN_E2E_ONLY="testLA1_…" scripts/e2e-settings.sh <SIM>   the widget extension is in
+//   TEST_RUNNER_HQN_LIVE=1 HQN_E2E_ONLY="testLA1_…" scripts/e2e-settings.sh <SIM>   the widget extension is in
 //   HQN_E2E_ONLY="testLA1_…" scripts/e2e-settings.sh <SIM>                                       a shipping-like (native identity) build
 // The widget extension is InkBotTalkActivity (shared with Talk's own Live Activity, docs/spec/3x-talk-background.md):
 // the original identity is what carries it, same as Talk — no HQ_LIVE_ACTIVITY flag of this feature's own.

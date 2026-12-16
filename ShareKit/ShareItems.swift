@@ -62,7 +62,7 @@ nonisolated enum ShareItemLoader {
     /// Maximum text/link providers read per share so an untrusted host cannot exhaust Share Extension memory.
     static let maxTextItems = 20
 
-    /// Reads every provider of `inputs` into `folder` (`tmp/dispatch-share-<UUID>`), each staged file in its own
+    /// Reads every provider of `inputs` into `folder` (`tmp/inkbot-share-<UUID>`), each staged file in its own
     /// `<UUID>/` folder. `limit`: the attachment limit; a file over it is measured and named, never copied (and a video
     /// never re-muxed). `failures` are the names of what could not be read.
     /// `picture`: what the sheet's side makes of a picture that arrives as an object instead of a file or bytes (a
@@ -518,7 +518,7 @@ nonisolated enum ShareItemLoader {
 
     // MARK: Temporary folders
 
-    /// A new folder name for one sheet's staged copies: `tmp/dispatch-share-<UUID>`.
+    /// A new folder name for one sheet's staged copies: `tmp/inkbot-share-<UUID>`.
     static func newFolder(in temporary: URL = FileManager.default.temporaryDirectory) -> URL {
         temporary.appendingPathComponent(ShareIdentity.temporaryPrefix + UUID().uuidString, isDirectory: true)
     }

@@ -4,7 +4,6 @@
 set -e
 cd "$(dirname "$0")/.."
 SIM=${1:?simulator UDID}; shift || true
-[[ ${HQ_IDENTITY:-native} == original ]] && export HQ_ORIGINAL=YES || unset HQ_ORIGINAL
 SUITES=("$@")
 if (( ${#SUITES} == 0 )); then
   SUITES=($(grep -h -o -E '(struct|final class|class) [A-Za-z0-9_]+Tests' Tests/Chat/Transcript/*.swift | awk '{print $NF}' | sort -u))

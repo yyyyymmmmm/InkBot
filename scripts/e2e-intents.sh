@@ -13,8 +13,8 @@
 #   hook; the Home Screen's menu and the Shortcuts app are the system's, so after the runs the simulator itself is set
 #   to dark (xcrun simctl ui … appearance), the three tests that show them run once more, and it is set back to light
 #   (HQN_INTENTS_NO_DARK_PASS=1 skips that; it is also skipped with HQN_INTENTS_ONLY; HQN_INTENTS_DARK_ONLY=1 runs
-#   that dark pass alone, on the app as it is installed). HQ_IDENTITY=original runs the shipping identity (scheme
-#   "hermes", name "InkBot"). DerivedData: ${HQN_DD:-build/dd}. Stops the fixtures it started, and only those.
+#   that dark pass alone, on the app as it is installed). DerivedData: ${HQN_DD:-build/dd}. Stops the fixtures
+#   it started, and only those.
 #   Use your own simulator, never one signed in to a real gateway.
 #   Logs: build/last-e2e-intents-<run>.log, build/last-e2e-intents-dark.log, build/fixtures/intents-<port>.log,
 #   build/fixtures/intents-pages-<port>.log.
@@ -35,11 +35,7 @@ for p in $PORT $PAGES_PORT; do
 done
 [[ $PORT != $PAGES_PORT ]] || { echo "the two fixtures need two ports"; exit 1; }
 
-if [[ ${HQ_IDENTITY:-native} == original ]]; then
-  export HQ_ORIGINAL=YES; BUNDLE=com.charlesmcdowell.dispatch; URL_SCHEME=hermes; APP_NAME="InkBot"
-else
-  unset HQ_ORIGINAL; BUNDLE=com.charlesmcdowell.hermeshq.native; URL_SCHEME=hermeshq-native; APP_NAME="InkBot"
-fi
+BUNDLE=com.inkbot.app; URL_SCHEME=inkbot; APP_NAME="InkBot"
 
 CRED=$FIX/intents-e2e.json
 PAGES_CRED=$FIX/intents-pages-e2e.json

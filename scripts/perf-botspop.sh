@@ -36,7 +36,7 @@ done
 # Booted here so the run leaves it up for the reads after (xcodebuild shuts down a simulator it booted itself).
 xcrun simctl boot $SIM 2>/dev/null || true
 xcrun simctl bootstatus $SIM -b >/dev/null
-BUNDLE=$([[ ${HQ_IDENTITY:-native} == original ]] && echo com.charlesmcdowell.dispatch || echo com.charlesmcdowell.hermeshq.native)
+BUNDLE=com.inkbot.app
 APP_PATH=${HQN_BOTSPOP_APP:-${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app}
 
 # Samples the app once `$1` shows in the uploaded lines.

@@ -99,7 +99,7 @@ InkBot 的 Apple 应用不附带上游屏幕安装包和桌面主题脚本。旧
 
 独立插件包使用 `inkbot-bridge`、`inkbot-browser`、`inkbot-proactive`、`inkbot-screen` 四个 ID。Apple 客户端通过只读状态或健康检查选择服务端接口。仅在新接口缺失时兼容旧网关。请勿同时启用新旧同类插件。性能增强仍由网关协商。Windows 客户端只更新了管理界面和打包范围，现有连接协议保持不变。
 
-InkBot 自有推送使用 `app.inkbot.ios`。配置好 APNs 签名、通知扩展及 App Group 后，才在对应构建目标开启 `INKBOT_APNS` Swift 编译条件。开发包默认不开启。独立插件包不会自动安装进手机或网关。
+InkBot 自有推送使用 `com.inkbot.app`。配置好 APNs 签名、通知扩展及 App Group 后，才在对应构建目标开启 `INKBOT_APNS` Swift 编译条件。开发包默认不开启。独立插件包不会自动安装进手机或网关。
 
 ## 开发验证
 

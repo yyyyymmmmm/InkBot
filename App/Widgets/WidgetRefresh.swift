@@ -12,7 +12,7 @@ import UIKit
 
 @MainActor enum WidgetRefresh {
     /// Info.plist's `BGTaskSchedulerPermittedIdentifiers` lists it.
-    nonisolated static let identifier = "ai.hermes.hq.widgets.refresh"
+    nonisolated static let identifier = "com.inkbot.app.widgets.refresh"
     /// How often the app asks to be woken (the earliest begin date; iOS spaces it as it sees fit).
     nonisolated static let every: TimeInterval = 30 * 60
     /// A pushed wake-up refreshes at most this often.

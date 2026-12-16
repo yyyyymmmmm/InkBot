@@ -14,7 +14,7 @@ import Testing
             let source = folder.appendingPathComponent("source-\(index)")
             try item.data.write(to: source)
             let boundary = "hermes-TEST-\(index)"
-            let destination = "/fixture/uploads/.dispatch-attachments/ABC-\(index)/" + item.name
+            let destination = "/fixture/uploads/.inkbot-attachments/ABC-\(index)/" + item.name
             let mine = try ShareMultipart.make(source: source, destination: destination, filename: item.name, boundary: boundary,
                                                in: folder.appendingPathComponent("mine"), limit: 1 << 30)
             let apps = try MultipartBody.build(source: source, destination: destination, filename: item.name, boundary: boundary,

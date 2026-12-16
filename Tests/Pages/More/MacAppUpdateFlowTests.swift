@@ -8,7 +8,7 @@ import Testing
 
 struct MacAppUpdateNotesTests {
     @Test func splitsTheRunInNotesOfTheLiveFeed() {
-        // The appcast for Mac 919, as gethermeshq.com serves it.
+        // The appcast for Mac 919, as the update feed serves it.
         let notes = MacAppUpdateNotes("What's new since the last Mac update: - Math in replies is drawn as real math: fractions, roots, sums, aligned steps, cases and matrices. - Command-Delete is now Delete Chat, and it asks first. Archive Chat moved to Control-Command-A. - Dragging the sidebar's edge to make it wider or narrower works again (in 915 it all but froze). - The sidebar's lists no longer slide sideways.")
         #expect(notes.intro == nil)
         #expect(notes.items == [

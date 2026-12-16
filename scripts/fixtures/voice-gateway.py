@@ -4,7 +4,7 @@
 Loads the reference performance fixture (build47 streaming, plans and Stop; action-voice; fake-gateway sign-in) and
 adds, gated on the session cookie:
   GET    /api/files?profile=                files root <media>/home            (control filesStatus)
-  POST   /api/files/upload-stream?profile=  multipart into <root>/.dispatch-attachments/  (uploadStatus, uploadDelay)
+  POST   /api/files/upload-stream?profile=  multipart into <root>/.inkbot-attachments/  (uploadStatus, uploadDelay)
   DELETE /api/files?profile=                removes a staging folder
   file.attach                               Hermes-shaped: strict keys (4000), 4001 stale (attachStale:n), 4015, 5028
                                             (attachFail); copies into <media>/home/.hermes[/profiles/ivy]/attachments
@@ -117,7 +117,7 @@ import settings_config_data as cfg   # the settings fixture's record, schema and
 
 MEDIA = pathlib.Path(args.media_dir).resolve()
 HOME = MEDIA / 'home'
-STAGING = HOME / '.dispatch-attachments'
+STAGING = HOME / '.inkbot-attachments'
 HOME.mkdir(parents=True, exist_ok=True)
 LOCK = threading.RLock()
 ATTACH_KEYS = {'session_id', 'profile', 'path', 'data_url', 'name'}

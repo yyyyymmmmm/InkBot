@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")/.."
 SIM=${1:?simulator UDID}
 PORT=${2:-9900}
-BUNDLE=${HQN_BUNDLE:-com.charlesmcdowell.hermeshq.native}
+BUNDLE=${HQN_BUNDLE:-com.inkbot.app}
 OUT=build/shots
 mkdir -p $OUT
 CREDS=build/fixtures/talk-dev.json

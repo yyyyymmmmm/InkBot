@@ -1,6 +1,6 @@
 // [live] A job run from Jobs on the Lock Screen and in the Dynamic Island (a Live Activity), and its link, end to end
 // against the pages fixture. The app's "debug.live" probe (`-InkBotDebugLiveProbe YES`) says what is on show. Two builds:
-//   HQ_ORIGINAL=YES TEST_RUNNER_HQN_LIVE=1 HQN_PAGES_ONLY="testJob13_…" scripts/e2e-pages.sh <SIM>   the widget extension is in
+//   TEST_RUNNER_HQN_LIVE=1 HQN_PAGES_ONLY="testJob13_…" scripts/e2e-pages.sh <SIM>   the widget extension is in
 //   HQN_PAGES_ONLY="testJob13_…" scripts/e2e-pages.sh <SIM>                                       a shipping-like (native identity) build
 // The widget extension is InkBotTalkActivity — the same one Talk's own Live Activity already ships in — so the
 // original identity is what carries it now, not a separate HQ_LIVE_ACTIVITY flag.
@@ -70,7 +70,7 @@ extension PagesTests {
         tab("Jobs")
         XCTAssertTrue(jobRow("inbox|j-triage").waitForExistence(timeout: 10), "the list has the job")
         tab("Bots")
-        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "inkbot"
         // The system opens it (as tapping the Lock Screen does); `app.open` would relaunch the app with its launch arguments.
         XCUIDevice.shared.system.open(URL(string: "\(scheme)://job/inbox%7Cj-triage")!)
         // iOS may ask first ("Open in “InkBot”?").

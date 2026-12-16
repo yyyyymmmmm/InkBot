@@ -8,7 +8,7 @@ nonisolated struct ThemeGenerationTrait: UITraitDefinition {
     static let defaultValue = 0
     static let affectsColorAppearance = true
     static let name = "inkBotThemeGeneration"
-    static let identifier = "com.charlesmcdowell.hermeshq.themeGeneration"
+    static let identifier = "com.inkbot.app.themeGeneration"
 }
 
 /// [bot-colour] The colour a chat paints your messages with over the theme's (`BotMessageColour`): set on a chat's
@@ -19,7 +19,7 @@ nonisolated struct ChatColourTrait: UITraitDefinition {
     static let defaultValue: UInt64 = 0
     static let affectsColorAppearance = true
     static let name = "inkBotChatColour"
-    static let identifier = "com.charlesmcdowell.hermeshq.chatColour"
+    static let identifier = "com.inkbot.app.chatColour"
 
     static func code(_ colour: MessageColour?) -> UInt64 {
         switch colour {

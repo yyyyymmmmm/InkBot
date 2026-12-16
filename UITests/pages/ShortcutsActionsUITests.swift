@@ -10,7 +10,7 @@ extension PagesTests {
         app = launchSignedIn()
         tab("Jobs")
         XCTAssertTrue(jobRow("inbox|j-triage").waitForExistence(timeout: 20), "the Jobs list is read (and stored for the picker)")
-        let scheme = ProcessInfo.processInfo.environment["HQN_UI_SCHEME"] ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_UI_SCHEME"] ?? "inkbot"
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         func hook(_ word: String) {
             XCUIDevice.shared.system.open(URL(string: "\(scheme)://debug-intent/\(word.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)")!)

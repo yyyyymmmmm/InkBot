@@ -1,7 +1,7 @@
 // [share] The signed-in account, read from the app's own Keychain item (docs/spec/3x-share.md §5.2, §7.4, §7.9).
 // Port of build 240's DispatchShareKit.swift:184-328.
 //
-// Where the app's sign-in lives: `AccountVault`'s item (service ai.hermes.ios.gateway, account primary) in the app's
+// Where the app's sign-in lives: `AccountVault`'s item (service com.inkbot.app.gateway, account primary) in the app's
 // default access group, which the extension lists in keychain-access-groups. Reads search every group the process may
 // use. The extension only ever UPDATES that one item's value: it never adds one (so it never creates a second
 // sign-in) and never deletes one. The JSON is edited as a dictionary, so every field the app keeps (provider, label,

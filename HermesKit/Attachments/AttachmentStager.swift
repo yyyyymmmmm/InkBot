@@ -1,5 +1,5 @@
 // Managed-files staging on the gateway (docs/spec/1x-attachments.md §3.2, §3.3, §3.6): read the upload root once per
-// profile, send one file as multipart (built on disk) to `<root>/.dispatch-attachments/<UUID>/<name>`, and delete a
+// profile, send one file as multipart (built on disk) to `<root>/.inkbot-attachments/<UUID>/<name>`, and delete a
 // staging folder when its copy is no longer needed. The one implementation both attachments and voice memos use
 // (§13.4 seam: `stage(file:name:profile:progress:)`, `release(folder:profile:)`).
 
@@ -58,7 +58,7 @@ nonisolated struct AttachmentUploadError: Error, Equatable, Sendable, LocalizedE
 
 actor AttachmentStager {
     /// The staging folder under the gateway's files root (A13; R:ios/App/Shared/HermesTransportShared.swift:264).
-    nonisolated static let stagingFolder = ".dispatch-attachments"
+    nonisolated static let stagingFolder = ".inkbot-attachments"
 
     private let client: any GatewayClient
     private let tempDirectory: URL

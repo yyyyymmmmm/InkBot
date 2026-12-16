@@ -8,7 +8,7 @@
 // gets the app ended by iOS): the lease is a file that says when it was taken, and one older than `ttl` is ignored.
 //
 // DECISION: `ttl` 35 s (the renewal's own timeout is 30 s); a waiting process waits for the other at most 31 s, then
-// takes over. Without an App Group (the native identity, which has no Share extension) there is no one to wait for:
+// takes over. Without an App Group (no App Group, no Share extension) there is no one to wait for:
 // `acquire` answers a lease that does nothing.
 
 import Foundation

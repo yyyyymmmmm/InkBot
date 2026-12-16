@@ -10,7 +10,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     static let environment = ProcessInfo.processInfo.environment
     static var dark: Bool { environment["HQN_SHOTS_DARK"] == "1" }
-    static var scheme: String { environment["HQN_UI_SCHEME"] ?? "hermeshq-native" }
+    static var scheme: String { environment["HQN_UI_SCHEME"] ?? "inkbot" }
     static var shotsFolder: String? { environment["HQN_SHOTS"].flatMap { $0.isEmpty ? nil : $0 } }
 
     override func setUpWithError() throws {

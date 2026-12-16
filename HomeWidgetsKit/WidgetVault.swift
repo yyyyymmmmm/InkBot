@@ -13,7 +13,7 @@ import Security
 
 nonisolated enum WidgetVault {
     /// Every widget item's service starts with this; a sign-out takes them all (`removeAll`).
-    static let prefix = "ai.hermes.hq.widget."
+    static let prefix = "com.inkbot.app.widget."
 
     /// A test run's own services (`WidgetVault.testPrefix` set by the unit tests), so a test never touches what the app
     /// on the same simulator wrote.

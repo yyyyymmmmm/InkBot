@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<!-- HQ Native's own record (HQ_IDENTITY = native): no push (the relay and the plugin take only the original topic), no
-     App Group. Alerts are local, raised while the app runs. -->
+<!-- InkBot's own record (com.inkbot.app): push (development in Debug, production in Release:
+     HQ_APS_ENVIRONMENT), Communication Notifications (bot faces on alerts), the App Group the Share
+     extension uses, and Health read access. No associated domains: the upstream webcredentials
+     domain is retired with the old identity. -->
 <dict>
 	<!-- Role-scoped Keychain access groups: primary app group first (app-only secrets: SSH, Portal, connectors, phone calls),
 	     plus scoped groups shared only with the extensions that need them (.push, .widgets, .share). -->
@@ -13,15 +15,18 @@
 		<string>$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).widgets</string>
 		<string>$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).share</string>
 	</array>
-	<!-- [device-access] Settings › Device Access › Health (Simulator builds use this record too). -->
+	<key>aps-environment</key>
+	<string>$(HQ_APS_ENVIRONMENT)</string>
+	<key>com.apple.developer.usernotifications.communication</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.inkbot.app</string>
+	</array>
+	<!-- [device-access] Settings › Device Access › Health: summaries of what is switched on, read only. -->
 	<key>com.apple.developer.healthkit</key>
 	<true/>
 	<key>com.apple.developer.healthkit.access</key>
 	<array/>
-	<!-- [autofill] Share gethermeshq.com with password managers (Bitwarden, 1Password, Passwords) on native login fields. -->
-	<key>com.apple.developer.associated-domains</key>
-	<array>
-		<string>webcredentials:gethermeshq.com</string>
-	</array>
 </dict>
 </plist>

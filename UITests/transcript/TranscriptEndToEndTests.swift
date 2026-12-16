@@ -250,7 +250,7 @@ final class TranscriptEndToEndTests: XCTestCase {
     @MainActor func testT7_UnsupportedDeepLink() throws {
         let account = try FixtureAccount.load()
         try preset(account, "text")
-        let app = launch(account, args: ["-HQNDebugOpenLink", "hermeshq-native://blueprint/morning-brief?time=7"])
+        let app = launch(account, args: ["-HQNDebugOpenLink", "inkbot://blueprint/morning-brief?time=7"])
         let notice = labelled(app, containing: "That isn’t available on iPhone yet.")
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "an unsupported link gives a notice")
         XCTAssertEqual(app.alerts.count, 0, "no system alert")

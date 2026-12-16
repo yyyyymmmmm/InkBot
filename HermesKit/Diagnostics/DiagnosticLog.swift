@@ -21,10 +21,10 @@ nonisolated final class DiagnosticLog: @unchecked Sendable {
 
     /// Library/Caches/Logs (created on first use with AfterFirstUnlock file protection).
     let directory: URL
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.diagnostics", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inkbot.app.diagnostics", qos: .utility)
     /// Marks `queue`, so a wait for it from its own thread (the crash handler, for an exception raised there) is skipped.
     private static let onQueue = DispatchSpecificKey<Bool>()
-    private let oslog = Logger(subsystem: "ai.hermes.hqnative", category: "app")
+    private let oslog = Logger(subsystem: "com.inkbot.app", category: "app")
     private var handle: FileHandle?
     private let formatter: DateFormatter
     /// [battery] Coalesce frequent log lines in memory before writing to disk so SSD writes don't keep storage awake.
