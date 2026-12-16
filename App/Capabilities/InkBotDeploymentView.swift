@@ -231,73 +231,25 @@ private enum KitChange: Identifiable {
     }
 
     var body: some View {
+        NavigationStack {
+            mainList
+                .navigationBarHidden(true)
+        }
+    }
+
+    // v7 (先生 2026-12-16 定版): one page, one task. Overview card, feature
+    // rows, two entry rows; skills and low-frequency entries are secondary.
+    private var mainList: some View {
         List {
             overview
-            pluginSection
+            firstParty
+            entrySection
             if !kitNotice.isEmpty && verifiedProfile == nil {
                 Section("Skills & Prompts") {
                     Text(kitNotice).font(Font.inkBot(.subheadline)).textSelection(.enabled)
                     if plugins.first(where: { $0.id == "inkbot-bridge" })?.action == nil { retry }
                 }
             }
-            if !entries.isEmpty {
-                Section {
-                    HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2)
-                        TextField("Search skills, templates or memory", text: $filter)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        if !filter.isEmpty {
-                            Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
-                                .accessibilityLabel("Clear search").buttonStyle(.borderless)
-                        }
-                    }
-                    if filter.isEmpty && !recommended.isEmpty {
-                        Button {
-                            if recommended.isSubset(of: selected) { selected.subtract(recommended) }
-                            else { selected.formUnion(recommended) }
-                        } label: {
-                            Label(recommended.isSubset(of: selected) ? String(localized: "Deselect recommended") : String(localized: "Select recommended skills (\(recommended.count))"),
-                                  systemImage: "checklist")
-                        }.disabled(!writable)
-                    }
-                    if filter.isEmpty && unmodified.count > recommended.count {
-                        Button {
-                            if unmodified.isSubset(of: selected) { selected.subtract(unmodified) }
-                            else { selected.formUnion(unmodified) }
-                        } label: {
-                            Label(unmodified.isSubset(of: selected) ? String(localized: "Deselect unchanged") : String(localized: "Select all unchanged skills (including dependency warnings)"),
-                                  systemImage: "checkmark.circle")
-                        }.disabled(!writable)
-                    }
-                    if !filter.isEmpty && !String(localized: "Hermes Native Memory").localizedCaseInsensitiveContains(filter) && !entries.contains(where: { matches($0) }) {
-                        ContentUnavailableView.search(text: filter)
-                    }
-                } header: {
-                    HStack {
-                        Text("Skills & Templates")
-                        Spacer()
-                        if let packVersion { Text(verbatim: packVersion).textCase(nil) }
-                    }
-                } footer: {
-                    Text("Tap a name to see the full text and differences. Skills with personal changes need overwrite confirmation one by one. Templates can be merged, overwritten or restored individually.")
-                }
-                group("skill", String(localized: "Skills"), "square.grid.2x2")
-                group("prompt", String(localized: "Prompts & Identity"), "text.alignleft")
-                if let item = entries.first(where: { $0.id == "MEMORY.md" && supportsPrompt($0) }),
-                   String(localized: "Hermes Native Memory").localizedCaseInsensitiveContains(filter) || filter.isEmpty ||
-                    entries.contains(where: { $0.category == "memory" && matches($0) }) {
-                    Section {
-                        Button { prompt = item } label: {
-                            Label("Hermes Native Memory", systemImage: "book.closed")
-                        }.disabled(busy)
-                    } footer: {
-                        Text("Add or change a memory; it takes effect in new sessions.")
-                    }
-                } else if availablePromptIDs.contains("MEMORY.md") == false && filter.isEmpty {
-                    Section { Text("Update Mobile Link to 0.1.0 to manage Hermes Native Memory.").font(Font.inkBot(.footnote)) }
-                }
-            }
-            if !history.isEmpty { historySection }
         }
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom) { actionBar }
@@ -366,6 +318,122 @@ private enum KitChange: Identifiable {
         }
     }
 
+    private var entrySection: some View {
+        Section {
+            NavigationLink {
+                skillsList
+                    .navigationTitle("Skills & Templates").navigationBarTitleDisplayMode(.inline)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "wand.and.stars").frame(width: 26).accessibilityHidden(true)
+                    Text("Skills & Templates")
+                    Spacer()
+                    if !recommended.isEmpty {
+                        Text(verbatim: "\(recommended.count)")
+                            .font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Color.inkBotRed, in: Capsule())
+                    }
+                }
+            }.accessibilityIdentifier("inkbot.deployment.skills")
+            NavigationLink {
+                moreList
+                    .navigationTitle("More").navigationBarTitleDisplayMode(.inline)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "ellipsis").frame(width: 26).accessibilityHidden(true)
+                    Text("More")
+                }
+            }.accessibilityIdentifier("inkbot.deployment.more")
+        }
+    }
+
+    private var skillsList: some View {
+        List {
+            if !entries.isEmpty {
+                Section {
+                    HStack {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2)
+                        TextField("Search skills, templates or memory", text: $filter)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        if !filter.isEmpty {
+                            Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
+                                .accessibilityLabel("Clear search").buttonStyle(.borderless)
+                        }
+                    }
+                    if filter.isEmpty && !recommended.isEmpty {
+                        Button {
+                            if recommended.isSubset(of: selected) { selected.subtract(recommended) }
+                            else { selected.formUnion(recommended) }
+                        } label: {
+                            Label(recommended.isSubset(of: selected) ? String(localized: "Deselect recommended") : String(localized: "Select recommended skills (\(recommended.count))"),
+                                  systemImage: "checklist")
+                        }.disabled(!writable)
+                    }
+                    if filter.isEmpty && unmodified.count > recommended.count {
+                        Button {
+                            if unmodified.isSubset(of: selected) { selected.subtract(unmodified) }
+                            else { selected.formUnion(unmodified) }
+                        } label: {
+                            Label(unmodified.isSubset(of: selected) ? String(localized: "Deselect unchanged") : String(localized: "Select all unchanged skills (including dependency warnings)"),
+                                  systemImage: "checkmark.circle")
+                        }.disabled(!writable)
+                    }
+                    if !filter.isEmpty && !String(localized: "Hermes Native Memory").localizedCaseInsensitiveContains(filter) && !entries.contains(where: { matches($0) }) {
+                        ContentUnavailableView.search(text: filter)
+                    }
+                } header: {
+                    HStack {
+                        Text("Skills & Templates")
+                        Spacer()
+                        if let packVersion { Text(verbatim: packVersion).textCase(nil) }
+                    }
+                } footer: {
+                    Text("Tap a name to see the full text and differences. Skills with personal changes need overwrite confirmation one by one. Templates can be merged, overwritten or restored individually.")
+                }
+                group("skill", String(localized: "Skills"), "square.grid.2x2")
+                group("prompt", String(localized: "Prompts & Identity"), "text.alignleft")
+                if let item = entries.first(where: { $0.id == "MEMORY.md" && supportsPrompt($0) }),
+                   String(localized: "Hermes Native Memory").localizedCaseInsensitiveContains(filter) || filter.isEmpty ||
+                    entries.contains(where: { $0.category == "memory" && matches($0) }) {
+                    Section {
+                        Button { prompt = item } label: {
+                            Label("Hermes Native Memory", systemImage: "book.closed")
+                        }.disabled(busy)
+                    } footer: {
+                        Text("Add or change a memory; it takes effect in new sessions.")
+                    }
+                } else if availablePromptIDs.contains("MEMORY.md") == false && filter.isEmpty {
+                    Section { Text("Update Mobile Link to 0.1.0 to manage Hermes Native Memory.").font(Font.inkBot(.footnote)) }
+                }
+            }
+            if entries.isEmpty {
+                Section {
+                    Text(kitNotice.isEmpty ? String(localized: "No skills yet. Check for updates first.") : kitNotice)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                }
+            }
+        }
+        .inkBotSettingsList(settingsPage: true)
+        .safeAreaInset(edge: .bottom) { actionBar }
+    }
+
+    private var moreList: some View {
+        List {
+            pluginSection
+            Section {
+                Button { Task { await refresh() } } label: {
+                    Label(checked == nil && !result.isEmpty ? String(localized: "Check again") : String(localized: "Check for updates"), systemImage: "arrow.clockwise")
+                }.disabled(busy)
+            } footer: {
+                if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
+            }
+            if !history.isEmpty { historySection }
+        }
+        .inkBotSettingsList(settingsPage: true)
+        .safeAreaInset(edge: .bottom) { actionBar }
+    }
+
     @ViewBuilder private var actionBar: some View {
         if busy || !chosen.isEmpty {
             HStack(spacing: 12) {
@@ -391,36 +459,118 @@ private enum KitChange: Identifiable {
         }
     }
 
+    private var readyCount: Int { plugins.filter { $0.state == "current" }.count }
+    private var installAllCount: Int {
+        plugins.filter { $0.action != nil }.count + recommended.count
+    }
+
     private var overview: some View {
         Section {
-            LabeledContent("Gateway", value: services.account?.label ?? String(localized: "Not connected")).privacySensitive()
-            Picker("Agent", selection: Binding(get: { profile }, set: { next in
-                guard !busy, profile != next else { return }
-                profile = next
-                clear()
-                history = readHistory()
-                Task { await refresh() }
-            })) {
-                ForEach(bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
-                if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
-            }.disabled(busy)
-            if checked != nil && !busy {
-                LabeledContent("Check result") {
-                    Text(pendingUpdates > 0 ? String(localized: "\(pendingUpdates) updates available") : (incomplete ? String(localized: "Partly to verify") : String(localized: "No updates found")))
-                        .font(Font.inkBot(.subheadline, weight: .medium))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    progressRing
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(overviewStatus)
+                            .font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
+                        HStack(spacing: 12) {
+                            statusDot("Gateway", ok: services.connection == .ready)
+                            statusDot("Agent", ok: verifiedProfile == profile)
+                        }
+                    }
+                    Spacer(minLength: 0)
                 }
+                Picker("Agent", selection: Binding(get: { profile }, set: { next in
+                    guard !busy, profile != next else { return }
+                    profile = next
+                    clear()
+                    history = readHistory()
+                    Task { await refresh() }
+                })) {
+                    ForEach(bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
+                    if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
+                }.disabled(busy)
+                if checked != nil && installAllCount > 0 {
+                    Button { Task { await installAll() } } label: {
+                        Text("Install all (\(installAllCount))")
+                            .font(Font.inkBot(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!writable)
+                    .accessibilityIdentifier("inkbot.deployment.installAll")
+                }
+                if checked != nil && !busy && !writable && !AddOnUpdate.shared.busy {
+                    Label("The current connection or profile is not writable; check the gateway and admin permissions.", systemImage: "lock")
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                }
+                if !result.isEmpty { Text(result).font(Font.inkBot(.subheadline)).textSelection(.enabled) }
             }
-            if checked != nil && !busy && !writable && !AddOnUpdate.shared.busy {
-                Label("The current connection or profile is not writable; check the gateway and admin permissions.", systemImage: "lock")
-                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-            }
-            if !result.isEmpty { Text(result).font(Font.inkBot(.subheadline)).textSelection(.enabled) }
-            Button { Task { await refresh() } } label: {
-                Label(checked == nil && !result.isEmpty ? String(localized: "Check again") : String(localized: "Check for updates"), systemImage: "arrow.clockwise")
-            }.disabled(busy)
+            .padding(.vertical, 4)
         } footer: {
             if AddOnUpdate.shared.busy { Text("Another plugin is updating; deployment can continue when it finishes.") }
             else if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
+        }
+    }
+
+    private var overviewStatus: String {
+        if checked == nil { return String(localized: "Checking…") }
+        if !plugins.isEmpty && readyCount == plugins.count && recommended.isEmpty {
+            return String(localized: "All features ready")
+        }
+        if installAllCount > 0 {
+            return String(localized: "\(installAllCount) more to install")
+        }
+        return incomplete ? String(localized: "Partly to verify") : String(localized: "No updates found")
+    }
+
+    private var progressRing: some View {
+        let total = max(plugins.count, 1)
+        let fraction = plugins.isEmpty ? 0 : Double(readyCount) / Double(total)
+        let done = !plugins.isEmpty && readyCount == plugins.count
+        return ZStack {
+            Circle().stroke(Color.inkBotLabel3.opacity(0.25), lineWidth: 6)
+            Circle().trim(from: 0, to: fraction)
+                .stroke(done ? Color.inkBotGreen : Color.inkBotTint,
+                        style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if done {
+                Image(systemName: "checkmark").font(Font.inkBot(.headline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotGreen)
+            } else {
+                Text(verbatim: "\(readyCount)/\(plugins.count)")
+                    .font(Font.inkBot(.subheadline, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(Color.inkBotLabel)
+            }
+        }
+        .frame(width: 56, height: 56)
+        .accessibilityLabel(overviewStatus)
+    }
+
+    private func statusDot(_ title: LocalizedStringKey, ok: Bool) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(ok ? Color.inkBotGreen : Color.inkBotLabel3).frame(width: 8, height: 8)
+            Text(title).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+        }
+    }
+
+    // One tap installs every actionable plugin in order (each still goes
+    // through source verification; a scan-review sheet pauses the run),
+    // then opens the recommended-skills review.
+    private func installAll() async {
+        for _ in 0..<8 {
+            guard let item = plugins.first(where: { $0.action != nil }) else { break }
+            let before = item.state
+            await prepare(item)
+            guard let pending, case .plugin(let ready) = pending else { return }
+            pending = nil
+            await apply(.plugin(ready))
+            if review != nil { return }
+            guard plugins.first(where: { $0.id == item.id })?.state != before
+                    || plugins.first(where: { $0.id == item.id })?.action == nil else { return }
+        }
+        if !recommended.isEmpty {
+            selected.formUnion(recommended)
+            reviewingSkills = true
         }
     }
 
@@ -461,7 +611,6 @@ private enum KitChange: Identifiable {
                     Label("Manage all plugins", systemImage: "puzzlepiece.extension")
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.installed")
             }
-            firstParty
         }
     }
 
@@ -474,32 +623,47 @@ private enum KitChange: Identifiable {
             ForEach(plugins) { item in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
-                        Image(systemName: Self.symbol(item.id)).font(Font.inkBot(.title3)).frame(width: 26).accessibilityHidden(true)
-                        heading(item.title, item.state, category: "plugin")
+                        Image(systemName: Self.symbol(item.id))
+                            .font(Font.inkBot(.title3)).frame(width: 26).accessibilityHidden(true)
+                        Text(item.title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                        Spacer()
+                        trailing(item)
                     }
-                    Text(item.purpose).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                    if item.detail != item.purpose {
-                        Text(item.detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
+                    .frame(minHeight: 52)
+                    if item.state != "current" && item.detail != item.purpose {
+                        Text(item.detail).font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
                     }
-                    if let action = item.action {
-                        Button(action) { Task { await prepare(item) } }
-                            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
-                            .disabled(!writable).accessibilityLabel(action + " " + item.title)
-                            .accessibilityIdentifier("inkbot.extensions.action." + item.id)
-                    }
-                }.padding(.vertical, 3)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(item.title + " · " + item.purpose)
             }
             if !plugins.isEmpty && plugins.contains(where: { $0.state == "restart" }) { retry }
         } header: {
             HStack {
-                Text("InkBot Plugins")
+                Text("Features")
                 Spacer()
                 if !plugins.isEmpty {
-                    Text("Installed \(plugins.filter { $0.installedVersion != nil }.count) · Verified \(plugins.filter { $0.state == "current" }.count)")
+                    Text(verbatim: "\(readyCount)/\(plugins.count)").monospacedDigit()
                 }
             }
-        } footer: {
-            Text("Skills and prompts only need Mobile Link. Install the other plugins as needed.")
+        }
+    }
+
+    @ViewBuilder private func trailing(_ item: InkBotPluginDeployment.Item) -> some View {
+        if item.state == "current" {
+            Image(systemName: "checkmark.circle.fill")
+                .font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotGreen)
+                .accessibilityLabel(String(localized: "Verified"))
+        } else if let action = item.action {
+            Button(action) { Task { await prepare(item) } }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+                .disabled(!writable).accessibilityLabel(action + " " + item.title)
+                .accessibilityIdentifier("inkbot.extensions.action." + item.id)
+        } else {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotOrange)
+                .accessibilityLabel(String(localized: "To verify"))
         }
     }
 
