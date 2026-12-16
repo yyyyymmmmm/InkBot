@@ -177,6 +177,7 @@ final class SignInModel {
     }
 
     var onCloud: (() -> Void)?
+    @ObservationIgnored var onAccess: (() -> Void)?
     var onSSH: (() -> Void)?
     @ObservationIgnored var onHelp: (() -> Void)?
     /// [onboarding] A sign-in (and the version check after it) started or ended: the flow holds navigation meanwhile.
@@ -228,6 +229,18 @@ final class SignInModel {
         // Host names are case-insensitive, paths can identify different gateways.
         let normalized = GatewayAddress.normalizeOpenClawTyped(raw)
         return (try? GatewayAddress.validated(normalized))?.absoluteString ?? normalized
+    }
+
+    func closeAccess() {
+        guard busy == nil else { return }
+        invalidateDiscovery()
+        clearAccess()
+        ways = nil
+        reviewing = false
+        manualLogin = false
+        password = ""
+        note = nil
+        error = nil
     }
 
     private func clearAccess() {
@@ -767,6 +780,7 @@ final class SignInModel {
 
 struct SignInView: View {
     @Bindable var model: SignInModel
+    var accessPage = false
     @FocusState private var focus: SignInModel.Field?
     @State private var nameText = ""
     @State private var copiedCommandText: String?
@@ -811,118 +825,15 @@ struct SignInView: View {
         // [Mac calls 2026-11-17] In the Mac's first-run window the form sits in the middle of the window (owner's call
         // Q19); elsewhere (Add Gateway, the iPhone) as before.
         let centred = layout?.centred == true
-        FirstRunScroll {
-            VStack(spacing: 0) {
-                header
-                    .padding(.top, centred ? 0 : dp(4))
-                    .padding(.bottom, dp(InkBotSpacing.regionGap))
-                VStack(alignment: .leading, spacing: dp(16)) {
-                    if !confirming && model.pendingPairing == nil && !model.behindAccess {
-                        enginePicker
-                    }
-                    if confirming {
-                        serverSummary
-                    } else if model.engine == .hermes || model.behindAccess {
-                        addressField
-                    }
-                    // [Mac AAA 2026-11-16] Not under the red line that says the same about the address (the Mac's
-                    // failure at the field): "Can't reach this address" twice, in two colours.
-                    if model.engine == .hermes || model.behindAccess, let note = model.note, !(errorAtField && model.addressInvalid) {
-                        // UX study #130: said where it is seen, before a password is typed for a host that isn't there.
-                        Label { Text(note) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.hqOrange) }
-                            .font(Font.hq(.callout))
-                            .foregroundStyle(Color.hqLabel)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("sign-in-note")
-                            .transition(.opacity)
-                    }
-                    if model.accessOpen && !confirming {
-                        accessFields
-                            .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
-                    }
-                    // [cf-access] Until Cloudflare Access lets the address through there is nothing to sign in to yet.
-                    if model.engine == .openclaw, !model.behindAccess {
-                        openClawSection
-                            .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
-                    } else if confirming, let ways = model.ways {
-                        options(ways)
-                            .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
-                    } else {
-                        continueButton
-                        if model.reviewing && model.waysAreCurrent && !model.reachable && !model.behindAccess {
-                            Button(String(localized: "I checked the address. Sign in manually")) {
-                                model.manualLogin = true
-                            }.frame(minHeight: 44)
-                        }
-                        connectionMethods
-                    }
-                    if let notice = model.notice, !notice.isEmpty {
-                        Label { Text(notice) } icon: { Image(systemName: "info.circle") }
-                            .font(Font.hq(.callout))
-                            .foregroundStyle(Color.hqLabel2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("sign-in-notice")
-                            .transition(.opacity)
-                    }
-                    if model.engine == .hermes || model.behindAccess, let error = model.error, !error.isEmpty, !errorAtField {
-                        errorLine(error)
-                    }
-                    if model.engine == .openclaw && (model.pendingPairing != nil || model.behindAccess) {
-                        Button(String(localized: "Other connection methods")) {
-                            nearby = false
-                            model.leftForGuide()
-                            model.engine = .hermes
-                            model.address = ""
-                            focus = nil
-                        }.frame(minHeight: 44).disabled(model.busy != nil)
-                    }
-                    if let help = model.onHelp {
-                        // [onboarding] §5.12: always there, also before the address has been asked about.
-                        Button(String(localized: "Where can I find connection details?")) { focus = nil; help() }
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqTint)
-                            .frame(maxWidth: .infinity, minHeight: dp(44))
-                            .disabled(model.busy != nil)
-                            .accessibilityIdentifier("sign-in-help")
-                    }
-                }
-                .frame(maxWidth: dp(440))
-                #if targetEnvironment(macCatalyst)
-                // [macpass-settings r2] Tab and Shift-Tab go down and up the form's fields in order. The Mac's own Tab
-                // went from Username back to the address (and selected it, so the password typed next replaced it).
-                .onKeyPress(keys: [.tab], phases: .down) { press in
-                    guard let next = tabTarget(back: press.modifiers.contains(.shift)) else { return .ignored }
-                    focus = next
-                    return .handled
-                }
-                // [macpass-settings2] The handler above never hears Tab from inside a field (the field's own key loop
-                // takes it first, and went from Username back to the address): the controller's Tab key does it.
-                .onAppear {
-                    SignInTabKeys.mover = { back in
-                        if let next = tabTarget(back: back, from: SignInTabKeys.currentField()) { focus = next }
-                    }
-                    // [macpass-settings2] Add Gateway… and the first run opened with no field focused: typing the
-                    // address went nowhere until the field was clicked. A Mac form starts in its first field.
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(400))
-                        if focus == nil, model.engine == .hermes, model.ways == nil { focus = .address }
-                    }
-                }
-                #endif
+        ScrollViewReader { proxy in
+            FirstRunScroll {
+                formContent(centred: centred)
             }
-            .padding(.horizontal, dp(20))
-            .firstRunVerticalPadding(top: 0, bottom: 32, centred: centred)
-            .frame(maxWidth: .infinity)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.ways)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.engine)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.pendingPairing)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.openClawEntry)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.accessOpen)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.error)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.note)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.notice)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                guard confirming, let ways = model.ways, ways.showsPassword,
+                      ways != .both || showPasswordLogin, focus != .name else { return }
+                proxy.scrollTo("login-credentials", anchor: .center)
+            }
         }
         .background(Color.hqPage.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
@@ -1043,6 +954,120 @@ struct SignInView: View {
             .transition(.opacity)
     }
 
+    private func formContent(centred: Bool) -> some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.top, centred ? 0 : dp(4))
+                .padding(.bottom, dp(InkBotSpacing.regionGap))
+            VStack(alignment: .leading, spacing: dp(16)) {
+                if !accessPage && !confirming && model.pendingPairing == nil && !model.behindAccess {
+                    enginePicker
+                }
+                if confirming {
+                    serverSummary
+                } else if model.engine == .hermes || model.behindAccess {
+                    addressField
+                }
+                // [Mac AAA 2026-11-16] Not under the red line that says the same about the address (the Mac's
+                // failure at the field): "Can't reach this address" twice, in two colours.
+                if model.engine == .hermes || model.behindAccess, let note = model.note, !(errorAtField && model.addressInvalid) {
+                    // UX study #130: said where it is seen, before a password is typed for a host that isn't there.
+                    Label { Text(note) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.hqOrange) }
+                        .font(Font.hq(.callout))
+                        .foregroundStyle(Color.hqLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("sign-in-note")
+                        .transition(.opacity)
+                }
+                if (accessPage || model.accessOpen) && !confirming {
+                    accessFields
+                        .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
+                }
+                // [cf-access] Until Cloudflare Access lets the address through there is nothing to sign in to yet.
+                if model.engine == .openclaw, !model.behindAccess {
+                    openClawSection
+                        .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
+                } else if confirming, let ways = model.ways {
+                    options(ways)
+                        .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
+                } else {
+                    continueButton
+                    if model.reviewing && model.waysAreCurrent && !model.reachable && !model.behindAccess {
+                        Button(String(localized: "I checked the address. Sign in manually")) {
+                            model.manualLogin = true
+                        }.frame(minHeight: 44)
+                    }
+                    if !accessPage { connectionMethods }
+                }
+                if let notice = model.notice, !notice.isEmpty {
+                    Label { Text(notice) } icon: { Image(systemName: "info.circle") }
+                        .font(Font.hq(.callout))
+                        .foregroundStyle(Color.hqLabel2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("sign-in-notice")
+                        .transition(.opacity)
+                }
+                if model.engine == .hermes || model.behindAccess, let error = model.error, !error.isEmpty, !errorAtField {
+                    errorLine(error)
+                }
+                if model.engine == .openclaw && (model.pendingPairing != nil || model.behindAccess) {
+                    Button(String(localized: "Other connection methods")) {
+                        nearby = false
+                        model.leftForGuide()
+                        model.engine = .hermes
+                        model.address = ""
+                        focus = nil
+                    }.frame(minHeight: 44).disabled(model.busy != nil)
+                }
+                if let help = model.onHelp {
+                    // [onboarding] §5.12: always there, also before the address has been asked about.
+                    Button(String(localized: "Where can I find connection details?")) { focus = nil; help() }
+                        .font(Font.hq(.subheadline))
+                        .foregroundStyle(Color.hqTint)
+                        .frame(maxWidth: .infinity, minHeight: dp(44))
+                        .disabled(model.busy != nil)
+                        .accessibilityIdentifier("sign-in-help")
+                }
+            }
+            .frame(maxWidth: dp(440))
+            #if targetEnvironment(macCatalyst)
+            // [macpass-settings r2] Tab and Shift-Tab go down and up the form's fields in order. The Mac's own Tab
+            // went from Username back to the address (and selected it, so the password typed next replaced it).
+            .onKeyPress(keys: [.tab], phases: .down) { press in
+                guard let next = tabTarget(back: press.modifiers.contains(.shift)) else { return .ignored }
+                focus = next
+                return .handled
+            }
+            // [macpass-settings2] The handler above never hears Tab from inside a field (the field's own key loop
+            // takes it first, and went from Username back to the address): the controller's Tab key does it.
+            .onAppear {
+                SignInTabKeys.mover = { back in
+                    if let next = tabTarget(back: back, from: SignInTabKeys.currentField()) { focus = next }
+                }
+                // [macpass-settings2] Add Gateway… and the first run opened with no field focused: typing the
+                // address went nowhere until the field was clicked. A Mac form starts in its first field.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if focus == nil, model.engine == .hermes, model.ways == nil { focus = .address }
+                }
+            }
+            #endif
+        }
+        .padding(.horizontal, dp(20))
+        .firstRunVerticalPadding(top: 0, bottom: 32, centred: centred)
+        .frame(maxWidth: .infinity)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.ways)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.engine)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.pendingPairing)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.openClawEntry)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.accessOpen)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.error)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.note)
+        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.notice)
+    }
+
     private var confirming: Bool {
         model.engine == .hermes && model.reviewing && model.waysAreCurrent && (model.reachable || model.manualLogin) && !model.behindAccess
     }
@@ -1052,12 +1077,12 @@ struct SignInView: View {
             InkBotConnectionMark(side: 68)
                 .background { FeatherHalo(compact: true) }
                 .padding(.bottom, dp(12))
-            Text(confirming ? String(localized: "Sign in to Hermes") : String(localized: "Connect an agent"))
+            Text(confirming ? String(localized: "Sign in to Hermes") : (accessPage ? "Cloudflare Access" : String(localized: "Connect an agent")))
                 .font(Font.hq(.title, weight: .hqBold)).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("sign-in-heading")
             if model.pendingPairing != nil {
                 Text(model.address)
-            } else {
+            } else if !accessPage || confirming {
                 Text(confirming ? String(localized: "Check the server address before signing in.") :
                         String(localized: "Choose where your agent runs"))
                     .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
@@ -1082,6 +1107,9 @@ struct SignInView: View {
                 if model.engine == .openclaw { model.engine = .hermes; model.address = "" }
                 focus = .address
             }.frame(minHeight: 44)
+            if model.engine == .hermes, model.ways?.showsNous == true, model.ownLoginTitle == nil, !showPasswordLogin {
+                NousAccountMenu(id: "sign-in-nous-other") { focus = nil; model.signInWithOtherNousAccount() }
+            }
         }.padding(14).background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: 16))
         .disabled(model.busy != nil)
     }
@@ -1105,12 +1133,16 @@ struct SignInView: View {
             }
             DisclosureGroup(isExpanded: $advanced) {
                 if !model.accessOpen {
-                    method("Cloudflare Access", "lock.shield", "sign-in-access-open") { model.accessOpen = true }
+                    method("Cloudflare Access", "lock.shield", "sign-in-access-open") {
+                        focus = nil
+                        if let open = model.onAccess { open() } else { model.accessOpen = true }
+                    }
                 }
                 if let ssh = model.onSSH { method("SSH", "terminal", "sign-in-ssh", action: ssh) }
             } label: {
                 Label(String(localized: "Advanced connection"), systemImage: "slider.horizontal.3").foregroundStyle(Color.hqLabel)
                     .frame(minHeight: 52)
+                    .accessibilityIdentifier("sign-in-advanced")
             }
         }
         .padding(.horizontal, 16)
@@ -1193,6 +1225,10 @@ struct SignInView: View {
     /// [cf-access] The Cloudflare Access service token for this address, right under it (public issue #37).
     private var accessFields: some View {
         VStack(alignment: .leading, spacing: dp(12)) {
+            if !accessPage {
+                Button(String(localized: "Close")) { focus = nil; model.closeAccess() }
+                    .frame(minHeight: 44).accessibilityIdentifier("sign-in-access-close")
+            }
             VStack(alignment: .leading, spacing: dp(6)) {
                 Text("\(SignInCopy.Access.title) \(SignInCopy.Access.clientId)").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
                 TextField(SignInCopy.Access.clientId, text: Binding(get: { model.accessId }, set: { model.editAccess($0, secret: false) }))
@@ -1243,33 +1279,27 @@ struct SignInView: View {
     @ViewBuilder private func options(_ ways: SignInWays) -> some View {
         VStack(alignment: .leading, spacing: dp(16)) {
             if ways == .nous { optionalName }
-            if ways.showsNous {
-                VStack(spacing: dp(4)) {
-                    Button(action: { focus = nil; model.signInWithNous() }) {
-                        HStack(spacing: dp(8)) {
-                            if model.busy == .nous { ProgressView().tint(Color.hqOnTintFill) }
-                            Text(model.busy == .nous ? String(localized: "Signing In…") : model.browserTitle).font(Font.hq(.headline))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
-                    }
-                    .hqGlassProminentButtonStyle()
-                    .tint(Color.hqTint)
-                    .controlSize(.large)
-                    .disabled(model.busy != nil)
-                    .accessibilityIdentifier("sign-in-nous")
-                    if model.ownLoginTitle == nil {   // [own-login] a Nous matter: their own sign-in page picks the account
-                        NousOtherAccountLink(id: "sign-in-nous-other") { focus = nil; model.signInWithOtherNousAccount() }
-                            .disabled(model.busy != nil)
+            if ways.showsNous && (ways != .both || !showPasswordLogin) {
+                Button(action: { focus = nil; model.signInWithNous() }) {
+                    HStack(spacing: dp(8)) {
+                        if model.busy == .nous { ProgressView().tint(Color.hqOnTintFill) }
+                        Text(model.busy == .nous ? String(localized: "Signing In…") : model.browserTitle)
                     }
                 }
-            }
-            if ways == .both {
-                Button(String(localized: "Use username and password")) {
-                    showPasswordLogin.toggle()
-                }.frame(minHeight: 44).disabled(model.busy != nil)
+                .buttonStyle(FeatherButtonStyle())
+                .disabled(model.busy != nil)
+                .accessibilityIdentifier("sign-in-nous")
+                if ways == .both {
+                    Button(String(localized: "Use username and password")) {
+                        showPasswordLogin = true
+                    }
+                    .frame(maxWidth: .infinity, minHeight: dp(44))
+                    .disabled(model.busy != nil)
+                    .accessibilityIdentifier("sign-in-use-password")
+                }
             }
             if ways.showsPassword && (ways != .both || showPasswordLogin) {
-                passwordFields
+                passwordFields.id("login-credentials")
                 optionalName
                 Button(action: { focus = nil; model.signInWithPassword() }) {
                     HStack(spacing: dp(8)) {
@@ -1278,10 +1308,19 @@ struct SignInView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
                 }
-                .modifier(SignInButtonStyle(prominent: ways == .password))
-                .controlSize(.large)
+                .buttonStyle(FeatherButtonStyle())
                 .disabled(model.busy != nil)
                 .accessibilityIdentifier("sign-in-password-button")
+                if ways == .both {
+                    Button(String(localized: "Back")) {
+                        focus = nil
+                        model.password = ""
+                        showPasswordLogin = false
+                    }
+                    .frame(maxWidth: .infinity, minHeight: dp(44))
+                    .disabled(model.busy != nil)
+                    .accessibilityIdentifier("sign-in-back-to-methods")
+                }
             }
         }
     }
@@ -1858,14 +1897,14 @@ struct SignInView: View {
         if model.engine == .hermes {
             if !confirming {
                 order.append(.address)
-                if model.accessOpen { order += [.accessId, .accessSecret] }
+                if accessPage || model.accessOpen { order += [.accessId, .accessSecret] }
             } else if let ways = model.ways {
                 if ways.showsPassword && (ways != .both || showPasswordLogin) { order += [.username, .password] }
                 if showName { order.append(.name) }
             }
         } else if model.pendingPairing == nil {
             if model.behindAccess { order.append(.address) }
-            if model.accessOpen { order += [.accessId, .accessSecret] }
+            if accessPage || model.accessOpen { order += [.accessId, .accessSecret] }
             if !model.behindAccess {
                 switch model.openClawEntry {
                 case .choices: break
@@ -1968,18 +2007,18 @@ private struct SignInWebFieldsRepresentable: UIViewRepresentable {
     }
 }
 
-private struct SignInButtonStyle: ViewModifier {
-    var prominent: Bool
-    func body(content: Content) -> some View {
-        if prominent {
-            content.hqGlassProminentButtonStyle().tint(Color.hqTint)
-        } else if DeviceWord.isMac {
-            // [macpass-settings2] The Mac's plain push button, the same height as Sign in with Nous above it (iOS's
-            // glass capsule stood 48 pt tall under the 32 pt prominent button).
-            content.hqBorderedButtonStyle()
-        } else {
-            content.hqGlassButtonStyle()
+struct NousAccountMenu: View {
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        Menu {
+            Button(SignInCopy.otherNousAccount, action: action).accessibilityIdentifier(id)
+        } label: {
+            Image(systemName: "ellipsis.circle").frame(width: dp(44), height: dp(44))
         }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("sign-in-account-menu")
     }
 }
 
@@ -1988,6 +2027,8 @@ private extension View {
     func fieldStyle(height: CGFloat, invalid: Bool) -> some View {
         self
             .font(Font.hq(.body))
+            .foregroundStyle(Color.hqLabel)
+            .tint(Color.hqTint)
             .padding(.horizontal, dp(14))
             .frame(minHeight: height)
             .background(RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous).fill(Color(uiColor: HQPalette.searchFill)))

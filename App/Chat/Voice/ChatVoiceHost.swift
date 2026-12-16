@@ -204,6 +204,7 @@ import UIKit
         return talk.typedSend(text, hasAttachments: hasAttachments)
     }
     func talkSessionChanged() {
+        talk.updateTalkButton()
         refreshTurnHold()
         if isAvailable { reader.sessionChanged() }
     }

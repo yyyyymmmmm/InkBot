@@ -371,6 +371,7 @@ final class PluginCatalogEntryModel {
     /// doesn't offer a second one.
     var installToBeside = false
     var installing = false
+    var checkingInstallation = false
     var error: String?
     var uncertain = false
     var banner: UIImage?
@@ -390,7 +391,7 @@ final class PluginCatalogEntryModel {
     }
 
     func install(router: SettingsRouter) {
-        guard canInstall, let store = parent.store else { return }
+        guard canInstall, !PluginInstallState.running, let store = parent.store else { return }
         guard !PluginCatalogEntry.isRetired(entry.name) else { return }
         Haptics.play(.light)
         installing = true
@@ -400,7 +401,7 @@ final class PluginCatalogEntryModel {
         let start = ContinuousClock.now
         AppLog.trace("plugins", "catalog install \(entry.name) for \(AppLog.tag(profile)) started")
         Task {
-            defer { installing = false; PluginInstallState.running = false }
+            defer { installing = false; checkingInstallation = false; PluginInstallState.running = false }
             guard scope == parent.marketScope, !parent.readOnly, parent.isConnected else { return }
             do {
                 let result: PluginResult
@@ -415,13 +416,15 @@ final class PluginCatalogEntryModel {
                 let name = result.name ?? entry.name
                 guard scope == parent.marketScope else { return }
                 if let reason = PluginInstallState.refusal(result) {
-                    Haptics.play(.error)
+                    InkBotExtensionNotice.send("安装未完成，请查看原因", success: false)
                     self.error = reason
                     return
                 }
                 parent.noteInstalled(result, name: name)
-                Haptics.play(.success)
+                checkingInstallation = true
                 await parent.reloadPlugins()
+                guard scope == parent.marketScope else { return }
+                InkBotExtensionNotice.installed(result, found: parent.plugins?.contains { $0.name == name || $0.catalogName == entry.name } == true)
                 AppLog.trace("plugins", "catalog install \(entry.name) ok in \(AppLog.ms(since: start)) ms, missingEnv=\(result.missingEnv.count), needsRestart=\(result.needsRestart)")
                 // Straight on to the plugin's own page (its switch and settings), as a catalog connector goes to its page.
                 if scope == parent.marketScope,
@@ -438,6 +441,7 @@ final class PluginCatalogEntryModel {
                 }
             } catch {
                 guard scope == parent.marketScope else { return }
+                InkBotExtensionNotice.send("未确认插件安装结果，请查看详情", success: false)
                 let detail = CapabilitiesStore.detail(error)
                 let lower = detail.lowercased()
                 if (error as? RPCError)?.code == 4090 || lower.contains("already installed") {
@@ -715,7 +719,7 @@ struct PluginCatalogEntryView: View {
         }
         if page.parent.plugins == nil { return (String(localized: "Loading plugins…"), Color.hqLabel2) }
         if page.installing {
-            return ("Hermes is downloading the version Nous reviewed. This can take a minute.", Color.hqLabel2)
+            return (page.checkingInstallation ? "正在核对已安装的插件…" : "Hermes 正在下载并检查插件…", Color.hqLabel2)
         }
         if entry.addsDashboardPage { return ("It adds a page you can open in InkBot.", Color.hqLabel2) }
         if entry.category == .desktop { return ("This one adds to the Hermes desktop app on \(HostWord.phrase). It won’t show in InkBot.", Color.hqLabel2) }

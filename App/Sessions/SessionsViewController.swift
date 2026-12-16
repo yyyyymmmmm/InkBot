@@ -637,11 +637,14 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             }
             config.springRows(in: self?.collectionView)
             config.headerTopPadding = 0
-            config.separatorConfiguration.color = HQPalette.separator
+            let phone = UIDevice.current.userInterfaceIdiom == .phone && self?.isProjectPage == false
+                && self?.searching == false && self?.services.account?.isOpenClaw != true
+            let gutter = InkBotSpacing.inset(environment.container.effectiveContentSize.width)
+            config.separatorConfiguration.color = phone ? HQPalette.label.withAlphaComponent(0.08) : HQPalette.separator
             config.itemSeparatorHandler = { [weak self] indexPath, separator in
                 var separator = separator
                 separator.topSeparatorVisibility = .hidden
-                separator.bottomSeparatorVisibility = .hidden   // [sessionsminimal] no rules in either look, as on Bots
+                separator.bottomSeparatorVisibility = .hidden
                 // OpenClaw: draw a subtle rule below the untitled Main Chat top slot when sections follow it.
                 if let self, !self.searching,
                    indexPath.section < self.groups.count,
@@ -652,12 +655,19 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                     separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: ProjectCard.gutter, bottom: 0, trailing: ProjectCard.gutter)
                     return separator
                 }
+                if phone, let self, indexPath.section < self.groups.count,
+                   indexPath.item + 1 < self.groups[indexPath.section].sessions.count,
+                   let id = self.dataSource?.itemIdentifier(for: indexPath),
+                   self.freshKeys.contains(id) || self.freshPinnedKeys.contains(id) {
+                    let faces = !(self.freshLayout || self.projectLayout) || (self.listPrefs?.botFaces ?? true)
+                    let start = gutter + (faces ? InkBotSpacing.iconSlot + InkBotSpacing.itemGap : 0)
+                    separator.bottomSeparatorVisibility = .visible
+                    separator.bottomSeparatorInsets = .init(top: 0, leading: start, bottom: 0, trailing: gutter)
+                }
                 // A working row's ring stands clear of the hairlines.
                 if WorkingArc.ringHidesSeparator(indexPath, ringed: { self?.ringed($0) == true }) {
                     separator.bottomSeparatorVisibility = .hidden
                 }
-                // The hairline starts at the text (the gutter, the 40 pt face, 12) and stops a gutter from the trailing edge, as on Bots.
-                separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: ListGutter.side + dp(40) + dp(12), bottom: 0, trailing: ListGutter.side)
                 return separator
             }
             let list = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)

@@ -363,7 +363,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// Send while the recorder shows Send, or with a draft chip (the field's words go with the memo).
     var onMemoSend: (() -> Void)?
     // [talk] Talk in the circle (docs/spec/3x-talk.md §5.1). `ChatVoiceHost` says when a conversation could start here.
-    var talkAvailable = false { didSet { if talkAvailable != oldValue { updatePrimary(animated: true) } } }
+    var talkAvailable = false { didSet { if talkAvailable != oldValue { updatePrimary(animated: true); updateMic(); setNeedsLayout() } } }
     var talkName = "Hermes" { didSet { if talkName != oldValue { primaryButton.talkName = talkName; updatePrimary(animated: false) } } }
     var onTalk: (() -> Void)?
     /// [talk] The circle became something else (the Talk tip steps aside when it is no longer Talk).
@@ -616,7 +616,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         // [mac] Owner 2026-10-28: centred on the field's one-line height (the control's), as the send/voice circle is,
         // and so on its line when the field grows. A fixed 20 was half the iPhone's 40 pt control, so on the Mac
         // (51 / 54) the mic sat 5–7 pt low.
-        // The phone mic shares the primary button's slot.
+        // Keep a full hit target next to Talk and Send on phones that support calls.
         // [live words] From the row's own bottom, never the field's last frame: the screen asks while the bar is growing
         // to two rows, before the field has moved, and the recorder's circle drew 22 pt above its row.
         let y = bounds.height - ChatMetrics.control / 2 - controlPad
@@ -626,7 +626,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
                 : Self.macPlainBox ? dp(44) : dp(36)
             return CGPoint(x: primaryButton.frame.midX - step, y: y)
         }
-        return CGPoint(x: primaryButton.frame.midX, y: y)
+        return CGPoint(x: primaryButton.frame.midX - (pairedVoiceControls ? voiceControlStep : 0), y: y)
     }
     /// The mic's square: 44 pt as a glyph, the bar's button size on a disc (so its disc matches the +'s on the Mac too).
     private var micSide: CGFloat { micPlacement == .disc ? ChatMetrics.control : 44 }
@@ -740,7 +740,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// [compact-composer] Extra breathing room around the Compact single-row pill: 4 pt per side in the iOS glass bar
     /// (52 pt pill, 8 pt clear around every 36 pt disc and concentric 26 pt corners) and 2 design points on Mac.
     private var compactPad: CGFloat {
-        if barMode { return barScaled(2) }
+        if barMode { return barScaled(traitCollection.userInterfaceIdiom == .phone ? 4 : 2) }
         if Self.macPlainBox { return dp(2) }
         return 0
     }
@@ -762,8 +762,13 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         desk || (!hasText && attachments == 0)
     }
 
+    private var voiceControlStep: CGFloat { max(44, ChatMetrics.control) + HQSpace.s2 }
+    private var pairedVoiceControls: Bool { barMode && talkAvailable && micAvailable }
+
     private var micShown: Bool {
-        let roomForMode = (Self.oneBox || (primary == .disabled && !attachmentsPreparing)) &&
+        let besidePrimary = pairedVoiceControls && (primary == .talk || primary == .send)
+            && !attachmentsPreparing && attachmentCount == 0 && draftSizeButton.isHidden
+        let roomForMode = besidePrimary || (Self.oneBox || (primary == .disabled && !attachmentsPreparing)) &&
             Self.offersMic(hasText: textView.text.contains { !$0.isWhitespace }, attachments: attachmentCount, desk: Self.oneBox)
         return micAvailable && !memoActive && !dictating && memoChip == nil && roomForMode
             && !editingQueued   // [composer] a memo or hold-to-dictate isn't a queued message's new words
@@ -778,7 +783,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         // [perf] The row lays out again only when the mic comes or goes (its inset narrows the text), not per keystroke.
         let changed = mic.isHidden != !(shown || holding) || lastMicShown != shown
         lastMicShown = shown
-        primaryButton.isHidden = barMode && (shown || holding)
+        primaryButton.isHidden = barMode && !pairedVoiceControls && (shown || holding)
         mic.isHidden = !(shown || holding)
         mic.contentHidden = !shown
         syncMicPlacement()
@@ -1740,7 +1745,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         let count = CGFloat(leadingViews.count)
         // [composer-plus] The text keeps 10 pt clear of the last disc's edge (+ or ☰), and of the mic / dictate disc.
         let lead = count > 0 ? pad + (count - 1) * leadingStep + c + 6 : padH + 2
-        let trail = pad + c + barScaled(4)
+        let trail = pad + c + (pairedVoiceControls ? voiceControlStep : 0) + barScaled(4)
         return (lead, max(0, fieldW - lead - trail))
     }
 
@@ -1884,7 +1889,11 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         }
         let fitting = fittedDraftHeight(width: width)
         if fitting <= normalMax + 0.5 { draftEnlarged = false }
-        draftSizeButton.isHidden = !canEnlarge || fitting <= normalMax + 0.5
+        let hideResize = !canEnlarge || fitting <= normalMax + 0.5
+        if draftSizeButton.isHidden != hideResize {
+            draftSizeButton.isHidden = hideResize
+            updateMic()
+        }
         if !draftSizeButton.isHidden {
             let label = draftEnlarged ? String(localized: "Collapse draft") : String(localized: "Expand draft")
             if draftSizeButton.accessibilityLabel != label {
@@ -2909,7 +2918,7 @@ final class PrimaryButton: UIControl {
         let desk = ComposerView.oneBox
         let macTalk = ComposerView.macPlainBox
         symbol.isHidden = kind != .talk
-        let usePlane = traitCollection.userInterfaceIdiom == .phone && (kind == .send || kind == .disabled) && !showsSaveCheck
+        let usePlane = traitCollection.userInterfaceIdiom == .phone && ThemeTable.current.state.skinID != SkinCatalog.defaultID && (kind == .send || kind == .disabled) && !showsSaveCheck
         if usePlane, planeIcon == nil {
             let icon = ComposerPlaneIcon(frame: bounds)
             addSubview(icon)
@@ -2990,8 +2999,9 @@ final class PrimaryButton: UIControl {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         disc.isHidden = ComposerView.oneBox || paperSolidTalk || compactMonochrome
         if compactMonochrome {
-            let ink = (kind == .send ? ChatPalette.tint : ChatPalette.label).resolvedColor(with: t)
-            let ground = (kind == .send ? ChatPalette.onTint : ChatPalette.page).resolvedColor(with: t).cgColor
+            let branded = kind == .send || (kind == .talk && ThemeTable.current.state.skinID == SkinCatalog.defaultID)
+            let ink = (branded ? ChatPalette.tint : ChatPalette.label).resolvedColor(with: t)
+            let ground = (branded ? ChatPalette.onTint : ChatPalette.page).resolvedColor(with: t).cgColor
             let disabledGlyph = ChatPalette.label3.resolvedColor(with: t).cgColor
             circle.fillColor = (kind == .disabled ? ink.withAlphaComponent(0.18) : ink).cgColor
             let active = kind != .disabled
@@ -3080,7 +3090,7 @@ final class PrimaryButton: UIControl {
         // Increase Contrast takes the full colour.
         case .send, .talk:
             ChatPalette.tint.resolvedColor(with: traitCollection)
-                .withAlphaComponent(traitCollection.accessibilityContrast == .high ? 1 : 0.7)
+                .withAlphaComponent(traitCollection.userInterfaceIdiom == .phone || traitCollection.accessibilityContrast == .high ? 1 : 0.7)
         case .stop, .stopDictation: ChatPalette.label.resolvedColor(with: traitCollection)
         case .disabled: nil
         }

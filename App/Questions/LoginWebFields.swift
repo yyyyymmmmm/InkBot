@@ -89,9 +89,9 @@ import WebKit
         html, body { margin: 0; padding: 0; background: transparent; -webkit-text-size-adjust: none; }
         form { margin: 0; }
         input { display: block; box-sizing: border-box; width: 100%; height: \(inputHeight)px; margin: 0; padding: 0 \(sidePadding)px; border: 0; border-radius: 0;
-                outline: none; background: transparent; color: -apple-system-label; font: \(Int(font))px -apple-system; -webkit-appearance: none; }
-        input::placeholder { color: -apple-system-tertiary-label; }
-        input:-webkit-autofill { -webkit-text-fill-color: -apple-system-label; box-shadow: 0 0 0 100px transparent inset; }
+                outline: none; background: transparent; color: CanvasText; -webkit-text-fill-color: currentColor; font: \(Int(font))px -apple-system; -webkit-appearance: none; }
+        input::placeholder { color: -apple-system-tertiary-label; -webkit-text-fill-color: currentColor; }
+        input:-webkit-autofill { -webkit-text-fill-color: CanvasText; box-shadow: 0 0 0 100px transparent inset; }
         hr { margin: 0; border: 0; height: 1px; background: -apple-system-separator; transform: scaleY(0.5); }
         </style></head><body>
         <form id="f" autocomplete="on" onsubmit="return false">
@@ -143,6 +143,7 @@ import WebKit
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.backgroundColor = .clear
+        web.scrollView.contentInsetAdjustmentBehavior = .never
         web.scrollView.isScrollEnabled = false
         web.scrollView.bounces = false
         web.allowsLinkPreview = false
@@ -167,7 +168,7 @@ import WebKit
     private func loadPage(address: URL, initialUsername: String) {
         loaded = false
         currentAddress = address
-        let font = min(22, max(15, HQFont.preferred(.body).pointSize))
+        let font = min(22, max(16, HQFont.preferred(.body).pointSize))
         web.loadHTMLString(Self.page(font: font, style: style, rowHeight: rowHeight, initialUsername: initialUsername), baseURL: address)
     }
 

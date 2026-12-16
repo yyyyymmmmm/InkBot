@@ -59,7 +59,9 @@ extension TalkEndToEndTests {
 
     // MARK: Elements
 
-    @MainActor func talk(_ app: XCUIApplication) -> XCUIElement { app.buttons["chat.voiceCall"] }
+    @MainActor func talk(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons[UIDevice.current.userInterfaceIdiom == .phone ? "composer.talk" : "chat.voiceCall"]
+    }
     @MainActor func plus(_ app: XCUIApplication) -> XCUIElement { app.buttons["composer.plus"] }
     @MainActor func dockTitle(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["talk.dock.title"] }
     /// The state's advice. The one-row bar shows it only as the first listening turn's status; VoiceOver hears it as the

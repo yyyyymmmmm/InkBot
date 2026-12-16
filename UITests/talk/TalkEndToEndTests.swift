@@ -18,7 +18,7 @@ final class TalkEndToEndTests: XCTestCase {
 
     @MainActor func testParticleOrbCall() throws {
         let app = launch(script: "hold;hold", opens: "ivy")
-        let call = app.buttons["chat.voiceCall"].firstMatch
+        let call = talk(app).firstMatch
         XCTAssertTrue(call.waitForExistence(timeout: 8))
         shot(app, "orb-entry")
         call.tap()
@@ -693,7 +693,7 @@ final class TalkEndToEndTests: XCTestCase {
         info.tap()
         XCTAssertTrue(app.staticTexts["bot-info.name"].waitForExistence(timeout: 6), "Bot Info opens")
         app.buttons["bot-info.close"].tap()
-        let call = app.buttons["chat.voiceCall"]
+        let call = talk(app)
         XCTAssertTrue(call.waitForExistence(timeout: 5))
         call.tap()
         XCTAssertTrue(waitForTitle(app, "Listening", timeout: 15), "Talk starts a conversation (\(dockTitle(app).label))")

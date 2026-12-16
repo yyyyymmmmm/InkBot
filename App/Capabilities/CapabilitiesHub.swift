@@ -1,5 +1,5 @@
 // [cap-pages] More › Capabilities (owner 2026-11-03: one home per page; tabs only to flip between lists of one kind).
-// Four rows, Skills, Tools, Connectors and Plugins, each opening that list as its own page (`CapabilitiesViewController`)
+// The extension center owns plugin discovery and installation on writable Hermes gateways. Read-only gateways retain the directory.
 // with its own Bot row, search and ⋯. Settings › Tools & Workspace › Capabilities opens this same page. A connector issue is
 // on its row ("1 Issue", red), and the row then opens Connectors for the bot of the newest one, scrolled to it (3x §8.5).
 
@@ -28,6 +28,34 @@ final class CapabilitiesHubController: UIHostingController<HQScaledRoot<Capabili
 }
 
 @MainActor enum CapabilitiesPages {
+    /// Reuse the established catalog, Git installer and installed-plugin controls. Their
+    /// models must start on the profile selected in the center, even when opened from search.
+    static func deployment(router: SettingsRouter, settingsPage: Bool) -> UIViewController {
+        let services = router.services
+        let account = services.account?.id
+        func open(_ profile: String, market: Bool) {
+            guard let account, services.account?.id == account,
+                  services.bots.contains(where: { !$0.hidden && $0.id == profile }),
+                  router.navigation?.topViewController is SettingsPageController<InkBotDeploymentView>
+            else { return }
+            if market {
+                let model = CapabilitiesModel(services: services, profile: profile, tab: .plugins, botLocked: true)
+                model.settingsPage = settingsPage
+                router.push(MarketplaceController(model: model, router: router, kind: .plugins))
+            } else {
+                let page = CapabilitiesViewController(services: services, profile: profile, tab: .plugins,
+                                                      botLocked: true, settingsPage: settingsPage)
+                page.model.showInstalledPlugins = true
+                router.push(page)
+            }
+        }
+        return SettingsPageController(title: "扩展与更新", InkBotDeploymentView(
+            services: services,
+            openPlugins: { open($0, market: false) },
+            openMarket: { open($0, market: true) }
+        ))
+    }
+
     /// The page for one list: Connectors with an issue is the newest issue's bot, scrolled to it; otherwise Hermes'.
     static func page(_ tab: CapabilitiesTab, services: any AppServices, settingsPage: Bool = false) -> UIViewController {
         if tab == .connectors, let newest = ServerIssues.shared.issues.first {
@@ -85,13 +113,14 @@ struct CapabilitiesHubView: View {
 
     var body: some View {
         let status = CapabilitiesIssues.moreStatus()
+        let unified = Self.canUpdatePlugins(services as? AppModel)
         ScrollViewReader { proxy in
             List { Group {
-                if Self.canUpdatePlugins(services as? AppModel) {
+                if unified {
                     deploymentSection
                 }
                 Section {
-                    ForEach(CapabilitiesTab.allCases) { tab in
+                    ForEach(CapabilitiesTab.allCases.filter { !unified || $0 != .plugins }) { tab in
                         let issue = tab == .connectors ? status : nil
                         // [plugin-updates] Plugins says how many have an update ("2 Updates").
                         let updates = tab == .plugins ? PluginUpdateReminder.shared.hubValue : nil
@@ -168,19 +197,20 @@ struct CapabilitiesHubView: View {
     private var deploymentSection: some View {
         let updating = AddOnUpdate.shared.busy
         return Section {
-            NavRow(title: "扩展与更新", systemImage: "shippingbox") {
+            NavRow(title: "扩展与更新", systemImage: "shippingbox", value: PluginUpdateReminder.shared.hubValue) {
                 guard !AddOnUpdate.shared.busy, Self.canUpdatePlugins(services as? AppModel),
                       !(router.navigation?.topViewController is SettingsPageController<InkBotDeploymentView>) else { return }
-                router.push(SettingsPageController(title: "扩展与更新", InkBotDeploymentView(services: services)))
+                router.push(CapabilitiesPages.deployment(router: router, settingsPage: settingsPage))
             }
             .disabled(updating)
+            .accessibilityValue(PluginUpdateReminder.shared.hubValue ?? "")
             .accessibilityIdentifier("settings.inkbot-deployment")
             .revealRow("row:inkbot-deployment", revealed)
         } footer: { HQSectionFooter {
             if updating {
                 Text("正在更新插件，请在更新完成后管理 InkBot 扩展。")
             } else {
-                Text("部署和管理 InkBot 插件、技能、提示词与记忆模板，检查可用更新。")
+                Text("浏览插件市场、管理已安装插件，或为智能体部署技能与提示词。")
             }
         } }
     }

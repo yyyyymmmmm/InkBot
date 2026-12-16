@@ -235,3 +235,17 @@ import Testing
         #expect(SettingsSearch.results("add-ons", in: SettingsSearch.rootPages).contains { $0.label == String(localized: "Plugins") })
     }
 }
+
+@Suite struct InkBotInstallReviewTests {
+    @Test func reviewOnlyForKnownSourceAndCautionVerdict() {
+        let id = "inkbot-bridge"
+        let source = InkBotPluginDeployment.source(id)
+        let report = "Security scan blocked plugin install: Requires confirmation (caution verdict, 79 findings)\n\nScan: inkbot-bridge (" + source + "/community)  Verdict: CAUTION\n  HIGH network"
+        #expect(InkBotPluginDeployment.caution(report, id: id))
+        #expect(!InkBotPluginDeployment.caution(report, id: "inkbot-screen"))
+        #expect(!InkBotPluginDeployment.caution(report.replacingOccurrences(of: source, with: "example.com"), id: id))
+        #expect(!InkBotPluginDeployment.caution(report.replacingOccurrences(of: "CAUTION", with: "DANGEROUS"), id: id))
+        #expect(!InkBotPluginDeployment.caution("download failed: " + report, id: id))
+        #expect(!InkBotPluginDeployment.caution("Requires confirmation", id: id))
+    }
+}

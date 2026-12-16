@@ -520,7 +520,7 @@ static let after = String(localized: "After you install it, come back here and \
 nonisolated enum OnboardingStep: String, CaseIterable, Sendable {
     case welcome, start, getHermes, hermes, `where`, mac1, mac2, mac3, linux1, linux2, linux3, other1, other2, manual, connect
     /// [ssh] "Connect over SSH." (native only).
-    case ssh
+    case ssh, access
 
     /// The screens of the connection guide (everything but the welcome and the form).
     static let guide: [OnboardingStep] = [.start, .getHermes, .hermes, .where, .mac1, .mac2, .mac3, .linux1, .linux2, .linux3, .other1, .other2, .manual, .ssh]

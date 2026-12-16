@@ -125,8 +125,13 @@ import Testing
         #expect(await BotsTest.waitUntil { store.sessions.first?.preview == "newer reply" })
 
         // A chat just left updates its row at once.
-        store.noteLatest(profile: "ivy", sessionId: "s1", text: "seen just now")
+        #expect(store.sessions.first?.previewFromUser == false)
+        store.noteLatest(profile: "ivy", sessionId: "s1", text: "seen just now", role: "user")
         #expect(store.sessions.first?.preview == "seen just now")
+        #expect(store.sessions.first?.previewFromUser == true)
+        store.noteLatest(profile: "ivy", sessionId: "s1", text: "new answer", role: "assistant")
+        #expect(store.sessions.first?.preview == "new answer")
+        #expect(store.sessions.first?.previewFromUser == false)
         store.stop()
         RosterDiskWriter.shared.flush()
     }

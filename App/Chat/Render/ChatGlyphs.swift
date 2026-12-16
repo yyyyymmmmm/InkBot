@@ -250,7 +250,7 @@ nonisolated enum BubbleShape {
     private static let lock = NSLock()
 
     /// Standard bubbles round outer corners to `ChatMetrics.bubbleRadius` and tighten consecutive grouped inner
-    /// speaking-side corners to Sand's `6 pt` (`joinsAbove` / `joinsBelow`) on both iOS and Mac.
+    /// speaking-side corners on consecutive messages from the same speaker.
     static func path(_ key: Key) -> CGPath {
         let desktop = ThemeTable.current.state.desktopLook
         let r = ChatMetrics.bubbleRadius
@@ -295,8 +295,7 @@ nonisolated enum BubbleShape {
         guard grouped else {
             return CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
         }
-        // Sand grouped bubble geometry: inner speaking-side corners tighten to 6 pt (`border-*-radius: 6px`).
-        let inner = min(6, corner)
+        let inner = min(DeviceWord.isMac ? 6 : 10, corner)
         let tl = (!k.mine && k.joinsAbove) ? inner : corner
         let tr = (k.mine && k.joinsAbove) ? inner : corner
         let bl = (!k.mine && k.joinsBelow) ? inner : corner

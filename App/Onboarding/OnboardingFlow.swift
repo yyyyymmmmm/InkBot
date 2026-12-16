@@ -23,6 +23,13 @@ final class OnboardingStepController: UIHostingController<HQScaledRoot<AnyView>>
         navigationItem.backButtonDisplayMode = .minimal
     }
 
+    var onRemoval: (() -> Void)?
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        if parent == nil { onRemoval?() }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(step == .welcome, animated: animated)
@@ -32,7 +39,7 @@ final class OnboardingStepController: UIHostingController<HQScaledRoot<AnyView>>
 
     #if targetEnvironment(macCatalyst)
     // [macpass-settings2] The sign-in form's own Tab and Shift-Tab (SignInTabKeys).
-    override var keyCommands: [UIKeyCommand]? { step == .connect ? SignInTabKeys.commands : super.keyCommands }
+    override var keyCommands: [UIKeyCommand]? { (step == .connect || step == .access) ? SignInTabKeys.commands : super.keyCommands }
     @objc func hqSignInTab() { SignInTabKeys.move(back: false) }
     @objc func hqSignInTabBack() { SignInTabKeys.move(back: true) }
     #endif
@@ -41,6 +48,14 @@ final class OnboardingStepController: UIHostingController<HQScaledRoot<AnyView>>
 /// The flow's stack. As a sheet it keeps its flow alive until the sheet is closed (nothing else holds it there).
 final class OnboardingNavigationController: UINavigationController {
     fileprivate var owner: OnboardingFlow?
+    fileprivate weak var flow: OnboardingFlow?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        #if !targetEnvironment(macCatalyst)
+        interactivePopGestureRecognizer?.delegate = self
+        #endif
+    }
     /// The flow this sheet shows (nil for the signed-out root, whose flow the scene holds).
     var onboardingFlow: OnboardingFlow? { owner }
 
@@ -102,7 +117,9 @@ final class OnboardingNavigationController: UINavigationController {
             if case .root = mode, lifetime == nil { return }
             onOutcome(outcome)
         }
+        navigation.flow = self
         formModel.onHelp = { [weak self] in self?.go(.start) }
+        formModel.onAccess = { [weak self] in self?.go(.access) }
         formModel.onSSH = { [weak self] in self?.go(.ssh) }
         // The headings: "Add another Hermes." when adding one (UX study #24; the web says "Add a gateway."), "Sign in to Hermes." everywhere else (D36).
         if case .sheet(let title, _) = mode, title == "Add Gateway" { formModel.heading = OnboardingCopy.addHeading }
@@ -126,7 +143,7 @@ final class OnboardingNavigationController: UINavigationController {
 
     func go(_ step: OnboardingStep) {
         guard !isBusy, step != current, navigationController.topViewController is OnboardingStepController else { return }
-        let leavingForm = current == .connect
+        let leavingForm = current == .connect || current == .access
         AppLog.trace("onboard", "onboarding step reached: \(step)")
         if leavingForm { formModel.leftForGuide() }
         if let existing = navigationController.viewControllers.first(where: { ($0 as? OnboardingStepController)?.step == step }) {
@@ -216,13 +233,7 @@ final class OnboardingNavigationController: UINavigationController {
             return OnboardingStepController(step: step) { WelcomeView(go: go) }
         case .start:
             let fill: (String) -> Void = { [weak self] address in self?.showForm(address: address) }
-            // [cf-access] The form, with the Cloudflare Access token's fields already open under the address.
-            let access: () -> Void = { [weak self] in
-                guard let self, !self.isBusy else { return }
-                self.formModel.reviewing = false
-                self.formModel.accessOpen = true
-                self.go(.connect)
-            }
+            let access: () -> Void = { go(.access) }
             let openClaw: () -> Void = { [weak self] in
                 guard let self, !self.isBusy else { return }
                 self.formModel.engine = .openclaw
@@ -261,6 +272,15 @@ final class OnboardingNavigationController: UINavigationController {
             // [ssh] Its sign-in runs through the form's model, so the flow is held busy and ends the same way.
             let model = SSHSetupModel(form: formModel, actions: actions)
             return OnboardingStepController(step: step) { SSHSetupView(model: model) }
+        case .access:
+            let model = formModel
+            model.reviewing = false
+            let page = OnboardingStepController(step: .access) {
+                SignInView(model: model, accessPage: true)
+            }
+            // UIKit removes the child only once an interactive pop finishes.
+            page.onRemoval = { [weak model] in model?.closeAccess() }
+            return page
         case .connect:
             return makeForm()
         }
@@ -305,13 +325,26 @@ final class OnboardingNavigationController: UINavigationController {
     }
 }
 
-extension OnboardingNavigationController: UINavigationControllerDelegate {
+extension OnboardingNavigationController: UINavigationControllerDelegate, UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let flow, !flow.isBusy, !flow.isLocked, viewControllers.count > 1,
+              transitionCoordinator == nil, topViewController is OnboardingStepController else { return false }
+        return true
+    }
+
+    func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+        guard let flow, !flow.isBusy, !flow.isLocked, viewControllers.count > 1,
+              viewController is OnboardingStepController else { return }
+        interactivePopGestureRecognizer?.isEnabled = true
+        interactiveContentPopGestureRecognizer?.isEnabled = true
+    }
+
     func navigationController(_ navigationController: UINavigationController,
                               animationControllerFor operation: UINavigationController.Operation,
                               from fromVC: UIViewController, to toVC: UIViewController) -> UIViewControllerAnimatedTransitioning? {
-        guard let source = fromVC as? OnboardingStepController, let target = toVC as? OnboardingStepController,
-              (source.step == .welcome && target.step == .connect) ||
-              (source.step == .connect && target.step == .welcome) else { return nil }
+        guard operation == .push, let source = fromVC as? OnboardingStepController,
+              let target = toVC as? OnboardingStepController,
+              source.step == .welcome, target.step == .connect else { return nil }
         return FeatherTransition()
     }
 }

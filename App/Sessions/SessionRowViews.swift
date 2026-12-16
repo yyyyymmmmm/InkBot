@@ -225,6 +225,23 @@ struct SessionRowView: View {
         return detail.contains(.preview) ? ErrorPlainWords.explain(turnFailure).title : String(localized: "Failed")
     }
 
+    /// Match the conversation's visible text. Keep file references and headings out of the subtitle.
+    private var phoneMessage: String? {
+        guard detail.contains(.preview), let raw = session.preview else { return nil }
+        if ShortTitle.isFileLine(raw) {
+            switch (raw as NSString).pathExtension.lowercased() {
+            case "m4a", "ogg", "mp3", "wav", "aac", "opus": return String(localized: "[Voice]")
+            case "png", "jpg", "jpeg", "heic", "webp", "gif": return String(localized: "[Photo]")
+            default: return String(localized: "[File]")
+            }
+        }
+        if raw == "Photo", session.previewFromUser { return String(localized: "[Photo]") }
+        guard let words = previewLine else { return nil }
+        let heading = displayTitle + " - "
+        if words.hasPrefix(heading), words.count > heading.count { return String(words.dropFirst(heading.count)) }
+        return words
+    }
+
     private var phoneSummary: (words: String, color: Color)? {
         let preview = detail.contains(.preview)
         if session.status == .needsInput {
@@ -234,14 +251,18 @@ struct SessionRowView: View {
             return (preview ? "\(pending.prefix) \(pending.text)" : pending.prefix, .hqRed)
         }
         if let failureTitle { return (failureTitle, .hqRed) }
+        if let pending = session.pending {
+            let label = String(localized: "[Draft]")
+            return (preview ? "\(label) \(pending.text)" : label, .hqLabel2)
+        }
+        let message = phoneMessage
+        if session.previewFromUser, let message, message != displayTitle {
+            return (String(localized: "Me: \(message)"), .hqLabel2)
+        }
         if let status = cardStatus {
             return preview ? status : (String(localized: "Working…"), workingInk)
         }
-        if let pending = session.pending {
-            return (preview ? "\(pending.prefix) \(pending.text)" : pending.prefix, .hqLabel2)
-        }
-        guard preview else { return nil }
-        guard let result = outcomeLine, result != displayTitle else { return nil }
+        guard preview, let result = message ?? outcomeLine, result != displayTitle else { return nil }
         return (result, .hqLabel2)
     }
 
@@ -281,7 +302,14 @@ struct SessionRowView: View {
                             (session.isRunning || session.status == .working) && session.pending?.failed != true {
                             Image(systemName: "ellipsis").foregroundStyle(Color.hqTint)
                         }
-                        Text(summary.words).lineLimit(1).foregroundStyle(summary.color)
+                        if let draft = session.pending, !draft.failed, turnFailure == nil, session.status != .needsInput {
+                            Text(String(localized: "[Draft]")).foregroundStyle(Color.hqRed).lineLimit(1).fixedSize()
+                            if detail.contains(.preview) {
+                                Text(draft.text).lineLimit(1).foregroundStyle(Color.hqLabel2)
+                            }
+                        } else {
+                            Text(summary.words).lineLimit(1).foregroundStyle(summary.color)
+                        }
                     }
                     .font(Font.hq(.subheadline))
                 }
@@ -289,8 +317,8 @@ struct SessionRowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .inkBotColumn()
-        .padding(.vertical, roomy ? HQSpace.s8 : HQSpace.s4)
-        .frame(minHeight: roomy ? InkBotSpacing.rowHeight : 44)
+        .padding(.vertical, roomy ? HQSpace.s10 : HQSpace.s4)
+        .frame(minHeight: roomy ? InkBotSpacing.rowHeight + HQSpace.s4 : 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)

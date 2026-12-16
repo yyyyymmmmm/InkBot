@@ -1089,6 +1089,8 @@ final class SettingsRootController: UIHostingController<HQScaledRoot<SettingsRoo
             reveal(SoundsHapticsRows.completionSound)
         case .root("backup-reset"):
             router.push(BackupResetPage.make(model: model, actions: actions))
+        case .root("row:inkbot-deployment") where CapabilitiesHubView.canUpdatePlugins(model.services as? AppModel):
+            SettingsNavigator.openRoot("plugins", router: router)
         case .root("capabilities"), .root("row:inkbot-deployment"), .root("row:plugin-update-checks"), .root("row:check-plugin-updates"):
             let mark: String? = if case .root(let id) = target, id.hasPrefix("row:") { id } else { nil }
             router.push(CapabilitiesHubController(services: model.services, settingsPage: true, reveal: mark))

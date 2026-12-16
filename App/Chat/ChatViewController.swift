@@ -2832,6 +2832,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         #endif
         ChatPerf.mark("chat.viewDidAppear")
         chatAppeared = true
+        // Recompute after the push has removed UIKit's temporary transforms and overlays.
+        if let inkHeader {
+            layoutInkIdentity()
+            if inkHeader.superview === view {
+                view.bringSubviewToFront(inkHeader)
+                inkHeader.setNeedsLayout()
+            }
+        }
         consumeLibraryDraft()
         if let details = listFailureOnAppear {
             listFailureOnAppear = nil
@@ -3089,7 +3097,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         var trailing = ocTrailing
         #if !targetEnvironment(macCatalyst)
-        if voice.isAvailable, voice.talk.allowsTalk {
+        if (traitCollection.userInterfaceIdiom != .phone || moreMenu == nil), voice.talk.allowsTalk {
             let call = UIBarButtonItem(image: Self.headerImage("phone"), primaryAction: UIAction { [weak self] _ in
                 self?.voice.talk.openCall()
             })

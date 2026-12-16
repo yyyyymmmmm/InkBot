@@ -881,6 +881,7 @@ final class PluginInstallState {
     var force = false
     var ref = ""
     var installing = false
+    var checkingInstallation = false
     var inspecting = false
     var already: String?
     var uncertain = false
@@ -973,22 +974,26 @@ final class PluginInstallState {
         let tag = AppLog.tag(identifier)
         AppLog.trace("capabilities", "plugin install \(tag) started, force=\(force), enable=\(enable), pinned=\(!pin.isEmpty)")
         Task {
-            defer { installing = false; Self.running = false }
+            defer { installing = false; checkingInstallation = false; Self.running = false }
             do {
                 guard scope == model.marketScope, !model.readOnly, model.isConnected else { return }
                 let result = try await store.plugin(action, profile: profile)
                 guard scope == model.marketScope else { return }
                 if let reason = Self.refusal(result) {
+                    InkBotExtensionNotice.send("安装未完成，请查看原因", success: false)
                     FailureAlert.present(title: String(localized: "Couldn’t Install Plugin"), reason: reason, from: presenter)
                     return
                 }
                 model.noteInstalled(result, name: result.name ?? identifier)
-                Haptics.play(.success)
+                checkingInstallation = true
                 await model.reloadPlugins()
                 guard scope == model.marketScope else { return }
+                InkBotExtensionNotice.installed(result, found: model.plugins?.contains { $0.name == result.name } == true)
                 AppLog.trace("capabilities", "plugin install \(tag) ok in \(AppLog.ms(since: start)) ms, missingEnv=\(result.missingEnv.count), needsRestart=\(result.needsRestart), warnings=\(result.warnings.count)")
                 pop?()
             } catch {
+                guard scope == model.marketScope else { return }
+                InkBotExtensionNotice.send("未确认插件安装结果，请查看详情", success: false)
                 let detail = CapabilitiesStore.detail(error)
                 if (error as? RPCError)?.code == 4090 || detail.lowercased().contains("already installed") {
                     already = "\(identifier) is already installed. Turn on Replace If Already Installed to install it again."
@@ -1080,7 +1085,7 @@ struct PluginInstallView: View {
                 } label: {
                     HStack(spacing: dp(8)) {
                         if state.installing || state.inspecting { ProgressView() }
-                        Text(state.installing ? "Installing…" : state.inspecting ? String(localized: "Checking…") : String(localized: "Install"))
+                        Text(state.checkingInstallation ? "正在核对安装结果…" : state.installing ? "正在安装…" : state.inspecting ? String(localized: "Checking…") : String(localized: "Install"))
                     }
                     .frame(maxWidth: .infinity)
                 }

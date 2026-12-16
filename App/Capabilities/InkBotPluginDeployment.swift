@@ -6,6 +6,29 @@ import Foundation
 struct InkBotPluginDeployment {
     let client: any GatewayClient
     let profile: String
+    var store: CapabilitiesStore? = nil
+
+    nonisolated struct Review: Error, Identifiable, Sendable {
+        let item: Item
+        let report: String
+        var id: String { item.id }
+    }
+
+    // The RPC transport on Hermes 1.0.4 returns only the scanner's formatted
+    // refusal. Require its complete header, exact source, and explicit verdict.
+    nonisolated static func caution(_ message: String, id: String) -> Bool {
+        guard ids.contains(id) else { return false }
+        let lines = message.components(separatedBy: "\n")
+        guard lines.count >= 3, lines[1].isEmpty,
+              lines[0].range(of: #"^Security scan blocked plugin install: Requires confirmation \(caution verdict, [0-9]+ findings?\)$"#, options: .regularExpression) != nil,
+              lines[2] == "Scan: " + id + " (" + source(id) + "/community)  Verdict: CAUTION",
+              !message.uppercased().contains("VERDICT: DANGEROUS") else { return false }
+        return true
+    }
+
+    nonisolated static func source(_ id: String) -> String {
+        "https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/" + id
+    }
 
     private nonisolated static let catalog = [
         ("inkbot-bridge", "InkBot Bridge", "任务、设备协作和扩展管理", "push"),
@@ -110,7 +133,7 @@ struct InkBotPluginDeployment {
                 continue
             }
             guard let plugin else {
-                items.append(row("missing", purpose, "安装"))
+                items.append(row("missing", purpose, "安装并启用"))
                 continue
             }
             let version = plugin.version
@@ -182,16 +205,16 @@ struct InkBotPluginDeployment {
         copy.summary = "\(profile) · \(item.title)\n\(item.detail)"
         switch item.state {
         case "missing":
-            let source = "https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/" + item.id
+            let source = Self.source(item.id)
             let raw = try await rpc(.inspect(identifier: source))
             let inspection = PluginResult.read(raw)
             try requireOK(inspection)
             guard let sha = inspection.sha, sha.count == 40, sha.allSatisfy(\.isHexDigit),
-                  raw["agent_name"]?.string == item.id else { throw Failure("无法核实插件标识或 Git 提交，请检查网关版本和来源。") }
-            copy.summary += "\n\(source)\n提交 \(sha)\n将在服务器安装，保持禁用。"
+                  raw["agent"]?.bool == true, raw["agent_name"]?.string == item.id else { throw Failure("无法核实插件标识或 Git 提交，请检查网关版本和来源。") }
+            copy.summary += "\n\(source)\n提交 \(sha)\n将在服务器安装并启用，插件会在目标档案中运行。"
             let extra = (inspection.capabilities?.summaryLines() ?? []) + inspection.warnings
             for line in extra { copy.summary += "\n" + PageStates.scrubbed(line) }
-            copy.prepared = .install(identifier: source, force: false, enable: false, ref: nil,
+            copy.prepared = .install(identifier: source, force: false, enable: true, ref: nil,
                                      inspectedSha: sha, capabilityConsent: inspection.capabilityConsent)
         case "disabled":
             guard let key = item.previous?.key else { throw Failure("无法确认插件标识。") }
@@ -212,12 +235,45 @@ struct InkBotPluginDeployment {
         guard result.ok else { throw Failure(PageStates.scrubbed(result.error ?? "网关未确认操作，请检查管理权限。")) }
     }
 
-    func perform(_ item: Item) async throws -> String {
+    private func requestReview(_ item: Item, _ action: PluginAction, report: String) throws -> Never {
+        guard case let .install(identifier, false, true, nil, inspectedSha, consent) = action,
+              let sha = inspectedSha, sha.count == 40, sha.allSatisfy(\.isHexDigit),
+              item.state == "missing", item.previous == nil, identifier == Self.source(item.id),
+              !report.isEmpty else { throw Failure("网关未批准本次安装，请检查扫描报告。") }
+        var reviewed = item
+        reviewed.prepared = .install(identifier: identifier, force: true, enable: true, ref: nil,
+                                     inspectedSha: sha, capabilityConsent: consent)
+        reviewed.summary += "\n确认后将使用 Hermes 的风险确认选项。该选项也允许替换同名插件，请勿同时从其他设备安装。"
+        throw Review(item: reviewed, report: PageStates.scrubbed(report))
+    }
+
+    func perform(_ item: Item, progress: @MainActor (String) -> Void = { _ in }) async throws -> String {
         guard let action = item.prepared, item.scopedClient == ObjectIdentifier(client), item.scopedProfile == profile
         else { throw Failure("连接或档案已变化，请重新确认。") }
+        progress("核对目标档案和安装状态")
         try await revalidate(item)
-        let result = PluginResult.read(try await rpc(action))
+        guard !client.isShutDown, let store, store.client === client, !store.readOnlyGateway else {
+            throw Failure("连接或权限已变化，请重新检查。")
+        }
+        try Task.checkCancellation()
+        progress(item.state == "missing" ? "Hermes 正在下载、扫描并安装" : "正在提交插件变更")
+        let result: PluginResult
+        do {
+            result = try await store.plugin(action, profile: profile)
+        } catch let error as RPCError {
+            if error.code == 5026, Self.caution(error.message, id: item.id) {
+                try requestReview(item, action, report: error.message)
+            }
+            if error.data?["reason"]?.string == "source_moved" { throw Failure("发布版本已变化，请重新核对来源。") }
+            if error.data?["reason"]?.string == "exists" { throw Failure("同名插件已存在，请刷新后管理。") }
+            throw Failure(String(PageStates.scrubbed(error.message).prefix(800)))
+        }
+        if !result.ok, result.scanBlocked, result.scanVerdict?.lowercased() == "caution",
+           !result.consentRequired, !result.scanFindings.isEmpty {
+            try requestReview(item, action, report: result.scanFindings.joined(separator: "\n"))
+        }
         try requireOK(result)
+        progress("核对已安装版本和启用状态")
         guard let actual = try await inventory().first(where: { $0.name == item.id }) else {
             throw Failure("网关未列出该插件，请重新检查安装状态。")
         }
