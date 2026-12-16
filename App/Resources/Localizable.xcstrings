@@ -1,6 +1,158 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Task Details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务详情"
+          }
+        }
+      }
+    },
+    "Task Result": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行结果"
+          }
+        }
+      }
+    },
+    "Back to Chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到会话"
+          }
+        }
+      }
+    },
+    "Ended Tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已结束"
+          }
+        }
+      }
+    },
+    "No Ended Tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无已结束的任务"
+          }
+        }
+      }
+    },
+    "Review Needed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待处理"
+          }
+        }
+      }
+    },
+
+
+    "Task Instructions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "执行内容"
+          }
+        }
+      }
+    },
+    "Schedule Time": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "执行时间"
+          }
+        }
+      }
+    },
+    "Start from a Template": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从模板创建"
+          }
+        }
+      }
+    },
+    "Retry Loading History": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新加载运行记录"
+          }
+        }
+      }
+    },
+    "No text result saved.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次运行没有保存文字结果，可打开会话查看详情。"
+          }
+        }
+      }
+    },
+    "Couldn’t load the run result.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法读取运行结果。"
+          }
+        }
+      }
+    },
+    "Custom Scheduled Task": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建定时任务"
+          }
+        }
+      }
+    },
+    "Task Running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行中"
+          }
+        }
+      }
+    },
+    "Apps through your own Composio API key, shared by the bots you choose.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用自己的 Composio API 密钥连接应用，并选择可使用这些应用的智能体。"
+          }
+        }
+      }
+    },
     "Log settings": {
       "localizations": {
         "zh-Hans": {
@@ -34101,26 +34253,6 @@
         }
       }
     },
-    "GBrain": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GBrain"
-          }
-        }
-      }
-    },
-    "GBrain Knowledge Base": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GBrain 知识库"
-          }
-        }
-      }
-    },
     "HQ connects to the Hermes you already use. Pick where yours runs.": {
       "localizations": {
         "zh-Hans": {
@@ -34227,16 +34359,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已隐藏 · 减少此类内容"
-          }
-        }
-      }
-    },
-    "Install GBrain on this host to pull read-only background into check-ins.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在这台主机上安装 GBrain，即可在问候中带入只读背景信息。"
           }
         }
       }
@@ -34585,16 +34707,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "直接读取邮件和日历"
-          }
-        }
-      }
-    },
-    "Read-only background on people, companies, and projects from your local GBrain.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自本地 GBrain 的人物、公司与项目只读背景信息。"
           }
         }
       }
@@ -36455,16 +36567,6 @@
         }
       }
     },
-    "Checking GBrain…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在检查 GBrain…"
-          }
-        }
-      }
-    },
     "Checking active sessions…": {
       "localizations": {
         "zh-Hans": {
@@ -36971,16 +37073,6 @@
         }
       }
     },
-    "Connect to a gateway with a visible bot to use GBrain.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请连接一个有可见智能体的网关以使用 GBrain。"
-          }
-        }
-      }
-    },
     "Connect your samplehost API key": {
       "localizations": {
         "zh-Hans": {
@@ -37107,16 +37199,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法删除定时任务"
-          }
-        }
-      }
-    },
-    "Couldn’t Open GBrain": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法打开 GBrain"
           }
         }
       }
@@ -38107,42 +38189,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "呼出号码"
-          }
-        }
-      }
-    },
-    "GBrain Setup Guide": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GBrain 设置指南"
-          }
-        }
-      }
-    },
-    "GBrain is on for %@. Check for hidden plugins in the Hermes dashboard. A new install may need a gateway restart.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GBrain 已为 %@ 开启。请在 Hermes 控制台检查隐藏的插件；新安装可能需要重启网关。"
-          }
-        }
-      }
-    },
-    "GBrain is unavailable on the computer running Hermes. Open GBrain in HQ for setup instructions.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "运行 Hermes 的电脑上没有 GBrain。请在 InkBot 中打开 GBrain 查看设置说明。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GBrain is unavailable on the computer running Hermes. Open GBrain in InkBot for setup instructions."
           }
         }
       }
@@ -40913,16 +40959,6 @@
         }
       }
     },
-    "Reconnect to your gateway to open GBrain.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请重新连接网关以打开 GBrain。"
-          }
-        }
-      }
-    },
     "Record Calls": {
       "localizations": {
         "zh-Hans": {
@@ -43515,16 +43551,6 @@
         }
       }
     },
-    "Waiting for the GBrain Page": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待 GBrain 页面"
-          }
-        }
-      }
-    },
     "Wake Gateway": {
       "localizations": {
         "zh-Hans": {
@@ -43769,16 +43795,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未保存的草稿仍可恢复。"
-          }
-        }
-      }
-    },
-    "You’ll also need to install and initialize GBrain on that computer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你还需要在那台电脑上安装并初始化 GBrain。"
           }
         }
       }
@@ -141711,16 +141727,6 @@
         }
       }
     },
-    "Adds GBrain as an optional read-only source for check-ins": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把 GBrain 作为定时关怀的可选只读来源"
-          }
-        }
-      }
-    },
     "Adds Task Ideas suggestions": {
       "localizations": {
         "zh-Hans": {
@@ -141861,22 +141867,6 @@
         }
       }
     },
-    "Adds the GBrain page in Hermes HQ with hybrid search, page reader, backlinks, fact recall, and bot tools": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 InkBot 中新增 GBrain 页面，带混合搜索、页面阅读器、反向链接、事实召回和智能体工具"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adds the GBrain page in InkBot with hybrid search, page reader, backlinks, fact recall, and bot tools"
-          }
-        }
-      }
-    },
     "Adds travel cards, Cc and Bcc on email drafts, product links on orders, and connector ask-before-running rules": {
       "localizations": {
         "zh-Hans": {
@@ -141927,34 +141917,34 @@
         }
       }
     },
-    "Allow Accessibility for Hermes HQ Screen on the Mac to use control.": {
+    "Allow Accessibility for %@ on the Mac to use control.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在 Mac 上允许 InkBot Screen 使用辅助功能，以便进行控制。"
+            "value": "请在 Mac 上允许 %@ 使用辅助功能，以便进行控制。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow Accessibility for InkBot Screen on the Mac to use control."
+            "value": "Allow Accessibility for %@ on the Mac to use control."
           }
         }
       }
     },
-    "Allow Screen Recording for Hermes HQ Screen on the Mac.": {
+    "Allow Screen Recording for %@ on the Mac.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在 Mac 上允许 InkBot Screen 进行屏幕录制。"
+            "value": "请在 Mac 上允许 %@ 进行屏幕录制。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow Screen Recording for InkBot Screen on the Mac."
+            "value": "Allow Screen Recording for %@ on the Mac."
           }
         }
       }
@@ -144559,22 +144549,6 @@
         }
       }
     },
-    "GBrain must also be installed and initialized on the computer running Hermes. Open GBrain in HQ for setup instructions.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GBrain 还必须在运行 Hermes 的电脑上安装并初始化。在 InkBot 中打开 GBrain 查看设置说明。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GBrain must also be installed and initialized on the computer running Hermes. Open GBrain in InkBot for setup instructions."
-          }
-        }
-      }
-    },
     "Give Back": {
       "localizations": {
         "zh-Hans": {
@@ -145075,16 +145049,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "高血压通知"
-          }
-        }
-      }
-    },
-    "Improves GBrain setup, search, the page reader and private fact saving": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改进 GBrain 设置、搜索、页面阅读器和私人事实保存"
           }
         }
       }
@@ -147349,16 +147313,6 @@
         }
       }
     },
-    "Respects the GBrain opt-in for check-ins and recognizes more search results": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "尊重定时关怀的 GBrain 选用设置，并识别更多搜索结果"
-          }
-        }
-      }
-    },
     "Respiratory": {
       "localizations": {
         "zh-Hans": {
@@ -147449,18 +147403,18 @@
         }
       }
     },
-    "Resume sharing from Hermes HQ Screen’s menu on the Mac.": {
+    "Resume sharing from %@’s menu on the Mac.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请从 Mac 上 InkBot Screen 的菜单恢复共享。"
+            "value": "请从 Mac 上 %@ 的菜单恢复共享。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume sharing from InkBot Screen’s menu on the Mac."
+            "value": "Resume sharing from %@’s menu on the Mac."
           }
         }
       }
@@ -147711,22 +147665,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "滚动了页面"
-          }
-        }
-      }
-    },
-    "Search your knowledge base, follow links between pages and recall saved facts. This plugin connects HQ to GBrain on the computer running Hermes.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索你的知识库，跟随页面之间的链接，召回已保存的事实。这个插件把 InkBot 连接到运行 Hermes 的电脑上的 GBrain。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search your knowledge base, follow links between pages and recall saved facts. This plugin connects InkBot to GBrain on the computer running Hermes."
           }
         }
       }
@@ -148947,16 +148885,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个应用从未说明这个工具的作用。"
-          }
-        }
-      }
-    },
-    "The bot can search and read GBrain. Results may be sent to its model. GBrain may use its configured providers for hybrid search and sync. Bot writes and automatic recall are off by default.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "智能体可以搜索和读取 GBrain。结果可能会发送给它的模型。GBrain 可能会使用其配置的服务商进行混合搜索和同步。智能体写入和自动召回默认关闭。"
           }
         }
       }
@@ -150215,16 +150143,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新 %@，包含最新修复和改进。"
-          }
-        }
-      }
-    },
-    "Upgrades GBrain (Beta) with the latest knowledge graph search, page reader, and memory recall improvements.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "升级 GBrain（Beta），改进知识图谱搜索、页面阅读器和记忆召回。"
           }
         }
       }

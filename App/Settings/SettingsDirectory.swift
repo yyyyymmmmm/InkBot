@@ -395,7 +395,7 @@ enum SettingsDestination: Hashable, Identifiable {
         if ChatSettingsRows.contains(row) || row == "row:share-menu" { return .chat }
         switch row {
         case "row:tasks": return .config("workspace")
-        case "row:plugin-update-checks", "row:check-plugin-updates": return .capabilities
+        case "row:inkbot-deployment", "row:plugin-update-checks", "row:check-plugin-updates": return .capabilities
         default: return nil
         }
     }

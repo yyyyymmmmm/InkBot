@@ -239,6 +239,23 @@ nonisolated enum JobWords {
         nonEmpty(job.scheduleDisplay) ?? nonEmpty(job.schedule?.display) ?? nonEmpty(job.schedule?.expr) ?? "—"
     }
 
+    /// Omit the clock only when the next fire time is already visible in the row.
+    static func scheduleCadence(_ job: CronJob) -> String {
+        let parts = scheduleExpr(job).split(whereSeparator: \.isWhitespace)
+        guard parts.count == 5, let m = Int(parts[0]), (0..<60).contains(m),
+              let h = Int(parts[1]), (0..<24).contains(h), parts[2] == "*", parts[3] == "*",
+              let days = dayField(String(parts[4])) else { return scheduleWords(job) }
+        if days.isEmpty { return String(localized: "Every day") }
+        if let day = int(String(parts[4])), day <= 7 {
+            // The scheduler and phone can be on opposite sides of midnight.
+            let shifted = localCronSchedule(scheduleExpr(job), nextRunAt: job.nextRunAt) != nil
+            let index = shifted ? PagesDate.parse(job.nextRunAt).map { weekdayIndex($0, calendar: .current) } ?? day % 7 : day % 7
+            return String(localized: "Every \(displayWeekday(index, short: true))")
+        }
+        if let zoned = localCronSchedule(scheduleExpr(job), nextRunAt: job.nextRunAt) { return zoned }
+        return days.prefix(1).uppercased() + days.dropFirst()
+    }
+
     static func scheduleWords(_ job: CronJob, now: Date = Date(), calendar: Calendar = .current) -> String {
         jobScheduleWords(expr: scheduleExpr(job), display: scheduleDisplay(job), runAt: job.schedule?.runAt ?? "",
                          nextRunAt: job.nextRunAt, now: now, calendar: calendar)
@@ -759,7 +776,7 @@ nonisolated enum JobWords {
 
     /// A day for the edge: "Today", "Yesterday", "Tomorrow", "Mon" within a week either side, else "Nov 16"
     /// (", 2027" in another year).
-    private static func edgeDay(_ date: Date, _ now: Date, calendar: Calendar) -> String {
+    static func edgeDay(_ date: Date, _ now: Date, calendar: Calendar) -> String {
         let d = daysFrom(date, now, calendar: calendar)
         if d == 0 { return String(localized: "Today") }
         if d == 1 { return String(localized: "Tomorrow") }

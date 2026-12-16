@@ -43,6 +43,7 @@ final class AppModel: AppServices {
     private(set) var connection: ConnectionState = .connecting
     /// Increments whenever the gateway connection leaves `.ready`, so restart watchers never miss a fast reconnect.
     private(set) var connectionDropGeneration: UInt64 = 0
+    var cardDeclaration: Task<Void, Never>?
     /// [questions] The account's open approvals, questions and password prompts (spec 1x §3.2); nil under the
     /// `HQNNoServerRequests` kill switch (M1 behaviour).
     private(set) var serverRequests: ServerRequestCenter?
@@ -1005,6 +1006,7 @@ final class AppModel: AppServices {
         }
         settingsDidActivate(account, client: client)  // settings stream
         notificationsDidActivate(account, client: client)   // [notifications]
+        if connection == .ready { refreshInkBotCards() }
         shareActivated(account)                       // [share] roster for the sheet; a share made while away opens its chat
         intentsDidActivate(account, refreshCatalog: !holdingIntentCatalog)   // [intents]
         _ = PhoneCallController.shared(for: account.id)   // [phone-calls] calls left unfinished are checked again
@@ -1050,6 +1052,8 @@ final class AppModel: AppServices {
 
     /// Stops the stores and the watches; the client too unless sign-out or pool demotion keeps it.
     private func tearDown(shutdownClient: Bool, keepingPool: Bool = false) {
+        cardDeclaration?.cancel()
+        cardDeclaration = nil
         resumeRosterWaiters(teardown: true)
         botStore?.onSlimReady = nil
         groupsHub.tearDown()             // [groups] running rounds end here; nothing is interrupted on the gateway
@@ -1370,6 +1374,7 @@ final class AppModel: AppServices {
         if BrowserLinkRule.restored(from: connection, to: state) { browser?.linkRestored() }
         if state != .ready { connectionDropGeneration &+= 1 }
         connection = state
+        if state == .ready { refreshInkBotCards() } else { cardDeclaration?.cancel() }
         groupsHub.connectionChanged(state)            // [groups]
         offlineHub.connectionChanged(state, failure: client?.lastFailure)   // [offline] §5.1, before the headers read it
         onConnectionChange?()

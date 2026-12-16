@@ -45,14 +45,7 @@ struct AppearancePageView: View {
             List { Group {
                 AppearanceSections(model: model, router: router, revealed: revealed)
             }.hqMacSettingsRowInsets() }
-            .hqMacForm(settings: true)
-            .hqGroupedPage()
-            .listStyle(.insetGrouped)
-            #if !targetEnvironment(macCatalyst)
-            .listSectionSpacing(dp(28))
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
-            #endif
+            .inkBotSettingsList()
             .accessibilityIdentifier("settings.appearance-list")
             .onAppear { model.refresh() }   // App Icon's value, back from its page
             .task {
@@ -89,6 +82,7 @@ struct AppearanceSections: View {
     var revealed: String?
     // A gateway pull or a change in another window can update the mode while Settings is open.
     @AppStorage(AppearanceSetting.key) private var appearance: AppearanceSetting = .system
+    @State private var previewScale: Int?
     #if targetEnvironment(macCatalyst)
     @AppStorage(MacGlassShell.transparencyKey) private var windowTransparency = true
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
@@ -105,7 +99,6 @@ struct AppearanceSections: View {
         look(state)
         #endif
         InkBotThemeSection(state: state)
-            .id(state.skinID)
         Section {
             lightOrDark
         } header: { HQSectionLabel { Text("Appearance Mode") } } footer: {
@@ -268,16 +261,27 @@ struct AppearanceSections: View {
 
     @ViewBuilder private func size(_ state: ThemeState) -> some View {
         Section {
-            UIScaleRow(state: state, symbol: "textformat.size")
+            UIScaleRow(state: state, symbol: "textformat.size", previewScale: $previewScale)
                 .revealRow(AppearanceRows.uiScale, revealed)
         } header: {
             HStack {
                 header(.size)
                 Spacer()
-                Text(verbatim: "\(state.uiScalePercent)%")
+                Text(verbatim: "\(previewScale ?? state.uiScalePercent)%")
                     .font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                    .accessibilityIdentifier("appearance.scalePercent")
             }
-        } footer: { HQSectionFooter { Text(ThemeSettingsView.conciseScaleNote) } }
+        } footer: {
+            HQSectionFooter {
+                if let previewScale {
+                    // Preview below the thumb so the slider stays under the finger as the text wraps.
+                    Text(ThemeSettingsView.conciseScaleNote)
+                        .font(Font(HQFont.previewFootnote(at: previewScale)))
+                } else {
+                    Text(ThemeSettingsView.conciseScaleNote)
+                }
+            }
+        }
     }
 
 
@@ -364,6 +368,14 @@ private struct LookModePicker: View {
 struct UIScaleRow: View {
     var state: ThemeState
     var symbol: String?
+    @Binding var previewScale: Int?
+    @State private var dragging = false
+
+    init(state: ThemeState, symbol: String?, previewScale: Binding<Int?> = .constant(nil)) {
+        self.state = state
+        self.symbol = symbol
+        _previewScale = previewScale
+    }
 
     /// [segments] The one segmented control in both looks (the desktop strip draws the Desktop Look's presets).
     private var picker: some View {
@@ -404,8 +416,12 @@ struct UIScaleRow: View {
                 Text(verbatim: "A").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
             } maximumValueLabel: {
                 Text(verbatim: "A").font(Font.hq(.title3)).foregroundStyle(Color.hqLabel2)
+            } onEditingChanged: { editing in
+                dragging = editing
+                if !editing { finishScale() }
             }
-            .accessibilityValue(Text(verbatim: "\(state.uiScalePercent)%"))
+            .onDisappear { dragging = false; finishScale() }
+            .accessibilityValue(Text(verbatim: "\(previewScale ?? state.uiScalePercent)%"))
             .accessibilityIdentifier("theme.uiScale")
         }
     }
@@ -414,16 +430,28 @@ struct UIScaleRow: View {
     private var sliderIndex: Binding<Double> {
         let steps = ThemeState.scalePresets
         return Binding(get: {
+            let percent = previewScale ?? state.uiScalePercent
             let index = steps.indices.min {
-                abs(steps[$0] - state.uiScalePercent) < abs(steps[$1] - state.uiScalePercent)
+                abs(steps[$0] - percent) < abs(steps[$1] - percent)
             }
             return Double(index ?? 0)
         }, set: { value in
             let index = Int(value.rounded())
-            guard steps.indices.contains(index), steps[index] != Theme.shared.state.uiScalePercent else { return }
+            guard steps.indices.contains(index), steps[index] != (previewScale ?? Theme.shared.state.uiScalePercent) else { return }
             Haptics.play(.selection)
-            Theme.shared.setUIScale(steps[index])
+            if dragging {
+                previewScale = steps[index]
+            } else {
+                // Accessibility adjustments and keyboard steps can arrive without a drag.
+                Theme.shared.setUIScale(steps[index])
+            }
         })
+    }
+
+    private func finishScale() {
+        guard let percent = previewScale else { return }
+        previewScale = nil
+        if percent != Theme.shared.state.uiScalePercent { Theme.shared.setUIScale(percent) }
     }
 }
 

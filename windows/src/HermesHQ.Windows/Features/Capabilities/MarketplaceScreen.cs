@@ -167,7 +167,6 @@ internal sealed class MarketplaceScreen : Screen
         }
         if (_state.Browsing)
         {
-            main.Children.Add(GBrainSetupScreen.CatalogSection(_m));
             Discover(main, wide, contentWidth);
         }
         else Results(main, contentWidth);
@@ -760,8 +759,6 @@ internal sealed class MarketplaceScreen : Screen
             main.Children.Add(chips);
         }
 
-        var showGBrain = GBrainHome.ShowIn(_state);
-        if (showGBrain) main.Children.Add(GBrainSetupScreen.CatalogSection(_m));
         var plugins = CapabilitiesServices.PluginCatalog;
         var skills = CapabilitiesServices.SkillCatalog;
         if (_state.Kind != MarketplaceKind.Skills && plugins.Entries == null) Loading(main, "plugins", plugins.Error, () => plugins.LoadAsync(force: true));
@@ -769,7 +766,6 @@ internal sealed class MarketplaceScreen : Screen
         var results = _state.Ordered(_state.Filter(items));
         if (results.Count == 0 && (plugins.Entries != null || skills.Entries != null))
         {
-            if (showGBrain) return;
             main.Children.Add(Kit.Section(null, [Kit.Plain(_state.Trimmed.Length == 0 ? MarketplaceWords.NothingMatches : MarketplaceWords.NothingFor(_state.Trimmed))]));
             return;
         }

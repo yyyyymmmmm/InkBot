@@ -53,9 +53,7 @@ struct SoundsHapticsPageView: View {
                     SoundsHapticsRowsContent(revealed: revealed)
                 }
             }.hqMacSettingsRowInsets() }
-            .hqMacForm(settings: true)
-            .hqGroupedPage()
-            .listStyle(.insetGrouped)
+            .inkBotSettingsList()
             .accessibilityIdentifier("settings.sounds-list")
             .onAppear { model.refresh() }
             .task {

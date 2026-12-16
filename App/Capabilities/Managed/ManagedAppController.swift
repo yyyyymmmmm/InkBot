@@ -379,11 +379,14 @@ struct ManagedAppView: View {
                 }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .listStyle(.insetGrouped)
+        #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(24))
         .contentMargins(.horizontal, DeviceWord.isMac ? nil : dp(20), for: .scrollContent)
         .contentMargins(.top, MacInset.top(otherwise: dp(10)), for: .scrollContent)
+        #endif
         .accessibilityIdentifier("managed.app")
         .hqMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
         .onChange(of: page.managed?.policy) { _, _ in page.applyRules() }

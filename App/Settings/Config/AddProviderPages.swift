@@ -119,7 +119,7 @@ struct AddProviderChooser: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .modelSettingsLayout().settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .task {
             // A push can cancel the parent page's reads. Only request the missing parts, independently.

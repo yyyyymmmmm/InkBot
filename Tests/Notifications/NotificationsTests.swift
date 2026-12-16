@@ -579,6 +579,48 @@ enum UIImageForTests {
         return (push, defaults)
     }
 
+    @Test func bridgeCardsReadBackAllFiveGroupsWithoutRemoteNotifications() async {
+        let (push, _) = registrar("rendererOnly")
+        push.availableOverride = false
+        let route = InkBotPluginRoutes.bridge
+        let flags = ["draftCards", "shoppingCards", "travelCards", "actCards", "alertCards"]
+        var body: [String: Any] = ["plugin": "inkbot-bridge"]
+        for flag in flags { body[flag] = true }
+        var recorded = body
+        var paths: [String] = []
+        let call: PushRegistrar.Call = { path, method, payload in
+            #expect(payload == nil)
+            paths.append(method + " " + path)
+            if method == "GET" {
+                for flag in flags { recorded[flag + "Shown"] = true }
+                return (200, recorded)
+            }
+            return (200, ["ok": true])
+        }
+        let confirmed = await push.declareCards(route: route, body: body, call: call, current: { true })
+        #expect(confirmed)
+        let expected = ["/drafts/cards", "/shopping/cards", "/travel/cards", "/asks/cards", "/alerts/cards"]
+        #expect(paths == expected.map { "PUT " + route + $0 } + ["GET " + route + "/status"])
+        #expect(!push.active)
+        paths.removeAll()
+        _ = await push.declareCards(route: route, body: recorded, call: call, current: { true })
+        #expect(paths.isEmpty)
+    }
+
+    @Test func cardWritesStopOnSwitchAndRejectAnUnconfirmedResult() async {
+        let (push, _) = registrar("rendererSwitch")
+        let plugin = FakePlugin()
+        let body: [String: Any] = ["draftCards": true, "actCards": true, "alertCards": false]
+        let route = InkBotPluginRoutes.bridge
+        let switched = await push.declareCards(route: route, body: body, call: plugin.call, current: { plugin.calls.isEmpty })
+        #expect(!switched)
+        #expect(plugin.calls.count == 1)
+        plugin.calls = []
+        let incomplete = await push.declareCards(route: route, body: body, call: plugin.call, current: { true })
+        #expect(!incomplete)
+        #expect(plugin.calls.map(\.path) == ["/drafts/cards", "/asks/cards", "/status"].map { route + $0 })
+    }
+
     @Test func registersWithSealKeyKindsPreviewsAndTopic() async throws {
         let (push, defaults) = registrar("register")
         let plugin = FakePlugin()

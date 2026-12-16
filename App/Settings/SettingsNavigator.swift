@@ -493,7 +493,7 @@ struct CompletionSoundPicker: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
     }
 }
 
@@ -527,7 +527,7 @@ struct AttachmentLimitPage: View {
                 Text(AttachmentLimit.footer())
             } }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .onChange(of: megabytes) { _, value in
             AttachmentLimit.megabytes = value
             changed(value)

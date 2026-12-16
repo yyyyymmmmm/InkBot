@@ -203,7 +203,9 @@ struct OpenClawJobPage: View {
         return VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .center, spacing: dp(10)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
-                    Text(store.title(job))
+                    let icon = ScheduleIcon.resolve(job)
+                    if UIDevice.current.userInterfaceIdiom == .phone { ScheduleMark(icon: icon, size: 40) }
+                    Text(UIDevice.current.userInterfaceIdiom == .phone ? icon.title(store.title(job)) : store.title(job))
                         .font(Font.hq(DeviceWord.isMac ? .title3 : .title2, weight: .semibold))
                         .foregroundStyle(Color.hqLabel)
                         .fixedSize(horizontal: false, vertical: true)

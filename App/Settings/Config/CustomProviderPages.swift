@@ -268,7 +268,7 @@ struct CustomProviderEditor: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .modelSettingsLayout().settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .saveFailureFeedback(failure)
         .toolbar {
@@ -613,7 +613,7 @@ struct CustomProviderModelChooser: View {
                      : String(localized: "Type the model’s name as the service spells it."))
             } }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .accessibilityIdentifier("custom-provider.models.page")
     }
 

@@ -31,7 +31,8 @@ nonisolated struct PluginDashboardPage: Sendable, Hashable, Identifiable {
     var id: String { name }
 
     var displayLabel: String {
-        switch name {
+        if let title = DisplayName.inkBotPlugins[name] { return title }
+        return switch name {
         case "hermes-achievements": String(localized: "Achievements")
         case "hermes-hq-proactive": String(localized: "Proactivity (Beta)")
         default: label
@@ -65,7 +66,7 @@ nonisolated struct PluginDashboardPage: Sendable, Hashable, Identifiable {
 
     static func read(_ row: JSONValue) -> PluginDashboardPage? {
         guard let name = RosterText.trimmed(row["name"]), let entry = RosterText.trimmed(row["entry"]) else { return nil }
-        if shownNatively.contains(name) { return nil }
+        if shownNatively.contains(name) || PluginCatalogEntry.isRetired(name) { return nil }
         let tab = row["tab"]
         if tab?["hidden"]?.bool == true { return nil }
         if let override = tab?["override"], !override.isNull, override.bool != false { return nil }

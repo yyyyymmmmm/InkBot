@@ -521,9 +521,9 @@ import Foundation
     /// Why a Mac that answered has no picture to send, from the helper's own health (the web's readiness wording).
     static func noPictureReason(_ health: JSONValue?) -> String? {
         let helper = health?["helper"]
-        if helper?["paused"]?.bool == true { return String(localized: "Resume sharing from Hermes HQ Screen’s menu on the Mac.") }
+        if helper?["paused"]?.bool == true { return String(localized: "Resume sharing from \(MacScreen.helperName(health))’s menu on the Mac.") }
         if let capture = helper?["capture_error"]?.string.map(ScreenWire.plain), !capture.isEmpty { return ScreenWire.sentence(capture) }
-        if helper?["tcc"]?["screen"]?.bool == false { return String(localized: "Allow Screen Recording for Hermes HQ Screen on the Mac.") }
+        if helper?["tcc"]?["screen"]?.bool == false { return String(localized: "Allow Screen Recording for \(MacScreen.helperName(health)) on the Mac.") }
         if helper?["locked"]?.bool == true { return String(localized: "The Mac is locked, and its display may be asleep. Wake it, then \(DeviceWord.tap) Reconnect.") }
         return String(localized: "Its display may be asleep. Wake the Mac, then \(DeviceWord.tap) Reconnect.")
     }

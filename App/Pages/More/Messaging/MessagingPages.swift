@@ -318,10 +318,13 @@ private struct MessagingDirectory: View {
                 }
             }
         }
+        .inkBotSettingsSpacing()
         .listStyle(.insetGrouped)
+        #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(20))
         .contentMargins(.horizontal, dp(20), for: .scrollContent)
         .contentMargins(.top, dp(10), for: .scrollContent)
+        #endif
         .hqGroupedPage()
         .refreshable { await model.refresh() }
         .accessibilityIdentifier("messaging.list")
@@ -542,8 +545,11 @@ struct MessagingListView: View {
                             .listRowBackground(Color.clear)
                     }
                 }.hqMacSettingsRowInsets() }
+                .inkBotSettingsSpacing()
                 .settingsList()
+                #if targetEnvironment(macCatalyst)
                 .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // the first card at Capabilities' height (UX study #174)   // [mac] Stress test 2026-10-28 #53
+                #endif
             } else {
                 MoreErrorState(title: String(localized: "Couldn’t Load Messaging"), reason: reason) { model.reload() }
             }
@@ -644,8 +650,11 @@ struct MessagingListView: View {
                     }
                 }
             }.hqMacSettingsRowInsets() }
+            .inkBotSettingsSpacing()
             .settingsList()
+            #if targetEnvironment(macCatalyst)
             .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // the first card at Capabilities' height (UX study #174)   // [mac] Stress test 2026-10-28 #53
+            #endif
             .refreshable { await model.refresh() }
             .accessibilityIdentifier("messaging.list")
         }
@@ -794,6 +803,7 @@ struct MessagingPlatformView: View {
                         }
                     }
                 }
+                .inkBotSettingsSpacing()
                 .settingsList()
             } else {
                 ScrollViewReader { proxy in
@@ -1013,6 +1023,7 @@ struct MessagingPlatformView: View {
                 guide(url)
             }
         }.hqMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
         .settingsList()
         .refreshable { await model.refresh() }
         .environment(\.openURL, LinkOpener.openURLAction)   // [links-browser]

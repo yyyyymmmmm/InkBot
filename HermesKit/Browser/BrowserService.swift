@@ -1,5 +1,4 @@
-// Watch Browser's connection to the gateway's browser plugin (hermes-hq-browser, or dispatch-browser under its old
-// name): plugin discovery, the activity list (one socket per account, shared by the chat card, Bots and the viewer),
+// InkBot-Browser and compatible gateway plugins. Discovery, the activity list (one socket per account, shared by the chat card, Bots and the viewer),
 // the bot's own-Chrome status and the per-bot browser choice (plugin 3.6+). Ported from the web app's
 // src/browser-watch/activity-channel.ts and activity-runtime.ts.
 
@@ -136,12 +135,13 @@ nonisolated final class BrowserCloseOnce: Sendable {
     var debugWatcherCount: Int { watchers.allObjects.count }
     #endif
 
-    /// The plugin on this gateway: hermes-hq-browser, else dispatch-browser. A ready answer is reused for 5 minutes.
-    /// Throws `HTTPError` 404 when neither name answers (a setup step), anything else for a connection problem.
+    /// Only a missing health endpoint permits a legacy probe. All writes and sockets
+    /// use the selected root directly, including the older Dispatch protocol 3 gateway.
     func plugin(fresh: Bool = false, timeout: TimeInterval = 8) async throws -> Plugin {
         if !fresh, let ready, Date().timeIntervalSince(ready.at) < Self.healthReuse { return ready.plugin }
-        let first = base
-        for candidate in [first, first == BrowserWire.plugin ? BrowserWire.legacyPlugin : BrowserWire.plugin] {
+        let first = fresh ? BrowserWire.plugin : base
+        let candidates = [first] + BrowserWire.pluginRoots.filter { $0 != first }
+        for candidate in candidates {
             do {
                 var health = try await json("GET", candidate + "/health", timeout: timeout)
                 base = candidate
@@ -154,10 +154,8 @@ nonisolated final class BrowserCloseOnce: Sendable {
                 ready = found.setup == .ready ? (found, Date()) : nil
                 return found
             } catch let error as HTTPError where error.status == 404 {
-                if candidate == first { continue }
-                // Neither name answers: a ready answer still cached is stale, so the next open reads /health again.
-                ready = nil
-                throw error
+                if ready?.plugin.base == candidate { ready = nil }
+                if candidate == candidates.last { throw error }
             }
         }
         ready = nil

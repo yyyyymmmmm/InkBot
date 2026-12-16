@@ -907,11 +907,14 @@ struct ConnectorPageView: View {
                 Section { Text("This connector is no longer on your gateway.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .listStyle(.insetGrouped)
+        #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(24))
         .contentMargins(.horizontal, DeviceWord.isMac ? nil : dp(20), for: .scrollContent)
         .contentMargins(.top, MacInset.top(otherwise: dp(10)), for: .scrollContent)
+        #endif
         .accessibilityIdentifier("connector-page")
         .disabled(page.removing)
         .hqMacForm(settings: page.parent.settingsPage)

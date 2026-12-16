@@ -241,10 +241,13 @@ struct CapabilitiesView: View {
                 pageSections
             }
         }
+        .inkBotSettingsSpacing()
         .listStyle(.insetGrouped)
+        #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(20))
         .contentMargins(.horizontal, dp(20), for: .scrollContent)
         .contentMargins(.top, dp(10), for: .scrollContent)
+        #endif
         .hqGroupedPage()
         .accessibilityIdentifier("capabilities.list")
         .refreshable { await model.refresh() }
@@ -339,10 +342,10 @@ struct CapabilitiesView: View {
         // symbol, title, line and button: ContentUnavailableView dropped the symbol and its title stood about 80 pt
         // higher than Tools'.
         .hqMacListHeight()
-        .hqMacForm(settings: settingsPage)       // [mac] Stress test 2026-10-28 #8: readable width, small switches; round 9: Settings' rows
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList(settingsPage: settingsPage)
+        #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
+        #endif
         .accessibilityIdentifier("capabilities.list")
         .refreshable { await model.refresh() }
     }

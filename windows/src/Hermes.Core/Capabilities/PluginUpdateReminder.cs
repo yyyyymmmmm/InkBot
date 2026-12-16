@@ -138,7 +138,7 @@ public static class PluginUpdateReminder
 
     /// True when `plugin` counts toward the third-party plugin update reminder.
     public static bool Counts(PluginInfo plugin) =>
-        plugin.UpdateAvailable && !OwnAddOns.Contains(plugin.Name);
+        plugin.UpdateAvailable && !InkBotPlugins.Retired(plugin.Name) && !OwnAddOns.Contains(plugin.Name);
 
     /// Distinct plugin names with actionable updates (excluding computer-only Python-package updates), A–Z.
     public static IReadOnlyList<string> Names
@@ -170,7 +170,7 @@ public static class PluginUpdateReminder
     {
         get
         {
-            var names = Names.Select(AddOnChanges.DisplayTitle).ToList();
+            var names = Names.Select(name => InkBotPlugins.Label(name) ?? AddOnChanges.DisplayTitle(name)).ToList();
             if (names.Count == 0) return null;
             return names.Count == 1
                 ? $"{names[0]} has a newer version."
@@ -393,7 +393,7 @@ public static class PluginUpdateReminder
     }
 
     public static bool ShowsUpdate(string profile, PluginInfo plugin) =>
-        plugin.UpdateAvailable && !IsConfirmedCurrent(profile, plugin.Name, plugin.NewVersion);
+        plugin.UpdateAvailable && !InkBotPlugins.Retired(plugin.Name) && !IsConfirmedCurrent(profile, plugin.Name, plugin.NewVersion);
 
     private static bool IsConfirmedCurrentLocked(SavedState state, string profile, string name, string? to) =>
         state.ConfirmedCurrent.TryGetValue(profile, out var byPlugin)
@@ -520,6 +520,7 @@ public static class PluginUpdateReminder
         {
             foreach (var item in items)
             {
+                if (InkBotPlugins.Retired(item.Name)) continue;
                 if (state.Computer.TryGetValue(item.Name, out var held) && string.Equals(held, item.To ?? "", StringComparison.Ordinal))
                     continue;
                 if (IsConfirmedCurrentLocked(state, profile, item.Name, item.To))

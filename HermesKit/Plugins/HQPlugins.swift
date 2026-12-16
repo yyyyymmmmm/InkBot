@@ -7,7 +7,7 @@ extension PluginCatalogEntry {
     nonisolated static let gbrainRowID = "plugin-page." + gbrainPluginName
     private nonisolated static let retiredAddOns: Set<String> = [
         "hermes-hq-push", "dispatch-push", "hermes-hq-browser", "dispatch-browser",
-        "hermes-hq-theme", "hermes-hq-screen", "hermes-hq-proactive", gbrainPluginName
+        "hermes-hq-theme", "hermes-hq-screen", "dispatch-screen", "hermes-hq-proactive", gbrainPluginName
     ]
 
     nonisolated static func isRetired(_ name: String) -> Bool {

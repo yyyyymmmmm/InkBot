@@ -296,7 +296,6 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         view.backgroundColor = ChatPalette.sidebar
         view.accessibilityViewIsModal = !pinned
         view.accessibilityIdentifier = "inkbot.drawer"
-        heading.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: HQFont.system(ofSize: pinned ? 20 : 24, weight: .bold))
         heading.adjustsFontForContentSizeCategory = true
         heading.textColor = HQPalette.label
         heading.accessibilityTraits = .header
@@ -310,16 +309,20 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         list.sectionHeaderTopPadding = 0
         list.contentInsetAdjustmentBehavior = .never
         list.contentInset.bottom = 12
-        list.rowHeight = max(44, HQFont.preferred(.body).lineHeight + HQSpace.s16)
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (owner: InkBotDrawerController, _: UITraitCollection) in
-            owner.list.rowHeight = max(44, HQFont.preferred(.body).lineHeight + HQSpace.s16)
-            owner.list.reloadData()
+        updateFonts()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self, UITraitUserInterfaceStyle.self]) {
+            (owner: InkBotDrawerController, previous: UITraitCollection) in
+            owner.updateFonts()
+            if previous.preferredContentSizeCategory != owner.traitCollection.preferredContentSizeCategory {
+                owner.list.reloadData()
+            }
+            owner.move(to: owner.progress)
+            if !owner.pinned { owner.refreshSnapshot() }
         }
         list.estimatedRowHeight = 44
         list.register(UITableViewCell.self, forCellReuseIdentifier: "row")
         search.placeholder = String(localized: "Search Chats")
         search.accessibilityIdentifier = "inkbot.drawer.search"
-        search.font = HQFont.preferred(.body)
         search.textColor = HQPalette.label
         search.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 16, height: 1))
         search.leftViewMode = .always
@@ -418,13 +421,40 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
             contentWash.isUserInteractionEnabled = false
             contentWash.backgroundColor = .white
             front.addSubview(contentWash)
-            registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (owner: InkBotDrawerController, _) in
-                owner.move(to: owner.progress)
-            }
             view.addSubview(front)
             installSnapshot()
         }
         refresh()
+    }
+
+    private func updateFonts() {
+        heading.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: HQFont.system(ofSize: pinned ? 20 : 24, weight: .bold))
+        search.font = HQFont.preferred(.body)
+        list.rowHeight = max(44, HQFont.preferred(.body).lineHeight + HQSpace.s16)
+    }
+
+    // Settings is presented above the open drawer. Its moving front must not replay the
+    // pre-settings screenshot on dismissal. Wait until the underlying tab has its new traits.
+    private var snapshotQueued = false
+    private func refreshSnapshot() {
+        guard !snapshotQueued, viewIfLoaded?.window != nil else { return }
+        snapshotQueued = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.snapshotQueued = false
+            guard let surface = self.parent?.viewIfLoaded, let drawer = self.viewIfLoaded,
+                  drawer.window != nil, drawer.superview === surface else { return }
+            // In the phone split the active tab is a sibling of the drawer. Capture only
+            // that tab, excluding both the menu and the presented settings sheet.
+            if let page = self.tabs?.viewIfLoaded, page.superview === surface, page.frame == surface.bounds {
+                self.snapshot = page.snapshotView(afterScreenUpdates: true)
+            } else {
+                let hidden = drawer.isHidden
+                drawer.isHidden = true
+                defer { drawer.isHidden = hidden }
+                self.snapshot = surface.snapshotView(afterScreenUpdates: true)
+            }
+        }
     }
 
     private func installSnapshot() {

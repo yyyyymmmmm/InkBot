@@ -595,12 +595,10 @@ public static class ProactivityBeta
 
     public static string SourcesSummary(ProactivityStatus s, bool isMainBot)
     {
-        var includeGBrain = s.GBrainAvailable || s.GBrainEnabled;
-        var total = (isMainBot ? 3 : 2) + (includeGBrain ? 1 : 0);
+        var total = isMainBot ? 3 : 2;
         var active = (s.ScanRecentChats ? 1 : 0)
             + (s.ScoutToolsEnabled ? 1 : 0)
-            + (isMainBot && s.WatchAllBots ? 1 : 0)
-            + (includeGBrain && s.GBrainEnabled ? 1 : 0);
+            + (isMainBot && s.WatchAllBots ? 1 : 0);
         if (active == 0) return "Off";
         if (active == total) return "All on";
         return $"{active} of {total} on";
@@ -612,7 +610,6 @@ public static class ProactivityBeta
         if (s.ScanRecentChats) names.Add("Your chats");
         if (s.ScoutToolsEnabled) names.Add("Connected apps");
         if (isMainBot && s.WatchAllBots) names.Add("Other bots");
-        if (s.GBrainEnabled) names.Add("GBrain");
         return names.Count == 0 ? "Not reading any sources" : string.Join(", ", names);
     }
 

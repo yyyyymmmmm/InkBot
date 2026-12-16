@@ -54,7 +54,5 @@
              Link="Assets\InkCompanions\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
-    <!-- [WIN-SCREEN-SETUP-SEND] The Mac screen installer "Set Up with Hermes" attaches (ScreenSetupBundle checks the expected bytes). Opaque data: never run here. -->
-    <Content Include="Screen\HermesHQScreenSetup.zip" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

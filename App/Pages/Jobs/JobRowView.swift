@@ -21,6 +21,7 @@ struct JobRowModel: Hashable {
 
 struct JobRowView: View {
     var row: JobRowModel
+    var icon: ScheduleIcon = .schedule
     /// Pressed through accessibility: opens the job as a click does (`UICollectionView.pressRow`).
     var open: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -31,14 +32,10 @@ struct JobRowView: View {
 
     var body: some View {
         if UIDevice.current.userInterfaceIdiom == .phone {
-            let display = Self.cardTitle(row.title)
             HStack(spacing: InkBotSpacing.itemGap) {
-                Text(verbatim: display.icon)
-                    .font(Font.hqSystem(size: min(32, textFaceSize)))
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
+                ScheduleMark(icon: icon)
                 VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
-                    Text(verbatim: display.title)
+                    Text(verbatim: icon.title(row.title))
                         .font(Font.hq(.body, weight: .medium))
                         .foregroundStyle(Color.hqLabel)
                         .lineLimit(large ? nil : 2)
@@ -544,29 +541,120 @@ struct JobsPlainHeaderView: View {
     }
 }
 
-/// A blueprint: its title, what it does on up to two lines, a chevron. Tapping opens New Job with it chosen.
-struct BlueprintRowView: View {
-    var blueprint: Blueprint
+/// A job has no logo field. Only the explicit name or a gateway template key
+/// can identify a subject. In particular, delivery to Slack isn't a Slack job.
+nonisolated enum ScheduleIcon: Hashable {
+    case emoji(String), brand(ConnectorBrand)
+    case morning, evening, mail, news, meeting, report, backup, reading, reminder, summary, script, schedule
 
-    private var icon: String {
+    static func resolve(_ job: CronJob) -> Self {
+        let name = (job.name ?? "").pgTrim
+        let glyph = JobWords.taskEmoji(in: name)
+        if !glyph.isEmpty && name.count > 1 { return .emoji(glyph) }
+        if JobWords.jobIsScriptOnly(job) { return .script }
+        return subject(name)
+    }
+
+    static func template(_ blueprint: Blueprint) -> Self {
         switch blueprint.key {
-        case "workday-start": "☀️"
-        case "evening-winddown": "🌙"
-        case "important-mail": "📬"
-        case "habit-checkin": "✅"
-        case "learn-daily": "📚"
-        default: JobRowView.cardTitle(blueprint.displayTitle).icon
+        case "morning-brief", "workday-start": .morning
+        case "evening-winddown": .evening
+        case "important-mail": .mail
+        case "weekly-review": .report
+        case "news-digest": .news
+        case "learn-daily": .reading
+        case "custom-reminder", "bill-renewal-watch": .reminder
+        default: subject(blueprint.displayTitle)
         }
     }
+
+    static func subject(_ name: String) -> Self {
+        let words = name.lowercased().split(whereSeparator: { $0.isWhitespace || "·:：/".contains($0) })
+        // Avoid ambiguous English names such as Monday, Linear and Square.
+        let supported: [ConnectorBrand] = [.gmail, .github, .gitlab, .notion, .slack, .figma, .jira, .trello, .todoist, .dropbox, .zoom]
+        for word in words {
+            if let brand = ConnectorBrand(rawValue: String(word)), supported.contains(brand) { return .brand(brand) }
+        }
+        let subjects: [(Self, [String])] = [
+            (.mail, ["收件箱", "邮件", "inbox", "email"]),
+            (.morning, ["晨报", "早报", "早间简报", "晨间简报", "morning brief"]),
+            (.evening, ["晚报", "晚间简报", "evening brief"]),
+            (.meeting, ["会议", "日程", "meeting", "calendar"]),
+            (.backup, ["备份", "归档", "backup", "back up"]),
+            (.news, ["新闻", "资讯", "行业动态", "news"]),
+            (.reminder, ["提醒", "reminder"]),
+            (.summary, ["摘要", "简报", "summary", "briefing"]),
+            (.report, ["周报", "月报", "日报", "汇总", "复盘", "进展", "统计", "report", "weekly review"]),
+            (.reading, ["阅读", "读书", "reading"])
+        ]
+        return subjects.first { pair in pair.1.contains { name.localizedCaseInsensitiveContains($0) } }?.0 ?? .schedule
+    }
+
+    func title(_ text: String) -> String {
+        if case let .emoji(glyph) = self, text.hasPrefix(glyph), text.count > 1 { return String(text.dropFirst()).pgTrim }
+        return text
+    }
+
+    var symbol: String {
+        switch self {
+        case .morning: "sunrise"
+        case .evening: "moon.stars"
+        case .mail: "envelope"
+        case .meeting: "calendar"
+        case .news: "newspaper"
+        case .backup: "externaldrive"
+        case .reading: "book"
+        case .reminder: "bell"
+        case .summary: "doc.text"
+        case .report: "chart.bar"
+        case .script: "terminal"
+        case .schedule, .emoji, .brand: "clock"
+        }
+    }
+
+    @MainActor var color: Color {
+        switch self {
+        case .morning: .orange
+        case .meeting: .pink
+        case .mail, .backup: .blue
+        case .evening, .report: .purple
+        case .news, .reading: .teal
+        default: .hqTintText
+        }
+    }
+}
+
+struct ScheduleMark: View {
+    let icon: ScheduleIcon
+    var size: CGFloat = 44
+
+    var body: some View {
+        let side = min(HQFont.scaled(size), size * 1.25)
+        Group {
+            switch icon {
+            case .brand(let brand):
+                CatalogLogo(name: brand.rawValue, slugs: [], size: size * 0.8)
+            case .emoji(let glyph):
+                Text(verbatim: glyph).font(.system(size: side * 0.56))
+            default:
+                Image(systemName: icon.symbol).font(.system(size: side * 0.44, weight: .medium))
+                    .foregroundStyle(icon.color)
+            }
+        }
+        .frame(width: side, height: side)
+        .background(icon.color.opacity(0.1), in: RoundedRectangle(cornerRadius: side * 0.3, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+struct BlueprintRowView: View {
+    var blueprint: Blueprint
 
     var body: some View {
         Group {
             if UIDevice.current.userInterfaceIdiom == .phone {
                 HStack(spacing: InkBotSpacing.itemGap) {
-                    Text(verbatim: icon)
-                        .font(Font.hq(.title2))
-                        .frame(width: 28)
-                        .accessibilityHidden(true)
+                    ScheduleMark(icon: .template(blueprint))
                     words
                 }
                 .padding(.horizontal, InkBotSpacing.cardInset)

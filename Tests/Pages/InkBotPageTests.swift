@@ -119,27 +119,54 @@ import UIKit
         #expect(Status.completed.recentJob(job, section: .completed)?.detail == String(localized: "Last run failed"))
     }
 
-    @Test func recommendationsRotateWithoutDuplicatesAndRespectManualExpansion() {
-        let templates = (0..<7).map { Blueprint(key: String($0), title: "Template \($0)") }
-        var suggestions = InkBotTasksController.Suggestions()
-        #expect(suggestions.rows.isEmpty)
-        suggestions.update(templates, workCount: 4)
-        #expect(suggestions.canRotate)
-        #expect(suggestions.rows.map(\.key) == ["0", "1", "2"])
-        suggestions.rotate()
-        #expect(suggestions.rows.map(\.key) == ["3", "4", "5"])
-        suggestions.rotate()
-        #expect(suggestions.rows.map(\.key) == ["6", "0", "1"])
-        suggestions.update(templates, workCount: 5)
-        #expect(suggestions.rows.isEmpty)
-        suggestions.toggle()
-        suggestions.update(templates, workCount: 6)
-        #expect(suggestions.rows.count == 3)
-        suggestions.update(Array(templates.prefix(2)), workCount: 6)
-        #expect(!suggestions.canRotate)
-        #expect(Set(suggestions.rows.map(\.key)) == ["0", "1"])
-        suggestions.toggle()
-        #expect(suggestions.rows.isEmpty)
+    @Test func phoneUsesScheduleLifecycleAndStableOrder() {
+        typealias Schedule = InkBotTasksController.Schedule
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        func row(_ id: String, state: String, next: String? = nil, running: Bool = false) -> Schedule {
+            var job = CronJob(id: id)
+            job.state = state
+            job.nextRunAt = next
+            job.lastStatus = "ok"
+            job.lastRunAt = "2023-11-13T11:00:00Z"
+            return Schedule(job, attention: JobAttention(job, now: now), running: running)
+        }
+        let daily = row("daily", state: "scheduled", next: "2023-11-16T09:00:00Z")
+        let weekly = row("weekly", state: "scheduled", next: "2023-11-18T10:00:00Z")
+        let issue = row("issue", state: "error")
+        let running = row("running", state: "scheduled", running: true)
+        let unknown = row("unknown", state: "scheduled")
+        let sorted = [unknown, weekly, running, daily, issue].sorted { $0.precedes($1) }
+        #expect(sorted.map(\.job.id) == ["issue", "running", "daily", "weekly", "unknown"])
+        #expect(daily.section == .scheduled)
+        #expect(row("done", state: "completed", running: true).section == .completed)
+        #expect(row("off", state: "disabled", running: true).section == .paused)
+    }
+
+    @Test func compactCadenceKeepsComplexPlansIntact() {
+        var job = CronJob(id: "interval")
+        job.schedule = CronSchedule(kind: "cron", expr: "0 8 * * *")
+        #expect(JobWords.scheduleCadence(job) == String(localized: "Every day"))
+        job.schedule = CronSchedule(kind: "cron", expr: "0 8,14 * * 1-5")
+        #expect(JobWords.scheduleCadence(job) == JobWords.scheduleWords(job))
+    }
+
+    @Test func scheduleIconsUseOnlyExplicitTaskIdentity() {
+        var job = CronJob(id: "custom")
+        job.deliver = "slack"
+        job.prompt = "GitHub report"
+        #expect(ScheduleIcon.resolve(job) == .schedule)
+        job.name = "GitHub PR"
+        #expect(ScheduleIcon.resolve(job) == .brand(.github))
+        job.name = "github-proxy"
+        #expect(ScheduleIcon.resolve(job) == .schedule)
+        job.name = "整理项目晨报"
+        #expect(ScheduleIcon.resolve(job) == .morning)
+        job.name = "🔔 自定义任务"
+        #expect(ScheduleIcon.resolve(job).title(job.name!) == "自定义任务")
+        job.name = "Backup"
+        job.noAgent = true
+        job.script = "backup.sh"
+        #expect(ScheduleIcon.resolve(job) == .script)
     }
 
     @Test func distinguishesMissingPluginFromTaskAndPermissionErrors() {

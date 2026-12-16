@@ -80,6 +80,7 @@ struct ToolCallsSettingsView: View {
         }
         // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches. Round 9: on the Settings
         // page its rows are the page's one row height; in a chat's sheet the form's (`MacForm.rowHeight`).
+        .inkBotSettingsSpacing()
         .hqMacForm(settings: !inSheet)
         .hqGroupedPage()   // [desktoplook] the page follows the skin
         .onChange(of: style) { _, value in

@@ -138,7 +138,7 @@ struct PasswordsPageView: View {
             }
             onThisDevice
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .task { await model.load() }
         .task { await keys.load() }

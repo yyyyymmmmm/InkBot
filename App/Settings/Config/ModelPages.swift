@@ -245,7 +245,7 @@ struct ModelChooserView: View {
                 choices
             }
         }.hqMacSettingsRowInsets() }
-        .modelSettingsLayout().settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .onAppear { syncDefaultProvider() }
         .onChange(of: catalog.loaded) { _, loaded in if loaded { syncDefaultProvider() } }
@@ -389,25 +389,6 @@ struct ModelChooserView: View {
 
 // MARK: - Main model and providers
 
-extension View {
-    /// Apply model spacing before the grouped surface so the list keeps its section gaps.
-    @ViewBuilder func modelSettingsLayout() -> some View {
-        if DeviceWord.isMac {
-            self
-        } else {
-            listSectionSpacing(dp(InkBotSpacing.sectionGap))
-                .contentMargins(.top, dp(InkBotSpacing.itemGap), for: .scrollContent)
-                .contentMargins(.horizontal, dp(HQSpace.s20), for: .scrollContent)
-                .environment(\.defaultMinListRowHeight, dp(56))
-        }
-    }
-
-    /// The shared key editor selects its list style after building the rows.
-    func modelSettingsList() -> some View {
-        modelSettingsLayout().settingsList().hqMacSettingsRows()
-    }
-}
-
 /// Section labels in the model and provider directories share the phone's discovery hierarchy.
 struct ModelDirectoryHeader: View {
     let title: String
@@ -549,7 +530,7 @@ struct MainModelView: View {
                 ConfigFieldsContent(page: ConfigCatalog.page("model.main")!, store: store, router: router,
                                     excluding: ["agent.reasoning_effort", "agent.service_tier", "model"], showsLoadState: true)
             }.hqMacSettingsRowInsets() }
-            .modelSettingsLayout().settingsList().hqMacSettingsRows()
+            .inkBotSettingsList()
             .saveFailureFeedback(applyError, anchor: Self.applyFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
             .task { await load() }
@@ -1155,7 +1136,7 @@ struct FallbackModelsView: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         // [mac] Always in Edit mode with a fallback listed: a lone one had only a swipe to remove it, which a mouse can't do.
         .environment(\.editMode, .constant(list.isEmpty || DeviceWord.isMac ? .inactive : .active))
@@ -1261,7 +1242,7 @@ struct AuxiliaryModelsView: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(failure)
         .task {
             await model.load()
@@ -1340,7 +1321,7 @@ struct AuxiliaryTaskView: View {
                     .accessibilityIdentifier("aux.use-main")
                 }
             }.hqMacSettingsRowInsets() }
-            .settingsList().hqMacSettingsRows()
+            .inkBotSettingsList()
             .frame(maxHeight: dp(150))
             ModelChooserView(catalog: catalog, title: String(localized: "Model"), currentProvider: task.followsMain ? "" : task.provider,
                              currentModel: task.followsMain ? "" : task.model, note: note, pick: pick)
@@ -1615,7 +1596,7 @@ struct MixtureOfAgentsView: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(model.saveError)
         .task {
             model.saved = { [catalog, weak model] in

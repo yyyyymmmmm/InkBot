@@ -220,7 +220,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             switch self {
             case .enabled: String(localized: "Enabled Tasks")
             case .paused: String(localized: "Paused")
-            case .completed: String(localized: "Completed")
+            case .completed: String(localized: "Ended Tasks")
             }
         }
 
@@ -260,28 +260,37 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         }
     }
 
-    struct Suggestions {
-        private(set) var templates: [Blueprint] = []
-        private var offset = 0
-        private var expanded: Bool?
-        private var busy = false
+    /// One schedule belongs to exactly one segment. A manual run doesn't
+    /// reactivate a paused or terminal schedule.
+    struct Schedule {
+        let job: CronJob
+        let section: JobWords.Section
+        let date: Date?
 
-        var canRotate: Bool { templates.count > 3 }
-        var isExpanded: Bool { expanded ?? !busy }
-        var rows: [Blueprint] {
-            guard isExpanded else { return [] }
-            return (0..<min(3, templates.count)).map { templates[(offset + $0) % templates.count] }
+        init(_ job: CronJob, attention: JobAttention, running: Bool) {
+            self.job = job
+            let original = attention.section
+            section = running && Status.forJob(original) == .enabled ? .running : original
+            switch section {
+            case .paused: date = nil
+            case .completed: date = PagesDate.parse(job.lastRunAt)
+            default: date = PagesDate.parse(job.nextRunAt)
+            }
         }
 
-        mutating func update(_ values: [Blueprint], workCount: Int) {
-            templates = values
-            busy = workCount >= 5
+        private var priority: Int {
+            switch section {
+            case .needsAttention: 0
+            case .running: 1
+            default: 2
+            }
         }
 
-        mutating func toggle() { expanded = !isExpanded }
-        mutating func rotate() {
-            guard canRotate else { return }
-            offset = (offset + 3) % templates.count
+        func precedes(_ other: Self) -> Bool {
+            if priority != other.priority { return priority < other.priority }
+            if date == other.date { return job.key < other.job.key }
+            if section == .completed { return (date ?? .distantPast) > (other.date ?? .distantPast) }
+            return (date ?? .distantFuture) < (other.date ?? .distantFuture)
         }
     }
 
@@ -345,6 +354,73 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         var keywords = ""
         var output: TodoMade?
         var owner: String?
+        var icon: ScheduleIcon = .schedule
+    }
+
+    private struct ScheduleRow: View {
+        let row: Entry
+        let first: Bool
+        let last: Bool
+        @Environment(\.dynamicTypeSize) private var typeSize
+
+        var body: some View {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(6))) :
+                AnyLayout(HStackLayout(spacing: dp(8)))
+            let corner: CGFloat = 20
+            HStack(spacing: dp(12)) {
+                ScheduleMark(icon: row.icon)
+                layout {
+                    VStack(alignment: .leading, spacing: dp(4)) {
+                        Text(row.title)
+                            .font(Font.hq(.body, weight: .semibold))
+                            .foregroundStyle(Color.hqLabel)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        Text(row.detail)
+                            .font(Font.hq(.footnote))
+                            .foregroundStyle(row.group == .attention ? Color.hqRed : Color.hqLabel2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    status
+                        .font(Font.hq(.footnote, weight: .medium))
+                        .layoutPriority(1)
+                }
+                .padding(.vertical, dp(13))
+                .frame(minHeight: dp(82))
+                .overlay(alignment: .bottom) {
+                    if !last { Divider() }
+                }
+            }
+            .padding(.horizontal, dp(14))
+            .background(Color.hqGroupedCard, in: UnevenRoundedRectangle(
+                topLeadingRadius: first ? corner : 0, bottomLeadingRadius: last ? corner : 0,
+                bottomTrailingRadius: last ? corner : 0, topTrailingRadius: first ? corner : 0))
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+        }
+
+        @ViewBuilder private var status: some View {
+            if row.group == .attention {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(Font.hq(.body, weight: .medium)).foregroundStyle(Color.hqRed)
+                    .accessibilityLabel("Review Needed")
+            } else if row.group == .running {
+                ProgressView().controlSize(.small).tint(Color.hqTint)
+                    .accessibilityLabel("Task Running")
+            } else if let date = row.date {
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: dp(3)) {
+                    Text(JobWords.edgeDay(date, Date(), calendar: .current))
+                        .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                    Text(date.formatted(date: .omitted, time: .shortened))
+                        .font(Font.hq(.subheadline, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(Color.hqLabel)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel([row.group == .recent ? String(localized: "Last Run") : String(localized: "Next Run"),
+                                     JobWords.relativeDateTime(date)].joined(separator: " "))
+            }
+        }
     }
 
     private weak var pages: PagesTabs?
@@ -353,11 +429,12 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     private var list = UITableView(frame: .zero, style: .plain)
     private let phone = UIDevice.current.userInterfaceIdiom == .phone
     private let filters = UIView()
+    private let heading = UILabel()
     private var folded = Set<Group>()
     private var recentCount = 0
     private let statusStrip = InkBotListSegments(frame: .zero)
     private var status: Status = .enabled
-    private var suggestions = Suggestions()
+    private var templates: [Blueprint] = []
     private let searchScope = UIButton(type: .system)
     private let clearScope = UIButton(type: .system)
     private var sections: [(Group, [Entry])] = []
@@ -413,8 +490,9 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.panePage
-        list.backgroundColor = HQPalette.panePage
+        view.backgroundColor = phone ? HQPalette.paneGroupedPage : HQPalette.panePage
+        list.backgroundColor = view.backgroundColor
+        if phone { list.separatorStyle = .none }
         list.frame = view.bounds
         list.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         list.accessibilityIdentifier = "inkbot.tasks"
@@ -443,6 +521,10 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 self.draw()
                 self.list.setContentOffset(CGPoint(x: 0, y: -self.list.adjustedContentInset.top), animated: false)
             }, for: .valueChanged)
+            heading.text = String(localized: "Task Overview")
+            heading.textColor = HQPalette.label
+            heading.accessibilityTraits.insert(.header)
+            filters.addSubview(heading)
             filters.addSubview(statusStrip)
             registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) {
                 (controller: InkBotTasksController, _: UITraitCollection) in controller.draw()
@@ -483,16 +565,9 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         }
         addItem.accessibilityLabel = phone ? Source.jobs.createTitle : String(localized: "New Task")
         addItem.accessibilityIdentifier = "inkbot.tasks.new"
-        if phone {
-            addItem.primaryAction = UIAction { [weak self] _ in
-                guard let self, self.context?.readOnly == false, !self.jobs.store.readOnlyGateway else { return }
-                self.jobs.actions.newJob(from: self)
-            }
-        } else {
-            addItem.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] resolve in
-                resolve(self?.creationMenu() ?? [])
-            }])
-        }
+        addItem.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] resolve in
+            resolve(self?.creationMenu() ?? [])
+        }])
         if let services = pages?.services as? any AppServices {
             header = InkBotHeader(host: self, services: services, scrollView: list, title: String(localized: "Task Overview"),
                                    search: { [weak self] in self?.searchCapsule?.openSearch() }, add: nil, secondary: nil)
@@ -514,7 +589,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         filter.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] resolve in
             resolve(self?.viewMenu() ?? [])
         }])
-        let add = (context?.readOnly == false && !jobs.store.readOnlyGateway) ? addItem : nil
+        let add = (context?.readOnly == false && jobs.actions.canEdit) ? addItem : nil
         // A capability refresh can arrive after layout. Do not put a second
         // set of buttons back on the hidden bar before pushing a detail.
         if header?.isHidden != false || navigationItem.searchController != nil {
@@ -543,7 +618,24 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             action.accessibilityIdentifier = "inkbot.tasks.\(source)"
             return action
         }
-        if phone { return views }
+        if phone {
+            items.append(contentsOf: views)
+            let failures = sections.flatMap { $0.1 }.compactMap { row -> JobFailure? in
+                guard row.group == .attention, let job = jobs.store.job(key: row.key),
+                      !jobs.store.showsRunning(job) else { return nil }
+                let attention = jobs.store.attention(job)
+                return attention.failed ? attention.failure : nil
+            }
+            if failures.count > 1 {
+                let dismiss = UIAction(title: String(localized: "Dismiss Failures"), image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
+                    guard let self, self.context != nil else { return }
+                    self.jobs.actions.confirmDismissal(failures, from: self)
+                }
+                dismiss.accessibilityIdentifier = "jobs.dismiss-failures"
+                items.append(dismiss)
+            }
+            return items
+        }
         items.append(UIMenu(title: String(localized: "Task Views"), options: .displayInline, children: views))
         return items
     }
@@ -567,8 +659,13 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         let height = InkBotListMetrics.height
         var top: CGFloat = 0
         if phone {
-            statusStrip.frame = CGRect(x: 0, y: InkBotSpacing.controlGap, width: width, height: height)
-            top = statusStrip.frame.maxY + InkBotSpacing.titleGap
+            heading.isHidden = searchCapsule?.searchController?.isActive == true
+            heading.font = HQFont.scaled(26, weight: .bold, like: .title1)
+            heading.frame = CGRect(x: inset, y: InkBotSpacing.titleGap, width: max(0, width - 2 * inset),
+                                   height: ceil(heading.font.lineHeight))
+            top = heading.isHidden ? 0 : heading.frame.maxY
+            statusStrip.frame = CGRect(x: 0, y: top + InkBotSpacing.controlGap, width: width, height: height)
+            top = statusStrip.frame.maxY + InkBotSpacing.cardInset
         }
         // Keep the full roster available while searching without adding another toolbar button.
         let picking = phone && searchCapsule?.searchController?.isActive == true && (context?.bots.count ?? 0) > 1
@@ -678,7 +775,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 }
             }
         }
-        let availableBoard = supportsBoard ? pages?.kanbanStore : nil
+        let availableBoard = !phone && supportsBoard ? pages?.kanbanStore : nil
         if board !== availableBoard {
             board = availableBoard
             availableBoard?.prepare()
@@ -702,13 +799,15 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             _ = jobs.store.loading
             _ = jobs.store.hasList
             _ = jobs.store.loadError
-            _ = watching?.tasks
-            _ = watching?.goals
             _ = watching?.goalsSupported
             _ = watching?.needsAddOn
             _ = watching?.settings.enabled
-            _ = watching?.loading
-            _ = watching?.error
+            if !phone {
+                _ = watching?.tasks
+                _ = watching?.goals
+                _ = watching?.loading
+                _ = watching?.error
+            }
             _ = board?.board
             _ = board?.boardError
             _ = board?.loadingBoard
@@ -727,6 +826,11 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             guard let self else { return }
             defer { self.list.refreshControl?.endRefreshing(); self.refreshing = nil }
             guard self.canRefresh else { return }
+            if self.phone {
+                await self.jobs.store.refresh()
+                if self.canRefresh { self.draw() }
+                return
+            }
             async let jobsRead: Void = self.jobs.store.refresh()
             async let tasksRead: Void? = self.watching?.refresh(force: true)
             async let boardRead = self.board?.pullToRefresh()
@@ -739,6 +843,47 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         searchCapsule?.updateSearchState()
         query = (searchController.searchBar.text ?? "").pgTrim
         draw()
+    }
+
+    private func scheduleEntries() -> [Entry] {
+        let now = Date()
+        let profile = selectedProfile
+        let store = jobs.store
+        let schedules = store.jobs.compactMap { job -> Schedule? in
+            guard profile == nil || profile == job.owner else { return nil }
+            let schedule = Schedule(job, attention: store.attention(job, now: now), running: store.showsRunning(job))
+            return Status.forJob(schedule.section) == status ? schedule : nil
+        }
+        return schedules.sorted { $0.precedes($1) }.compactMap { item -> Entry? in
+            let job = item.job
+            let icon = ScheduleIcon.resolve(job)
+            let title = icon.title(store.title(job))
+            let agent = context?.botName(job.owner) ?? job.profileName ?? job.owner
+            let group: Group
+            let note: String
+            switch item.section {
+            case .needsAttention:
+                group = .attention
+                note = job.lastError.flatMap { $0.isEmpty ? nil : ErrorPlainWords.explain($0).title } ?? JobWords.statusWord(job)
+            case .running:
+                group = .running
+                note = JobWords.scheduleCadence(job)
+            case .completed:
+                group = .recent
+                note = JobWords.hasFailedResult(job) ? String(localized: "Last run failed") : JobWords.scheduleWords(job)
+            case .paused, .scheduled:
+                group = .upcoming
+                note = item.date == nil ? JobWords.scheduleWords(job) : JobWords.scheduleCadence(job)
+            }
+            let detail = [agent, note].filter { !$0.isEmpty && $0 != "—" }.joined(separator: " · ")
+            if !query.isEmpty {
+                let terms = [title, detail, job.name, job.prompt, job.scheduleDisplay, job.schedule?.expr,
+                             job.deliver, JobWords.rowSubtitle(job, now: now)]
+                guard terms.contains(where: { $0?.localizedCaseInsensitiveContains(query) == true }) else { return nil }
+            }
+            return Entry(source: .jobs, key: job.key, title: title, detail: detail, group: group,
+                         date: item.date, trailing: nil, owner: job.owner, icon: icon)
+        }
     }
 
     private func entries() -> [Entry] {
@@ -837,45 +982,40 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     private func draw() {
         guard visible else { return }
-        let rows = entries()
+        let rows = phone ? scheduleEntries() : entries()
         updateScopeHeader()
-        sections = Group.allCases.compactMap { group in
-            var values = rows.filter { $0.group == group }
-            if group == .recent {
-                values.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-                recentCount = values.count
-                if status == .enabled && query.isEmpty { values = Array(values.prefix(3)) }
-            } else {
-                values.sort { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
-            }
-            return values.isEmpty ? nil : (group, values)
+        if phone {
+            sections = rows.isEmpty ? [] : [(.upcoming, rows)]
+        } else {
+            groupEntries(rows)
         }
-        let (pending, error) = status.loadState(
+        let (pending, error) = phone ? (jobs.store.loading, jobs.store.loadError) : status.loadState(
             jobs: (jobs.store.loading, jobs.store.loadError),
             todos: (watching?.loading == true, watching?.needsAddOn == true ? nil : watching?.error),
             board: (board?.loadingBoard == true, board?.boardError))
-        if phone, status == .enabled, query.isEmpty, !folded.contains(.attention),
-           rows.contains(where: { $0.group == .attention && $0.source == .jobs }) {
+        if phone, status == .enabled, query.isEmpty, rows.contains(where: { $0.group == .attention }) {
             jobs.store.markAttentionSeen()
         }
-        let matchesProfile = selectedProfile == nil || selectedProfile == jobs.store.listProfile
-        let recommend = phone && matchesProfile && status == .enabled && jobs.store.hasList &&
-            context?.readOnly == false && !jobs.store.readOnlyGateway && error == nil
-        let templates = recommend ? jobs.store.blueprints.filter { JobBlueprints.matches($0, query.lowercased()) } : []
-        suggestions.update(templates, workCount: query.isEmpty ? rows.count : 0)
-        if (rows.isEmpty && suggestions.templates.isEmpty) || error != nil {
-            let text = error ?? (pending ? String(localized: "Loading…") : query.isEmpty ? status.empty : String(localized: "No Results"))
+        let profile = selectedProfile
+        let emptyScope = rows.isEmpty && !jobs.store.jobs.contains { profile == nil || $0.owner == profile }
+        let offerTemplates = phone && emptyScope && query.isEmpty && status == .enabled && jobs.store.hasList &&
+            context?.readOnly == false && jobs.actions.canEdit && error == nil && !pending
+        templates = offerTemplates ? Array(availableTemplates.prefix(3)) : []
+        if rows.isEmpty || error != nil {
+            let empty = phone && status == .completed ? String(localized: "No Ended Tasks") : status.empty
+            let text = error ?? (pending ? String(localized: "Loading…") : query.isEmpty ? empty : String(localized: "No Results"))
             var config: UIButton.Configuration = error == nil ? .plain() : .glass()
+            config.showsActivityIndicator = pending && error == nil
             config.title = error == nil ? text : text + "\n" + String(localized: "Try Again")
-            let create = error == nil && !pending && query.isEmpty && status == .enabled && context?.readOnly == false && !jobs.store.readOnlyGateway
+            let create = error == nil && !pending && query.isEmpty && status == .enabled && context?.readOnly == false && jobs.actions.canEdit && (!phone || emptyScope)
             if create {
-                config.title = String(localized: "Give your agent a recurring task")
-                config.subtitle = String(localized: "New Task")
+                config.title = phone ? String(localized: "Custom Scheduled Task") : String(localized: "Give your agent a recurring task")
+                config.subtitle = phone ? nil : String(localized: "New Task")
                 config.image = UIImage(systemName: "plus.circle")
                 config.imagePlacement = .top
             }
             config.titleAlignment = .center
-            config.baseForegroundColor = error == nil ? HQPalette.label2 : HQPalette.tint
+            config.baseForegroundColor = create || error != nil ? HQPalette.tintText : HQPalette.label2
             let retry = UIButton(configuration: config)
             retry.addAction(UIAction { [weak self] _ in if let self { if create { self.jobs.actions.newJob(from: self) } else { self.refresh() } } }, for: .primaryActionTriggered)
             retry.titleLabel?.numberOfLines = 3
@@ -893,61 +1033,47 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         list.reloadData()
     }
 
+    private func groupEntries(_ rows: [Entry]) {
+        sections = Group.allCases.compactMap { group in
+            var values = rows.filter { $0.group == group }
+            if group == .recent {
+                values.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+                recentCount = values.count
+                if status == .enabled && query.isEmpty { values = Array(values.prefix(3)) }
+            } else {
+                values.sort { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+            }
+            return values.isEmpty ? nil : (group, values)
+        }
+    }
+
     func numberOfSections(in tableView: UITableView) -> Int {
-        sections.count + (suggestions.templates.isEmpty ? 0 : 1)
+        sections.count + (templates.isEmpty ? 0 : 1)
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        section == sections.count ? suggestions.rows.count : (status == .enabled && folded.contains(sections[section].0) ? 0 : sections[section].1.count)
+        section == sections.count ? templates.count : (status == .enabled && folded.contains(sections[section].0) ? 0 : sections[section].1.count)
     }
 
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
         if section == sections.count { return InkBotListMetrics.height + 6 }
-        return status == .enabled ? ceil(InkBotListMetrics.font(.semibold).lineHeight) + 27 : .leastNormalMagnitude
-    }
-
-    private func suggestionHeader() -> UIView {
-        let stack = UIStackView()
-        stack.backgroundColor = HQPalette.panePage
-        stack.isLayoutMarginsRelativeArrangement = true
-        let inset = InkBotListMetrics.inset(list.bounds.width)
-        stack.directionalLayoutMargins = .init(top: 6, leading: inset, bottom: 0, trailing: inset)
-        var config = UIButton.Configuration.plain()
-        config.title = String(localized: "Recommended")
-        config.baseForegroundColor = HQPalette.label2
-        config.image = UIImage(systemName: suggestions.isExpanded ? "chevron.down" : "chevron.forward")
-        config.imagePlacement = .trailing
-        config.imagePadding = 6
-        config.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
-        config.contentInsets = .zero
-        let toggle = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
-            self?.suggestions.toggle()
-            self?.draw()
-        })
-        toggle.contentHorizontalAlignment = .leading
-        toggle.accessibilityIdentifier = "inkbot.tasks.recommendations"
-        toggle.accessibilityTraits.insert(.header)
-        toggle.accessibilityValue = suggestions.isExpanded ? String(localized: "Expanded") : String(localized: "Collapsed")
-        stack.addArrangedSubview(toggle)
-        if suggestions.canRotate && suggestions.isExpanded {
-            var action = UIButton.Configuration.plain()
-            action.title = String(localized: "Refresh Suggestions")
-            action.baseForegroundColor = HQPalette.tintText
-            action.contentInsets = .zero
-            let refresh = UIButton(configuration: action, primaryAction: UIAction { [weak self] _ in
-                self?.suggestions.rotate()
-                self?.draw()
-            })
-            refresh.accessibilityIdentifier = "inkbot.tasks.refreshSuggestions"
-            refresh.setContentHuggingPriority(.required, for: .horizontal)
-            stack.addArrangedSubview(refresh)
-        }
-        return stack
+        return !phone && status == .enabled ? ceil(InkBotListMetrics.font(.semibold).lineHeight) + 27 : .leastNormalMagnitude
     }
 
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
-        if section == sections.count { return suggestionHeader() }
-        guard status == .enabled else { return nil }
+        if section == sections.count {
+            let stack = UIStackView()
+            stack.isLayoutMarginsRelativeArrangement = true
+            stack.directionalLayoutMargins = .init(top: 0, leading: InkBotListMetrics.inset(list.bounds.width), bottom: 0, trailing: 0)
+            let title = UILabel()
+            title.font = InkBotListMetrics.font(.semibold)
+            title.text = String(localized: "Start from a Template")
+            title.textColor = HQPalette.label2
+            title.accessibilityTraits.insert(.header)
+            stack.addArrangedSubview(title)
+            return stack
+        }
+        guard !phone, status == .enabled else { return nil }
         let header = UIView()
         header.backgroundColor = HQPalette.panePage
         let (group, rows) = sections[section]
@@ -970,33 +1096,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         label.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(label)
         let inset = InkBotListMetrics.inset(tableView.bounds.width)
-        let failures = group == .attention && phone ? rows.compactMap { row -> JobFailure? in
-            guard row.source == .jobs, let job = jobs.store.job(key: row.key), !jobs.store.showsRunning(job) else { return nil }
-            let attention = jobs.store.attention(job)
-            return attention.failed ? attention.failure : nil
-        } : []
-        if failures.count > 1 {
-            let dismiss = UIButton(type: .system)
-            dismiss.setImage(UIImage(systemName: "checkmark.circle"), for: .normal)
-            dismiss.tintColor = HQPalette.tintText
-            dismiss.accessibilityIdentifier = "jobs.dismiss-failures"
-            dismiss.accessibilityLabel = String(localized: "Dismiss Failures")
-            dismiss.addAction(UIAction { [weak self] _ in
-                guard let self, self.context != nil else { return }
-                self.jobs.actions.confirmDismissal(failures, from: self)
-            }, for: .touchUpInside)
-            dismiss.translatesAutoresizingMaskIntoConstraints = false
-            header.addSubview(dismiss)
-            NSLayoutConstraint.activate([
-                dismiss.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -inset),
-                dismiss.topAnchor.constraint(equalTo: header.topAnchor),
-                dismiss.bottomAnchor.constraint(equalTo: header.bottomAnchor),
-                dismiss.widthAnchor.constraint(equalToConstant: 44),
-                label.trailingAnchor.constraint(equalTo: dismiss.leadingAnchor)
-            ])
-        } else {
-            label.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -inset).isActive = true
-        }
+        label.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -inset).isActive = true
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: inset),
             label.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -7)
@@ -1006,7 +1106,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         if indexPath.section == sections.count {
-            let blueprint = suggestions.rows[indexPath.row]
+            let blueprint = templates[indexPath.row]
             let cell = tableView.dequeueReusableCell(withIdentifier: "schedule", for: indexPath)
             cell.backgroundColor = .clear
             cell.separatorInset = UIEdgeInsets(top: 0, left: tableView.bounds.width, bottom: 0, right: 0)
@@ -1015,6 +1115,18 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             return cell
         }
         let row = sections[indexPath.section].1[indexPath.row]
+        if phone {
+            let cell = tableView.dequeueReusableCell(withIdentifier: "schedule", for: indexPath)
+            let count = sections[indexPath.section].1.count
+            let inset = InkBotListMetrics.inset(tableView.bounds.width)
+            cell.backgroundColor = .clear
+            cell.accessibilityIdentifier = (row.group == .recent ? "inkbot.completed." : "inkbot.schedule.") + row.key
+            cell.contentConfiguration = UIHostingConfiguration {
+                ScheduleRow(row: row, first: indexPath.row == 0, last: indexPath.row == count - 1)
+                    .padding(.horizontal, inset)
+            }.margins(.all, 0)
+            return cell
+        }
         let cell = tableView.dequeueReusableCell(withIdentifier: "work", for: indexPath) as! InkBotWorkCell
         let alert = row.group == .attention
         let running = row.group == .running
@@ -1056,8 +1168,8 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         tableView.deselectRow(at: indexPath, animated: true)
         if indexPath.section == sections.count {
             guard context?.readOnly == false, !jobs.store.readOnlyGateway,
-                  suggestions.rows.indices.contains(indexPath.row) else { return }
-            let blueprint = suggestions.rows[indexPath.row]
+                  templates.indices.contains(indexPath.row) else { return }
+            let blueprint = templates[indexPath.row]
             guard selectedProfile == nil || selectedProfile == jobs.store.listProfile,
                   jobs.store.blueprints.contains(blueprint) else { return }
             jobs.actions.startRecommendation(blueprint, from: self)
@@ -1130,8 +1242,31 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         }
     }
 
+    private var availableTemplates: [Blueprint] {
+        guard selectedProfile == nil || selectedProfile == jobs.store.listProfile else { return [] }
+        return jobs.store.blueprints
+    }
+
     private func creationMenu() -> [UIMenuElement] {
         guard context?.readOnly == false, !jobs.store.readOnlyGateway else { return [] }
+        if phone {
+            let custom = UIAction(title: String(localized: "Custom Scheduled Task"), image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
+                self?.open(.jobs, create: true)
+            }
+            custom.accessibilityIdentifier = "inkbot.tasks.custom"
+            let profile = jobs.store.listProfile
+            let choices = availableTemplates.map { blueprint in
+                let action = UIAction(title: blueprint.displayTitle, image: UIImage(systemName: ScheduleIcon.template(blueprint).symbol)) { [weak self] _ in
+                    guard let self, self.context?.readOnly == false, !self.jobs.store.readOnlyGateway,
+                          profile == self.jobs.store.listProfile, self.availableTemplates.contains(blueprint) else { return }
+                    self.jobs.actions.startRecommendation(blueprint, from: self)
+                }
+                action.accessibilityIdentifier = "inkbot.tasks.recommendation." + blueprint.key
+                return action
+            }
+            guard !choices.isEmpty else { return [custom] }
+            return [custom, UIMenu(title: String(localized: "Start from a Template"), options: .displayInline, children: choices)]
+        }
         return sources.map { source in
             UIAction(title: source.name, image: UIImage(systemName: source.symbol)) { [weak self] _ in self?.open(source, create: true) }
         }
@@ -1143,7 +1278,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         switch source {
         case .jobs:
             if let key {
-                jobs.openListJob(key, from: self, readOnly: context.readOnly)
+                jobs.openDetail(key, from: self)
             } else if create {
                 jobs.actions.newJob(from: self)
             } else {

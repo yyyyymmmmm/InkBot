@@ -46,23 +46,23 @@ nonisolated enum MacFixture {
     @Test func theOldRouteIsTriedOnA404AndAskedFirstAfterwards() async throws {
         let client = FakeGatewayClient()
         client.onRest { path, _ in
-            if path.contains("hermes-hq-screen") { throw HTTPError(status: 404, body: nil) }
+            if !path.contains("dispatch-screen") { throw HTTPError(status: 404, body: nil) }
             return Data(#"{"installed":true,"control":true}"#.utf8)
         }
         let reader = MacScreenHealthReader(rest: client)
         #expect(try await reader.read()?["installed"]?.bool == true)
-        #expect(client.restLog.map(\.path) == ["/api/plugins/hermes-hq-screen/health", "/api/plugins/dispatch-screen/health"])
+        #expect(client.restLog.map(\.path) == ["/api/plugins/inkbot-screen/health", "/api/plugins/hermes-hq-screen/health", "/api/plugins/dispatch-screen/health"])
         _ = try await reader.read()
         #expect(client.restLog.map(\.path).suffix(1) == ["/api/plugins/dispatch-screen/health"])
-        #expect(client.restLog.count == 3)
+        #expect(client.restLog.count == 4)
         #expect(await reader.remembered == .legacy)
     }
 
-    @Test func bothMissingIsNoPluginAndForgetsTheRememberedRoute() async throws {
+    @Test func allMissingIsNoPluginAndForgetsTheRememberedRoute() async throws {
         let client = FakeGatewayClient()
         let legacyGone = Locked(false)
         client.onRest { path, _ in
-            if path.contains("hermes-hq-screen") || legacyGone.value { throw HTTPError(status: 404, body: nil) }
+            if !path.contains("dispatch-screen") || legacyGone.value { throw HTTPError(status: 404, body: nil) }
             return Data(#"{"installed":true}"#.utf8)
         }
         let reader = MacScreenHealthReader(rest: client)
@@ -74,7 +74,19 @@ nonisolated enum MacFixture {
         client.onRest { _, _ in Data(#"{"installed":true}"#.utf8) }
         _ = try await reader.read()
         _ = try await reader.read()
-        #expect(client.restLog.map(\.path).suffix(2) == ["/api/plugins/hermes-hq-screen/health", "/api/plugins/hermes-hq-screen/health"])
+        #expect(client.restLog.map(\.path).suffix(2) == ["/api/plugins/inkbot-screen/health", "/api/plugins/inkbot-screen/health"])
+    }
+
+    @Test func hqGatewaysStillAnswerBeforeTheDispatchFallback() async throws {
+        let client = FakeGatewayClient()
+        client.onRest { path, _ in
+            if path.contains("inkbot-screen") { throw HTTPError(status: 404, body: nil) }
+            return Data(#"{"installed":true}"#.utf8)
+        }
+        let reader = MacScreenHealthReader(rest: client)
+        _ = try await reader.read()
+        #expect(await reader.remembered == .hq)
+        #expect(client.restLog.count == 2)
     }
 
     @Test func anyOtherFailureIsThrownNotMistakenForMissing() async {
@@ -189,6 +201,17 @@ nonisolated final class SlowRestClient: GatewayClient, Sendable {
         // 16
         says("Viewing and control are ready. Open Screen, then tap Take Control to use the pointer and keyboard.", MacFixture.health())
         #expect(MacScreenReadiness.ready == message(MacFixture.health()))
+    }
+
+    @Test func permissionPromptsNameTheInstalledInkBotHelper() {
+        says("Allow Screen Recording for InkBot-Screen on the Mac.", MacFixture.health {
+            $0["plugin"] = "inkbot-screen"
+            $0["helper"] = ["ok": true, "tcc": ["screen": false]]
+        })
+        says("Allow Accessibility for InkBot-Screen on the Mac to use control.", MacFixture.health {
+            $0["plugin"] = "inkbot-screen"
+            $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": false]]
+        })
     }
 
     @Test func earlierLinesWin() {

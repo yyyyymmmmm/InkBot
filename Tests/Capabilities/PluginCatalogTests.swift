@@ -63,6 +63,17 @@ import Testing
         #expect(412.starWords == "412")
     }
 
+    @Test func inkBotGatewayPluginsUseStableIDsAndBrandedTitles() throws {
+        for suffix in ["Bridge", "Browser", "Proactive", "Screen"] {
+            let id = "inkbot-" + suffix.lowercased()
+            let info = try #require(PluginInfo.read(["name": .string(id), "version": "1"]))
+            #expect(info.name == id)
+            #expect(info.title == "InkBot-" + suffix)
+            #expect(!PluginCatalogEntry.isRetired(id))
+        }
+        #expect(DisplayName.title("example-tools") == "Example Tools")
+    }
+
     @Test func inkBotOffersNoBundledAddOns() throws {
         for name in ["push", "browser", "theme", "screen", "proactive", "gbrain"] {
             #expect(PluginCatalogEntry.isRetired("hermes-hq-" + name))

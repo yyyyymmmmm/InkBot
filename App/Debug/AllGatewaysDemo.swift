@@ -469,6 +469,10 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             ]
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "InkBotWorkReview") {
+                jobs.append(["id":"demo-paused", "name":"整理阅读清单", "profile":"default", "enabled":false,
+                             "state":"paused", "schedule":["kind":"cron", "expr":"30 18 * * 1-5"]])
+                jobs.append(["id":"demo-ended", "name":"提醒提交周报", "profile":"default", "enabled":false,
+                             "state":"completed", "last_run_at":.string(formatter.string(from: previous)), "last_status":"ok"])
                 jobs.append(["id":"demo-running", "name":"整理会议纪要", "profile":"default", "enabled":true,
                              "state":"running", "latest_execution":["status":"running","claimed_at":.string(formatter.string(from: now))],
                              "schedule":["kind":"cron", "expr":"0 10 * * *"]])
@@ -494,8 +498,8 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             let edited = state.withLock { $0.editedJobs }
             jobs = jobs.map { edited[$0["id"]?.string ?? ""] ?? $0 }
             if path == "/api/cron/jobs/demo-brief/runs" {
-                let run: JSONValue = ["id": "demo-chat-0", "profile": "default", "source": "cron",
-                                      "title": "项目晨报", "message_count": 4,
+                let run: JSONValue = ["id": "demo-brief-run", "profile": "default", "source": "cron",
+                                      "title": "项目晨报", "message_count": 4, "started_at": .number(previous.timeIntervalSince1970),
                                       "last_active": .number(previous.timeIntervalSince1970)]
                 return try JSONValue.array([run]).encoded()
             }
@@ -610,7 +614,7 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
                                       "messaging": ["sessions": []]]
             return try sidebar.encoded()
         }
-        if path.contains("/api/sessions/") && path.hasSuffix("/history") {
+        if path == "/api/sessions/demo-brief-run/messages" || (path.contains("/api/sessions/") && path.hasSuffix("/history")) {
             let comps = path.split(separator: "/")
             if let idx = comps.firstIndex(of: "sessions"), idx + 1 < comps.count {
                 let sid = String(comps[idx + 1])
@@ -661,11 +665,19 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
         }
     }
 
+    private func demoTranscript(_ sessionId: String) -> [(role: String, text: String)] {
+        return sessionId == "demo-brief-run" ? [
+            ("user", "整理项目最新进展。"),
+            ("assistant", "今天优先确认设计稿，再安排版本验收。\n\n## 项目进展\n\n- 首页交互稿已更新\n- 反馈清单已整理\n\n## 今日安排\n\n**10:00** 设计评审\n\n**15:00** 版本验收"),
+            ("user", "会议谁来主持？"), ("assistant", "主持人待确认。")
+        ] : fixture.transcripts[sessionId] ?? [("assistant", "Connected to \(account.label).")]
+    }
+
     private func historyRows(for sessionId: String) -> [[String: Any]] {
         if UserDefaults.standard.bool(forKey: "InkBotFileReview"), sessionId.hasSuffix("demo-library") {
             return [["id": 1, "role": "assistant", "content": "MEDIA:/home/hermes/reports/产品周报.md"]]
         }
-        let pairs = fixture.transcripts[sessionId] ?? [("assistant", "Connected to \(account.label).")]
+        let pairs = demoTranscript(sessionId)
         let base = Date().timeIntervalSince1970 - Double(pairs.count * 60)
         return pairs.enumerated().map { idx, item in
             [
@@ -681,7 +693,7 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
         if UserDefaults.standard.bool(forKey: "InkBotFileReview"), sessionId.hasSuffix("demo-library") {
             return [["id": 1, "role": "assistant", "content": "MEDIA:/home/hermes/reports/产品周报.md"]]
         }
-        let pairs = fixture.transcripts[sessionId] ?? [("assistant", "Connected to \(account.label).")]
+        let pairs = demoTranscript(sessionId)
         let base = Date().timeIntervalSince1970 - Double(pairs.count * 60)
         return pairs.enumerated().map { idx, item in
             .object([

@@ -98,7 +98,7 @@ import UserNotifications
 
     // MARK: Identity
 
-    /// Push can reach this build at all: the original App Store identity (the relay and the plugin take only its topic).
+    /// Signed builds must use a supported notification topic.
     /// DEBUG: `-HQDebugPushAnyTopic YES` lets a fixture plugin register the native identity too.
     static var available: Bool {
         #if DEBUG
@@ -134,46 +134,64 @@ import UserNotifications
         defaults.set(routes, forKey: "hermes.push.routes")
     }
 
+    private var primaryRoute: String {
+        AppIdentity.current.usesInkBotBridge ? InkBotPluginRoutes.bridge : PushPolicy.route
+    }
+
+    // A status reread is decisive even when a PUT timed out. No credentials, notification
+    // registration or push settings are involved. A failed verification is retried on reconnect.
+    private var cardWrites = Set<UUID>()
+    func declareCards(route: String, body: [String: Any], call: Call,
+                      current: @MainActor () -> Bool) async -> Bool {
+        let groups = [
+            (DraftCards.cardsPath, "draftCards", DraftCards.cardsUntold(body)),
+            (ShoppingCards.cardsPath, "shoppingCards", ShoppingCards.cardsUntold(body)),
+            (TravelCards.cardsPath, "travelCards", TravelCards.cardsUntold(body)),
+            (AskCards.cardsPath, "actCards", AskCards.cardsUntold(body)),
+            (MessageAlertCards.cardsPath, "alertCards", MessageAlertCards.cardsUntold(body))
+        ].filter { $0.2 }
+        guard !groups.isEmpty else { return true }
+        let key = epoch
+        guard current(), cardWrites.insert(key).inserted else { return false }
+        defer { cardWrites.remove(key) }
+        for (path, _, _) in groups {
+            guard current() else { return false }
+            let result = await call(route + path, "PUT", nil)
+            if result.status == 401 || result.status == 403 { return false }
+        }
+        guard current() else { return false }
+        let result = await call(route + "/status", "GET", nil)
+        guard current(), result.status == 200, let reread = result.body,
+              reread["plugin"] as? String == body["plugin"] as? String else { return false }
+        let confirmed = groups.filter { reread[$0.1] as? Bool == true && reread[$0.1 + "Shown"] as? Bool == true }
+        AppLog.note("cards", "confirmed \(confirmed.count) of \(groups.count) renderer declarations")
+        return confirmed.count == groups.count
+    }
+
     private func probe(_ call: Call, account: String) async -> (status: Int, body: [String: Any]?) {
-        var result = await call(PushPolicy.route + "/status", "GET", nil)
+        let admitted = epoch
+        var result = await call(primaryRoute + "/status", "GET", nil)
         var legacy = false
-        if result.status == 404 {
+        if result.status == 404, !AppIdentity.current.usesInkBotBridge {
             let old = await call(PushPolicy.legacyRoute + "/status", "GET", nil)
             if old.status != 404 { result = old; legacy = old.status == 200 }
         }
-        if result.status == 200 { remember(legacy ? PushPolicy.legacyRoute : PushPolicy.route, for: account) }
+        guard epoch == admitted, owner == account else { return (0, nil) }
+        if result.status == 200 { remember(legacy ? PushPolicy.legacyRoute : primaryRoute, for: account) }
         legacyStatus = legacy
-        // [drafts] An add-on with draft_message gives it to bots only once an app that draws the card says so.
-        if result.status == 200, !legacy, DraftCards.cardsUntold(result.body) {
-            let told = await call(PushPolicy.route + DraftCards.cardsPath, "PUT", nil)
-            AppLog.note("drafts", "told the add-on this app draws draft cards (\(told.status))")
-        }
-        // [shopping] The same for show_products and order_card: offered to bots once an app that draws the cards says so.
-        if result.status == 200, !legacy, ShoppingCards.cardsUntold(result.body) {
-            let told = await call(PushPolicy.route + ShoppingCards.cardsPath, "PUT", nil)
-            AppLog.note("shopping", "told the add-on this app draws shopping cards (\(told.status))")
-        }
-        // [travel] The same for show_flights and show_hotels: offered to bots once an app that draws the cards says so.
-        if result.status == 200, !legacy, TravelCards.cardsUntold(result.body) {
-            let told = await call(PushPolicy.route + TravelCards.cardsPath, "PUT", nil)
-            AppLog.note("travel", "told the add-on this app draws travel cards (\(told.status))")
-        }
-        // [asks] The same for ask_to_act: offered to bots once an app that draws the card says so.
-        if result.status == 200, !legacy, AskCards.cardsUntold(result.body) {
-            let told = await call(PushPolicy.route + AskCards.cardsPath, "PUT", nil)
-            AppLog.note("asks", "told the add-on this app draws ask cards (\(told.status))")
-        }
-        // [alerts] The same for notify_message: offered to bots once an app that draws rich notification cards says so.
-        if result.status == 200, !legacy, MessageAlertCards.cardsUntold(result.body) {
-            let told = await call(PushPolicy.route + MessageAlertCards.cardsPath, "PUT", nil)
-            AppLog.note("alerts", "told the add-on this app draws alert cards (\(told.status))")
+        if result.status == 200, !legacy, let body = result.body {
+            _ = await declareCards(route: primaryRoute, body: body, call: call) {
+                self.epoch == admitted && self.owner == account && !Task.isCancelled
+            }
         }
         return result
     }
 
     private func send(_ call: Call, account: String, _ path: String, _ method: String, _ body: [String: Any]?) async -> (status: Int, body: [String: Any]?) {
         var result: (status: Int, body: [String: Any]?) = (0, nil)
-        for route in PushPolicy.routes(preferring: routes[account]) {
+        // A device token for InkBot must never be forwarded to a legacy push provider.
+        let candidates = AppIdentity.current.usesInkBotBridge ? [primaryRoute] : PushPolicy.routes(preferring: routes[account])
+        for route in candidates {
             result = await call(route + path, method, body)
             if result.status != 404 {
                 if result.status != 0 { remember(route, for: account) }

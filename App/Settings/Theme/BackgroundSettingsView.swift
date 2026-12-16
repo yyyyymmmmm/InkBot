@@ -125,18 +125,18 @@ struct BackgroundPage: View {
                     OpenClawChatBackgroundRow()
                 } footer: { HQSectionFooter { Text(BackdropLines.note) } }
             }
-            .hqMacForm(settings: true)
-            .hqGroupedPage()
-            .listStyle(.insetGrouped)
+            .inkBotSettingsList()
         } else {
             pictureSettings
         }
     }
 
+    @State private var columnInset = HQSpace.s20
+
     @ViewBuilder private var pictureSettings: some View {
         let _ = (backdrop.revision, Backdrop.app.revision)
         let dim = Int((draftDim ?? Double(backdrop.dim)).rounded())
-        let side: CGFloat = DeviceWord.isMac ? dp(20) : 16
+        let side = DeviceWord.isMac ? dp(20) : dp(columnInset)
         VStack(spacing: 0) {
             // Pinned preview + live Wash / Blur / Cards strip so every adjustment is visible in real time.
             VStack(spacing: dp(10)) {
@@ -152,7 +152,7 @@ struct BackgroundPage: View {
                 categoryChips
             }
             .padding(.horizontal, side)
-            .padding(.top, dp(8))
+            .padding(.top, DeviceWord.isMac ? dp(8) : dp(InkBotSpacing.itemGap))
             .padding(.bottom, dp(10))
 
             ScrollView {
@@ -178,6 +178,7 @@ struct BackgroundPage: View {
             }
         }
         .background(Color(uiColor: HQPalette.groupedPage).ignoresSafeArea())
+        .settingsColumnInset($columnInset)
         .hqMacForm(settings: true)
         .onAppear {
             guard !syncedInitialGroup else { return }

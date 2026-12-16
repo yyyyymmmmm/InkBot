@@ -20,6 +20,9 @@ final class Theme {
     @ObservationIgnored private var boldTextWatch: NSObjectProtocol?
     @ObservationIgnored private var boldTextDrawn = HQFont.portalBoldText
     @ObservationIgnored private var watchedWindows = Set<ObjectIdentifier>()
+    #if !targetEnvironment(macCatalyst)
+    @ObservationIgnored private var pendingRefresh: (link: UIUpdateLink, from: ThemeState)?
+    #endif
 
     init(store: ThemeStore = ThemeStore(lookAllowed: ThemeFeature.desktopLook)) {
         self.store = store
@@ -210,7 +213,7 @@ final class Theme {
     func choosePalette(_ id: String) {
         guard SkinCatalog.inkBotThemes.contains(where: { $0.id == id }) else { return }
         store.pick(skin: id)
-        reload(animated: false)
+        reload(animated: false, interactive: true)
     }
 
     func pick(skin id: String) {
@@ -243,7 +246,8 @@ final class Theme {
 
     func setUIScale(_ percent: Int) {
         store.setUIScale(percent)
-        reload()
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        reload(animated: !phone, interactive: phone)
     }
 
     /// [density] Theme › Density. [desktop-density] The look in use's own: each look keeps the one picked in it.
@@ -272,13 +276,23 @@ final class Theme {
         reload()
     }
 
-    /// Reads the stored state again and repaints if it changed. One cross-dissolve, none under Reduce Motion; no
-    /// screen is torn down.
-    func reload(animated: Bool = true) {
+    /// Install the palette and font metrics immediately. On iPhone let the picker and preview
+    /// reach the display before asking UIKit lists and open transcripts to rebuild their rows.
+    func reload(animated: Bool = true, interactive: Bool = false) {
         let next = store.loadAppearance()
         guard next != state else { return }
-        let layoutChanged = next.layoutSignature != state.layoutSignature
-        let lookChanged = next.desktopLook != state.desktopLook
+        let targets = windows
+        var previous = state
+        #if !targetEnvironment(macCatalyst)
+        if let pendingRefresh {
+            // Multiple choices in a frame need one refresh relative to the last rendered layout.
+            previous = pendingRefresh.from
+            pendingRefresh.link.isEnabled = false
+            self.pendingRefresh = nil
+        }
+        #endif
+        let layoutChanged = next.layoutSignature != previous.layoutSignature
+        let lookChanged = next.desktopLook != previous.desktopLook
         let solidBefore = Self.solidChrome   // [paper-solid] Paper's solid chrome came or went: restyle as a look change
         let apply = { [self] in
             state = next
@@ -286,24 +300,48 @@ final class Theme {
             if next.desktopLook { ThemeChrome.prepareSolidChrome() }
             let solidChanged = Self.solidChrome != solidBefore
             if Self.solidChrome { ThemeChrome.preparePanelHook() }
+            let restyle = lookChanged || next.desktopLook || layoutChanged || solidChanged
+            #if !targetEnvironment(macCatalyst)
+            if interactive, UIDevice.current.userInterfaceIdiom == .phone,
+               let scene = targets.first(where: { $0.isKeyWindow && $0.windowScene?.activationState == .foregroundActive })?.windowScene {
+                UIView.performWithoutAnimation { for window in targets { adopt(window) } }
+                let link = UIUpdateLink(windowScene: scene)
+                pendingRefresh = (link, previous)
+                link.addAction(to: .afterCATransactionCommit) { [weak self] link, _ in
+                    link.isEnabled = false
+                    guard let self, self.pendingRefresh?.link === link else { return }
+                    self.pendingRefresh = nil
+                    self.refresh(self.windows, restyle: restyle, layout: layoutChanged, look: lookChanged, forceLayout: false)
+                }
+                link.requiresContinuousUpdates = true
+                link.isEnabled = true
+                return
+            }
+            #endif
             UIView.performWithoutAnimation {
-                for window in windows {
+                for window in targets {
                     adopt(window)
                     window.updateTraitsIfNeeded()
-                    // [mac] A UI Scale step in the iOS look (the Mac's text size) re-lays the screens too.
-                    if lookChanged || next.desktopLook || layoutChanged || solidChanged { ThemeChrome.restyle(window, layoutChanged: layoutChanged) }
                 }
-                NotificationCenter.default.post(name: Theme.didChange, object: self,
-                                                userInfo: ["layout": layoutChanged, "look": lookChanged])
-                for window in windows { window.layoutIfNeeded() }
             }
-            ListTrail.themeChanged(windows)   // [diagnostics] Mac 479: a List looped on Settings › Theme after a change
+            refresh(targets, restyle: restyle, layout: layoutChanged, look: lookChanged, forceLayout: true)
         }
-        let live = windows.filter { !$0.isHidden }
+        let live = targets.filter { !$0.isHidden }
         guard animated, !HQMotion.reduced, let window = live.first(where: \.isKeyWindow) ?? live.first else {
             apply()
             return
         }
         UIView.transition(with: window, duration: HQMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) { apply() }
+    }
+
+    private func refresh(_ targets: [UIWindow], restyle: Bool, layout: Bool, look: Bool, forceLayout: Bool) {
+        UIView.performWithoutAnimation {
+            if restyle {
+                for window in targets { ThemeChrome.restyle(window, layoutChanged: layout) }
+            }
+            NotificationCenter.default.post(name: Theme.didChange, object: self, userInfo: ["layout": layout, "look": look])
+            if forceLayout { for window in targets { window.layoutIfNeeded() } }
+        }
+        ListTrail.themeChanged(targets)
     }
 }

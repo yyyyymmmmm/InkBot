@@ -37,7 +37,7 @@ struct PhoneVoicePage: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .task {
             let candidates = await PhoneVoiceList.load()
             groups = PhoneVoicePicker.offered(candidates)

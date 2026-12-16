@@ -79,6 +79,7 @@ struct ConnectorAdvancedView: View {
                 .accessibilityIdentifier("connector-logs")
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .task { await load() }

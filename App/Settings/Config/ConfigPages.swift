@@ -216,7 +216,7 @@ struct ConfigSectionView: View {
             }
             extraSections
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
         .refreshable { await store.load(force: true) }
@@ -247,7 +247,7 @@ struct ConfigSectionView: View {
             .hqFormGroup(pages.map { ($0.title, pageSummary($0.key)) })
             extraSections
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .task { await store.load() }
         .accessibilityIdentifier("config-section.\(section.id)")
     }
@@ -300,7 +300,7 @@ struct ConfigPageView: View {
                 }
                 ConfigFieldsContent(page: page, store: store, router: router, excluding: excluding)
             }.hqMacSettingsRowInsets() }
-            .settingsList().hqMacSettingsRows()
+            .inkBotSettingsList()
             .saveFailureFeedback(store.failure?.text)
             .task {
                 await store.load()
@@ -605,7 +605,7 @@ struct ConfigFieldEditor: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         #if !targetEnvironment(macCatalyst)
         .preferenceDraftEscape(while: focused && dirtyPreference) { discardEdit() }

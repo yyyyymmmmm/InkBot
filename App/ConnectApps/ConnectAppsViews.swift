@@ -288,9 +288,7 @@ struct ConnectAppsSetupView: View {
                 .padding(.vertical, dp(4))
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("connect-apps.setup")
         .onChange(of: model.phase) { key = "" }
@@ -361,9 +359,7 @@ struct ConnectAppsHomeView: View {
                 } header: { HQSectionLabel { Text("Browse") } }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .searchable(text: $model.query, prompt: "Search Apps")
         .refreshable { await model.loadHome(); await model.loadBots() }
         .accessibilityIdentifier("connect-apps.home")
@@ -554,9 +550,7 @@ struct ConnectCategoryView: View {
                 Text("\(DeviceWord.Tap) an app to see what your bots can do with it, then connect it.")
             } }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(category.title)")
         .task { await load() }
     }
@@ -609,9 +603,7 @@ struct ConnectAllAppsView: View {
                 }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Apps")
         .accessibilityIdentifier("connect-apps.all-list")
         .task { await load(reset: true) }
@@ -696,9 +688,7 @@ struct ConnectAppsBotsView: View {
                 }
             } }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .accessibilityIdentifier("connect-apps.bots")
         .task { if model.botStates == nil { await model.loadBots() } }
     }
@@ -840,9 +830,7 @@ struct ConnectAppView: View {
                     .background(Color.hqGroupedPage)
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .accessibilityIdentifier("connect-app.page")
         .interactiveDismissDisabled(connect.phase == .signIn)
         .task { if tools == nil { await loadActions() } }
@@ -1292,9 +1280,7 @@ struct ConnectAccountView: View {
                 Section { Text("This account is no longer connected.").foregroundStyle(Color.hqLabel2) }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .accessibilityIdentifier("connect-account.page")
         .task {
             // Asked again on open: a renamed or re-signed account may have changed.
@@ -1444,9 +1430,7 @@ struct ConnectActionsView: View {
                 .padding(.vertical, dp(4))
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
-        .hqMacForm(settings: true)   // [macpass-settings2] Settings' column and rows: it ran the pane's whole width
+        .inkBotSettingsList()
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Actions")
         .accessibilityIdentifier("connect-app.actions-list")
     }

@@ -180,6 +180,7 @@ struct SkillCatalogEntryView: View {
                 } header: { HQSectionLabel { Text("More \(entry.categoryLabel) Skills") } }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("skill-catalog.page")

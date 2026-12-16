@@ -180,7 +180,7 @@ struct DiagnosticsView: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .refreshable { await collect() }
         .task { await collect() }
         .onChange(of: scenePhase) { _, phase in

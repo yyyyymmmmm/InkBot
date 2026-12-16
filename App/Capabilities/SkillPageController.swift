@@ -186,6 +186,7 @@ struct SkillPageView: View {
         .hqGroupedPage()   // [desktoplook] the page follows the skin
         // [macpass-settings2] The readable column and small switch of the list it opens from: the skill's page ran the
         // pane's whole width, its cards 60 pt further left than Skills' own.
+        .inkBotSettingsSpacing()
         .hqMacForm(settings: settingsPage)
         .listStyle(.insetGrouped)
         .onAppear { if page.content == nil { page.load() } }
@@ -253,6 +254,7 @@ struct SkillPreviewView: View {
                 details
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .hqMacForm(settings: model.settingsPage)
         .listStyle(.insetGrouped)

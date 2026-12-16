@@ -393,7 +393,7 @@ struct BotVoicePage: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
         .onDisappear { samples.stop() }

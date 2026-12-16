@@ -61,9 +61,7 @@ struct ChatSettingsPageView: View {
             List { Group {
                 ChatSections(model: model, router: router, actions: actions, revealed: revealed, includeAppStartup: true)
             }.hqMacSettingsRowInsets() }
-            .hqMacForm(settings: true)
-            .hqGroupedPage()
-            .listStyle(.insetGrouped)
+            .inkBotSettingsList()
             .accessibilityIdentifier("settings.chat-list")
             .onAppear { model.refresh() }
             .task {

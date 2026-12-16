@@ -267,8 +267,9 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         let jobCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, key in
             guard let self, let row = self.rows[key] else { return }
+            let icon = self.store.job(key: key).map(ScheduleIcon.resolve) ?? .schedule
             cell.contentConfiguration = UIHostingConfiguration {
-                JobRowView(row: row, open: { [weak self] in
+                JobRowView(row: row, icon: icon, open: { [weak self] in
                     guard let self else { return }
                     self.collectionView.pressRow(at: self.dataSource.indexPath(for: .job(key)))
                 })
@@ -651,7 +652,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             if UIDevice.current.userInterfaceIdiom == .phone {
                 collectionView.deselectItem(at: indexPath, animated: true)
             }
-            openListJob(key, from: self)
+            openDetail(key, from: self)
         case .blueprint(let key)?:
             collectionView.deselectItem(at: indexPath, animated: true)
             if let blueprint = blueprintRows[key] { actions.startRecommendation(blueprint, from: self) }
@@ -715,25 +716,8 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
     #endif
 
-    /// Only direct list taps edit. Notifications and live activities still open the run details.
-    func openListJob(_ key: String, from source: UIViewController, readOnly: Bool = false) {
-        guard let job = store.job(key: key) else { return }
-        if UIDevice.current.userInterfaceIdiom == .phone, !readOnly, actions.canEdit {
-            actions.edit(job, from: source)
-        } else {
-            openDetail(key, from: source)
-        }
-    }
-
     func listMenu(_ job: CronJob, from controller: UIViewController, source: @escaping () -> UIView?) -> UIMenu? {
-        let menu = actions.menu(job, from: controller, source: source)
-        // OpenClaw's dedicated viewer also offers cloning, scratchpad and scheduler information.
-        guard actions.canEdit, UIDevice.current.userInterfaceIdiom == .phone, store.client.account.isOpenClaw else { return menu }
-        let details = UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self, weak controller] _ in
-            guard let controller else { return }
-            self?.openDetail(job.key, from: controller)
-        }
-        return menu.replacingChildren([details] + menu.children)
+        actions.menu(job, from: controller, source: source)
     }
 
     func openDetail(_ key: String) { openDetail(key, from: self) }

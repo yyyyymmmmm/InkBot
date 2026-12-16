@@ -125,7 +125,7 @@ struct TabOrderPage: View {
                     }
                 }
             }.hqMacSettingsRowInsets() }
-            .settingsList()
+            .inkBotSettingsList()
             .environment(\.editMode, .constant(.active))
             .onReceive(NotificationCenter.default.publisher(for: .hqGatewayDidSwitch)
                 .merge(with: NotificationCenter.default.publisher(for: .hqGatewayDidFocus))) { note in

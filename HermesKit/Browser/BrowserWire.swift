@@ -1,4 +1,4 @@
-// Watch Browser's wire (gateway plugin hermes-hq-browser, protocol 3; port of the web app's src/browser-watch/model.ts).
+// Watch Browser's wire (InkBot-Browser, protocol 3; port of the web app's src/browser-watch/model.ts).
 // Pure values and parsing: no UI, no sockets. Text JSON both ways; a frame is a JPEG data URL inside a `frame` message.
 // Nothing here logs: page text, typed text and addresses never reach the diagnostic log.
 
@@ -6,9 +6,11 @@ import Foundation
 import CoreGraphics
 
 nonisolated enum BrowserWire {
-    static let plugin = "/api/plugins/hermes-hq-browser"
+    static let plugin = "/api/plugins/inkbot-browser"
+    static let hqPlugin = "/api/plugins/hermes-hq-browser"
     /// The same plugin under its name before Hermes HQ (dispatch-browser 3.3 and earlier): same protocol, older routes.
     static let legacyPlugin = "/api/plugins/dispatch-browser"
+    static let pluginRoots = [plugin, hqPlugin, legacyPlugin]
     static let protocolVersion = 3
     static let maxFrameImage = 4 * 1024 * 1024
     static let maxMessage = maxFrameImage + 4096
@@ -29,7 +31,7 @@ nonisolated enum BrowserWire {
     /// `ws(s)://<host>/<prefix>/api/plugins/…?profile=<p>&ticket=<t>` for a plugin socket: the gateway's own scheme
     /// (wss iff https), its path prefix kept, the ticket last (the native shell mints one per socket, as for /api/ws).
     static func socketURL(base: URL, path: String, query: [URLQueryItem], ticket: String) -> URL? {
-        guard path.hasPrefix(plugin + "/") || path.hasPrefix(legacyPlugin + "/"), !path.contains("?"), !path.contains("#"),
+        guard pluginRoots.contains(where: { path.hasPrefix($0 + "/") }), !path.contains("?"), !path.contains("#"),
               var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
         switch parts.scheme?.lowercased() {
         case "https": parts.scheme = "wss"

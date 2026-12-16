@@ -85,10 +85,13 @@ struct ManagedCatalogView: View {
                 }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .listStyle(.insetGrouped)
+        #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(20))
         .contentMargins(.horizontal, DeviceWord.isMac ? nil : dp(20), for: .scrollContent)
+        #endif
         .hqMacForm(settings: model.settingsPage)
         .accessibilityIdentifier("managed.catalog")
         .refreshable { await model.managed?.reload() }

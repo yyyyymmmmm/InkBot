@@ -378,6 +378,46 @@ final class InkBotNavigationTests: XCTestCase {
         #endif
     }
 
+    @MainActor func testSettingsListAlignment() throws {
+        #if targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        XCTAssertTrue(item("inkbot.navigation").waitForExistence(timeout: 15))
+        item("inkbot.navigation").tap()
+        XCTAssertTrue(item("inkbot.drawer.settings").waitForExistence(timeout: 6))
+        item("inkbot.drawer.settings").tap()
+        XCTAssertTrue(item("settings.close").waitForExistence(timeout: 6))
+        var firstFrame: CGRect?
+        for (route, page) in [("capabilities", "capabilities.row.skills"), ("config.safety", "config-page.safety.approvals"),
+                              ("config.voice", "config-page.voice.conversation")] {
+            let link = item("settings." + route)
+            for _ in 0..<5 where !link.isHittable { app.swipeUp() }
+            XCTAssertTrue(link.isHittable)
+            link.tap()
+            XCTAssertTrue(item(page).waitForExistence(timeout: 6))
+            taskScreenshot(app, "spacing-" + route.replacingOccurrences(of: ".", with: "-"))
+            let bar = app.navigationBars.firstMatch
+            let cell = app.cells.containing(.any, identifier: page).firstMatch
+            XCTAssertTrue(cell.isHittable)
+            let frame = cell.frame.offsetBy(dx: 0, dy: -bar.frame.maxY)
+            print("Settings geometry", route, frame)
+            if let firstFrame {
+                XCTAssertEqual(frame.minY, firstFrame.minY, accuracy: 1)
+                XCTAssertEqual(frame.minX, firstFrame.minX, accuracy: 1)
+            } else { firstFrame = frame }
+            bar.buttons.firstMatch.tap()
+            XCTAssertTrue(item("settings.close").waitForExistence(timeout: 6))
+        }
+        #else
+        throw XCTSkip("Simulator demo only")
+        #endif
+    }
+
     @MainActor func testInkBotAboutDocuments() throws {
         #if targetEnvironment(simulator)
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
@@ -784,19 +824,18 @@ final class InkBotNavigationTests: XCTestCase {
         let schedule = app.cells["inkbot.schedule.default|demo-brief"].firstMatch
         let suggestion = app.cells["inkbot.tasks.recommendation.morning-brief"].firstMatch
         XCTAssertTrue(schedule.waitForExistence(timeout: 10))
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 8))
+        XCTAssertFalse(suggestion.exists)
         let y = schedule.frame.minY
         taskScreenshot(app, "24-task-overview")
         schedule.tap()
-        let more = app.buttons["job.editor.more"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.descendants(matching: .any)["job.detail"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["job.editor.result"].firstMatch.waitForExistence(timeout: 6))
-        taskScreenshot(app, "25-edit-task")
-        app.buttons["sheet.close"].firstMatch.tap()
-        XCTAssertTrue(more.waitForNonExistence(timeout: 8))
+        let detail = app.descendants(matching: .any)["job.detail"].firstMatch
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["job.edit"].firstMatch.exists)
+        taskScreenshot(app, "25-task-details")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 8))
         XCTAssertTrue(schedule.waitForExistence(timeout: 8))
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
+        XCTAssertFalse(suggestion.exists)
         XCTAssertFalse(app.collectionViews["jobs.list"].exists)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "plugin not found")).firstMatch.exists)
         taskScreenshot(app, "26-task-return")
@@ -822,6 +861,7 @@ final class InkBotNavigationTests: XCTestCase {
         let row = app.cells["inkbot.schedule.default|demo-brief"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         row.tap()
+        app.buttons["job.edit"].firstMatch.tap()
         let more = app.buttons["job.editor.more"].firstMatch
         let save = app.buttons["job.editor.save"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 8))
@@ -835,8 +875,8 @@ final class InkBotNavigationTests: XCTestCase {
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 8))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(row.waitForExistence(timeout: 6))
-        row.tap()
+        XCTAssertTrue(app.buttons["job.edit"].firstMatch.waitForExistence(timeout: 6))
+        app.buttons["job.edit"].firstMatch.tap()
         XCTAssertTrue(more.waitForExistence(timeout: 6))
         XCTAssertTrue((name.value as? String)?.contains("QA") == true)
         more.tap()
@@ -849,13 +889,13 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
     }
 
-    @MainActor private func workDemo(library: Bool, files: Bool = false) throws -> XCUIApplication {
+    @MainActor private func workDemo(library: Bool, files: Bool = false, appearance: String = "light") throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone work pages")
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotWorkReview", "YES",
-                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-HQDebugAppearance","light"]
+                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-HQDebugAppearance",appearance]
         if files { app.launchArguments += ["-InkBotFileReview", "YES"] }
         app.launch()
         app.tabButton(id: library ? "tab-artifacts" : "tab-jobs", label: library ? "资料库" : "任务").tap()
@@ -974,7 +1014,7 @@ final class InkBotNavigationTests: XCTestCase {
                                "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-HQDebugAppearance","light"]
         app.launch()
         app.tabButton(id: "tab-jobs", label: "任务").tap()
-        let create = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "把重复的工作交给智能体")).firstMatch
+        let create = app.buttons["新建定时任务"].firstMatch
         XCTAssertTrue(create.waitForExistence(timeout: 14))
         taskScreenshot(app, "work-empty")
         app.tabButton(id: "tab-artifacts", label: "资料库").tap()
@@ -1004,35 +1044,44 @@ final class InkBotNavigationTests: XCTestCase {
         taskScreenshot(app, "44-work-dashboard")
         XCTAssertTrue(active.exists && issue.exists)
         let strip = app.segmentedControls["inkbot.tasks.status"].firstMatch
-        XCTAssertEqual(strip.buttons.allElementsBoundByIndex.map(\.label), ["已开启", "已暂停", "已完成"])
-        for id in ["attention", "running", "today"] {
-            XCTAssertFalse(app.buttons["inkbot.overview." + id].exists)
-            XCTAssertTrue(app.buttons["inkbot.group." + id].firstMatch.exists)
+        XCTAssertEqual(strip.buttons.allElementsBoundByIndex.map(\.label), ["已开启", "已暂停", "已结束"])
+        for id in ["attention", "running", "today", "upcoming", "recent"] {
+            XCTAssertFalse(app.buttons["inkbot.group." + id].exists)
         }
-        let button = app.buttons["inkbot.group.running"].firstMatch
-        button.tap()
-        XCTAssertTrue(active.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(issue.exists)
-        taskScreenshot(app, "45-work-folded")
-        button.tap()
-        XCTAssertTrue(active.waitForExistence(timeout: 4))
-        XCTAssertTrue(issue.exists)
         let daily = app.cells["inkbot.schedule.default|demo-brief"].firstMatch
-        daily.swipeLeft()
-        taskScreenshot(app, "work-actions")
-        XCTAssertTrue(app.buttons["暂停"].firstMatch.waitForExistence(timeout: 3))
-        daily.tap()
-        let recent = app.buttons["inkbot.group.recent"].firstMatch
-        XCTAssertTrue(recent.waitForExistence(timeout: 5))
-        recent.tap()
-        XCTAssertTrue(app.cells["inkbot.completed.default|demo-brief"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertLessThan(issue.frame.minY, active.frame.minY)
+        XCTAssertLessThan(active.frame.minY, daily.frame.minY)
+        XCTAssertFalse(app.cells["inkbot.completed.default|demo-brief"].exists)
+        XCTAssertFalse(app.cells["inkbot.tasks.recommendation.morning-brief"].exists)
+        strip.buttons["已暂停"].tap()
+        XCTAssertTrue(app.cells["inkbot.schedule.default|demo-paused"].firstMatch.waitForExistence(timeout: 4))
         XCTAssertFalse(active.exists)
+        strip.buttons["已结束"].tap()
+        XCTAssertTrue(app.cells["inkbot.completed.default|demo-ended"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.cells["inkbot.completed.default|demo-brief"].exists)
         taskScreenshot(app, "46-work-history")
+        strip.buttons["已开启"].tap()
+        daily.swipeLeft()
+        XCTAssertTrue(app.buttons["暂停"].firstMatch.waitForExistence(timeout: 3))
+        taskScreenshot(app, "work-actions")
+    }
+
+    @MainActor func testTaskDarkMode() throws {
+        let app = try workDemo(library: false, appearance: "dark")
+        taskScreenshot(app, "dark-list")
+        app.cells["inkbot.schedule.default|demo-brief"].firstMatch.tap()
+        let history = app.buttons["job.run-row.demo-brief-run"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 8))
+        taskScreenshot(app, "dark-detail")
+        history.tap()
+        XCTAssertTrue(app.buttons["job.result.chat"].firstMatch.waitForExistence(timeout: 8))
+        taskScreenshot(app, "dark-result")
     }
 
     @MainActor func testWorkScheduling() throws {
         let app = try workDemo(library: false)
         app.buttons["inkbot.tasks.new"].firstMatch.tap()
+        app.buttons["inkbot.tasks.custom"].firstMatch.tap()
         let prompt = app.descendants(matching: .any)["job.editor.prompt"].firstMatch
         XCTAssertTrue(prompt.waitForExistence(timeout: 8))
         prompt.tap()
@@ -1321,6 +1370,7 @@ final class InkBotNavigationTests: XCTestCase {
         let plus = app.buttons["inkbot.tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 6))
         plus.tap()
+        app.buttons["inkbot.tasks.custom"].firstMatch.tap()
         let elements = app.descendants(matching: .any)
         XCTAssertTrue(elements["job.editor.name"].firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(elements["job.editor.prompt"].firstMatch.exists)
@@ -1345,14 +1395,9 @@ final class InkBotNavigationTests: XCTestCase {
         let tab = app.tabButton(id: "tab-jobs", label: "任务")
         XCTAssertTrue(tab.waitForExistence(timeout: 30))
         tab.tap()
-        let card = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inkbot.tasks.recommendation.")).firstMatch
-        let section = app.buttons["inkbot.tasks.recommendations"].firstMatch
-        for _ in 0..<8 {
-            if card.exists && card.isHittable { break }
-            if !card.exists && section.exists && section.isHittable { section.tap() }
-            app.swipeUp()
-        }
-        XCTAssertTrue(card.isHittable)
+        app.buttons["inkbot.tasks.new"].firstMatch.tap()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inkbot.tasks.recommendation.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 6))
         let before = try calls("prompt.submit")
         let sessions = try calls("session.create")
         card.tap()
@@ -1374,7 +1419,8 @@ final class InkBotNavigationTests: XCTestCase {
 
     @MainActor func testRecommendationPreview() throws {
         let app = try openDemoTasks()
-        let card = app.cells["inkbot.tasks.recommendation.morning-brief"].firstMatch
+        app.buttons["inkbot.tasks.new"].firstMatch.tap()
+        let card = app.buttons["inkbot.tasks.recommendation.morning-brief"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         taskScreenshot(app, "21-recommendations")
         card.tap()
@@ -1390,7 +1436,7 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["job.editor.slot.time"].firstMatch.exists)
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 8))
-        XCTAssertTrue(card.waitForExistence(timeout: 6))
+        XCTAssertFalse(card.exists)
         let jobs = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inkbot.schedule."))
         XCTAssertEqual(jobs.count, 3)
         taskScreenshot(app, "23-confirmed")
@@ -1426,14 +1472,21 @@ final class InkBotNavigationTests: XCTestCase {
         image.lifetime = .keepAlways
         add(image)
         card.tap()
-        XCTAssertTrue(app.buttons["job.editor.more"].firstMatch.waitForExistence(timeout: 8))
-        XCTAssertFalse(app.descendants(matching: .any)["job.detail"].firstMatch.exists)
-        let history = app.buttons["job.editor.history"].firstMatch
-        XCTAssertTrue(history.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["job.edit"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["job.run"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["job.pause"].firstMatch.exists)
+        let history = app.buttons["job.run-row.demo-brief-run"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 8))
         if !history.isHittable { app.swipeUp() }
-        history.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["job.editor.history.page"].firstMatch.waitForExistence(timeout: 5))
         taskScreenshot(app, "29-run-history")
+        history.tap()
+        let chat = app.buttons["job.result.chat"].firstMatch
+        XCTAssertTrue(chat.waitForExistence(timeout: 6))
+        let output = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "设计评审", "设计评审"))
+        XCTAssertTrue(output.firstMatch.waitForExistence(timeout: 6))
+        taskScreenshot(app, "30-task-result")
+        chat.tap()
+        XCTAssertTrue(app.tables["chat.table"].firstMatch.waitForExistence(timeout: 8))
         #endif
     }
 

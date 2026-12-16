@@ -579,6 +579,7 @@ struct PluginCatalogEntryView: View {
                 } }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .listStyle(.insetGrouped)
         .task { await page.loadBanner() }

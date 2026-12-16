@@ -218,7 +218,7 @@ struct ServicesSettingsPage: View {
             }
             .hqMacSettingsRowInsets()
         }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
     }
 }
 

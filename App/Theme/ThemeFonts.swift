@@ -406,8 +406,15 @@ nonisolated enum HQFont {
         return buildPreferred(style, compatibleWith: traits)
     }
 
-    private static func buildPreferred(_ style: UIFont.TextStyle, compatibleWith traits: UITraitCollection?) -> UIFont {
-        let state = ThemeTable.current.state
+    /// Resolve a slider sample without replacing the app-wide font cache for every intermediate step.
+    static func previewFootnote(at percent: Int) -> UIFont {
+        var state = ThemeTable.current.state
+        state.uiScalePercent = percent
+        return buildPreferred(.footnote, compatibleWith: nil, state: state)
+    }
+
+    private static func buildPreferred(_ style: UIFont.TextStyle, compatibleWith traits: UITraitCollection?,
+                                       state: ThemeState = ThemeTable.current.state) -> UIFont {
         guard state.desktopLook else {
             let font = systemPreferred(legibleStyle(style), compatibleWith: traits)
             // UI Scale in the iOS look too: the Mac's text size, and [density] on the iPhone and iPad on top of iOS's.

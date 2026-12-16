@@ -10,6 +10,24 @@
 import SwiftUI
 import UIKit
 
+// The same OpenClaw screen can also be launched outside Settings.
+nonisolated struct OCSettingsTrait: UITraitDefinition {
+    static let defaultValue = false
+}
+
+private struct OCSettingsKey: EnvironmentKey, UITraitBridgedEnvironmentKey {
+    static let defaultValue = false
+    static func read(from traits: UITraitCollection) -> Bool { traits[OCSettingsTrait.self] }
+    static func write(to traits: inout UIMutableTraits, value: Bool) { traits[OCSettingsTrait.self] = value }
+}
+
+private extension EnvironmentValues {
+    var ocSettingsPage: Bool {
+        get { self[OCSettingsKey.self] }
+        set { self[OCSettingsKey.self] = newValue }
+    }
+}
+
 // MARK: - Look and measures
 
 @MainActor enum OCLook {
@@ -146,6 +164,9 @@ struct OCPage<Actions: View, Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    @Environment(\.ocSettingsPage) private var settingsPage
+    @State private var settingsInset = InkBotSpacing.inset(InkBotSpacing.narrowWidth)
+
     init(_ title: String? = nil, subtitle: String? = nil, maxWidth: CGFloat = 980,
          @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -158,18 +179,19 @@ struct OCPage<Actions: View, Content: View>: View {
     var body: some View {
         let wide = sizeClass == .regular
         ScrollView {
-            VStack(alignment: .leading, spacing: dp(wide ? 16 : 14)) {
+            VStack(alignment: .leading, spacing: dp(settingsPage ? InkBotSpacing.sectionGap : (wide ? 16 : 14))) {
                 if title != nil || subtitle != nil {
                     OCPageHead(title: title, subtitle: subtitle) { actions }
                 }
                 content
             }
             .frame(maxWidth: maxWidth, alignment: .leading)
-            .padding(.horizontal, OCLook.gutter(wide))
-            .padding(.top, dp(wide ? 20 : 8))
+            .padding(.horizontal, settingsPage ? dp(settingsInset) : OCLook.gutter(wide))
+            .padding(.top, dp(settingsPage ? InkBotSpacing.itemGap : (wide ? 20 : 8)))
             .padding(.bottom, dp(28))
             .frame(maxWidth: .infinity, alignment: wide ? .top : .topLeading)
         }
+        .settingsColumnInset($settingsInset)
         .background(OCColor.page.ignoresSafeArea())
         // [openclaw-look] The page it stands in takes the look's page-coloured bar with round buttons (`OCLookBar`).
         .background(OCBarMarker().frame(width: 0, height: 0).accessibilityHidden(true))

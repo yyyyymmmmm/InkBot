@@ -27,9 +27,7 @@ struct BackupResetPageView: View {
             Section { SettingsToolLink(id: "import-sessions", router: actions.router) }
             BackupResetSection(model: model, actions: actions)
         }.hqMacSettingsRowInsets() }
-        .hqMacForm(settings: true)
-        .hqGroupedPage()
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList()
         .accessibilityIdentifier("settings.backup-reset-list")
     }
 }

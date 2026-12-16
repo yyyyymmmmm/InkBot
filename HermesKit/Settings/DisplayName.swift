@@ -24,9 +24,18 @@ nonisolated enum DisplayName {
         "macbook": "MacBook", "imap": "IMAP", "smtp": "SMTP", "oauth": "OAuth", "jira": "Jira", "nous": "Nous",
     ]
 
+    // Only these exact gateway IDs belong to the InkBot distribution.
+    static let inkBotPlugins = [
+        "inkbot-bridge": "InkBot-Bridge",
+        "inkbot-browser": "InkBot-Browser",
+        "inkbot-proactive": "InkBot-Proactive",
+        "inkbot-screen": "InkBot-Screen",
+    ]
+
     /// An id as a title. Text that already has capitals or spaces is someone's own spelling and is kept.
     static func title(_ id: String) -> String {
         let text = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let plugin = inkBotPlugins[text] { return plugin }
         guard !text.isEmpty, text == text.lowercased(), !text.contains(" ") else { return text }
         let parts = text.split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
         guard !parts.isEmpty else { return text }

@@ -649,10 +649,7 @@ struct EnvKeyEditor: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        Group {
-            if provider { list.modelSettingsList() }
-            else { list.settingsList().hqMacSettingsRows() }
-        }
+        list.inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .onChange(of: draft) { _, _ in saved = false }
         .environment(\.openURL, LinkOpener.openURLAction)   // [links-browser]
@@ -711,7 +708,7 @@ struct KeysPageView: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         // Stress test 2026-10-28 #84, round 2 (both): set numbers and on/off keys are read so their rows show the value.
         .task { await model.load(); await model.readPlainValues(model.vars) }

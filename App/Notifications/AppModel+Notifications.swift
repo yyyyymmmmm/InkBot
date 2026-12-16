@@ -78,6 +78,31 @@ extension AppModel {
     private static var pendingAlertFocus: AlertRouteTicket?
     private static weak var askingRoot: MainTabController?
 
+    // Card rendering is independent of notification permission, tokens and the APNs entitlement.
+    // Bridge stores these five renderer flags per server, not per profile.
+    func refreshInkBotCards() {
+        cardDeclaration?.cancel()
+        guard !readOnlyGateway, connection == .ready, let account, account.engine == .hermes,
+              let client, client.account.id == account.id else { return }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "HQPagesReadOnly") { return }
+        #endif
+        let id = account.id
+        cardDeclaration = Task { @MainActor [weak self, weak client] in
+            guard let client else { return }
+            let current: @MainActor () -> Bool = { [weak self] in
+                !Task.isCancelled && self?.account?.id == id && self?.client === client && self?.connection == .ready
+            }
+            guard current() else { return }
+            let route = InkBotPluginRoutes.bridge
+            let call = Self.pushCall(client)
+            let status = await call(route + "/status", "GET", nil)
+            guard current(), status.status == 200, let body = status.body,
+                  body["plugin"] as? String == "inkbot-bridge" else { return }
+            _ = await PushRegistrar.shared.declareCards(route: route, body: body, call: call, current: current)
+        }
+    }
+
     // MARK: Account lifecycle
 
     /// Signed in (launch restore, a fresh sign-in, a switch): push talks to this account's gateway now.
@@ -253,6 +278,7 @@ extension AppModel {
     func notificationsResume() {
         guard let client else { return }
         PushRegistrar.shared.call = Self.pushCall(client)
+        refreshInkBotCards()
         PushRegistrar.shared.sync()
         viewingBeat.poke()   // [viewing]
         refreshNotificationDirectory()
@@ -262,6 +288,7 @@ extension AppModel {
     /// with that account's own saved session, so it stops pushing here.
     /// Call it before the new account is activated: the DELETE goes out once the new account owns this device.
     func notificationsLeftForAdded(stored: StoredAccount?) {
+        cardDeclaration?.cancel()
         cancelPendingAlert()
         NotificationHub.shared.clear()
         PushRegistrar.shared.call = nil
@@ -286,6 +313,7 @@ extension AppModel {
 
     /// Before a sign-out or a switch: this device leaves the gateway it is on (at most 4 s), alerts and badge clear.
     func notificationsLeaving(signingOut: Bool) async {
+        cardDeclaration?.cancel()
         cancelPendingAlert(keepingFocus: !signingOut)
         let push = PushRegistrar.shared
         let leaving = push.owner
@@ -310,6 +338,7 @@ extension AppModel {
     /// detaches push from the demoted gateway and unregisters it asynchronously so tapping a bot on another healthy
     /// gateway never stalls behind a slow or unreachable outgoing gateway, and preserves delivered alerts across gateways.
     func notificationsLeavingForFocus() {
+        cardDeclaration?.cancel()
         cancelPendingAlert(keepingFocus: true)
         let push = PushRegistrar.shared
         let leaving = push.owner

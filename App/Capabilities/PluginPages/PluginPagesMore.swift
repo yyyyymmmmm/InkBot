@@ -54,8 +54,7 @@ enum PluginPagesMore {
 
     static func rowID(_ name: String) -> String { "plugin-page.\(name)" }
 
-    // GBrain keeps its own row before and after installation. Keep its manifest in listed() for
-    // the bot picker, the page host and existing shortcuts.
+    // Also filter cached manifests from older gateways.
     nonisolated static func genericRows(_ pages: [Listed]) -> [Listed] {
         pages.filter { !PluginCatalogEntry.isRetired($0.page.name) }
     }

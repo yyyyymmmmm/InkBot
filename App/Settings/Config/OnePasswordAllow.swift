@@ -275,7 +275,7 @@ struct OnePasswordAllowView: View {
             case .failed(let why, _): failed(why)
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .onAppear { model.resume() }
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in

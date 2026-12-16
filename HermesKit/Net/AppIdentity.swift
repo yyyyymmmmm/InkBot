@@ -45,6 +45,12 @@ nonisolated struct AppIdentity: Sendable, Equatable {
         return identity
     }
 
-    /// Pushed alerts can reach this build: only the original topic is accepted by the relay and the plugin.
-    var canPush: Bool { bundleId == Self.pushTopic }
+    /// Enable only in an InkBot target provisioned for APNs and the matching notification extension.
+    var usesInkBotBridge: Bool { bundleId == "app.inkbot.ios" }
+    var canPush: Bool {
+        #if INKBOT_APNS
+        if usesInkBotBridge { return true }
+        #endif
+        return bundleId == Self.pushTopic
+    }
 }

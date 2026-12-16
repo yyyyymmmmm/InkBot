@@ -295,7 +295,7 @@ final class SettingsRootModel {
             case .root(let id) where SettingsDirectory.retiredTool(id): return false
             case .root("row:new-chat-project"): return hasProjects
             case .root("row:new-chat-asks-project"): return DeviceWord.isMac || store != nil
-            case .root("row:plugin-update-checks"), .root("row:check-plugin-updates"): return canUpdatePlugins
+            case .root("row:inkbot-deployment"), .root("row:plugin-update-checks"), .root("row:check-plugin-updates"): return canUpdatePlugins
             case .root("row:tasks"): return store != nil && MorePages.context != nil
             case .root("row:resume-last-chat"): return store != nil
             case .root("phone-calls"): return app?.client != nil
@@ -408,7 +408,7 @@ final class SettingsRootModel {
         if SoundsHapticsRows.contains(row) { return .general }
         switch row {
         case "row:language", "row:share-menu", "row:resume-last-chat", "row:tips": return .general
-        case "row:plugin-update-checks", "row:check-plugin-updates": return .tools
+        case "row:inkbot-deployment", "row:plugin-update-checks", "row:check-plugin-updates": return .tools
         case "row:tasks": return .gateway
         default: return ChatSettingsRows.contains(row) ? .chat : nil
         }
@@ -1089,7 +1089,7 @@ final class SettingsRootController: UIHostingController<HQScaledRoot<SettingsRoo
             reveal(SoundsHapticsRows.completionSound)
         case .root("backup-reset"):
             router.push(BackupResetPage.make(model: model, actions: actions))
-        case .root("capabilities"), .root("row:plugin-update-checks"), .root("row:check-plugin-updates"):
+        case .root("capabilities"), .root("row:inkbot-deployment"), .root("row:plugin-update-checks"), .root("row:check-plugin-updates"):
             let mark: String? = if case .root(let id) = target, id.hasPrefix("row:") { id } else { nil }
             router.push(CapabilitiesHubController(services: model.services, settingsPage: true, reveal: mark))
         case .root(let id) where id.hasPrefix("row:"):
@@ -1744,17 +1744,44 @@ struct SettingsRootView: View {
 }
 
 extension View {
-    /// Shared settings chrome. Keep the native list insets and Catalyst form metrics.
-    func inkBotSettingsList() -> some View {
-        self.hqMacForm(settings: true)
-            .hqGroupedPage()
-            .listStyle(.insetGrouped)
-            #if !targetEnvironment(macCatalyst)
+    func settingsColumnInset(_ inset: Binding<CGFloat>) -> some View {
+        onGeometryChange(for: CGFloat.self) { proxy in
+            InkBotSpacing.inset(proxy.size.width - proxy.safeAreaInsets.leading - proxy.safeAreaInsets.trailing)
+        } action: { inset.wrappedValue = $0 }
+    }
+}
+
+// Use the available column width, including in split view and compact sheets.
+#if !targetEnvironment(macCatalyst)
+private struct SettingsListSpacing: ViewModifier {
+    @State private var side = InkBotSpacing.inset(InkBotSpacing.narrowWidth)
+
+    func body(content: Content) -> some View {
+        content
             .listSectionSpacing(dp(InkBotSpacing.sectionGap))
-            .contentMargins(.top, dp(12), for: .scrollContent)
+            .contentMargins(.top, dp(InkBotSpacing.itemGap), for: .scrollContent)
+            .contentMargins(.horizontal, dp(side), for: .scrollContent)
+            .settingsColumnInset($side)
             .scrollDismissesKeyboard(.interactively)
             .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
-            #endif
+    }
+}
+#endif
+
+extension View {
+    func inkBotSettingsSpacing() -> some View {
+        #if targetEnvironment(macCatalyst)
+        self
+        #else
+        modifier(SettingsListSpacing())
+        #endif
+    }
+
+    func inkBotSettingsList(settingsPage: Bool = true) -> some View {
+        self.inkBotSettingsSpacing()
+            .hqMacForm(settings: settingsPage)
+            .hqGroupedPage()
+            .listStyle(.insetGrouped)
     }
 }
 

@@ -67,7 +67,7 @@ struct ContextWindowView: View {
                 } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task {
             await store.load()

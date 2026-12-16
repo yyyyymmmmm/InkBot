@@ -759,6 +759,7 @@ struct PluginPageView: View {
                 Section { Text("This plugin isn’t on \(page.bot) any more.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)

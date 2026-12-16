@@ -303,7 +303,7 @@ struct BillingPageView: View {
                 LoadingSection()
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .task { await load() }
         .refreshable { await load() }
         .environment(\.openURL, LinkOpener.openURLAction)   // [links-browser]
@@ -481,7 +481,7 @@ struct SessionsSettingsView: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task {
             await store.load()
@@ -619,7 +619,7 @@ struct DefaultProjectFolderPage: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if checking {

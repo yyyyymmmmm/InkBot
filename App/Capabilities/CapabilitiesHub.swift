@@ -80,13 +80,16 @@ struct CapabilitiesHubView: View {
     }
 
     static let footer = String(localized: "Each bot has its own. Choose the bot at the top of each page.")
-    static let composioFooter = "Apps through your own Composio API key, shared by the bots you choose."
+    static let composioFooter = String(localized: "Apps through your own Composio API key, shared by the bots you choose.")
     static var showsComposio: Bool { ConnectAppsFeature.isOn }
 
     var body: some View {
         let status = CapabilitiesIssues.moreStatus()
         ScrollViewReader { proxy in
             List { Group {
+                if Self.canUpdatePlugins(services as? AppModel) {
+                    deploymentSection
+                }
                 Section {
                     ForEach(CapabilitiesTab.allCases) { tab in
                         let issue = tab == .connectors ? status : nil
@@ -121,10 +124,10 @@ struct CapabilitiesHubView: View {
                     pluginUpdatesSection(app: app)
                 }
             }.hqMacSettingsRowInsets() }
-            .hqMacForm(settings: settingsPage)   // [mac] as the lists: Settings' rows when opened there
-            .hqGroupedPage()   // [desktoplook] the page follows the skin
-            .listStyle(.insetGrouped)
+            .inkBotSettingsList(settingsPage: settingsPage)
+            #if targetEnvironment(macCatalyst)
             .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
+            #endif
             .task {
                 guard let reveal, !didReveal else { return }
                 didReveal = true
@@ -160,6 +163,26 @@ struct CapabilitiesHubView: View {
                 .contentShape(Rectangle())
             }
         }
+    }
+
+    private var deploymentSection: some View {
+        let updating = AddOnUpdate.shared.busy
+        return Section {
+            NavRow(title: "扩展与更新", systemImage: "shippingbox") {
+                guard !AddOnUpdate.shared.busy, Self.canUpdatePlugins(services as? AppModel),
+                      !(router.navigation?.topViewController is SettingsPageController<InkBotDeploymentView>) else { return }
+                router.push(SettingsPageController(title: "扩展与更新", InkBotDeploymentView(services: services)))
+            }
+            .disabled(updating)
+            .accessibilityIdentifier("settings.inkbot-deployment")
+            .revealRow("row:inkbot-deployment", revealed)
+        } footer: { HQSectionFooter {
+            if updating {
+                Text("正在更新插件，请在更新完成后管理 InkBot 扩展。")
+            } else {
+                Text("部署和管理 InkBot 插件、技能、提示词与记忆模板，检查可用更新。")
+            }
+        } }
     }
 
     @ViewBuilder

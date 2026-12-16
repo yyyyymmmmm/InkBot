@@ -687,7 +687,7 @@ struct SubagentsView: View {
                                         sectionHeader: String(localized: "Subagent Defaults"))
                 }
             }.hqMacSettingsRowInsets() }
-            .settingsList().hqMacSettingsRows()
+            .inkBotSettingsList()
             .saveFailureFeedback(routing.saveFailure, anchor: Self.saveFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
             .task {
@@ -1839,7 +1839,7 @@ struct ModelRouteEditorView: View {
                     }
                 }
             }.hqMacSettingsRowInsets() }
-            .settingsList().hqMacSettingsRows()
+            .inkBotSettingsList()
             .scrollDismissesKeyboard(.interactively)
             .saveFailureFeedback(failure)
             .toolbar {

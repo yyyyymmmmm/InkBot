@@ -78,7 +78,7 @@ struct ThemeSettingsView: View {
                     // [mac] Stress test 2026-10-28 round 6: the Mac form's readable width and inset (`hqMacForm`), as on
                     // every other Settings page; the grid spanned the whole pane.
                     .padding(.horizontal, DeviceWord.isMac ? 0 : HQShape.gutter(16))
-                    .padding(.top, DeviceWord.isMac ? 0 : dp(16))
+                    .padding(.top, DeviceWord.isMac ? 0 : dp(InkBotSpacing.itemGap))
                     .padding(.bottom, dp(16))
                 }
                 .hqMacForm(settings: true)
@@ -98,9 +98,7 @@ struct ThemeSettingsView: View {
                         OpenClawThemeSyncSection(model: openClawThemeSync)
                     }
                 }.hqMacSettingsRowInsets() }
-                .hqMacForm(settings: true)   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-                .hqGroupedPage()   // [desktoplook] the page follows the skin
-                .listStyle(.insetGrouped)
+                .inkBotSettingsList()
             }
         }
         // The look's page is drawn by hand on the page colour; the iOS look is an ordinary grouped Settings page

@@ -72,7 +72,7 @@ public sealed record PluginDashboardPage(
     public static PluginDashboardPage? ReadRow(JsonNode? row)
     {
         if (row.Text("name") is not { } name || row.Text("entry") is not { } entry) return null;
-        if (ShownNatively.Contains(name)) return null;
+        if (InkBotPlugins.Retired(name) || ShownNatively.Contains(name)) return null;
         var tab = row.Obj("tab");
         if (tab == null) return null;
         if (tab.Bool("hidden") == true) return null;
@@ -83,7 +83,7 @@ public sealed record PluginDashboardPage(
 
         return new PluginDashboardPage(
             Name: name,
-            Label: row.Text("label") ?? DisplayName.Title(name),
+            Label: InkBotPlugins.Label(name) ?? row.Text("label") ?? DisplayName.Title(name),
             Description: row.Str("description") ?? "",
             Icon: row.Text("icon") ?? "",
             TabPath: path.StartsWith('/') ? path : "/" + path,
@@ -178,7 +178,7 @@ public static class PluginPageBridge
 
     /// GBrain uses GET for all reads. Check in the bridge as well as hiding writes in its dashboard.
     public static bool Permits(string method, string plugin, bool readOnly) =>
-        !readOnly || plugin != GBrainHome.PluginName || method is "GET" or "HEAD";
+        !readOnly || plugin != "hermes-hq-gbrain" || method is "GET" or "HEAD";
 
     /// Validates a JS `fetchJSON`/`authedFetch` path strictly under `/api/plugins/<plugin>/` (or exact `/api/plugins/<plugin>`),
     /// rejecting dot segments (raw or percent-encoded), backslashes, control/NUL bytes, scheme prefixes, and other plugins.

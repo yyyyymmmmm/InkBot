@@ -27,7 +27,6 @@ nonisolated enum AddOnChanges {
         case PushPolicy.pluginName: String(localized: "HQ Add-on")
         case "hermes-hq-browser": String(localized: "Browser Add-on")
         case ProactivityBeta.pluginName: String(localized: "Proactivity (Beta)")
-        case PluginCatalogEntry.gbrainPluginName: "GBrain (Beta)"
         default: DisplayName.title(plugin)
         }
     }
@@ -36,7 +35,6 @@ nonisolated enum AddOnChanges {
     static func commitAliases(for plugin: String) -> [String] {
         switch plugin {
         case ProactivityBeta.pluginName: [plugin, "Proactivity"]
-        case PluginCatalogEntry.gbrainPluginName: [plugin, "GBrain"]
         default: [plugin]
         }
     }
@@ -47,7 +45,6 @@ nonisolated enum AddOnChanges {
         case PushPolicy.pluginName: PushPolicy.wantedVersion
         case "hermes-hq-browser": BrowserAddOn.wantedVersion
         case ProactivityBeta.pluginName: builtInNotes[plugin]?.first?.version
-        case PluginCatalogEntry.gbrainPluginName: builtInNotes[plugin]?.first?.version
         default: nil
         }
     }
@@ -289,8 +286,6 @@ nonisolated enum AddOnChanges {
             return String(localized: "Upgrades the Browser Add-on with the latest live browser watching, takeover, and Hermes compatibility fixes.")
         case ProactivityBeta.pluginName:
             return String(localized: "Upgrades Proactivity (Beta) with the latest improvements to open-loop tracking, suggestions, and chat hand-offs.")
-        case PluginCatalogEntry.gbrainPluginName:
-            return String(localized: "Upgrades GBrain (Beta) with the latest knowledge graph search, page reader, and memory recall improvements.")
         default:
             if let desc = description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty {
                 return String(localized: "Updates \(title) to the newest available version. \(desc)")
@@ -396,8 +391,8 @@ nonisolated enum AddOnChanges {
             Change(version: "3.7.0", line: String(localized: "Forwards browser alerts, prompts, and sign-in account choosers to your device")),
         ],
         ProactivityBeta.pluginName: [
-            Change(version: "0.8.0-beta.4", line: String(localized: "Respects the GBrain opt-in for check-ins and recognizes more search results")),
-            Change(version: "0.8.0-beta.3", line: String(localized: "Adds GBrain as an optional read-only source for check-ins")),
+            Change(version: "0.8.0-beta.4", line: String(localized: "Recognizes more search results in check-ins")),
+            Change(version: "0.8.0-beta.3", line: String(localized: "Updates read-only sources for check-ins")),
             Change(version: "0.4.0-beta.2", line: String(localized: "Cleans up chat hand-off messages so dates are only stated once")),
             Change(version: "0.4.0-beta.1", line: String(localized: "Posts proactive findings and morning briefs directly in the bot’s chat")),
             Change(version: "0.3.0-beta.3", line: String(localized: "Automatically removes a suggestion when its open item is closed")),
@@ -406,10 +401,6 @@ nonisolated enum AddOnChanges {
             Change(version: "0.2.0-beta.2", line: String(localized: "Filters scheduled job sessions out of chat scans for cleaner tracking")),
             Change(version: "0.2.0-beta.1", line: String(localized: "Adds the /proactivity command and read-only recent chat scanning")),
             Change(version: "0.1.0-beta.1", line: String(localized: "Introduces opt-in Proactivity (Beta) with open-loop tracking, daily briefs, and its own page")),
-        ],
-        PluginCatalogEntry.gbrainPluginName: [
-            Change(version: "0.1.0-beta.2", line: String(localized: "Improves GBrain setup, search, the page reader and private fact saving")),
-            Change(version: "0.1.0-beta.1", line: String(localized: "Adds the GBrain page in Hermes HQ with hybrid search, page reader, backlinks, fact recall, and bot tools")),
         ],
     ]
 }

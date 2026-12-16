@@ -173,6 +173,7 @@ struct BrowserCloudSettingsView: View {
                 }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .listStyle(.insetGrouped)
         .disabled(model.working != nil)

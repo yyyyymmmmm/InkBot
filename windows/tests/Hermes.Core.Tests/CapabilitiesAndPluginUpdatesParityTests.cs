@@ -57,41 +57,14 @@ public class CapabilitiesAndPluginUpdatesParityTests
     // ---------------------------------------------------------------- AddOnChanges & AddOnReminder
 
     [Theory]
-    [InlineData("missing", false, 0)]
-    [InlineData("disabled", false, 0)]
-    [InlineData("enabled", true, 1)]
-    [InlineData("enabled", false, 3)]
-    public async Task GBrainChecksOneBotAndRescansOnlyWhenEnabledAndWritable(string status, bool readOnly, int requests)
+    [InlineData("hermes-hq-gbrain")]
+    [InlineData("hermes-hq-theme")]
+    [InlineData("hermes-hq-proactive")]
+    [InlineData("dispatch-browser")]
+    public void RetiredPluginsAreExcludedFromCatalog(string name)
     {
-        var reads = new List<string>();
-        var (session, rpc, api) = CreateApi(http: req =>
-        {
-            reads.Add(req.RequestUri!.PathAndQuery);
-            return JsonResponse(HttpStatusCode.OK, reads.Count == 3
-                ? """[{"name":"hermes-hq-gbrain","label":"GBrain","tab":{"path":"gbrain"},"entry":"dist/index.js"}]""" : "[]");
-        });
-        await using var connection = rpc;
-        using var gateway = session;
-        api.RpcOverride = async (method, args, _, _) =>
-        {
-            await Task.Yield();
-            Assert.Equal("plugins.manage", method);
-            Assert.Equal("list", args.Text("action"));
-            Assert.Equal("ivy", args.Text("profile"));
-            return N(status == "missing" ? """{"plugins":[]}""" :
-                $$"""{"plugins":[{"name":"hermes-hq-gbrain","key":"git:hermes-hq-gbrain","status":"{{status}}"}]}""");
-        };
-        var (plugin, pages) = await GBrainHome.ReadAsync(api, "ivy", readOnly, CancellationToken.None);
-        Assert.Equal(status != "missing", plugin != null);
-        Assert.Equal(status == "enabled", plugin?.Enabled == true);
-        Assert.Equal(requests, reads.Count);
-        Assert.All(reads, path => Assert.EndsWith("?profile=ivy", path));
-        if (requests == 3)
-        {
-            Assert.Equal("/api/dashboard/plugins/rescan?profile=ivy", reads[1]);
-            Assert.Equal(GBrainHome.PluginName, Assert.Single(pages!).Name);
-        }
-        else Assert.Empty(pages ?? []);
+        Assert.True(InkBotPlugins.Retired(name));
+        Assert.Empty(PluginCatalogEntry.Decode($$"""[{"name":"{{name}}","repo":"https://example.com/plugin"}]"""));
     }
 
     [Fact]

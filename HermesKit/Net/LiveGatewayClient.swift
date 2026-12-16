@@ -115,7 +115,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     private func send(_ method: String, _ path: String, query: [URLQueryItem], body: Data?, contentType: String,
                       timeout: TimeInterval) async throws -> Data {
         if closed.value { throw GatewayFailure.connectionChanged }
-        let url = try GatewayAddress.endpoint(base: account.baseURL, path: path, query: query)
+        let resolved = try await auth.pluginPath(path, timeout: timeout)
+        let url = try GatewayAddress.endpoint(base: account.baseURL, path: resolved, query: query)
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         request.httpBody = body
@@ -323,9 +324,10 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     func terminalSocket(query: [URLQueryItem]) async throws -> any TerminalSocketing {
         if closed.value { throw GatewayFailure.connectionChanged }
         guard GatewayAddress.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
+        let terminalPath = try await auth.pluginPath(TerminalWire.path)
         let ticket = try await auth.mintTicket(timeout: .seconds(10))
         if closed.value { throw GatewayFailure.connectionChanged }
-        guard let url = TerminalWire.socketURL(base: account.baseURL, query: query, ticket: ticket) else {
+        guard let url = TerminalWire.socketURL(base: account.baseURL, query: query, ticket: ticket, path: terminalPath) else {
             throw GatewayFailure.invalidURL
         }
         let task = try transport.webSocketTask(with: try socketRequest(url))
@@ -443,7 +445,8 @@ extension LiveGatewayClient: GatewayFileTransfers {
     func upload(_ path: String, query: [URLQueryItem], contentType: String, bodyFile: URL, timeout: TimeInterval,
                 priority: Float, progress: (@Sendable (Int64, Int64) -> Void)?) async throws -> Data {
         if closed.value { throw GatewayFailure.connectionChanged }
-        return try await GatewayTransfer.upload(auth: auth, transport: transport, base: account.baseURL, path: path, query: query,
+        let resolved = try await auth.pluginPath(path)
+        return try await GatewayTransfer.upload(auth: auth, transport: transport, base: account.baseURL, path: resolved, query: query,
                                                 contentType: contentType, bodyFile: bodyFile, timeout: timeout, priority: priority,
                                                 progress: progress)
     }
@@ -451,7 +454,8 @@ extension LiveGatewayClient: GatewayFileTransfers {
     func download(_ path: String, query: [URLQueryItem], to file: URL, ceiling: Int64, priority: Float,
                   progress: (@Sendable (Int64, Int64) -> Void)?) async throws -> HTTPURLResponse {
         if closed.value { throw GatewayFailure.connectionChanged }
-        return try await GatewayTransfer.download(auth: auth, transport: transport, base: account.baseURL, path: path, query: query,
+        let resolved = try await auth.pluginPath(path)
+        return try await GatewayTransfer.download(auth: auth, transport: transport, base: account.baseURL, path: resolved, query: query,
                                                   to: file, ceiling: ceiling, priority: priority, progress: progress)
     }
 }

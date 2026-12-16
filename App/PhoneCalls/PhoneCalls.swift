@@ -65,6 +65,7 @@ struct PhoneSettingsView: View {
                     accountActions
                 }
             }
+            .inkBotSettingsSpacing()
             .hqGroupedPage()
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: model.error) { _, value in

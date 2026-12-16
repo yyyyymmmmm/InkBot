@@ -45,7 +45,6 @@ public static class PluginPagesService
                 ["plugin", "page", "dashboard", "wiki"]));
         }
         Places.Register(PlaceId, typeof(PluginWebPage));
-        Places.Register(GBrainHome.PlaceId, typeof(PluginWebPage));
 
         AppState.ClientChanged += Use;
         if (AppState.Client is { } client) Use(client);
@@ -224,11 +223,7 @@ public static class PluginPagesService
     public static void Open(PluginDashboardPage page, string? profile = null)
     {
         Register();
-        if (page.Name == GBrainHome.PluginName)
-        {
-            Navigator.Open(GBrainHome.PlaceId, profile);
-            return;
-        }
+        if (InkBotPlugins.Retired(page.Name)) return;
         var target = BuildTarget(page, profile);
         Navigator.Open(PlaceId, target);
     }
@@ -236,8 +231,8 @@ public static class PluginPagesService
     /// Resolves either a `PluginPageTarget` or a bare `PluginDashboardPage` passed to `Navigator.Open("plugin-page", arg)`.
     public static PluginPageTarget? ResolveTarget(object? argument) => argument switch
     {
-        PluginPageTarget target => target,
-        PluginDashboardPage page => BuildTarget(page, null),
+        PluginPageTarget target when !InkBotPlugins.Retired(target.Page.Name) => target,
+        PluginDashboardPage page when !InkBotPlugins.Retired(page.Name) => BuildTarget(page, null),
         _ => null,
     };
 

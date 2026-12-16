@@ -63,9 +63,7 @@ internal sealed class ScreenSetupCard : Grid
         _primary.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         AutomationProperties.SetAutomationId(_primary, "screen.setup.primary");
         AutomationProperties.SetAutomationId(_second, "screen.setup.check");
-        _primary.Click += (_, _) => _ = State.SetupAsync();
         _second.Click += (_, _) => _ = State.CheckAsync();
-        _buttonsBox.Children.Add(_primary);
         _buttonsBox.Children.Add(_second);
         var index = 0;
         foreach (var point in ScreenSetupCopy.Points)
@@ -122,14 +120,14 @@ internal sealed class ScreenSetupCard : Grid
     private void Apply()
     {
         var look = State.Look;
-        _heading.Text = look.Heading;
+        _heading.Text = "Check InkBot-Screen on your Mac";
         _message.Text = look.Message;
         _error.Text = look.Error;
         Show(_windowsNote, look.WindowsNoteShown);
         Show(_heading, look.HeadingShown);
-        _points.Visibility = look.PointsShown ? Visibility.Visible : Visibility.Collapsed;
+        _points.Visibility = Visibility.Collapsed;
         _buttonsBox.Visibility = look.ButtonsShown ? Visibility.Visible : Visibility.Collapsed;
-        Show(_update, look.UpdateShown);
+        Show(_update, false);
         Show(_message, look.MessageShown);
         Show(_error, look.ErrorShown);
         _primary.Content = look.Primary;

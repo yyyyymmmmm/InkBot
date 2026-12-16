@@ -17,6 +17,7 @@ import UIKit
 
     /// Every window's lists, when the theme has just changed (each one re-lays its rows then).
     static func themeChanged(_ windows: [UIWindow]) {
+        guard AppLog.detailed else { return }
         note("after theme change", windows.flatMap { lists(in: $0) })
     }
 

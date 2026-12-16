@@ -209,12 +209,17 @@ struct InkBotHelpView: View {
         }.hqMacSettingsRowInsets() }
         .inkBotSettingsList()
         .environment(\.openURL, LinkOpener.openURLAction)
+        .onChange(of: logsExpanded) { _, expanded in
+            // The final section can open below the fold. Keep both switches visible.
+            guard expanded, revealed == nil else { return }
+            HQMotion.withAnimation { proxy.scrollTo("about.detailed-log", anchor: .center) }
+        }
         .task {
             guard let reveal, !revealDone else { return }
             revealDone = true
+            revealed = reveal
             logsExpanded = true
             try? await Task.sleep(for: .milliseconds(250))   // the page in place before it scrolls
-            revealed = reveal
             HQMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
             try? await Task.sleep(for: .seconds(1.4))
             revealed = nil
@@ -282,6 +287,8 @@ enum InkBotDocument: String, CaseIterable {
 struct InkBotDocumentView: View {
     let document: InkBotDocument
 
+    @State private var columnInset = HQSpace.s20
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: dp(24)) {
@@ -300,9 +307,12 @@ struct InkBotDocumentView: View {
             }
             .foregroundStyle(Color.hqLabel)
             .frame(maxWidth: 680)
-            .padding(dp(20))
+            .padding(.horizontal, DeviceWord.isMac ? dp(20) : dp(columnInset))
+            .padding(.top, DeviceWord.isMac ? dp(20) : dp(InkBotSpacing.itemGap))
+            .padding(.bottom, dp(20))
             .frame(maxWidth: .infinity)
         }
+        .settingsColumnInset($columnInset)
         .hqGroupedPage()
         .accessibilityIdentifier("about.document." + document.rawValue)
     }
@@ -357,9 +367,7 @@ struct LicensesView: View {
                     .accessibilityIdentifier("licenses.intro")
             } }
         }.hqMacSettingsRowInsets() }
-        .hqMacForm(settings: true)   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList()
         .accessibilityIdentifier("licenses.list")
         .task {
             guard notices == nil else { return }
@@ -372,6 +380,8 @@ struct LicensesView: View {
 struct LicenseTextView: View {
     let notice: LicenseNotice
     @State private var text: String?
+
+    @State private var columnInset = HQSpace.s20
 
     var body: some View {
         ScrollView {
@@ -386,9 +396,11 @@ struct LicenseTextView: View {
                     .accessibilityIdentifier("license.text")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, DeviceWord.isMac ? 0 : dp(20))
-            .padding(.vertical, dp(16))
+            .padding(.horizontal, DeviceWord.isMac ? 0 : dp(columnInset))
+            .padding(.top, DeviceWord.isMac ? dp(16) : dp(InkBotSpacing.itemGap))
+            .padding(.bottom, dp(16))
         }
+        .settingsColumnInset($columnInset)
         // [macpass-settings2] On the Mac the text ran the whole pane (~760 pt lines, from the sidebar's edge) while the
         // list it opened from is the centred readable column: the same column now.
         .hqMacReadableColumn()

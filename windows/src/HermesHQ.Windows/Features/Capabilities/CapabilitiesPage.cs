@@ -124,8 +124,7 @@ internal sealed class HubScreen(string? profile, bool botLocked) : Screen
         }
 
         // Plugin Pages: dynamic section listing discovered Hermes dashboard plugin pages (`PluginPagesMore.swift`).
-        // GBrain has a permanent place in Apps & Extensions. Keep the per-bot shortcut.
-        var listed = PluginPagesService.Listed().Where(item => botLocked || item.Page.Name != GBrainHome.PluginName).ToList();
+        var listed = PluginPagesService.Listed().ToList();
         if (botLocked && !string.IsNullOrEmpty(profile))
             listed = [.. listed.Where(item => item.Profiles.Contains(profile))];
 

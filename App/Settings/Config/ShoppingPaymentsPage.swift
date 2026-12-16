@@ -246,7 +246,7 @@ struct ShoppingPaymentsPageView: View {
             shopPaySection
             browserVaultSection
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .task { await model.load() }
         .refreshable { await model.load() }
     }

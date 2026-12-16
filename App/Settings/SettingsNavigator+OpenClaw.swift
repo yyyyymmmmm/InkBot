@@ -61,6 +61,7 @@ extension SettingsNavigator {
 
     static func openOpenClawRoot(_ id: String, router: SettingsRouter) -> Bool {
         guard let app = router.services as? AppModel, let page = openClawPage(id, app: app) else { return false }
+        if !DeviceWord.isMac { page.traitOverrides[OCSettingsTrait.self] = true }
         page.navigationItem.largeTitleDisplayMode = .never
         router.push(page)
         return true

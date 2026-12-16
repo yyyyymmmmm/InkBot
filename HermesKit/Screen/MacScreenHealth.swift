@@ -11,6 +11,11 @@ nonisolated struct MacScreen: Equatable, Sendable {
     var locked = false
     var secureInput = false
 
+    /// Use the installed helper's name in macOS permission prompts, including older gateways.
+    static func helperName(_ health: JSONValue?) -> String {
+        health?["plugin"]?.string == "inkbot-screen" ? "InkBot-Screen" : "Hermes HQ Screen"
+    }
+
     /// nil unless the plugin is installed (`installed === true`).
     static func parse(_ health: JSONValue?) -> MacScreen? {
         guard let health, health["installed"]?.bool == true else { return nil }
@@ -24,7 +29,8 @@ nonisolated struct MacScreen: Equatable, Sendable {
 /// Reads the health route, remembering which name answered. One per account.
 actor MacScreenHealthReader {
     enum Route: String, Sendable {
-        case current = "/api/plugins/hermes-hq-screen/health"
+        case current = "/api/plugins/inkbot-screen/health"
+        case hq = "/api/plugins/hermes-hq-screen/health"
         case legacy = "/api/plugins/dispatch-screen/health"
     }
 
@@ -34,7 +40,7 @@ actor MacScreenHealthReader {
 
     init(rest: any GatewayClient) { self.rest = rest }
 
-    /// The health answer, nil when neither route exists (404). Never more than one request at a time: a second
+    /// The health answer, nil when no route exists (404). Never more than one request at a time: a second
     /// caller joins the first. Throws on any other failure (the caller keeps its last value).
     func read() async throws -> JSONValue? {
         if let inFlight { return try await inFlight.value }
@@ -45,7 +51,8 @@ actor MacScreenHealthReader {
     }
 
     private func fetch() async throws -> JSONValue? {
-        let order: [Route] = remembered == .legacy ? [.legacy, .current] : [.current, .legacy]
+        let first = remembered ?? .current
+        let order = [first] + [Route.current, .hq, .legacy].filter { $0 != first }
         for route in order {
             do {
                 let data = try await ScreenTimeout.run(.seconds(8)) { [rest] in try await rest.rest("GET", route.rawValue, query: [], body: nil) }
@@ -103,10 +110,10 @@ nonisolated enum MacScreenReadiness {
         let helper = health?["helper"]
         if (helper?.object ?? [:]).isEmpty { return String(localized: "The Mac screen helper has not answered yet. Open Screen to start it.") }
         if helper?["ok"]?.bool != true { return String(localized: "The Mac screen helper has not reported a healthy status yet.") }
-        if helper?["tcc"]?["screen"]?.bool != true { return String(localized: "Allow Screen Recording for Hermes HQ Screen on the Mac.") }
+        if helper?["tcc"]?["screen"]?.bool != true { return String(localized: "Allow Screen Recording for \(MacScreen.helperName(health)) on the Mac.") }
         if health?["control"]?.bool != true { return String(localized: "Viewing is ready. Finish setup with Hermes to enable pointer, clicks, and typing.") }
-        if helper?["tcc"]?["events"]?.bool != true { return String(localized: "Allow Accessibility for Hermes HQ Screen on the Mac to use control.") }
-        if helper?["paused"]?.bool == true { return String(localized: "Resume sharing from Hermes HQ Screen’s menu on the Mac.") }
+        if helper?["tcc"]?["events"]?.bool != true { return String(localized: "Allow Accessibility for \(MacScreen.helperName(health)) on the Mac to use control.") }
+        if helper?["paused"]?.bool == true { return String(localized: "Resume sharing from \(MacScreen.helperName(health))’s menu on the Mac.") }
         if let capture = text(helper?["capture_error"]) { return capture }
         if status?.running != true { return String(localized: "The Mac screen helper is ready. Open Screen to start sharing.") }
         return ready

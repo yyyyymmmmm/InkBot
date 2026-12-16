@@ -878,6 +878,7 @@ struct CatalogBrowseView: View {
                 Text("Apps Hermes ships with, approved by Nous. Installing one adds it to \(model.botName) on \(HostWord.phrase).")
             } }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("catalog.all")

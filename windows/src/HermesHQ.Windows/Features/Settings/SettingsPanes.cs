@@ -175,19 +175,6 @@ internal static class SettingsPanes
                 soundRow = Kit.Row(GNote, "Sound", null, trailing, "row:sound");
             }
 
-            UIElement? addOnSection = null;
-            if (AddOnReminder.HasUpdate && AppState.Client is { } activeClient)
-            {
-                var badge = ReminderBadge("1");
-                var rowTitle = AddOnReminder.TargetVersion is { Length: > 0 } targetVer
-                    ? $"Add-on Update Available ({targetVer})"
-                    : "Add-on Update Available";
-                addOnSection = Kit.Section(null, AddOnReminder.Summary,
-                    ReminderNavRow(GUpdate, rowTitle, badge,
-                        () => _ = AddOnUpdateDialog.ShowAsync(page.XamlRoot, activeClient),
-                        "settings.addon-update"));
-            }
-
             UIElement? pluginSection = null;
             if (PluginUpdateReminder.AvailableCount > 0)
             {
@@ -200,7 +187,6 @@ internal static class SettingsPanes
             }
 
             host.Content = Kit.Page(
-                addOnSection,
                 pluginSection,
                 Kit.Section("System & Alerts", null,
                     Kit.Nav(GBell, "Notifications", n.Enabled ? "On" : "Off", () => Go(page, "notifications"), "settings.notifications"),
@@ -231,12 +217,10 @@ internal static class SettingsPanes
             configStore.Changed += OnConfigChanged;
             _ = configStore.LoadAsync();
         }
-        AddOnReminder.Changed += OnConfigChanged;
         PluginUpdateReminder.Changed += OnConfigChanged;
         host.Unloaded += (_, _) =>
         {
             disposed = true;
-            AddOnReminder.Changed -= OnConfigChanged;
             PluginUpdateReminder.Changed -= OnConfigChanged;
             if (configStore != null)
             {

@@ -492,7 +492,7 @@ struct ProviderPoolStrategyPicker: View {
                 }
             }.hqMacSettingsRowInsets()
         }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .onDisappear { store.flush() }
         .accessibilityIdentifier("provider-strategy.page")
     }
@@ -609,7 +609,7 @@ private struct AddProviderAccountView: View {
                 }
             }.hqMacSettingsRowInsets()
         }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .accessibilityIdentifier("add-account.page")
     }
 
@@ -849,7 +849,7 @@ private struct OAuthPKCESignInView: View {
                 }
             }
         }
-        .settingsList()
+        .inkBotSettingsList()
         .task {
             await startAndPoll()
         }

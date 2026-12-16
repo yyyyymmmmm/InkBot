@@ -49,7 +49,7 @@ struct AppIconPage: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+                .padding(.top, dp(InkBotSpacing.itemGap))
                 .padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)

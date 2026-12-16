@@ -344,9 +344,7 @@ struct DeviceAccessSettingsView: View {
                 Text(model.gatewayFooter)
             } }
         }.hqMacSettingsRowInsets() }
-        .hqMacForm(settings: true)
-        .hqGroupedPage()
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList()
         .accessibilityIdentifier("device-access.list")
     }
 }
@@ -443,9 +441,7 @@ struct DeviceAccessKindView: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .hqMacForm(settings: true)
-        .hqGroupedPage()
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList()
         .accessibilityIdentifier("device-access.\(kind.rawValue).list")
     }
 
@@ -581,9 +577,7 @@ struct DeviceAccessHealthCategoryView: View {
                 Text("Your bots can read summaries of what’s switched on, never change it.")
             } }
         }.hqMacSettingsRowInsets() }
-        .hqMacForm(settings: true)
-        .hqGroupedPage()
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList()
         .accessibilityIdentifier("device-access.health.\(category.rawValue).list")
     }
 }
@@ -621,9 +615,7 @@ struct DeviceAccessRecentView: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .hqMacForm(settings: true)
-        .hqGroupedPage()
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList()
         .accessibilityIdentifier("device-access.recent.list")
     }
 }

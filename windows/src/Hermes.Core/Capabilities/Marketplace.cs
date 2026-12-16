@@ -51,7 +51,7 @@ public sealed record PluginCatalogEntry(string Name, string Description, string 
     IReadOnlyList<string> ProvidesTools, IReadOnlyList<string> RequiresEnv, Uri? DocsUrl, Uri? Image, int? Stars,
     DateTimeOffset? AddedAt, DateTimeOffset? UpdatedAt, int? Featured, Uri? ReadmeUrl)
 {
-    public string Title => DisplayName.Title(Name);
+    public string Title => InkBotPlugins.Label(Name) ?? DisplayName.Title(Name);
     public string InstallIdentifier => Subdir.Length == 0 ? Repo : $"{Repo}#{Subdir}";
     public Uri? PageUrl => new($"https://hermes-agent.nousresearch.com/marketplace/{Uri.EscapeDataString(Name)}");
     public bool IsOfficial => Tier == "official";
@@ -192,6 +192,7 @@ public sealed record PluginCatalogEntry(string Name, string Description, string 
         foreach (var r in rows)
         {
             if (r.Str("name")?.Trim() is not { Length: > 0 } name || r.Str("repo")?.Trim() is not { } repo || !repo.StartsWith("https://")) continue;
+            if (InkBotPlugins.Retired(name)) continue;
             var caps = r.Obj("capabilities");
             o.Add(new(name, r.Str("description") ?? "", repo, r.Str("sha") ?? "", r.Str("subdir") ?? "", (r.Str("tier") ?? "community").ToLowerInvariant(),
                 PluginCatalogCategories.Parse(r.Str("category")) ?? PluginCatalogCategory.General, r.Str("maintainer") ?? "", r.Str("version") ?? "",

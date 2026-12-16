@@ -317,74 +317,6 @@ internal static class ProactivityBetaPane
             Dispatch(RequestDraw);
         }
 
-        async Task InstallAsync()
-        {
-            if (IsPending("install") || AppState.Client is not { } client) return;
-            BumpPending("install", 1);
-            ClearFeedback();
-            Dispatch(RequestDraw);
-            try
-            {
-                var caps = CapabilitiesServices.Api ?? new CapabilitiesApi(client.Session, client.Rpc);
-                PluginResult result;
-                try
-                {
-                    result = await caps.PluginAsync(new PluginAction.Install(ProactivityBeta.PluginSource, false, true, null), profile);
-                }
-                catch (Exception ex) when (CapabilitiesWords.IsCautionScanBlock(ex))
-                {
-                    AppLog.Note("proactivity", "install: retrying first-party HQ plugin past caution scan");
-                    result = await caps.PluginAsync(new PluginAction.Install(ProactivityBeta.PluginSource, true, true, null), profile);
-                }
-                if (result.ConsentRequired)
-                {
-                    Say($"Hermes asks to confirm this one in its terminal: hermes plugins install {ProactivityBeta.PluginSource} --enable",
-                        FeedbackPlace.Setup, InfoBarSeverity.Error);
-                    return;
-                }
-                if (!result.Ok && result.Name == null)
-                {
-                    Say(result.Warnings.FirstOrDefault() ?? "Couldn’t install Proactivity.", FeedbackPlace.Setup, InfoBarSeverity.Error);
-                    return;
-                }
-                PluginPagesService.Refresh();
-                await RefreshAsync();
-                Say($"Installed for {BotName()}. It starts off, so turn it on when you’re ready.",
-                    phase == PhaseKind.NeedsRestart ? FeedbackPlace.Setup : FeedbackPlace.Main);
-            }
-            catch (Exception ex)
-            {
-                Say(ProactivityBetaApi.ErrorWords(ex, "Couldn’t install Proactivity."), FeedbackPlace.Setup, InfoBarSeverity.Error);
-            }
-            finally
-            {
-                BumpPending("install", -1);
-                Dispatch(RequestDraw);
-            }
-        }
-
-        /// [proactivity-080] A plugin older than the minimum: the add-on update sheet, then a fresh read.
-        async Task UpdatePluginAsync(string currentVersion)
-        {
-            if (IsPending("update") || AppState.Client is not { } client) return;
-            BumpPending("update", 1);
-            ClearFeedback();
-            Dispatch(RequestDraw);
-            try
-            {
-                await AddOnUpdateDialog.ShowAsync(host.XamlRoot ?? page.XamlRoot, client, ProactivityBeta.PluginName, currentVersion);
-            }
-            catch (Exception ex)
-            {
-                Say(ProactivityBetaApi.ErrorWords(ex, "Couldn’t update Proactivity."), FeedbackPlace.Main, InfoBarSeverity.Error);
-            }
-            finally
-            {
-                BumpPending("update", -1);
-            }
-            await RefreshAsync();
-        }
-
         void EnqueueSet(string key, JsonNode? value, FeedbackPlace place, Func<ProactivityStatus, ProactivityStatus> apply,
             string? note = null, InfoBarSeverity noteSeverity = InfoBarSeverity.Success, int debounceMs = 0,
             Action<ProactivityStatus>? saved = null) =>
@@ -1142,12 +1074,6 @@ internal static class ProactivityBetaPane
                     s.WatchAllBots, on => EnqueueSet("watch_all_bots", on, FeedbackPlace.Sources, x => x with { WatchAllBots = on }),
                     "proactivity.source-bots"));
             }
-            if (ProactivityBeta.Supports(s, ProactivityBeta.GBrainVersion))
-            {
-                rows.Add(Kit.Toggle(GChip, ProactivityBeta.GBrainSourceTitle, ProactivityBeta.GBrainSourceSubtitle(s.GBrainAvailable),
-                    s.GBrainEnabled, on => EnqueueSet("gbrain_enabled", on, FeedbackPlace.Sources, x => x with { GBrainEnabled = on }),
-                    "proactivity.source-gbrain", enabled: (s.GBrainAvailable || s.GBrainEnabled) && !CapabilitiesServices.ReadOnly));
-            }
             return Kit.Page(
                 Kit.Section("Sources", ProactivityBeta.Disclosure, [.. rows]),
                 FeedbackBar(FeedbackPlace.Sources));
@@ -1352,11 +1278,8 @@ internal static class ProactivityBetaPane
         /// [proactivity-080] A plugin older than `MinimumVersion`: one way forward instead of settings it may not have.
         UIElement OutdatedSection(ProactivityStatus s)
         {
-            var updating = IsPending("update");
-            return Kit.Section(null,
-                $"These settings need Proactivity {ProactivityBeta.MinimumVersion} or newer. Until then, use its own page.",
-                ActionRow(GUpdate, updating ? "Updating Proactivity…" : ProactivityBeta.UpdateProactivityTitle,
-                    $"{BotName()} has version {s.Version}.", () => _ = UpdatePluginAsync(s.Version), "proactivity.update-needed", updating));
+            return Kit.Section(null, null, Kit.Footer(
+                $"Update Proactivity on the gateway to version {ProactivityBeta.MinimumVersion} or newer."));
         }
 
         /// Pause Until Tomorrow, or, while paused, the state and Resume.
@@ -1523,23 +1446,7 @@ internal static class ProactivityBetaPane
                 case PhaseKind.NotInstalled:
                     sections.Add(Kit.Section(null, null, HeaderRow()));
                     sections.Add(PitchSection());
-                    var installing = IsPending("install");
-                    var installBtn = new Button
-                    {
-                        Content = installing ? "Installing…" : $"Install for {BotName()}",
-                        Style = (Style)Application.Current.Resources["AccentButtonStyle"],
-                        HorizontalAlignment = HorizontalAlignment.Stretch,
-                        Padding = new Thickness(16, 8, 16, 8),
-                        IsEnabled = !installing,
-                        CornerRadius = new CornerRadius(ThemeService.State.ShapeRadius(ShapeRole.Control, 6)),
-                    };
-                    installBtn.Click += (_, _) => _ = InstallAsync();
-                    AutomationProperties.SetAutomationId(installBtn, "proactivity.install");
-                    var installWrap = new StackPanel { Spacing = 6 };
-                    installWrap.Children.Add(installBtn);
-                    installWrap.Children.Add(Kit.Footer("Starts off by default. You choose when to turn it on."));
-                    sections.Add(installWrap);
-                    sections.Add(FeedbackBar(FeedbackPlace.Setup));
+                    sections.Add(Kit.Footer("Manage InkBot-Proactive on the Hermes gateway."));
                     break;
 
                 case PhaseKind.NeedsRestart:

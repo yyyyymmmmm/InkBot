@@ -703,7 +703,7 @@ import Testing
         #expect(await screenWait { rig.session.mac?.inputReady == true })
         #expect(rig.session.canTake)
         #expect(await screenWait(3) { rig.display.client.restLog.count >= 3 })           // at once, then on the interval
-        #expect(rig.display.client.restLog.allSatisfy { $0.path == "/api/plugins/hermes-hq-screen/health" })
+        #expect(rig.display.client.restLog.allSatisfy { $0.path == "/api/plugins/inkbot-screen/health" })
         // Out of view: no more reads. Back: one at once.
         rig.session.setOnView(false, immediately: true)
         try? await Task.sleep(for: .milliseconds(100))

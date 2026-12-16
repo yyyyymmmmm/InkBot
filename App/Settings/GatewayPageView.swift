@@ -674,9 +674,7 @@ struct GatewayPageView: View {
         }
         #endif
         }
-        .hqMacForm(settings: true)       // [mac] Stress test 2026-10-28 #8: the readable width (Name and its value ~1000 pt apart)
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
+        .inkBotSettingsList()
         .accessibilityIdentifier("gateway.list")
     }
 }

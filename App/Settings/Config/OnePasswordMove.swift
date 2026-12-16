@@ -137,7 +137,7 @@ struct OnePasswordMoveView: View {
             case .failed(let why, _): failed(why)
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in
             if case .done = phase {

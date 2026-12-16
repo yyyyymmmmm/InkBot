@@ -145,24 +145,6 @@ public sealed partial class PluginWebPage : Page, IKeyRefreshing
         base.OnNavigatedTo(e);
         _disposed = false;
         var arg = (e.Parameter as PlaceArgs)?.Argument;
-        if (e.Parameter is PlaceArgs { Place.Id: GBrainHome.PlaceId })
-        {
-            // A top-level place has no Capabilities parent. Never fall through to an unrelated dashboard.
-            _back.Visibility = Visibility.Collapsed;
-            var chrome = Content;
-            var setup = new StackHost();
-            Content = setup;
-            setup.Reset(new GBrainSetupScreen(arg as string, target =>
-            {
-                if (_disposed || Content != setup) return;
-                setup.Top?.Hidden();
-                Content = chrome;
-                _target = target;
-                ConfigureChrome(target);
-                Reload();
-            }));
-            return;
-        }
         _target = PluginPagesService.ResolveTarget(arg);
         if (_target == null && PluginPagesService.Listed().FirstOrDefault() is { } first)
             _target = PluginPagesService.ResolveTarget(first.Page);
@@ -220,11 +202,6 @@ public sealed partial class PluginWebPage : Page, IKeyRefreshing
         if (idx < 0 || idx >= _target.OtherBots.Count) return;
         var chosen = _target.OtherBots[idx];
         if (chosen.Profile == _target.Profile) return;
-        if (_target.Page.Name == GBrainHome.PluginName)
-        {
-            Navigator.Open(GBrainHome.PlaceId, chosen.Profile);
-            return;
-        }
         var nextPage = PluginPagesService.PageFor(_target.Page.Name, chosen.Profile) ?? _target.Page;
         _target = _target with { Page = nextPage, Profile = chosen.Profile, BotName = chosen.Name };
         AppLog.Note("plugin-pages", $"switched {_target.Page.Name} to another bot");

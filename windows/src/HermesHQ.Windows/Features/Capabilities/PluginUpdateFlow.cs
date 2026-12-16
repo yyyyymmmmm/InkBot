@@ -21,6 +21,7 @@ internal static class PluginUpdateFlow
     /// First-party HQ plugins (`hermes-hq-*`) route to `AddOnUpdateDialog`.
     public static async Task UpdateSingleAsync(XamlRoot? root, CapabilitiesModel model, PluginInfo plugin, string profile)
     {
+        if (InkBotPlugins.Retired(plugin.Name)) return;
         if (AddOnChanges.IsHQPlugin(plugin.Name) && CapabilitiesServices.Client is { } client)
         {
             await AddOnUpdateDialog.ShowAsync(root, client, plugin.Name, plugin.Version);
@@ -124,7 +125,7 @@ internal static class PluginUpdateFlow
         {
             foreach (var p in plugins)
             {
-                if (!p.UpdateAvailable) continue;
+                if (!p.UpdateAvailable || InkBotPlugins.Retired(p.Name)) continue;
                 if (!AddOnChanges.IsHQPlugin(p.Name) && PluginUpdateReminder.NeedsComputer(p.Name, p.NewVersion))
                     continue;
                 if (PluginUpdateReminder.IsConfirmedCurrent(profile, p.Name, p.NewVersion))

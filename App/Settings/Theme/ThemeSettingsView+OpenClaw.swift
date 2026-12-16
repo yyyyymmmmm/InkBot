@@ -370,6 +370,7 @@ struct OpenClawThemeSyncSection: View {
                 }
             }
             .disabled(model.busy)
+            .inkBotSettingsSpacing()
             .hqGroupedPage()
             .navigationTitle("Import OpenClaw Theme")
             .navigationBarTitleDisplayMode(.inline)

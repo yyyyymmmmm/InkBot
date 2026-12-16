@@ -472,6 +472,7 @@ struct MarketplaceView: View {
                     }
                 }
             }
+            .inkBotSettingsSpacing()
             .hqGroupedPage()
             .listStyle(.insetGrouped)
         }

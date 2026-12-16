@@ -396,6 +396,7 @@ struct WebhooksListView: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
         .settingsList()
         .refreshable { await model.refresh() }
         .accessibilityIdentifier("webhooks.list")
@@ -537,6 +538,7 @@ struct WebhookDetailView: View {
                     }
                 }
             }.hqMacSettingsRowInsets() }
+            .inkBotSettingsSpacing()
             .settingsList()
             .accessibilityIdentifier("webhooks.detail.list")
         } else {
@@ -724,6 +726,7 @@ struct WebhookCreatedView: View {
                 }
             } header: { HQSectionLabel { Text("Secret") } }
         }.hqMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
         .settingsList()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

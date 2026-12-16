@@ -556,7 +556,7 @@ struct VoiceDiagnosticsView: View {
                 .accessibilityIdentifier("voice.diag.copy")
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .onAppear { model.pageShown() }
         .onDisappear { model.pageLeft() }
         .accessibilityIdentifier("voice.diag")

@@ -99,7 +99,6 @@ import Testing
 
         let offlineProactive = AddOnChanges.merge(live: [], plugin: "hermes-hq-proactive", after: "0.3.0-beta.3")
         #expect(offlineProactive.map(\.version) == ["0.8.0-beta.4", "0.8.0-beta.3", "0.4.0-beta.2", "0.4.0-beta.1"])
-        #expect(AddOnChanges.newerRelease(live: [], plugin: PluginCatalogEntry.gbrainPluginName, installed: "0.1.0-beta.1") == "0.1.0-beta.2")
 
         // Future release from live GitHub appears first, above built-in notes.
         let future = [AddOnChanges.Change(version: "0.9.95", line: "Adds brand new notification grouping")]
@@ -129,20 +128,17 @@ import Testing
         #expect(AddOnChanges.isHQPlugin("hermes-hq-push"))
         #expect(AddOnChanges.isHQPlugin("hermes-hq-browser"))
         #expect(AddOnChanges.isHQPlugin("hermes-hq-proactive"))
-        #expect(AddOnChanges.isHQPlugin("hermes-hq-gbrain"))
         #expect(AddOnChanges.isHQPlugin("hermes-hq-future"))
         #expect(!AddOnChanges.isHQPlugin("web-clipper"))
 
         #expect(AddOnChanges.displayTitle(for: "hermes-hq-push") == "HQ Add-on")
         #expect(AddOnChanges.displayTitle(for: "hermes-hq-browser") == "Browser Add-on")
         #expect(AddOnChanges.displayTitle(for: "hermes-hq-proactive") == "Proactivity (Beta)")
-        #expect(AddOnChanges.displayTitle(for: "hermes-hq-gbrain") == "GBrain (Beta)")
         #expect(AddOnChanges.displayTitle(for: "web-clipper") == "Web Clipper")
 
         #expect(!AddOnChanges.fallbackSummary(plugin: "hermes-hq-push", from: "0.9.91", to: "0.9.91", setUp: false, botsNote: "For Finance").isEmpty)
         #expect(AddOnChanges.fallbackSummary(plugin: "hermes-hq-push", from: "0.9.91", to: "0.9.91", setUp: false, botsNote: "For Finance").contains("remaining bots"))
         #expect(AddOnChanges.fallbackSummary(plugin: "hermes-hq-browser", from: nil, to: "3.13.1", setUp: true).contains("Browser Add-on"))
         #expect(AddOnChanges.fallbackSummary(plugin: "hermes-hq-proactive", from: "0.3.0-beta.3", to: "0.4.0-beta.2", setUp: false).contains("Proactivity (Beta)"))
-        #expect(AddOnChanges.fallbackSummary(plugin: "hermes-hq-gbrain", from: nil, to: "0.1.0-beta.1", setUp: false).contains("GBrain (Beta)"))
     }
 }

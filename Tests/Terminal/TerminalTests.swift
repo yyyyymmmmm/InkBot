@@ -18,6 +18,9 @@ struct TerminalWireTests {
         #expect(parts.scheme == "wss")
         #expect(parts.host == "hq.example.test" && parts.port == 8443)
         #expect(parts.path == "/hermes/api/plugins/hermes-hq-push/terminal")
+        let bridge = TerminalWire.socketURL(base: base, query: query, ticket: "fresh", path: "/api/plugins/inkbot-bridge/terminal")
+        #expect(bridge?.path == "/hermes/api/plugins/inkbot-bridge/terminal")
+        #expect(TerminalWire.socketURL(base: base, query: query, ticket: "fresh", path: "/unrelated") == nil)
         #expect(parts.user == nil && parts.password == nil && parts.fragment == nil)
         let items = parts.queryItems ?? []
         #expect(items.filter { $0.name == "ticket" }.map(\.value) == ["fresh"], "only the fresh ticket")

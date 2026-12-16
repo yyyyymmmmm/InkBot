@@ -110,9 +110,10 @@ struct VoiceSectionView: View {
                 } header: { HQSectionLabel { Text("Calls") } }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
-        // [mac] Stress test 2026-10-28 #98: the Voice Model header sat 9 pt under the Desktop Look bar.
-        .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)
+        .inkBotSettingsList()
+        #if targetEnvironment(macCatalyst)
+        .contentMargins(.top, MacInset.top, for: .scrollContent)
+        #endif
         .task { await router.gatewaySettings?.configStore?.load() }
         .accessibilityIdentifier("config-section.voice")
     }
@@ -373,9 +374,10 @@ struct VoiceConversationPage: View {
                 Text(VoiceSettingsCatalog.diagnosticsHint)
             } }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
-        // [mac] Stress test 2026-10-28 #98: the Voice Model header sat 9 pt under the Desktop Look bar.
-        .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)
+        .inkBotSettingsList()
+        #if targetEnvironment(macCatalyst)
+        .contentMargins(.top, MacInset.top, for: .scrollContent)
+        #endif
         .task { await router.gatewaySettings?.configStore?.load() }
         .onReceive(NotificationCenter.default.publisher(for: TalkController.engineChanged)) { _ in
             engine = TalkController.chosenEngine
@@ -482,9 +484,11 @@ struct VoiceFieldsPage: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .hqMacListHeight()   // [mac] Stress test 2026-10-31 (#9 again): Speech to Text's empty state centred, not near the top
-        .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #98
+        #if targetEnvironment(macCatalyst)
+        .contentMargins(.top, MacInset.top, for: .scrollContent)
+        #endif
         .saveFailureFeedback(store?.failure?.text)
         .task { await store?.load() }
         .task {
@@ -666,7 +670,7 @@ struct ElevenLabsVoicePage: View {
                 }
             } }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .onAppear {
             guard !started else { return }
@@ -736,8 +740,10 @@ struct WordFixesPage: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
-        .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)
+        .inkBotSettingsList()
+        #if targetEnvironment(macCatalyst)
+        .contentMargins(.top, MacInset.top, for: .scrollContent)
+        #endif
         .onReceive(NotificationCenter.default.publisher(for: WordFixes.changed)) { _ in fixes = WordFixes.all }
         .confirmationDialog("Remove all \(fixes.count) word fixes?", isPresented: $confirmingRemoveAll, titleVisibility: .visible) {
             Button("Remove All", role: .destructive) {
@@ -789,6 +795,7 @@ struct AddWordFixPage: View {
                     .accessibilityIdentifier("voice.word-fix.save")
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()
         .onAppear { focused = true }
     }

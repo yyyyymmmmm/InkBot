@@ -13,8 +13,9 @@ nonisolated enum TerminalWire {
     /// The add-on sends frames of at most 64 KB; room for a burst of them and the JSON.
     static let maxMessage = 4 << 20
 
-    /// `wss://<gateway>/api/plugins/hermes-hq-push/terminal?…&ticket=…`, nil for a gateway address that isn't http(s).
-    static func socketURL(base: URL, query: [URLQueryItem], ticket: String) -> URL? {
+    /// Only the two known terminal endpoints may receive a single-use ticket.
+    static func socketURL(base: URL, query: [URLQueryItem], ticket: String, path: String = Self.path) -> URL? {
+        guard path == Self.path || path == InkBotPluginRoutes.bridge + "/terminal" else { return nil }
         guard var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
         switch parts.scheme?.lowercased() {
         case "https": parts.scheme = "wss"

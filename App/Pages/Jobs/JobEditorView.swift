@@ -293,8 +293,8 @@ struct JobEditorView: View {
             showsIcons = true
         } label: {
             Group {
-                if model.taskEmoji.isEmpty, results != nil {
-                    Text(verbatim: JobRowView.cardTitle(model.taskName.isEmpty ? model.suggestedName ?? "" : model.taskName).icon)
+                if model.taskEmoji.isEmpty, UIDevice.current.userInterfaceIdiom == .phone {
+                    ScheduleMark(icon: model.scriptOnly ? .script : .subject(model.taskName), size: 36)
                 } else if model.taskEmoji.isEmpty {
                     Image(systemName: "face.smiling").foregroundStyle(Color.hqLabel2)
                 } else {

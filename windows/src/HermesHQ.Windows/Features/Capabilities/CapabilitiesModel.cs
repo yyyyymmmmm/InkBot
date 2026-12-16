@@ -775,7 +775,7 @@ internal sealed class CapabilitiesModel
         {
             var list = await Retry(() => api.PluginsAsync(profile));
             if (profile != Profile) return;
-            Plugins = list; PluginsError = null; PluginsUnavailable = false;
+            Plugins = [.. list.Where(p => !InkBotPlugins.Retired(p.Name))]; PluginsError = null; PluginsUnavailable = false;
             Stamp("plugins", profile);
         }
         catch (Exception e)
@@ -787,8 +787,7 @@ internal sealed class CapabilitiesModel
         Notify();
     }
 
-    public List<PluginInfo> ShownPlugins => [.. (Plugins ?? []).Where(p => Matches(p.Name, p.Description, null)
-        || (p.Name == GBrainHome.PluginName && GBrainHome.Matches(Trimmed)))];
+    public List<PluginInfo> ShownPlugins => [.. (Plugins ?? []).Where(p => Matches(p.Name, p.Description, p.Title))];
 
     public async void SetPlugin(PluginInfo plugin, bool enabled)
     {

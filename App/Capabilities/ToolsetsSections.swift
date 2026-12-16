@@ -486,6 +486,7 @@ struct ToolsetPageView: View {
                 Section { Text("This tool isn’t on \(page.bot) any more.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
             }
         }
+        .inkBotSettingsSpacing()
         .hqGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("toolset-page")

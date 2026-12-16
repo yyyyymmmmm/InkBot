@@ -98,12 +98,15 @@ class JobEditorCase: XCTestCase {
     // MARK: The editor
 
     @MainActor func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
-    @MainActor var directEdit: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    @MainActor var directEdit: Bool { false }
 
     @MainActor func checkCleanEditor() {
         if directEdit {
             XCTAssertTrue(app.buttons["job.editor.more"].waitForExistence(timeout: 5))
             XCTAssertFalse(saveButton.exists)
+        } else if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertFalse(saveButton.exists)
+            XCTAssertTrue(app.buttons["job.editor.more"].exists)
         } else {
             XCTAssertFalse(saveButton.isEnabled)
             XCTAssertEqual(saveButton.label, "Save")

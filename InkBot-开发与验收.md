@@ -81,6 +81,10 @@ cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/sw
 
 InkBot 的 Apple 应用不附带上游屏幕安装包和桌面主题脚本。已移除推送、浏览器、屏幕、主动提醒、GBrain 和桌面主题的内置安装或推广入口，目录与更新检查过滤以上条目。服务器上已安装的插件、账号、历史消息和用户的第三方插件不做更改。部分功能只在现有网关提供对应能力时可用。保留的协议标识用于识别旧数据和现有网关。
 
+独立插件包使用 `inkbot-bridge`、`inkbot-browser`、`inkbot-proactive`、`inkbot-screen` 四个 ID。Apple 客户端通过只读状态或健康检查选择服务端接口。仅在新接口缺失时兼容旧网关。请勿同时启用新旧同类插件。性能增强仍由网关协商。Windows 客户端只更新了管理界面和打包范围，现有连接协议保持不变。
+
+InkBot 自有推送使用 `app.inkbot.ios`。配置好 APNs 签名、通知扩展及 App Group 后，才在对应构建目标开启 `INKBOT_APNS` Swift 编译条件。开发包默认不开启。独立插件包不会自动安装进手机或网关。
+
 ## 开发验证
 
 使用独立模拟器和 `HermesHQNativeUI` 方案的 `InkBotNavigationTests` 运行演示测试。测试用的网关和会话只在 DEBUG 明确传入演示参数时加载。正常启动不注入示例账号、会话或头像。真机上不要设置演示参数。

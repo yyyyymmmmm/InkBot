@@ -194,9 +194,7 @@ struct NotificationsSettingsView: View {
                     delivery
                 }
             }.hqMacSettingsRowInsets() }
-            .hqMacForm(settings: true)
-            .hqGroupedPage()
-            .listStyle(.insetGrouped)
+            .inkBotSettingsList()
             .accessibilityIdentifier("notifications.list")
             .task(id: reveal) {
                 guard var row = reveal else { return }

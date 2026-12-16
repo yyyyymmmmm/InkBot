@@ -608,7 +608,7 @@ struct ProvidersPageView: View {
                 }
             }
         }.hqMacSettingsRowInsets() }
-        .modelSettingsLayout().settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -1032,7 +1032,7 @@ struct ProviderPageView: View {
                 Section { Text("This provider was removed.").foregroundStyle(Color.hqLabel2) }
             }
         }.hqMacSettingsRowInsets() }
-        .modelSettingsLayout().settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .saveFailureFeedback(failure)
         .onChange(of: row?.endpoint) { _, _ in
             // The previous test and any models it discovered belong to the old endpoint only.

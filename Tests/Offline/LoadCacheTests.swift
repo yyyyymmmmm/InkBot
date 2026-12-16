@@ -554,3 +554,42 @@ import Testing
         #expect(Self.files(cache.root) == ["s3.hqt", "s9.hqt"])
     }
 }
+
+@Suite("InkBot gateway plugin routes")
+struct InkBotPluginRouteTests {
+    @Test func perAccountAndPerPlugin() async throws {
+        let routes = InkBotPluginRoutes()
+        let old = "/api/plugins/hermes-hq-push"
+        let resolved = try await routes.resolve(old + "/tasks/a%20b") { path in
+            #expect(path == "/api/plugins/inkbot-bridge/status")
+            return (200, Data("{}".utf8))
+        }
+        #expect(resolved == "/api/plugins/inkbot-bridge/tasks/a%20b")
+        let cached = try await routes.resolve(old + "/terminal") { _ in throw GatewayFailure.timeout }
+        #expect(cached == "/api/plugins/inkbot-bridge/terminal")
+        let other = try await InkBotPluginRoutes().resolve(old + "/status") { _ in (404, Data()) }
+        #expect(other == old + "/status")
+        let cards = try await routes.resolve("/api/plugins/hermes-hq-proactive/cards") { path in
+            #expect(path == "/api/plugins/inkbot-proactive/status")
+            return (200, Data("{}".utf8))
+        }
+        #expect(cards == "/api/plugins/inkbot-proactive/cards")
+    }
+
+    @Test func noDowngradeOnFailureOrLookalike() async throws {
+        let routes = InkBotPluginRoutes()
+        let path = "/api/plugins/hermes-hq-push/logs"
+        for status in [401, 403, 429, 500] {
+            await #expect(throws: HTTPError.self) {
+                _ = try await routes.resolve(path) { _ in (status, Data()) }
+            }
+        }
+        await #expect(throws: GatewayFailure.self) {
+            _ = try await routes.resolve(path) { _ in (200, Data("<html>".utf8)) }
+        }
+        for path in ["/api/plugins/hermes-hq-push-extra/logs", "/api/cron/jobs", "/api/plugins/inkbot-bridge/tasks"] {
+            let result = try await routes.resolve(path) { _ in throw GatewayFailure.timeout }
+            #expect(result == path)
+        }
+    }
+}

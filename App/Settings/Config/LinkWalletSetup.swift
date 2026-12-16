@@ -222,7 +222,7 @@ struct LinkWalletSetupView: View {
                 failedSection(why)
             }
         }.hqMacSettingsRowInsets() }
-        .settingsList().hqMacSettingsRows()
+        .inkBotSettingsList()
         .onAppear { model.resume() }
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in

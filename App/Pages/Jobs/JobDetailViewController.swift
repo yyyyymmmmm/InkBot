@@ -80,8 +80,22 @@ final class JobDetailModel {
     /// [jobs] Edit Job (the bar's Edit and the failed-run card, docs/spec/3x-jobs.md §6.3).
     func edit() { if let job, let controller { actions.edit(job, from: controller) } }
 
+    func agentName(_ job: CronJob) -> String {
+        services?.bots.first { $0.id == job.owner }?.name ?? job.profileName ?? job.owner
+    }
+
+    func showResult(_ run: CronRun) {
+        guard UIDevice.current.userInterfaceIdiom == .phone, !isOpenClaw, run.opens == .chat, !run.isActive,
+              let job, let navigation = controller?.navigationController else { open(run); return }
+        let page = UIHostingController(rootView: HQScaledRoot(JobRunResult(model: self, job: job, run: run)))
+        page.navigationItem.title = String(localized: "Task Result")
+        page.navigationItem.largeTitleDisplayMode = .never
+        navigation.pushViewController(page, animated: true)
+    }
+
     func open(_ run: CronRun) {
-        guard let job, let controller, let navigation = controller.navigationController, let services else { return }
+        guard let job, let controller, let navigation = controller.navigationController, let services,
+              services.account?.id == store.account.id, services.gateway === store.client else { return }
         if services.account?.isOpenClaw == true, let client = services.gateway {
             openOpenClawRunTranscript(run, job: job, client: client, from: navigation.topViewController ?? controller)
             return
@@ -175,11 +189,12 @@ final class JobDetailViewController: UIHostingController<HQScaledRoot<JobDetailV
         model.controller = self
         rootView = HQScaledRoot(JobDetailView(model: model) { [weak self] under in
             guard let self else { return }
-            let title = under ? (self.model.job.map(self.model.store.title) ?? "") : ""
+            let title = under ? (self.model.job.map(self.model.store.title) ?? "") :
+                (UIDevice.current.userInterfaceIdiom == .phone ? String(localized: "Task Details") : "")
             if self.navigationItem.title != title { self.navigationItem.title = title }
         })
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.title = ""
+        navigationItem.title = UIDevice.current.userInterfaceIdiom == .phone ? String(localized: "Task Details") : ""
         // [openclaw-look] jobs-2: on an OpenClaw gateway a phone's bar holds Run now (the round play button) and a "…"
         // menu with Edit, Clone, Pause, the scratchpad, the scheduler and Delete; the Mac's buttons stand in the head.
         if model.isOpenClaw {
@@ -436,6 +451,108 @@ struct JobDetailView: View {
         }
     }
 
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    private func phoneHeading(_ job: CronJob, title: String) -> some View {
+        let icon = ScheduleIcon.resolve(job)
+        return VStack(spacing: dp(8)) {
+            ScheduleMark(icon: icon, size: 60)
+            Text(icon.title(title))
+                .font(Font.hq(.title2, weight: .bold))
+                .foregroundStyle(Color.hqLabel)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("job.title")
+                .onScrollVisibilityChange(threshold: 0.2) { visible in titleUnderBar(!visible) }
+            TimelineView(.everyMinute) { tick in
+                let status = scheduleStatus(job, now: tick.date)
+                Text([model.agentName(job), status].joined(separator: " · "))
+                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .accessibilityIdentifier("job.status")
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, dp(6))
+    }
+
+    private func scheduleStatus(_ job: CronJob, now: Date) -> String {
+        let attention = model.store.attention(job, now: now)
+        if attention.section == .completed { return String(localized: "Ended Tasks") }
+        if attention.section == .paused { return String(localized: "Paused") }
+        if model.store.showsRunning(job) || attention.section == .running { return String(localized: "Running") }
+        if let next = PagesDate.parse(job.nextRunAt) {
+            if attention.overdue != nil { return String(localized: "Overdue") + " · " + JobWords.relativeDateTime(next, now: now) }
+            return JobWords.edgeDay(next, now, calendar: .current) + " " + next.formatted(date: .omitted, time: .shortened)
+        }
+        return JobWords.statusWord(job, now: now)
+    }
+
+    private func phoneActions(_ job: CronJob, busy: Bool, paused: Bool) -> some View {
+        let running = model.store.showsRunning(job) || JobWords.runIsOut(job)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: dp(10))) : AnyLayout(HStackLayout(spacing: dp(10)))
+        return layout {
+            Button { model.run() } label: {
+                HStack {
+                    if running { ProgressView().controlSize(.small) } else { Image(systemName: "play") }
+                    Text(running ? "Running" : "Run Now")
+                }.frame(maxWidth: .infinity, minHeight: dp(32))
+            }
+            .hqProminentButtonStyle()
+            .disabled(busy || running)
+            .accessibilityIdentifier("job.run")
+            if JobWords.jobState(job) != "completed" {
+                Button { model.togglePause() } label: {
+                    HStack {
+                        if busy && !running { ProgressView().controlSize(.small) }
+                        else { Image(systemName: paused ? "play" : "pause") }
+                        Text(paused ? "Resume" : "Pause")
+                    }.frame(maxWidth: .infinity, minHeight: dp(32))
+                }
+                .hqBorderedButtonStyle()
+                .disabled(busy)
+                .accessibilityIdentifier("job.pause")
+            }
+        }
+        .font(Font.hq(.subheadline, weight: .semibold))
+        .buttonBorderShape(.capsule)
+    }
+
+    private func fact(_ symbol: String, label: String, value: String) -> some View {
+        HStack(spacing: dp(12)) {
+            Image(systemName: symbol).frame(width: dp(22)).foregroundStyle(Color.hqLabel2)
+            Text(value).foregroundStyle(Color.hqLabel)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+    }
+
+    private func phoneFacts(_ job: CronJob) -> some View {
+        Section {
+            let schedule = JobWords.scheduleWords(job)
+            if !schedule.isEmpty && schedule != "—" {
+                fact("clock", label: String(localized: "Schedule Time"), value: schedule)
+            }
+            let delivery = JobWords.humanDeliver(job.deliver ?? "", origin: job.origin,
+                labels: JobDelivery.labels, names: JobWords.knownChatNames(model.store.jobs))
+            fact("paperplane", label: String(localized: "Delivers To"), value: delivery)
+                .accessibilityIdentifier("job.delivers")
+            if let name = job.model, !name.isEmpty {
+                fact("cpu", label: String(localized: "Model"), value: ModelNames.displayModelName(name, provider: job.provider ?? ""))
+            }
+            let text = JobWords.jobDescription(job)
+            if !text.isEmpty {
+                let script = JobWords.jobIsScriptOnly(job) && (job.prompt ?? "").isEmpty
+                HStack(alignment: .top, spacing: dp(12)) {
+                    Image(systemName: script ? "terminal" : "text.alignleft")
+                        .frame(width: dp(22)).padding(.top, dp(5)).foregroundStyle(Color.hqLabel2)
+                        .accessibilityLabel(script ? "Script" : "Task Instructions")
+                    PromptBlock(text: script ? text : PagesMarkdown.promptMarkdown(text), markdown: !script, open: $model.promptOpen)
+                }
+            }
+        }
+    }
+
     private func content(_ job: CronJob) -> some View {
         let store = model.store
         let title = store.title(job)
@@ -446,7 +563,10 @@ struct JobDetailView: View {
             Section {
                 // [desktoplook] The title, tiles and error card stand on the page: no outline round them (it boxed the
                 // title with the tiles and cut the tiles' sides, owner 2026-10-30).
-                header(job, title: title, busy: busy, paused: paused)
+                Group {
+                    if phone { phoneHeading(job, title: title) }
+                    else { header(job, title: title, busy: busy, paused: paused) }
+                }
                     .hqDesktopBareRow()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -457,7 +577,10 @@ struct JobDetailView: View {
                 // Owner 2026-11-17 (Mac calls Q6): on the Mac Run Now and Pause are push buttons beside the name
                 // (`header`); the iPhone and iPad keep the two tiles.
                 if !DeviceWord.isMac && model.actions.canEdit {
-                    tiles(job, busy: busy, paused: paused)
+                    Group {
+                        if phone { phoneActions(job, busy: busy, paused: paused) }
+                        else { tiles(job, busy: busy, paused: paused) }
+                    }
                         .hqDesktopBareRow()
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -490,48 +613,15 @@ struct JobDetailView: View {
             }
             .listSectionSeparator(.hidden)
 
-            Section {
-                LabeledContent("Repeats", value: JobWords.scheduleWords(job))
-                // Verify round 3: only when there is a next run (or a pause) to say: an active job without
-                // `next_run_at` drew an empty row (a List gives even an empty TimelineView a row).
-                if state != "completed" && state != "disabled" && (paused || !(job.nextRunAt ?? "").isEmpty) {
-                    TimelineView(.everyMinute) { context in
-                        if paused {
-                            LabeledContent("Next Run", value: String(localized: "Paused"))
-                        } else if JobWords.nextRunOverdue(job, now: context.date) != nil {
-                            LabeledContent("Overdue Since", value: JobWords.relativeDateTime(job.nextRunAt, now: context.date))
-                        } else if let next = job.nextRunAt, !next.isEmpty {
-                            LabeledContent("Next Run", value: JobWords.relativeDateTime(next, now: context.date))
-                        }
-                    }
-                }
-                if let last = job.lastRunAt, !last.isEmpty {
-                    let failed = JobWords.hasFailedResult(job)
-                    LabeledContent("Last Run", value: String(localized: "\(JobWords.relativeDateTime(last)) · \(failed ? String(localized: "Failed") : String(localized: "Succeeded"))"))
-                }
-            } header: { HQSectionLabel { Text("Schedule") } }
-
-            // UX study #90: no "Delivery" header over its one "Delivers To" row; the model, not a schedule fact, sits
-            // with it.
-            Section {
-                VStack(alignment: .leading, spacing: dp(4)) {
-                    Text("Delivers To").foregroundStyle(Color.hqLabel)
-                    // [jobs] D-J8: the same words as the editor's row ("Run History Only").
-                    Text(JobWords.humanDeliver(job.deliver ?? "", origin: job.origin, labels: JobDelivery.labels,
-                                               names: JobWords.knownChatNames(store.jobs)))
-                        .accessibilityIdentifier("job.delivers")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
-                }
-                .padding(.vertical, dp(4))
-                if let model = job.model, !model.isEmpty { LabeledContent("Model", value: ModelNames.displayModelName(model, provider: job.provider ?? "")) }
+            if phone {
+                phoneFacts(job)
+            } else {
+                scheduleSections(job, state: state, paused: paused)
             }
-
-            promptSection(job)
 
             JobRunHistory(model: model, job: job)
 
-            if model.actions.canEdit {
+            if !phone && model.actions.canEdit {
                 Section {
                     Button(role: .destructive) { model.delete() } label: {
                         Text("Delete Job").frame(maxWidth: .infinity, alignment: .leading)
@@ -552,6 +642,48 @@ struct JobDetailView: View {
             await model.loadRuns()
         }
         .onChange(of: job.lastRunAt) { model.lastRunChanged() }
+    }
+
+    @ViewBuilder private func scheduleSections(_ job: CronJob, state: String, paused: Bool) -> some View {
+        let store = model.store
+        Section {
+            LabeledContent("Repeats", value: JobWords.scheduleWords(job))
+            // Verify round 3: only when there is a next run (or a pause) to say: an active job without
+            // `next_run_at` drew an empty row (a List gives even an empty TimelineView a row).
+            if state != "completed" && state != "disabled" && (paused || !(job.nextRunAt ?? "").isEmpty) {
+                TimelineView(.everyMinute) { context in
+                    if paused {
+                        LabeledContent("Next Run", value: String(localized: "Paused"))
+                    } else if JobWords.nextRunOverdue(job, now: context.date) != nil {
+                        LabeledContent("Overdue Since", value: JobWords.relativeDateTime(job.nextRunAt, now: context.date))
+                    } else if let next = job.nextRunAt, !next.isEmpty {
+                        LabeledContent("Next Run", value: JobWords.relativeDateTime(next, now: context.date))
+                    }
+                }
+            }
+            if let last = job.lastRunAt, !last.isEmpty {
+                let failed = JobWords.hasFailedResult(job)
+                LabeledContent("Last Run", value: String(localized: "\(JobWords.relativeDateTime(last)) · \(failed ? String(localized: "Failed") : String(localized: "Succeeded"))"))
+            }
+        } header: { HQSectionLabel { Text("Schedule") } }
+
+        // UX study #90: no "Delivery" header over its one "Delivers To" row; the model, not a schedule fact, sits
+        // with it.
+        Section {
+            VStack(alignment: .leading, spacing: dp(4)) {
+                Text("Delivers To").foregroundStyle(Color.hqLabel)
+                // [jobs] D-J8: the same words as the editor's row ("Run History Only").
+                Text(JobWords.humanDeliver(job.deliver ?? "", origin: job.origin, labels: JobDelivery.labels,
+                                           names: JobWords.knownChatNames(store.jobs)))
+                    .accessibilityIdentifier("job.delivers")
+                    .font(Font.hq(.subheadline))
+                    .foregroundStyle(Color.hqLabel2)
+            }
+            .padding(.vertical, dp(4))
+            if let model = job.model, !model.isEmpty { LabeledContent("Model", value: ModelNames.displayModelName(model, provider: job.provider ?? "")) }
+        }
+
+        promptSection(job)
     }
 
     private func header(_ job: CronJob, title: String, busy: Bool, paused: Bool) -> some View {
@@ -890,13 +1022,110 @@ private struct JobEditorHistory: View {
     }
 }
 
+private struct JobRunResult: View {
+    let model: JobDetailModel
+    let job: CronJob
+    let run: CronRun
+    @State private var output: String?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: dp(14)) {
+                Text([model.agentName(job), JobWords.runTime(run)].joined(separator: " · "))
+                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqTintText)
+                Text(model.store.title(job))
+                    .font(Font.hq(.title2, weight: .bold)).accessibilityAddTraits(.isHeader)
+                if failed {
+                    Text("Couldn’t load the run result.").foregroundStyle(Color.hqLabel2)
+                    Button("Try Again") { attempt += 1 }
+                } else if let output {
+                    if output.isEmpty {
+                        Text("No text result saved.").foregroundStyle(Color.hqLabel2)
+                    } else {
+                        FoldedMarkdown(text: output, lines: 48)
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(dp(18))
+            .background(Color.hqGroupedCard, in: RoundedRectangle(cornerRadius: dp(20), style: .continuous))
+            .padding(.horizontal, dp(16))
+            .padding(.top, dp(8))
+        }
+        .background(Color.hqGroupedPage.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            Button { model.open(run) } label: {
+                Label("Back to Chat", systemImage: "bubble.left.and.bubble.right")
+                    .frame(maxWidth: .infinity, minHeight: dp(32))
+            }
+            .hqProminentButtonStyle().buttonBorderShape(.capsule)
+            .accessibilityIdentifier("job.result.chat")
+            .padding(dp(16))
+        }
+        .task(id: attempt) {
+            failed = false
+            do {
+                let answer = try await Self.read(run, client: model.store.client, owner: job.owner)
+                try Task.checkCancellation()
+                guard model.services?.gateway === model.store.client else { return }
+                output = answer
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
+    }
+
+    /// Use the first turn of the run session. Later replies may be unrelated follow-up questions.
+    @concurrent private static func read(_ run: CronRun, client: any GatewayClient, owner: String) async throws -> String {
+        let request = HistoryRequest(storedSessionId: run.id, profile: run.profile ?? owner, limit: 100,
+                                     order: "oldest", inlineImages: false)
+        let (page, _) = try await HistoryAPI.fetch(client: client, request: request, features: nil)
+        guard page.pagination?.order != "latest" || !page.possiblyTruncated else { return "" }
+        let messages = InlineMediaStore.$accountId.withValue(client.account.id) { Hydration.fold(page.rows).messages }
+        var answer = ""
+        var started = false
+        for message in messages {
+            if message.role == .user {
+                if started { break }
+                started = true
+            }
+            guard message.role == .assistant else { continue }
+            started = true
+            let text = ReasoningTags.strip(ChatTranscript.blocks(message)).pgTrim
+            if !text.isEmpty { answer = text }
+        }
+        return answer
+    }
+}
+
+private extension JobWords {
+    static func runTime(_ run: CronRun) -> String {
+        guard let seconds = run.startedAt ?? run.lastActive else { return cronRunLabel(run).title }
+        let date = Date(timeIntervalSince1970: seconds)
+        return edgeDay(date, Date(), calendar: .current) + " " + date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
 private struct JobRunHistory: View {
     let model: JobDetailModel
     let job: CronJob
 
     var body: some View {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
         let note = JobWords.lastRunNote(job)
         Section {
+            if model.runsFailed && model.runsLoaded {
+                Button {
+                    model.runsLoaded = false
+                    Task { await model.loadRuns() }
+                } label: {
+                    Label("Retry Loading History", systemImage: "arrow.clockwise")
+                }.accessibilityIdentifier("job.history.retry")
+            }
             if !model.runsLoaded {
                 HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, dp(6))
             } else if model.runs.isEmpty {
@@ -910,13 +1139,23 @@ private struct JobRunHistory: View {
                     let opens = run.opens != .nothing && (run.opens == .chat || !(job.hermesHome ?? "").isEmpty)
                     let row = HStack(spacing: dp(8)) {
                         VStack(alignment: .leading, spacing: dp(2)) {
-                            Text(label.title).foregroundStyle(Color.hqLabel)
-                            if !label.detail.isEmpty {
+                            Text(phone ? JobWords.runTime(run) : label.title).foregroundStyle(Color.hqLabel)
+                            if (!phone || run.source == "cron_output") && !label.detail.isEmpty {
                                 Text(label.detail).font(Font.hq(.footnote))
                                     .foregroundStyle(label.detail.hasPrefix(String(localized: "Failed")) ? Color.hqRed : Color.hqLabel2)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        if phone && run.isActive {
+                            ProgressView().controlSize(.small).accessibilityLabel("Task Running")
+                        } else if phone, run.source != "cron_output", let start = run.startedAt,
+                                  let last = PagesDate.parse(job.lastRunAt), abs(last.timeIntervalSince1970 - start) < 1 {
+                            if JobWords.hasFailedResult(job) {
+                                Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.hqRed).accessibilityLabel("Failed")
+                            } else if ["ok", "success", "completed", "succeeded"].contains(job.lastStatus?.lowercased() ?? "") {
+                                Image(systemName: "checkmark").foregroundStyle(Color.hqTintText).accessibilityLabel("Succeeded")
+                            }
+                        }
                         if opens { SettingsChevron() }
                     }
                     .padding(.vertical, dp(6))
@@ -925,7 +1164,7 @@ private struct JobRunHistory: View {
                     // its red "Failed · …" were drawn dimmed, as if the run itself were switched off.
                     Group {
                         if opens {
-                            Button { model.open(run) } label: { row }.buttonStyle(.plain)
+                            Button { model.showResult(run) } label: { row }.buttonStyle(.plain)
                         } else {
                             row.accessibilityElement(children: .combine)
                         }
@@ -935,8 +1174,11 @@ private struct JobRunHistory: View {
             }
         } header: { HQSectionLabel {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(model.runs.isEmpty ? "Run History" : "Run History · \(model.runs.count)")
-                if let note { Text(note).textCase(nil).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
+                Text(phone || model.runs.isEmpty ? "Run History" : "Run History · \(model.runs.count)")
+                if !phone, let note { Text(note).textCase(nil).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
+                if phone, model.runs.isEmpty, let date = PagesDate.parse(job.lastRunAt) {
+                    Text(JobWords.relativeDateTime(date)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                }
             }
         } }
     }
