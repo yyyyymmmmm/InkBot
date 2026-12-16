@@ -151,7 +151,7 @@ def require_build(folder, sha):
     stamp = folder / 'narrator-chat.build'
     if not stamp.is_file() or stamp.stat().st_size > 384: raise ValueError('opt-in build receipt missing or invalid')
     actual = [sha]
-    for name in ('HermesHQ.exe', 'HermesHQ.dll'):
+    for name in ('InkBot.exe', 'InkBot.dll'):
         h = hashlib.sha256()
         with (folder / name).open('rb') as f:
             for block in iter(lambda: f.read(65536), b''): h.update(block)
@@ -209,7 +209,7 @@ def _fresh_output(env):
 
 def run(env):
     out = _fresh_output(env)  # refusals before admission cannot mint a receipt
-    exe = out.parent / 'narrator-chat-app/HermesHQ.exe'
+    exe = out.parent / 'narrator-chat-app/InkBot.exe'
     result: dict[str, Any] = dict(mirrorSha=env['GITHUB_SHA'], runId=env['GITHUB_RUN_ID'], attempt=env['GITHUB_RUN_ATTEMPT'],
                   receiptVersion=2, macReference=MAC_1245, trace={}, runnerStop=None, cleanupStop=None,
                   appExit=None, readerAliveAtAppExit=None, fixture=None)

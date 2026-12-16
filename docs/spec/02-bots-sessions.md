@@ -12,7 +12,7 @@ today and says so.
 
 | Prefix | Path |
 | --- | --- |
-| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (Hermes HQ phone code) |
+| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (InkBot phone code) |
 | `B/` | `/Users/me/Projects/hermes-hq-native-ref238/build/` (build-time "gates": exact-string patches applied to the vendored Hermes renderer; they show what the phone runs) |
 | `V/` | `/Users/me/Projects/hermes-hq-native-ref238/vendor/hermes/apps/desktop/src/` (vendored Hermes desktop renderer, commit `02e41181`, `vendor/source.json`) |
 | `HB/` | `V/plugins/hermes-bots/` (the desktop's "Bot Mode" plugin, the roster's real owner) |

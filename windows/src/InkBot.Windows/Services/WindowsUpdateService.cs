@@ -112,7 +112,7 @@ public static class WindowsUpdateService
     }
 
     /// Downloads, verifies, and applies the available update in place, then quits cleanly so
-    /// the swap script replaces the files and relaunches HermesHQ.exe.
+    /// the swap script replaces the files and relaunches InkBot.exe.
     /// Returns (false, message) when the install directory is read-only or an error occurs.
     public static async Task<(bool Restarting, string? Error)> InstallAvailableAsync()
     {
@@ -174,7 +174,7 @@ public static class WindowsUpdateService
             Process.Start(psi);
             AppLog.Note("update", $"launched updater script for {release.Tag}; shutting down");
 
-            // Gracefully shut down on the UI thread so the swap script can overwrite HermesHQ.exe
+            // Gracefully shut down on the UI thread so the swap script can overwrite InkBot.exe
             App.Window?.DispatcherQueue.TryEnqueue(async () =>
             {
                 await AppShutdown.RunAsync("app update");

@@ -30,7 +30,7 @@ as five builds in this order (one feature per build, each stress tested first):
 | B | Desktop Look (v1, v2, v3, the Desktop Look chat, the Nous hand-off, legible colours) | L742, L835, L836, L837, L838, L839 (reply time part), L840 |
 | C | High Contrast (a Desktop Look option) | L743, L825, L839 (High Contrast part) |
 | D | UI Scale (a Desktop Look option) | L744, L826, L893, L1019, L839 (UI Scale part) |
-| E | Hermes HQ Themes for Desktop installer | L131, L745, L841, L842, L1020 |
+| E | InkBot Themes for Desktop installer | L131, L745, L841, L842, L1020 |
 
 Slice A must land first (B–D sit on its token layer). E is independent of A–D except that its rows live on the same
 Theme page; it can be built in parallel and shipped last.
@@ -74,7 +74,7 @@ sites; 25 glass sites in 19 files.
 | §19 L742 | Desktop Look, default Off | §5 | B |
 | §19 L743 | High Contrast (with Desktop Look), default Off | §6 | C |
 | §19 L744 | UI Scale 90/100/110/125/150 (Desktop Look only), default 100 | §7 | D |
-| §19 L745 | Hermes HQ Themes for Desktop installer (Copy Link) | §10 | E |
+| §19 L745 | InkBot Themes for Desktop installer (Copy Link) | §10 | E |
 | §20 L823 | iOS System skin as the phone default, with migration | §4.3, §4.4 | A |
 | §20 L824 | Bundled theme skins picker | §4, §9 | A |
 | §20 L825 | High Contrast look | §6 | C |
@@ -679,7 +679,7 @@ clamp, non-preset value, cap.
 | Settings root, Appearance section, new row | "Theme" — value: the skin's label | `V/i18n/en.ts:1274` |
 | Page title (small, on the bar row) | "Theme" | same |
 | Toggle | "Desktop Look" | `desktop-look-row.tsx:31` |
-| Its description | "Draws Hermes HQ like the Hermes desktop app: your theme’s own colours on every screen, square corners and solid bars instead of glass. Set on this device only." | `:29` |
+| Its description | "Draws InkBot like the Hermes desktop app: your theme’s own colours on every screen, square corners and solid bars instead of glass. Set on this device only." | `:29` |
 | Toggle | "High Contrast" | `:38` |
 | Its description | "Sets your messages, boxes, lines and secondary text further apart from the page, in your theme’s own colours. For themes that look flat." | `:36` |
 | Row title | "UI Scale" | `ui-scale-row.tsx:20` |
@@ -695,7 +695,7 @@ clamp, non-preset value, cap.
 
 ## 9. Settings UI (native design)
 
-Web placement: Settings › Appearance › Theme page, in this order: Desktop Look, High Contrast, UI Scale, Hermes HQ
+Web placement: Settings › Appearance › Theme page, in this order: Desktop Look, High Contrast, UI Scale, InkBot
 Themes for Desktop, then the theme list (`build/desktop-look-gates.ts:5-13`, `desktop-look-row.tsx:27-41`).
 
 Native: the Settings root's "Appearance" section keeps its System / Light / Dark picker (`SettingsRootView.swift:294`)
@@ -705,7 +705,7 @@ identifier `settings.theme`). The row is added to the settings search index (`Se
 "theme, skin, desktop look, high contrast, ui scale, colours, colors" so each of the four names finds the page.
 
 **[page-tabs] 2026-11-01 (owner: "getting kind of long and feels chaotic"):** the page is now four tabs under the
-bar (`theme.tab`, Bot Info's and Capabilities' whole-label segments): **Themes** (the grid, then Hermes HQ Themes for
+bar (`theme.tab`, Bot Info's and Capabilities' whole-label segments): **Themes** (the grid, then InkBot Themes for
 Desktop), **Chats** (Chat Bubbles and its Glass switch), **Backgrounds** (App Background, Chat Background; its own tab
 as App Background is behind every page, not only chats) and **Look** (Desktop Look, High Contrast, UI Scale). Chats and
 Backgrounds are not in the Desktop Look. It opens on Themes; Settings search opens the other tabs for their rows
@@ -715,7 +715,7 @@ predates the tabs and UX studies #60/#110.
 
 **[look-in-themes] 2026-11-01 (owner: "I want the desktop look toggle to be in the theme tab, not its own tab"):** no
 Look tab. Themes is: Desktop Look (its switch and note) first, the grid, then High Contrast and UI Scale (the Desktop
-Look; UI Scale alone in the iOS look on the Mac), then Hermes HQ Themes for Desktop. The Desktop Look has Themes only, so
+Look; UI Scale alone in the iOS look on the Mac), then InkBot Themes for Desktop. The Desktop Look has Themes only, so
 it shows no tab strip. `theme:look` (search for Desktop Look) opens Theme on Themes.
 
 `ThemeSettingsView` is an inset-grouped `List` (through `.inkBotGroupedList()`), sections top to bottom:
@@ -725,7 +725,7 @@ it shows no tab strip. `theme:look` (search for Desktop Look) opens Theme on The
 3. (look on only) **UI Scale**: a row with the title and, under it, a full-width segmented `Picker` of the five
    presets (`theme.uiScale`), footer = its description. Rows 2 and 3 appear and leave with the list's standard row
    animation when the look toggles.
-4. **Hermes HQ Themes for Desktop** (§10.4).
+4. **InkBot Themes for Desktop** (§10.4).
 5. Header "Theme", footer "Desktop palettes only. The selected mode is applied on top.": the skin grid — two columns
    of cards (`LazyVGrid`, 12 pt gaps) inside one clear-background list row. A card: a 64 pt preview (the skin's page
    colour with a strip of its card colour, an accent dot and two text bars in its label colours, for the mode on
@@ -739,19 +739,19 @@ same run-loop turn). The page works offline and signed out of nothing: slices A�
 
 ---
 
-## 10. Slice E — Hermes HQ Themes for Desktop (L131, L745, L841, L842, L1020)
+## 10. Slice E — InkBot Themes for Desktop (L131, L745, L841, L842, L1020)
 
 Owner (`MEM/desktop-hq-theme.md`): asked 2026-10-08 for "a desktop Hermes theme matching the iOS app"; then a phone
 button ("multi-computer asked mid-task"); for a laptop that only runs the desktop app against another computer's
 Hermes: "add the copy link button and ship it"; the desktop path wording was corrected because "there is NO
 'Capabilities' label (owner couldn't find it)" → "Settings (gear) › Plugins › Manage plugins › Install from Git".
-The row was renamed "Hermes HQ Themes for Desktop" when Nous High Contrast was added. Install "never switches the
+The row was renamed "InkBot Themes for Desktop" when Nous High Contrast was added. Install "never switches the
 theme".
 
 ### 10.1 What is installed
 
 The file `R/desktop-plugin/hermes-hq-theme/plugin.js` (10,592 bytes, SHA-256
-`15564d18b22aa9a03ee72d2ea8f8fc5d65e86ffa26cce53eaf28539fbafd01e4`), which registers two desktop themes, "Hermes HQ"
+`15564d18b22aa9a03ee72d2ea8f8fc5d65e86ffa26cce53eaf28539fbafd01e4`), which registers two desktop themes, "InkBot"
 and "Nous High Contrast". It is the owner's own file from the owner's repository; the native app bundles a byte
 copy as `App/Resources/DesktopTheme/hermes-hq-theme.js` (added to BOTH `project.yml` and `project-original.yml`
 resources). `Tests/Theme/DesktopThemeResourceTests` checks the bundled file's SHA-256 against the constant above
@@ -812,8 +812,8 @@ The status used is the failing request's (mkdir's if mkdir failed, else write-te
 
 ### 10.4 UI states (section 4 of the Theme page)
 
-Title "Hermes HQ Themes for Desktop". Description (`desktop-theme-row.tsx:80`): "Adds two themes to the Hermes
-desktop app<where>: Hermes HQ, this app’s look (iOS colours, blue message bubbles, round shapes), and Nous High
+Title "InkBot Themes for Desktop". Description (`desktop-theme-row.tsx:80`): "Adds two themes to the Hermes
+desktop app<where>: InkBot, this app’s look (iOS colours, blue message bubbles, round shapes), and Nous High
 Contrast, Nous with this app’s High Contrast. It changes nothing else." where `<where>` is " on <title>" when there
 is exactly one target and empty otherwise.
 
@@ -829,7 +829,7 @@ the host).
   "Added" (secondary style; tapping again re-installs, as on the web where only `busy` disables it). On failure the
   button returns to "Add".
 - **Note under a target:** on success "Added. In the desktop app, open Settings › Appearance › Theme and pick
-  Hermes HQ or Nous High Contrast."; on failure the §10.3 text in red. Haptic: success / error
+  InkBot or Nous High Contrast."; on failure the §10.3 text in red. Haptic: success / error
   (`desktop-theme-row.tsx:42`).
 - **Elsewhere block** (always shown, under the targets): footnote "Hermes app on a computer that uses Hermes on
   another one? Add it there: in its Settings, Plugins › Manage plugins › Install from Git, then paste this link."
@@ -850,7 +850,7 @@ the host).
 - L1020's "the plugin also copies hermes-hq-theme.js": that is the push add-on (0.6+) writing the same file on the
   Mac by itself (`MEM/desktop-hq-theme.md`, "In the push plugin"). Nothing for the app to do; the phone button stays
   useful for gateways without the add-on.
-- The one-time "Update Hermes HQ's Add-on?" offer for add-ons that predate the themes (`R/src/push-setup.ts:65-69`)
+- The one-time "Update InkBot's Add-on?" offer for add-ons that predate the themes (`R/src/push-setup.ts:65-69`)
   belongs to the push / capabilities rows, not to these.
 
 ### 10.6 Acceptance (slice E)
@@ -909,7 +909,7 @@ suites' fixtures on this stream's remaining ports (`scripts/fixtures/activity-ga
 
 Modelled on `scripts/e2e-settings.sh`: starts fixtures A and B on `HQN_LOOK_PORTS` (default "10100 10101"), passes
 `TEST_RUNNER_HQN_LOOK_A` / `_B` (credential files) and `TEST_RUNNER_HQN_SHOTS`, runs
-`-only-testing:HermesHQNativeUITests/DesktopLookEndToEndTests` on the given simulator with `HQN_DD` derived data,
+`-only-testing:InkBotUITests/DesktopLookEndToEndTests` on the given simulator with `HQN_DD` derived data,
 prints `scripts/e2e-summary.py`, stops what it started. The UDID is required (no default simulator).
 
 ```

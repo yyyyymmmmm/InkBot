@@ -766,7 +766,7 @@ internal sealed class TaskPane : UserControl
 
     internal static void OpenHtmlInWebViewWindow(string key, string title, string html)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "HermesHQPages");
+        var folder = Path.Combine(Path.GetTempPath(), "InkBotPages");
         var tempFile = KanbanPaths.PrepareAttachmentFile(folder, string.IsNullOrWhiteSpace(key) ? "task-page" : key, "page.html");
         File.WriteAllText(tempFile, html, Encoding.UTF8);
         ArtifactFileWindow.ShowPage(key, title, tempFile, () => new ArtifactHtmlView(tempFile, html) { Title = title });

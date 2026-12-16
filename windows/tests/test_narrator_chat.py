@@ -75,7 +75,7 @@ def model_run(*faults, trace=None, app_exit=0, reader_at_exit=None, probe_exit=0
 
     def launch(argv, **kw):
         if argv[0].endswith('/Narrator.exe'): return step('reader-launch', reader)
-        assert argv[0].endswith('/HermesHQ.exe')
+        assert argv[0].endswith('/InkBot.exe')
         return step('app-launch', app)
 
     def stop(proc):
@@ -280,14 +280,14 @@ class Isolation(unittest.TestCase):
         sha = 'a' * 40
         with tempfile.TemporaryDirectory() as temp:
             d = Path(temp)
-            (d / 'HermesHQ.exe').write_bytes(b'synthetic apphost')
-            (d / 'HermesHQ.dll').write_bytes(b'synthetic entry assembly')
+            (d / 'InkBot.exe').write_bytes(b'synthetic apphost')
+            (d / 'InkBot.dll').write_bytes(b'synthetic entry assembly')
             with self.assertRaises(ValueError): require_build(d, sha)
-            stamp = [sha] + [hashlib.sha256((d / f).read_bytes()).hexdigest().upper() for f in ('HermesHQ.exe', 'HermesHQ.dll')]
+            stamp = [sha] + [hashlib.sha256((d / f).read_bytes()).hexdigest().upper() for f in ('InkBot.exe', 'InkBot.dll')]
             (d / 'narrator-chat.build').write_text('\n'.join(stamp) + '\n', encoding='utf-8-sig')
             require_build(d, sha)
             with self.assertRaises(ValueError): require_build(d, 'b' * 40)
-            (d / 'HermesHQ.dll').write_bytes(b'other synthetic bytes')
+            (d / 'InkBot.dll').write_bytes(b'other synthetic bytes')
             with self.assertRaises(ValueError): require_build(d, sha)
 
     def test_unowned_or_malformed_trace_is_never_archived(self):

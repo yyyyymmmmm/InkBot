@@ -641,7 +641,7 @@ For a 402 pt-wide phone with a 34 pt home-indicator inset:
       Model submenu with its own picker, Reasoning and Fast; owner 2026-11-01 ("Do the weak points"): one control,
       one place. Its blocks rise in one
     by one. Owner, on a first build that followed another app's Model Settings sheet: "rebuild it to be our own … the
-    slider even … unique to Hermes HQ".
+    slider even … unique to InkBot".
     - **What it is for:** how this chat thinks, and nothing else. Its model, thinking, Fast and skipping approvals are
       this chat's alone in Hermes (session-scoped `config.set`); only the approval mode is the bot's. The bot's own
       models (default, fallbacks, auxiliary) are in its Bot Info, and app-wide things (saved prompts) and the chat's

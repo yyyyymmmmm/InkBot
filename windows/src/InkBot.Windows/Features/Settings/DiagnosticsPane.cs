@@ -95,7 +95,7 @@ internal static class DiagnosticsPane
                 Directory.CreateDirectory(folder);
                 if (File.Exists(zip)) File.Delete(zip);
                 // The log is open for appending: copy it first so the zip reads a closed file.
-                var staging = Path.Combine(Path.GetTempPath(), "HermesHQ-logs-" + Guid.NewGuid().ToString("N"));
+                var staging = Path.Combine(Path.GetTempPath(), "InkBot-logs-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(staging);
                 foreach (var f in Directory.GetFiles(folder)) File.Copy(f, Path.Combine(staging, Path.GetFileName(f)));
                 ZipFile.CreateFromDirectory(staging, zip);

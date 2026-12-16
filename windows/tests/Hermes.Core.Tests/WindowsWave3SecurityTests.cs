@@ -376,7 +376,7 @@ public class WindowsWave3SecurityTests
             string[] dirsToPurge =
             [
                 "HQNShare-0001", "HQNTileImage-0002", "HQNTiles-0003", "HQNMarkup-0004",
-                "HQNPaste-0005", "HermesHQ-logs-0006", "HermesHQPages", "command-center-share",
+                "HQNPaste-0005", "InkBot-logs-0006", "InkBotPages", "command-center-share",
             ];
             foreach (var d in dirsToPurge)
             {

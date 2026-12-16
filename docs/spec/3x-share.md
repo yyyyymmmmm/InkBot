@@ -1,6 +1,6 @@
 > 历史规格 · 配置、诊断与系统集成。v1.0.8 请先查阅[开发与验收](../../InkBot-开发与验收.md)。原始设计与协议示例保留供追溯。
 
-# 3x — Share extension ("Hermes HQ" in other apps' share sheets)
+# 3x — Share extension ("InkBot" in other apps' share sheets)
 
 Spec for the m9 stream `share` (branch `m9/share`, worktree `/Users/me/Projects/hermes-hq-native-wt/m9-share`).
 It covers all 11 rows of `docs/parity-240.md` §13: the Share-sheet target, its sheet, the send it performs by itself,
@@ -29,7 +29,7 @@ Stream facts: builders use ports **9910–9914** and the simulator **"HQN-m9-sha
 
 1. Build 240's Share extension is **already native Swift** (`W:ios/App/ShareExtension/`, `W:ios/App/Shared/DispatchShareKit.swift`).
    This stream **ports it**, it does not redesign it: same sheet, same wording, same wire calls, same files on disk.
-2. New target **`HermesHQShare`** (app-extension, bundle id `$(HQ_APP_BUNDLE_ID).share` = `com.charlesmcdowell.dispatch.share`
+2. New target **`InkBotShare`** (app-extension, bundle id `$(HQ_APP_BUNDLE_ID).share` = `com.charlesmcdowell.dispatch.share`
    in the shipped identity), embedded only in the original identity, compiled in both.
 3. New folder **`ShareKit/`** compiled into the app **and** the extension: the App Group store, the roster model, the
    rules, the Keychain item's JSON editing, the sender and its small JSON-RPC socket. Foundation, Security, CryptoKit,
@@ -62,12 +62,12 @@ Every choice the reference or the owner's notes did not settle is marked **DECIS
 |---|---|---|
 | DECISION D1 | **Port the reference Swift, keep its structure.** `ShareSender` talks to the gateway with its own ephemeral `URLSession` and its own tiny socket, never through the app's `GatewayClient`. | The extension is a different process with ~120 MB of memory; the app's client brings stores, reconnect loops and caches it must not start. The reference design shipped in builds 94–240. |
 | DECISION D2 | **`ShareKit/` is self-contained and does not compile HermesKit.** Where HermesKit has the same rule (`GatewayAddress.accountKey`, `AttachmentStaging.safeName`, `MultipartBody`, `AttachmentSender.promptText`, `SavedCookie` JSON keys, `NousTokens.needsRenewal`, the tailnet rule), ShareKit carries its own copy and a **parity unit test** asserts both give the same answer (§11.1). | HermesKit files depend on each other (`PhotoNormalizer` → `AttachmentStaging` → `DraftAttachment` …) and on typed `GatewayFailure`; pulling them into the extension drags most of the kit in. Parity tests keep the two from drifting. |
-| DECISION D3 | **The Share target ships only in the original identity** (`HQ_IDENTITY=original`, the Hermes HQ record). In the native identity it compiles for the unit tests and is not embedded; the app writes no roster there (`AppIdentity.current.appGroup == nil`). | Only the original record has the App Group and the `.share` App ID (`N:project.yml:44-46`, §15). Same pattern as `HermesHQNotifications` (`N:project.yml:77-93`, `N:project-original.yml:7-10`). |
+| DECISION D3 | **The Share target ships only in the original identity** (`HQ_IDENTITY=original`, the InkBot record). In the native identity it compiles for the unit tests and is not embedded; the app writes no roster there (`AppIdentity.current.appGroup == nil`). | Only the original record has the App Group and the `.share` App ID (`N:project.yml:44-46`, §15). Same pattern as `InkBotNotifications` (`N:project.yml:77-93`, `N:project-original.yml:7-10`). |
 | DECISION D4 | **Row L594 is out of date; Sign in with Nous accounts can share.** "Can’t Share Yet" is the title of every blocked state, not a Nous rule. | Build 214 fixed exactly this and it is in build 240 (`W:ios/App/Shared/DispatchShareKit.swift:441`, `:554-561`, `:604-629`); the owner reported the old behaviour as a bug (§9, `M:share-nous-accounts.md`). |
 | DECISION D5 | **Attachment limit is 32 MiB**, written by the app into `roster.json` as `limitBytes` (`AttachmentStaging.maxItemBytes`, `N:HermesKit/Attachments/AttachmentStaging.swift:13`). The sheet uses the roster's number, 32 MiB when absent. | The native app has no "attachment limit" setting (the web's 1–32 MB, `W:ios/App/App/PickedFiles.swift:30`). A roster written by build 240 with a lower limit is honoured until the native app rewrites it. |
 | DECISION D6 | **Roster key is `ios-direct::<profile>`** (spec 02 §1.1). A remembered choice matches by exact key, else by the profile after the last `::`. | The web's keys (`botRosterKey`) are `ios-direct::ivy` or `legacy::ivy`; matching by profile keeps "the last one used" across the update from build 240. |
 | DECISION D7 | **Faces are the bot's head, drawn by the app** (`HeadImageCache`, 120 px, light, PNG), the same picture the push extension gets (`N:App/Notifications/AppModel+Notifications.swift:149-151`). One function, `ShareRosterWriter.face(for:)`, so the `photoheads` stream can return a chosen photo there later. | Native has no photo heads yet. Original robot heads only, no hats, no Character theme. |
-| DECISION D8 | **Wording is build 240's, verbatim, with the literal name "Hermes HQ".** | The extension exists only in the Hermes HQ record. The word "Dispatch" appears in no string a person can see or hear. Amendment (UX study 2026-10-21 #149): a gateway error no longer shows its HTTP status, which means nothing to most people; it reads "Your gateway had a problem with this share. Try again in a minute." |
+| DECISION D8 | **Wording is build 240's, verbatim, with the literal name "InkBot".** | The extension exists only in the InkBot record. The word "Dispatch" appears in no string a person can see or hear. Amendment (UX study 2026-10-21 #149): a gateway error no longer shows its HTTP status, which means nothing to most people; it reads "Your gateway had a problem with this share. Try again in a minute." |
 | DECISION D9 | **Every shared image becomes a JPEG** (`<stem>.jpg`), transparent pixels flattened onto white (`kCGImageDestinationBackgroundColor`), an animated GIF becomes its first frame. | The row and the reference say JPEG (`W:ios/App/ShareExtension/ShareItems.swift:126-144`). White instead of ImageIO's black for transparency is the one change; the composer's PNG/GIF rules are not copied here. |
 | DECISION D10 | **Storage names stay as build 240 wrote them**: App Group folder `Library/Application Support/Dispatch Share/`, gateway staging folder `.dispatch-attachments`, temporary folders `dispatch-share-<UUID>`. | They are storage keys nobody sees; the same names mean a roster, choice or last-sent note written by build 240 is read by the native build after the update. |
 | DECISION D11 | **JSON-RPC ids are `hq-share-<n>`** (strings). | Opaque to Hermes; the reference used `dispatch-share-<n>` (`W:…/DispatchShareKit.swift:811`). |
@@ -105,7 +105,7 @@ Every choice the reference or the owner's notes did not settle is marked **DECIS
 ## 3. How build 240 does it
 
 * **Target.** `W:ios/App/ShareExtension/Info.plist:33-57`: extension point `com.apple.share-services`, principal class
-  `ShareViewController`, activation rule text + 1 web URL + 10 images + 10 movies + 10 files. Display name "Hermes HQ"
+  `ShareViewController`, activation rule text + 1 web URL + 10 images + 10 movies + 10 files. Display name "InkBot"
   (`:7-8`). ATS open as the app's (`:26-30`), local-network sentence (`:31-32`).
 * **Sheet.** `ShareViewController` hosts a SwiftUI `ShareView` (`W:ios/App/ShareExtension/ShareViewController.swift:6-28`).
   `ShareView.swift:10-32` is a `NavigationStack` with an inline title, Cancel, Send; `:37-62` either a
@@ -145,7 +145,7 @@ ShareKit/                       NEW · app + Share extension · every declaratio
   ShareSheetState.swift         pure sheet logic: bot order, selection, canSend, step labels
   ShareSender.swift             one share, start to finish
   ShareSocket.swift             JSON-RPC over URLSessionWebSocketTask for a handful of calls
-ShareExtension/                 NEW · the HermesHQShare target only
+ShareExtension/                 NEW · the InkBotShare target only
   Info.plist  ShareExtension.entitlements  PrivacyInfo.xcprivacy
   ShareViewController.swift     @objc(ShareViewController), hosts ShareView
   ShareView.swift               the SwiftUI sheet
@@ -175,18 +175,18 @@ Add `ShareKit` to the app's sources, the target, the probe, and the scheme entri
 
 ```yaml
 targets:
-  HermesHQNative:
+  InkBot:
     sources: [App, HermesKit, Shared, ShareKit]
-  # "Hermes HQ" in other apps' share sheets (docs/spec/3x-share.md). Embedded only in the original identity
+  # "InkBot" in other apps' share sheets (docs/spec/3x-share.md). Embedded only in the original identity
   # (project-original.yml): only that record has the App Group and the .share App ID. Built for the tests in both.
-  HermesHQShare:
+  InkBotShare:
     type: app-extension
     platform: iOS
     sources: [ShareExtension, ShareKit]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HQ_APP_BUNDLE_ID).share
-        PRODUCT_NAME: HermesHQShare
+        PRODUCT_NAME: InkBotShare
         INFOPLIST_FILE: ShareExtension/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
@@ -207,15 +207,15 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
 schemes:
-  HermesHQNative:
+  InkBot:
     build:
-      targets: {HermesHQNative: all, HermesHQNotifications: [test], HermesHQShare: [test], HermesHQNativeTests: [test]}
-  HermesHQNativeUI:
+      targets: {InkBot: all, InkBotNotifications: [test], InkBotShare: [test], InkBotTests: [test]}
+  InkBotUI:
     build:
-      targets: {HermesHQNative: all, HermesHQShare: [test], InkBotShareProbe: [test], HermesHQNativeUITests: [test]}
+      targets: {InkBot: all, InkBotShare: [test], InkBotShareProbe: [test], InkBotUITests: [test]}
 ```
 
-`project-original.yml`: add `- target: HermesHQShare` under the app's dependencies and replace the comment "there is
+`project-original.yml`: add `- target: InkBotShare` under the app's dependencies and replace the comment "there is
 no Share target yet" with one line saying the Share extension is embedded here.
 
 **Both identities must keep building**: `scripts/build.sh build <UDID>` and `HQ_IDENTITY=original scripts/build.sh
@@ -227,7 +227,7 @@ build <UDID>`, and both `test` runs.
 
 | Key | Value |
 |---|---|
-| `CFBundleDisplayName` | `$(HQ_DISPLAY_NAME)` ("Hermes HQ" in the shipped identity) |
+| `CFBundleDisplayName` | `$(HQ_DISPLAY_NAME)` ("InkBot" in the shipped identity) |
 | `CFBundleShortVersionString` / `CFBundleVersion` | `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)` (the App Store requires them to equal the app's) |
 | `NSAppTransportSecurity` | `NSAllowsArbitraryLoads = true` (as `N:App/Info.plist:35`; the address already passed the app's own check) |
 | `NSLocalNetworkUsageDescription` | `$(HQ_DISPLAY_NAME) connects to the Hermes gateway on your local network or Tailscale.` (as `N:App/Info.plist:38`) |
@@ -246,7 +246,7 @@ build <UDID>`, and both `test` runs.
 <array><string>$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID)</string></array>
 ```
 
-The app's own entitlements do not change (`N:App/Identity/HermesHQ-original.entitlements` already lists the group and
+The app's own entitlements do not change (`N:App/Identity/InkBot-original.entitlements` already lists the group and
 keeps the default Keychain group), so an update cannot sign anyone out.
 
 `ShareExtension/PrivacyInfo.xcprivacy`: no tracking, nothing collected, one accessed-API entry
@@ -262,8 +262,8 @@ profiles = {'com.charlesmcdowell.dispatch': profile_uuid(SIGNING / 'Dispatch.mob
             'com.charlesmcdowell.dispatch.share': profile_uuid(SIGNING / 'DispatchShare.mobileprovision')}
 ```
 
-`scripts/check-share-target.sh <path to HermesHQNative.app>` (new, read-only) prints and checks, for an original-identity
-build: `PlugIns/HermesHQShare.appex` exists; its bundle id is `com.charlesmcdowell.dispatch.share`; its two version
+`scripts/check-share-target.sh <path to InkBot.app>` (new, read-only) prints and checks, for an original-identity
+build: `PlugIns/InkBotShare.appex` exists; its bundle id is `com.charlesmcdowell.dispatch.share`; its two version
 strings equal the app's; its activation rule has exactly the five keys above; its signed entitlements name the group
 and one Keychain group ending `.com.charlesmcdowell.dispatch`; and (Release builds) the binary holds no `debug.json`
 string. Exit 1 on any mismatch.
@@ -475,18 +475,18 @@ Each row: what build 240 does, the native design, the wire calls, the states and
 the stand-in gateway and its exact start command, and the checks that make it "done". Fixture commands F1–F4 are
 defined once in §10.2 and repeated here by name and port.
 
-### 7.1 R1 · L586 — Share-sheet target "Hermes HQ"
+### 7.1 R1 · L586 — Share-sheet target "InkBot"
 
 **Web.** `W:ios/App/ShareExtension/Info.plist:39-56`: the activation rule offers the extension for text, one web URL,
-up to 10 images, 10 movies, 10 files. `:7-8` names it "Hermes HQ".
+up to 10 images, 10 movies, 10 files. `:7-8` names it "InkBot".
 
-**Native.** The `HermesHQShare` target of §4.2–4.3, with the same rule. iOS itself hides the target when a share has
+**Native.** The `InkBotShare` target of §4.2–4.3, with the same rule. iOS itself hides the target when a share has
 more items of a kind than the rule allows (11 photos); the sheet's own caps (§7.6) are the second line of defence for
 shares the rule lets through with mixed types.
 
 **Wire.** None.
 
-**UI.** In another app's share sheet, an app icon labelled **Hermes HQ** (the app's icon). Nothing else.
+**UI.** In another app's share sheet, an app icon labelled **InkBot** (the app's icon). Nothing else.
 
 **Owner.** `M:optimization-batch-oct2.md`: "Apple portal: App Group group.com.charlesmcdowell.dispatch registered and
 on both App IDs (com.charlesmcdowell.dispatch, .dispatch.share)". `M:hermes-hq-native.md`: never "Dispatch" in
@@ -499,15 +499,15 @@ anything user-facing.
 1. `scripts/check-share-target.sh` passes on an original-identity simulator build.
 2. Both identities build and their unit tests compile the extension.
 3. On "HQN-m9-share", from `InkBotShareProbe`: a text share, a link share, a 1-photo share, a 10-photo share, a video
-   share and a file share each show **Hermes HQ** in the system share sheet (screenshot looked at).
-4. An 11-photo share does not offer Hermes HQ.
-5. The label reads "Hermes HQ"; no string in the built `.appex` shown to a person contains "Dispatch"
+   share and a file share each show **InkBot** in the system share sheet (screenshot looked at).
+4. An 11-photo share does not offer InkBot.
+5. The label reads "InkBot"; no string in the built `.appex` shown to a person contains "Dispatch"
    (`strings` over `Info.plist` values and the sheet's text, checked by a unit test over `ShareFailure` and the view's
    string table).
 
 ### 7.2 R2 · L587 — The sheet
 
-**Web.** `W:ios/App/ShareExtension/ShareView.swift:10-222`, `ShareModel.swift:30-77`: inline title "Hermes HQ", Cancel,
+**Web.** `W:ios/App/ShareExtension/ShareView.swift:10-222`, `ShareModel.swift:30-77`: inline title "InkBot", Cancel,
 Send; what is shared; "Add a message"; "Send to" with bots most recently active first (`ShareModel.swift:53-58`), the
 remembered one chosen, else the first that can receive (`:39-42`).
 
@@ -536,7 +536,7 @@ initial on the tint colour when a picture is missing. Each face is decoded once 
 
 | Element | Words / behaviour | Identifier |
 |---|---|---|
-| Title | **Hermes HQ** (inline) | — |
+| Title | **InkBot** (inline) | — |
 | Leading button | **Cancel** (always enabled, also while sending) | `share.cancel` |
 | Trailing button | **Send** (semibold); hidden when blocked; disabled unless: items finished loading, the chosen bot can receive, there is a message or at least one item, nothing is oversized | `share.send` |
 | While items load | spinner + **Preparing…** | — |
@@ -547,7 +547,7 @@ initial on the tint colour when a picture is missing. Each face is decoded once 
 | Message | placeholder **Add a message**, or, when only photos are shared, the question they are sent with (**What do you see in this image?**, greyed), 1–6 lines | `share.message` |
 | Section header | **Send to**; with more than one gateway saved, **Send to · <gateway name>** (the roster's optional `gateway`) | — |
 | Bot row | face, name, second line **Active <relative time, short>** (for example "Active 5 min. ago"), or **Bot Chat** when the roster has no time; a checkmark on the chosen one | `share.bot.<profile>` |
-| No bots in the roster | **Open Hermes HQ once so your bots appear here.** | — |
+| No bots in the roster | **Open InkBot once so your bots appear here.** | — |
 
 VoiceOver: a bot row is one element, "<name>, <second line>", with the selected trait on the chosen one and the
 dimmed trait on one that cannot receive; thumbnails are labelled with their file names; faces are hidden.
@@ -612,7 +612,7 @@ build/fixtures/share-it.json --files build/fixtures/share-it-files --log build/f
 2. Exactly one prompt reached Ivy's chat, with `queued == true`.
 3. UI test: with the app **terminated**, a share from `InkBotShareProbe` shows "Sent to Ivy"; afterwards the app's process
    is still not running and every request in the fixture's log during the share carries the extension's user agent
-   (`HermesHQShare/…`), none the app's.
+   (`InkBotShare/…`), none the app's.
 4. Fixture test: the fixture sends an `approval.request` server request on the share's socket before answering
    `prompt.submit`; the extension sends no reply frame (`serverRequestReplies == 0`) and the share still succeeds.
 5. A redirect (302 to another port) on `/api/auth/me` is not followed: the other port receives no request and the
@@ -662,7 +662,7 @@ The app's side already exists: a refused app session tries the Keychain's copy o
 **Wire.** Steps 1 and 11 of §6.2; `Set-Cookie` on any response.
 
 **UI.** None when it works. When the Keychain cannot be used: the blocked screen (§7.8) with "Unlock your iPhone to
-share." or "Hermes HQ couldn’t read your sign-in. Open Hermes HQ, then share again."
+share." or "InkBot couldn’t read your sign-in. Open InkBot, then share again."
 
 **Owner.** `M:optimization-batch-oct2.md`: "Still for owner: gateway checks on phone (push alerts, Approve from lock
 screen, Share, staying signed in after update)". Staying signed in is the point of the compare-and-swap.
@@ -740,7 +740,7 @@ build/fixtures/share-b-files --log build/fixtures/share-b.jsonl`).
 3. `share-roster {"hidden":["ivy"]}` then pull to refresh in Bots → Ivy disappears from `roster.json` and from the
    sheet.
 4. Sign Out → the group folder holds no `roster.json`, no `avatars/`, no `choice.json`, no `last-sent.json`; the sheet
-   says "Can’t Share Yet · Open Hermes HQ and sign in to your gateway, then share again."
+   says "Can’t Share Yet · Open InkBot and sign in to your gateway, then share again."
 5. Switch to the F4 gateway (Settings › gateways) → the old roster is gone at once; within 3 s the new gateway's
    roster is there with F4's account key.
 6. The roster holds no message text, no preview, no cookie, no token (unit test over the encoded JSON keys).
@@ -759,7 +759,7 @@ build/fixtures/share-b-files --log build/fixtures/share-b.jsonl`).
 | Shared thing | What happens | Sent as |
 |---|---|---|
 | Image (any format ImageIO reads: HEIC, JPEG, PNG, GIF, RAW) | `loadFileRepresentation`; inside the callback, `ShareMedia.jpeg(at:maxPixel: 3072, quality: 0.85)`: ImageIO thumbnail with transform (the full bitmap is never decoded), orientation baked into the pixels, **no metadata written**, transparency onto white (D9). A 160 px thumbnail for the strip. | `<stem>.jpg`, `image.attach` |
-| Movie | copied into the share's temporary folder, then `ShareMedia.removeLocation(fromMovieAt:)`: `AVAssetExportSession` passthrough (streams copied, never re-encoded) with `metadataItemFilter = .forSharing()`, replacing the copy. If that fails the video is **not sent**: it appears as "Hermes HQ couldn’t read “<name>”." | original container, `file.attach` |
+| Movie | copied into the share's temporary folder, then `ShareMedia.removeLocation(fromMovieAt:)`: `AVAssetExportSession` passthrough (streams copied, never re-encoded) with `metadataItemFilter = .forSharing()`, replacing the copy. If that fails the video is **not sent**: it appears as "InkBot couldn’t read “<name>”." | original container, `file.attach` |
 | http/https URL | kept as a link | text in the prompt |
 | Any other file | copied as it is, under `ShareRules.safeName` (no path, no control characters, none of `" \ / :`, ≤ 180 bytes keeping the extension; a name without an extension takes the provider file's) | `file.attach` |
 | Plain text | trimmed; at most 262 144 characters (a text file is read only that far); a lone http(s) URL without spaces becomes a link | text in the prompt |
@@ -783,10 +783,10 @@ abandoned); folders older than an hour left by a sheet the system ended are swep
 | State | Words |
 |---|---|
 | Photos present | **Sent without location or camera details** |
-| An item could not be read (unknown type, failed copy, video whose location could not be removed) | **Hermes HQ couldn’t read “<name>”.** (grey, warning triangle; the rest of the share can still go) |
+| An item could not be read (unknown type, failed copy, video whose location could not be removed) | **InkBot couldn’t read “<name>”.** (grey, warning triangle; the rest of the share can still go) |
 | A file or video over the limit | **“<name>” is larger than 32 MB, your attachment limit.** (red; **Send is disabled** until it is removed with the row's ✕ or a swipe, or the share is cancelled), then **Remove it, or cancel and share again.** (UX study 2026-10-19 #88) |
 | Gateway answers 413 to an upload | failure row **“<name>” is larger than your attachment limit.** |
-| Zero-byte or vanished file at send time | failure row **Hermes HQ couldn’t read “<name>”.** |
+| Zero-byte or vanished file at send time | failure row **InkBot couldn’t read “<name>”.** |
 
 **Owner.** No memory note changes the build-240 rules; the composer's photo privacy rule (no location to the gateway)
 is the same one the attachments stream shipped (spec 1x-attachments §5).
@@ -808,7 +808,7 @@ camera tags, and for a movie whether it still holds a location atom; the stored 
 4. Simulator: share `photo-gps.heic` → the stored upload is a JPEG ≤ 3072 px with no GPS and no camera tags (opened by
    the test with ImageIO), the sheet showed the privacy line, the prompt was "What do you see in this image?".
 5. Simulator: share `clip-gps.mov` → the stored upload has no location (`AVURLAsset` metadata); share `broken.mov`
-   plus a note → the sheet shows "Hermes HQ couldn’t read “broken.mov”." and Send still sends the note alone.
+   plus a note → the sheet shows "InkBot couldn’t read “broken.mov”." and Send still sends the note alone.
 6. Simulator: share a 33 MB file → the red line, Send disabled, and the fixture recorded no upload. A file of exactly
    33 554 432 bytes is sent.
 
@@ -861,12 +861,12 @@ Checked **when the sheet opens**, in this order (any of them replaces the whole 
 
 | Check | Failure | Sentence under **Can’t Share Yet** |
 |---|---|---|
-| Keychain has no item, the JSON has no current account, or the account has neither cookies nor a Nous pair | `signedOut` | **Open Hermes HQ and sign in to your gateway, then share again.** |
+| Keychain has no item, the JSON has no current account, or the account has neither cookies nor a Nous pair | `signedOut` | **Open InkBot and sign in to your gateway, then share again.** |
 | Keychain says the phone is locked | `locked` | **Unlock your iPhone to share.** ("iPad" on an iPad, "Mac" on the Mac: `ShareFailure.device`, audit 09-24) |
-| Keychain answers any other error | `keychain` | **Hermes HQ couldn’t read your sign-in. Open Hermes HQ, then share again.** |
-| A build-89 item (single account with a password, no `accounts`) | `needsApp` | **Open Hermes HQ once to finish updating, then share again.** |
-| No `roster.json` (or no App Group) | `noRoster` | **Open Hermes HQ once so your bots appear here, then share again.** |
-| The roster's account is not the Keychain's current account | `otherAccount` | **Hermes HQ switched gateways. Open Hermes HQ so your bots appear here, then share again.** |
+| Keychain answers any other error | `keychain` | **InkBot couldn’t read your sign-in. Open InkBot, then share again.** |
+| A build-89 item (single account with a password, no `accounts`) | `needsApp` | **Open InkBot once to finish updating, then share again.** |
+| No `roster.json` (or no App Group) | `noRoster` | **Open InkBot once so your bots appear here, then share again.** |
+| The roster's account is not the Keychain's current account | `otherAccount` | **InkBot switched gateways. Open InkBot so your bots appear here, then share again.** |
 
 The blocked screen is a `ContentUnavailableView` with the symbol `person.crop.circle.badge.exclamationmark`
 (`share.blocked`), Cancel only, no Send.
@@ -877,10 +877,10 @@ the same blocked screen) or a red row at the end of the list (`share.failure`), 
 
 | Failure | Sentence | Try Again |
 |---|---|---|
-| `sessionEnded` (blocking) | **Your gateway ended this iPhone’s session. Open Hermes HQ to sign in again.** (the device's word, as for `locked`) | — |
+| `sessionEnded` (blocking) | **Your gateway ended this iPhone’s session. Open InkBot to sign in again.** (the device's word, as for `locked`) | — |
 | `tailscaleOff` | **Turn on Tailscale to reach the computer running Hermes.** | yes |
 | `locked` | **Unlock your iPhone to share.** | yes |
-| `keychain` | **Hermes HQ couldn’t read your sign-in. Open Hermes HQ, then share again.** | no |
+| `keychain` | **InkBot couldn’t read your sign-in. Open InkBot, then share again.** | no |
 | `timedOut`, transport −1001 | **Your gateway took too long to answer. It may be busy — try again.** | yes |
 | transport −1003, −1004, −1005, −1009 | **Can’t reach the computer running Hermes. Check that you’re online and that Tailscale or your VPN is on, then try again.** | yes |
 | transport −999 from the system | **The connection changed before your gateway answered. Try again.** | yes |
@@ -890,16 +890,16 @@ the same blocked screen) or a red row at the end of the list (`share.failure`), 
 | not a URL error | **Your gateway couldn’t complete that request. Try again.** | yes |
 | `gateway(429)` | **Your gateway is busy. Try again in a minute.** | yes |
 | `gateway(status)` | **Your gateway had a problem with this share. Try again in a minute.** (D8 amendment: no HTTP status) | yes |
-| `noChat` | **Open this bot in Hermes HQ once, then share to it.** | no |
+| `noChat` | **Open this bot in InkBot once, then share to it.** | no |
 | `tooLarge(name)` | **“<name>” is larger than your attachment limit.** | no |
-| `unreadable(name)` | **Hermes HQ couldn’t read “<name>”.** | no |
+| `unreadable(name)` | **InkBot couldn’t read “<name>”.** | no |
 | `nothingToSend` | **There’s nothing to send.** | no |
 | `refused("")` | **Your gateway didn’t accept this share.** | no |
-| `refused(detail)` | the detail: **Share at most 10 photos and 10 files at a time.** · **Your gateway has no folder for uploads.** · **Your gateway refused a file this large.** · **Your gateway didn’t store “<name>”.** · **Your gateway didn’t open a connection.** · **Your gateway couldn’t open this bot’s chat.** · **Your gateway didn’t accept “<name>”.** · **Your gateway answered in a way Hermes HQ doesn’t understand.** | no |
-| RPC error 4001 | **Your gateway couldn’t find this bot’s chat. Open it in Hermes HQ, then share again.** | no |
+| `refused(detail)` | the detail: **Share at most 10 photos and 10 files at a time.** · **Your gateway has no folder for uploads.** · **Your gateway refused a file this large.** · **Your gateway didn’t store “<name>”.** · **Your gateway didn’t open a connection.** · **Your gateway couldn’t open this bot’s chat.** · **Your gateway didn’t accept “<name>”.** · **Your gateway answered in a way InkBot doesn’t understand.** | no |
+| RPC error 4001 | **Your gateway couldn’t find this bot’s chat. Open it in InkBot, then share again.** | no |
 | RPC error 4009 | **This bot is busy. Try again in a moment.** | no |
 | other RPC error | **Your gateway said: <first line of its message>** when that line is 1–160 characters, else **Your gateway didn’t accept this share.** | no |
-| `unconfirmed` | **Hermes HQ couldn’t confirm the share arrived. Check the chat before sending again.** | no |
+| `unconfirmed` | **InkBot couldn’t confirm the share arrived. Check the chat before sending again.** | no |
 | `cancelled` | (never shown: **Sending was cancelled.**) | — |
 
 The transport classes are the app's (`N:HermesKit/Net/GatewayFailure.swift`); ShareKit's own table is pinned to the
@@ -915,7 +915,7 @@ Each failure fires an error haptic and (D16) a VoiceOver announcement of its sen
 **Wire.** The status and error mapping of §6.2.
 
 **Owner.** `M:share-nous-accounts.md` shows what a wrong "Can’t Share Yet" costs: "Owner reported on 2026-10-08 that
-sharing to Hermes HQ showed "Can't Share Yet. Open Hermes HQ and sign in…" while they were signed in." Every blocked
+sharing to InkBot showed "Can't Share Yet. Open InkBot and sign in…" while they were signed in." Every blocked
 state must be true. `M:hermes-hq-native.md`: plain language, the web app's own wording.
 
 **Fixture.** F1 on 9910 and F2 on 9911, with `POST /__fixture/share-fail`, `POST /__fixture/share-hold` and
@@ -977,7 +977,7 @@ spec 01 §7.3 rule 6), so it never replays the refresh token the extension spent
 **Wire.** §6.1 (bearer, no cookies), step 0n and step 1 of §6.2, the refresh payload of §6.3.
 
 **UI.** The same sheet as any account. The blocked screen appears for a Nous account only for the real reasons of
-§7.8; after a refused renewal: **Your gateway ended this iPhone’s session. Open Hermes HQ to sign in again.**
+§7.8; after a refused renewal: **Your gateway ended this iPhone’s session. Open InkBot to sign in again.**
 
 **Owner.** `M:share-nous-accounts.md`: "**Cause:** ShareSender.account … required session cookies. A Sign in with Nous
 account stores `nous` (a bearer plus a rotating refresh token) and no cookies, so it always read as `.signedOut`."
@@ -1020,8 +1020,8 @@ the Bots list updating) makes the row usable.
 
 **Wire.** None (nothing is sent for it).
 
-**UI.** The bot's row with its name in the secondary colour and the second line **Open this bot in Hermes HQ first**;
-VoiceOver reads "<name>, Open this bot in Hermes HQ first, dimmed". If every bot is like this, no row is chosen and
+**UI.** The bot's row with its name in the secondary colour and the second line **Open this bot in InkBot first**;
+VoiceOver reads "<name>, Open this bot in InkBot first, dimmed". If every bot is like this, no row is chosen and
 Send is disabled. If the state changes under the sheet and Send still reaches the sender: **Open this bot in Hermes
 HQ once, then share to it.**
 
@@ -1075,7 +1075,7 @@ and does its own waiting for the tabs and the lists (40 looks, 0.25 s apart) bef
 
 **Wire.** None of its own.
 
-**UI.** Bringing Hermes HQ forward within 5 minutes of a share shows that bot's chat, with the shared message as the
+**UI.** Bringing InkBot forward within 5 minutes of a share shows that bot's chat, with the shared message as the
 person's bubble. After 5 minutes, for another account, or signed out: the app opens where it was.
 
 **Owner.** `M:optimization-batch-oct2.md`, findings: "after a share the chat's VoiceOver label can say Reconnecting".
@@ -1103,18 +1103,18 @@ to show).
 |---|---|---|---|
 | 1 | Opening, items still loading | list with a spinner row, message field, bots; Send disabled | **Preparing…** |
 | 2 | Ready | items, message field, bots, Send enabled when allowed | §7.2 |
-| 3 | Nothing readable and no message | item rows say what could not be read; Send disabled | **Hermes HQ couldn’t read “<name>”.** |
+| 3 | Nothing readable and no message | item rows say what could not be read; Send disabled | **InkBot couldn’t read “<name>”.** |
 | 4 | Oversized item | red row with a ✕ (and a trailing Remove swipe); Send disabled until it is removed | **“<name>” is larger than 32 MB, your attachment limit.** |
-| 5 | No bots in the roster | one grey row under "Send to"; Send disabled | **Open Hermes HQ once so your bots appear here.** |
-| 6 | Bot without a Bot Chat | disabled row | **Open this bot in Hermes HQ first** |
+| 5 | No bots in the roster | one grey row under "Send to"; Send disabled | **Open InkBot once so your bots appear here.** |
+| 6 | Bot without a Bot Chat | disabled row | **Open this bot in InkBot first** |
 | 7 | Blocked | `ContentUnavailableView`, Cancel only | **Can’t Share Yet** + one sentence of §7.8 |
 | 8 | Sending | glass card over the disabled list; Cancel still works; the sheet cannot be swiped away | **Connecting…** · **Uploading…** · **Uploading 2 of 5…** · **Sending…** |
 | 9 | Sent | glass card, green checkmark, closes after 0.9 s | **Sent to <name>** |
 | 10 | Failed, worth retrying | red row at the end of the list + button | sentence + **Try Again** |
 | 11 | Failed, not worth retrying | red row | sentence |
-| 12 | Not confirmed | red row, no Try Again | **Hermes HQ couldn’t confirm the share arrived. Check the chat before sending again.** |
+| 12 | Not confirmed | red row, no Try Again | **InkBot couldn’t confirm the share arrived. Check the chat before sending again.** |
 
-Bars: **Hermes HQ** (title), **Cancel**, **Send**. Placeholder: **Add a message**. Header: **Send to**. Photo line:
+Bars: **InkBot** (title), **Cancel**, **Send**. Placeholder: **Add a message**. Header: **Send to**. Photo line:
 **Sent without location or camera details**. Bot second lines: **Active <time>** · **Bot Chat**.
 
 Every control does something: Send is hidden when blocked and disabled with a visible reason otherwise; Try Again
@@ -1131,11 +1131,11 @@ appears only where retrying can help.
   application-groups")". Open finding: "after a share the chat's VoiceOver label can say Reconnecting."
 * `M:share-nous-accounts.md` (2026-10-08): the "Can’t Share Yet" report, the bearer and rotation hand-off fix, public
   as build 214, and the remaining risk of both processes renewing at once (quoted in §7.9).
-* `M:hermes-hq-native.md`: the native app lives in the Hermes HQ record ("com.charlesmcdowell.dispatch (+
+* `M:hermes-hq-native.md`: the native app lives in the InkBot record ("com.charlesmcdowell.dispatch (+
   .share/.notifications), App Group group.com.charlesmcdowell.dispatch"); "Share ext + widgets (need App Group portal
   step)" was the open item this stream closes; one feature at a time.
 * `M:MEMORY.md` index: "wrapping cells need 12–14pt vertical padding"; "never ship CSS imitation glass; native glass
-  controls/sheets"; the product is named Hermes HQ everywhere a person looks.
+  controls/sheets"; the product is named InkBot everywhere a person looks.
 
 ---
 
@@ -1199,7 +1199,7 @@ pid); never start anything outside 9910–9919; one sign-in attempt per test, ne
 ```
 
 `text` → `String`, `url` → `URL`, `file` → a file `URL` (the Simulator reads the Mac's paths). The UI test launches
-the probe, taps `probe.share`, finds **Hermes HQ** among the app icons (scrolling the row, or through More: the
+the probe, taps `probe.share`, finds **InkBot** among the app icons (scrolling the row, or through More: the
 reference's `chooseDispatch`, `W:ios/App/AppUITests/ShareUITests.swift:53-66`), and from there addresses the
 extension's elements through the probe's own element tree (`share.bot.ivy`, `share.message`, `share.send`,
 `share.sent`, `share.failure`, `share.blocked`, `share.cancel`, `share.photo-privacy`).
@@ -1216,12 +1216,12 @@ bytes), `note.txt`, `p01.jpg` … `p12.jpg` (small photos with GPS), `big.bin` (
 1. forces `HQ_IDENTITY=original` (`export HQ_ORIGINAL=YES`; the extension is only embedded there), port
    `${HQN_SHARE_PORT:-9910}`, refuses a port outside 9910–9919 or a busy one;
 2. makes the media, starts F1 (and F4 on `${HQN_SHARE_PORT_B:-9914}`), waits for the credentials files;
-3. `xcodegen generate -q`, then `xcodebuild build-for-testing` on scheme `HermesHQNativeUI`, destination the given
+3. `xcodegen generate -q`, then `xcodebuild build-for-testing` on scheme `InkBotUI`, destination the given
    simulator, derived data `${HQN_DD:-build/dd}`;
 4. `scripts/check-share-target.sh` on the built app; `xcrun simctl install` the app and `InkBotShareProbe.app` on that
    simulator; reads the group folder with
    `xcrun simctl get_app_container <UDID> com.charlesmcdowell.dispatch group.com.charlesmcdowell.dispatch`;
-5. `xcodebuild test-without-building -only-testing:HermesHQNativeUITests/ShareEndToEndTests` with
+5. `xcodebuild test-without-building -only-testing:InkBotUITests/ShareEndToEndTests` with
    `TEST_RUNNER_HQN_UI_CREDENTIALS`, `TEST_RUNNER_HQN_SHARE_B`, `TEST_RUNNER_HQN_UI_FIXTURE_URL`,
    `TEST_RUNNER_HQN_SHARE_MEDIA`, `TEST_RUNNER_HQN_SHARE_GROUP` (the group folder), `TEST_RUNNER_HQN_SHARE_FILES`
    (the fixture's `--files` folder), `TEST_RUNNER_HQN_UI_SHOTS`; `HQN_SHARE_ONLY="testS03_…,…"` narrows it;
@@ -1313,7 +1313,7 @@ every number measured; a budget missed twice in a row on a quiet machine is a fi
 
 | Measure | Budget |
 |---|---|
-| Tap on "Hermes HQ" → the sheet's Send button exists (text share) | ≤ 1.5 s |
+| Tap on "InkBot" → the sheet's Send button exists (text share) | ≤ 1.5 s |
 | "Preparing…" for 10 phone photos (4032×3024 HEIC) | ≤ 8 s |
 | Send → "Sent to …" for a text share on loopback | ≤ 2 s |
 | Send → "Sent to …" for 10 photos + 10 small files on loopback | ≤ 20 s |
@@ -1416,7 +1416,7 @@ simulator's content size and appearance.
 
 ## 13. Build order (one feature at a time)
 
-1. **Spike, before anything else:** an original-identity simulator build with an empty `HermesHQShare` that (a) reads
+1. **Spike, before anything else:** an original-identity simulator build with an empty `InkBotShare` that (a) reads
    the app's Keychain item and (b) reads a file the app wrote in the App Group folder. If the Simulator refuses the
    Keychain read with these entitlements, add `CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]` variants for the app and
    the extension that both name one explicit simulator-only Keychain group (the reference's `ShareSimulator.entitlements`

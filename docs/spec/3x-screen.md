@@ -4,7 +4,7 @@
 
 Bot Screen is the whole-computer screen viewer: watch the computer a bot works on, take control of its pointer and
 keyboard, hand it back; and, where a gateway has no live screen, the bot's latest screenshots instead. The web app drew
-it with noVNC inside the WebView. HQ Native has no WebView: this spec replaces noVNC with a small native RFB client and
+it with noVNC inside the WebView. InkBot has no WebView: this spec replaces noVNC with a small native RFB client and
 rebuilds the phone adapters natively. 15 rows of `docs/parity-240.md` (all ❌), listed verbatim in
 `docs/briefs/m9/screen-rows.md`.
 
@@ -16,7 +16,7 @@ Everything below was read from source on 2026-10-11. Nothing was run against a r
 | `B` | `/Users/me/Projects/hermes-hq-native-ref240/build` (its patches to the vendor renderer) |
 | `V` | `/Users/me/Projects/hermes-hq-native-ref240/vendor/hermes/apps/desktop/src/plugins/hermes-bots` |
 | `P` | `/Users/me/Projects/hermes-hq-native-ref240/gateway-plugin/hermes-hq-screen` (the Mac screen plugin) |
-| `M` | `/Users/me/Projects/hermes-hq-native-ref240/macos/DispatchScreen/Sources` (the Mac helper, "Hermes HQ Screen.app") |
+| `M` | `/Users/me/Projects/hermes-hq-native-ref240/macos/DispatchScreen/Sources` (the Mac helper, "InkBot Screen.app") |
 | `HA` | `/Users/me/.hermes/hermes-agent` (real Hermes, read only, never run or imported) |
 | `MEM` | `/Users/me/.claude/projects/-Users-me-Projects-hermes-ios/memory` (owner notes) |
 | `NAT` | this worktree |
@@ -36,7 +36,7 @@ Stream facts: branch `m9/screen`; builder ports **9940–9944**, stress ports **
   macOS (display.status supported:false for all 9 profiles)". "Known gateway-side limit: after the 20 s background grace
   the phone loses control authority, because viewer ids are bound per /api/ws connection." "H.264 is opt-in: with it the
   Simulator Screen stayed black (noVNC waits for paint, WebKit decoder held frame 1); Tight-JPEG is the default."
-* `MEM/hermes-hq-rename.md`: "**Mac helper:** "Hermes HQ Screen.app" 1.1.0 notarized … old Dispatch Screen.app is
+* `MEM/hermes-hq-rename.md`: "**Mac helper:** "InkBot Screen.app" 1.1.0 notarized … old Dispatch Screen.app is
   refused".
 * `MEM/browser-takeover-rebuild.md` (build 169): "owner asked for Screen-style control: one finger moves a drawn pointer
   (relative), tap clicks at pointer, hold+drag drags, two fingers scroll with fling". The Screen's relative trackpad is
@@ -67,7 +67,7 @@ approves two macOS permissions (see `docs/owner-todo/screen.md`).
 2. **Observe.** `display.observe {profile, viewer_id?}` mints a **viewer id** bound to this `/api/ws` connection and a
    single-use, 30-second **ticket**.
 3. **Stream.** A second WebSocket, `/api/display/ws?display_ticket=<ticket>`, carries raw **RFB 3.8** (VNC) bytes in
-   binary frames. The gateway bridges it to the bot's screen: Xvnc on Linux hosts, the "Hermes HQ Screen" helper on a
+   binary frames. The gateway bridges it to the bot's screen: Xvnc on Linux hosts, the "InkBot Screen" helper on a
    Mac (`display == "This Mac"`: the Mac's own console, shared by every bot on it).
 4. **Control.** Everyone may watch. Only the viewer whose id holds the lease may send keys, pointer events and
    clipboard; the gateway drops other viewers' input (`HA/hermes_cli/web_routers/display.py`, `RfbClientFilter`).
@@ -305,7 +305,7 @@ Fits `docs/ARCHITECTURE.md`: non-UI in `HermesKit/Screen/`, UI in `App/Screen/`;
 | `StepScreenshotBlock.swift` | the screenshot inside a tool step's sheet (row L345) |
 | `AppModel+Screen.swift` | wiring: the service per account, the row menu item, the Bot Info tile and Computer row, the orientation gate |
 
-Also: `App/Resources/Screen/HermesHQScreenSetup.zip` (§5.13), `scripts/fixtures/screen-gateway.py`,
+Also: `App/Resources/Screen/InkBotScreenSetup.zip` (§5.13), `scripts/fixtures/screen-gateway.py`,
 `scripts/fixtures/make-screen-frames.swift`, `scripts/fixtures/extract-screen-setup.py`, `scripts/e2e-screen.sh`,
 `Tests/Screen/`, `Tests/Fixtures/screen/`, `UITests/screen/ScreenEndToEndTests.swift`.
 
@@ -348,7 +348,7 @@ Swift files and the zip resource are picked up in both identities. Build both (`
 | `hq.screen.rotateHintSeen` | `true` | `dispatch.botScreen.rotateHintSeen` (`S/bot-screen-controls.tsx:118`) |
 
 DECISION D1: native keeps its own keys and does not read the web app's (they lived in the WebView's localStorage,
-which HQ Native cannot read). A viewer id is an opaque handle that can only release its own hold; it is not a
+which InkBot cannot read). A viewer id is an opaque handle that can only release its own hold; it is not a
 credential, so UserDefaults (not Keychain) matches the web's localStorage.
 
 ---
@@ -637,7 +637,7 @@ any other tone → the live label, remembered as `live`. The label is computed o
 `file-media` for screenshots, else `device-desktop`. This was the vendor context menu's entry; the phone's own Bots
 list (L166) calls the same function (`S/ui-bots/bot-row.tsx:77`).
 
-**Native.** DECISION D5: one menu, one entry. HQ Native has a single bot menu (the Bots row menu of §5.1), so this
+**Native.** DECISION D5: one menu, one entry. InkBot has a single bot menu (the Bots row menu of §5.1), so this
 row's rule — label by status, remembered per gateway, fixed while the menu is open — is implemented by
 `ScreenService.kind(for:)` and the wording is §5.1's (the phone list's "Watch Screen / View Screen / Latest
 Screenshots"; the lower-case strings belonged to the vendor menu the phone list replaced). The same `kind` labels the
@@ -1179,10 +1179,10 @@ Card copy (exact):
 | 7 | `status.installed !== true`, `missing` non-empty, or `display !== "This Mac"` | This gateway has not finished loading the Mac screen setup. |
 | 8 | `health.helper` empty | The Mac screen helper has not answered yet. Open Screen to start it. |
 | 9 | `helper.ok !== true` | The Mac screen helper has not reported a healthy status yet. |
-| 10 | `helper.tcc.screen !== true` | Allow Screen Recording for Hermes HQ Screen on the Mac. |
+| 10 | `helper.tcc.screen !== true` | Allow Screen Recording for InkBot Screen on the Mac. |
 | 11 | `health.control !== true` | Viewing is ready. Finish setup with Hermes to enable pointer, clicks, and typing. |
-| 12 | `helper.tcc.events !== true` | Allow Accessibility for Hermes HQ Screen on the Mac to use control. |
-| 13 | `helper.paused === true` | Resume sharing from Hermes HQ Screen’s menu on the Mac. |
+| 12 | `helper.tcc.events !== true` | Allow Accessibility for InkBot Screen on the Mac to use control. |
+| 13 | `helper.paused === true` | Resume sharing from InkBot Screen’s menu on the Mac. |
 | 14 | `helper.capture_error` non-empty | that text |
 | 15 | `status.running !== true` | The Mac screen helper is ready. Open Screen to start sharing. |
 | 16 | otherwise | Viewing and control are ready. Open Screen, then tap Take Control to use the pointer and keyboard. |
@@ -1205,10 +1205,10 @@ alert titled "Couldn’t Start Screen Setup".
 *The installer.* The exact bytes public build 240 shipped: `hermes-hq-screen-setup.zip`, 550,200 bytes, SHA-256
 `71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09`, 37 entries under `hermes-hq-screen-setup/`
 (`SETUP.md`, `scripts/setup-screen-helper.py`, the plugin sources, the helper sources, and the notarized
-`Hermes HQ Screen.app`), helper path `hermes-hq-screen-setup/Hermes HQ Screen.app`. It sits base64-encoded in
+`InkBot Screen.app`), helper path `hermes-hq-screen-setup/InkBot Screen.app`. It sits base64-encoded in
 `/Users/me/Projects/hermes-hq-native-ref240-archive/Dispatch.xcarchive/Products/Applications/App.app/public/assets/_virtual_dispatch-screen-setup-bundle-C2TxeFb_.js`
 (verified while writing this spec: decoded size and hash match the file's own `sha256` field).
-`scripts/fixtures/extract-screen-setup.py <that .js> App/Resources/Screen/HermesHQScreenSetup.zip` (stdlib; refuses to
+`scripts/fixtures/extract-screen-setup.py <that .js> App/Resources/Screen/InkBotScreenSetup.zip` (stdlib; refuses to
 write unless the hash matches) produces the resource, which is committed. `ScreenSetupBundle.load()` reads it from the
 main bundle, checks the SHA-256 (CryptoKit) against the constant, and returns
 `(filename: "hermes-hq-screen-setup.zip", dataURL, sha256, helperAppPath)`; a missing or altered resource throws and
@@ -1282,7 +1282,7 @@ parallel through `withChildTasks`, then `MacScreenReadiness.message(health:statu
 ← {"attached":true,"name":"hermes-hq-screen-setup.zip","path":"/…/hermes-hq-screen-setup.zip",
    "ref_path":"…","ref_text":"@file:/…/hermes-hq-screen-setup.zip","uploaded":true}
 → prompt.submit  (the chat's normal send; text = prompt + "\n\nInstaller source: @file:/…\nSHA-256: 71ff241d…\n
-                  Signed helper inside the bundle: hermes-hq-screen-setup/Hermes HQ Screen.app")
+                  Signed helper inside the bundle: hermes-hq-screen-setup/InkBot Screen.app")
 ```
 
 **States.** Card idle · "Opening setup…" · requested ("Continue with Hermes" + the requested line) · "Checking…" ·
@@ -1374,10 +1374,10 @@ Set up with Hermes to enable it", the plugin's own words, `P/helper.py:56`), `{"
 ### 5.15 L520 — Gateway Mac screen plugin and helper
 
 **Web.** `P/` (the `hermes-hq-screen` gateway plugin: adapter, helper control, watch loop, health route) and `M/` (the
-"Hermes HQ Screen.app" helper: ScreenCaptureKit capture, RFB 3.8 server, input injection, menu-bar Stop sharing),
+"InkBot Screen.app" helper: ScreenCaptureKit capture, RFB 3.8 server, input injection, menu-bar Stop sharing),
 described in `…ref240/docs/bot-screen-mac.md`. They run on the gateway Mac, not on the phone.
 
-**Native.** Client side only (planner note). What HQ Native owes this row:
+**Native.** Client side only (planner note). What InkBot owes this row:
 1. It speaks what the helper serves: RFB 3.8, security None, Tight Fill + Tight JPEG + Raw, DesktopSize /
    ExtendedDesktopSize, pull-model updates, 6-byte pointer events, Latin-1 ClientCutText (§2.3).
 2. It reads the plugin's health route under both names (§5.10) and explains each state (§5.9, §5.13).
@@ -1525,10 +1525,10 @@ Pasteboard is read only when the person taps Paste. `App/Resources/PrivacyInfo.x
 The Screen shows some text the gateway wrote: `blocker`, `capture_error`, and the messages of failed `display.*`
 calls. A Mac that still runs the pre-rename plugin words these with the old product name. DECISION D27: every such
 string passes through `ScreenWire.plain(_:)` before it is shown or spoken, which replaces the old helper name with
-"Hermes HQ Screen" and the old plugin id with "hermes-hq-screen" (case-insensitive) and trims it. The web showed the
+"InkBot Screen" and the old plugin id with "hermes-hq-screen" (case-insensitive) and trims it. The web showed the
 text as sent; the owner's rule that the old name never appears on screen wins. Fixture:
 `CTL {"mode":"blocked","blocker":"Allow Screen Recording for Dispatch Screen on the Mac"}` must read "Allow Screen
-Recording for Hermes HQ Screen on the Mac" in the heading's sub-line and in "Check setup".
+Recording for InkBot Screen on the Mac" in the heading's sub-line and in "Check setup".
 
 ---
 
@@ -1637,7 +1637,7 @@ JPEG encoder in its standard library, which is why tiles are made here. Output g
 
 ### 7.3 `scripts/fixtures/extract-screen-setup.py` (new)
 
-`python3 scripts/fixtures/extract-screen-setup.py <bundle .js> App/Resources/Screen/HermesHQScreenSetup.zip`: finds
+`python3 scripts/fixtures/extract-screen-setup.py <bundle .js> App/Resources/Screen/InkBotScreenSetup.zip`: finds
 ``filename:`…`,dataUrl:`data:application/zip;base64,…`,sha256:`…` `` in the web build's bundle module, decodes it in
 memory, refuses to write unless size is 550,200 and SHA-256 is `71ff241d…de09`, never unpacks it. Run once; the zip is
 committed.
@@ -1852,7 +1852,7 @@ and landscape, with Bold Text and with Button Shapes:
 | D2 | Close (✕) in the top bar, not "Done" (§4) | matches the native Watch Browser viewer |
 | D3 | No "Install on host", no sandbox image switch card (§4) | desktop Linux-host flows no assigned row names; nothing dead on screen |
 | D4 | Never ask for the Cursor pseudo-encoding (§2.3, §5.5) | both backends then paint the pointer into the picture; no cursor-shape code |
-| D5 | L166 and L508 are one native menu entry with the phone list's wording (§5.4) | HQ Native has one bot menu |
+| D5 | L166 and L508 are one native menu entry with the phone list's wording (§5.4) | InkBot has one bot menu |
 | D6 | A local pointer ring while a finger is down in control mode (§5.5) | instant feedback when the picture is a frame behind; may be dropped in review |
 | D7 | The gesture line is a pill shown 8 s when control starts, not a permanent line (§5.5) | keeps the picture's height in landscape; same pattern as Watch Browser |
 | D8 | Only the Screen viewer rotates, through the app delegate's orientation mask (§5.7) | the app is portrait; a desktop needs landscape |

@@ -74,7 +74,7 @@ So every listening's words go through `LiveWordsTidy` after the engine, as shown
    a sentence that started with one starts with the next word capitalised, and one that ended with one keeps its full
    stop ("I think, um." → "I think.").
 2. **The person's fixes** (§5, `WordFixes`) are written, longest first, case-insensitively, whole words only.
-3. **Names are written as names**: the built-in list (Hermes, Hermes HQ, Claude Code, Codex, Composio, TestFlight,
+3. **Names are written as names**: the built-in list (Hermes, InkBot, Claude Code, Codex, Composio, TestFlight,
    Nous Research, Home Assistant, GitHub, OpenAI, ChatGPT, Tailscale, Telegram, iPhone, iPad, macOS, Kanban) and the
    signed-in account's bot names (`LiveWordsVocabulary.botNames`, set by the app model).
    - Spelt apart or together: "test flight", "testflight" → TestFlight; "chat gpt" → ChatGPT.

@@ -54,7 +54,7 @@ class DesktopProofTests(unittest.TestCase):
                   "$quietVerdict -ceq 'quiet readback: complete; banner unverified'", 'if (!$quietOk)',
                   'elseif ($app.ExitCode -ne 0)', '$ready.Count -ne 1 -or $noCold.Count -ne 0',
                   'Test-Path -LiteralPath $receipt -PathType Leaf', '(Get-Item -LiteralPath $receipt).Length -ne $stamp.Length',
-                  '[IO.File]::ReadAllText($receipt)', 'elseif (Get-Process HermesHQ', '-ArgumentList cold')
+                  '[IO.File]::ReadAllText($receipt)', 'elseif (Get-Process InkBot', '-ArgumentList cold')
         self.assertEqual(sorted(full.index(x) for x in checks), [full.index(x) for x in checks])
         self.assertEqual(1, workflow.count('-ArgumentList cold'))
         self.assertIn('test_toast_quiet.py', workflow)

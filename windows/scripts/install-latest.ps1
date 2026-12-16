@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-Installs or updates Hermes HQ for Windows from the latest GitHub Release.
+Installs or updates InkBot for Windows from the latest GitHub Release.
 
 .DESCRIPTION
 Downloads the matching architecture zip (win-x64 or win-arm64) from
 mrcharlesiv/hermes-hq-app GitHub Releases, enforces mandatory SHA-256 checksum
 verification against SHA256SUMS.txt, safely extracts the archive with Zip Slip /
-size / symlink checks, verifies the Windows Authenticode signature on HermesHQ.exe,
+size / symlink checks, verifies the Windows Authenticode signature on InkBot.exe,
 installs into %LOCALAPPDATA%\Programs\HermesHQ (so future in-app updates work
 without admin rights), and creates a Start Menu shortcut.
 
@@ -21,9 +21,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = 'mrcharlesiv/hermes-hq-app'
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }
-$assetName = "HermesHQ-$arch.zip"
+$assetName = "InkBot-$arch.zip"
 $headers = @{
-    'User-Agent' = 'HermesHQ-Windows-Installer'
+    'User-Agent' = 'InkBot-Windows-Installer'
     'Accept'     = 'application/vnd.github+json'
 }
 
@@ -184,7 +184,7 @@ function Expand-ZipSafely {
     }
 }
 
-Write-Host "Checking GitHub Releases for Hermes HQ ($arch)..."
+Write-Host "Checking GitHub Releases for InkBot ($arch)..."
 $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=20" -Headers $headers
 if ($releases -isnot [System.Array]) { $releases = @($releases) }
 
@@ -215,10 +215,10 @@ New-Item -ItemType Directory -Force -Path $tempRoot | Out-Null
 try {
     $zipPath = Join-Path $tempRoot $assetName
     Write-Host "Downloading $($release.tag_name) ($assetName)..."
-    Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zipPath -Headers @{ 'User-Agent' = 'HermesHQ-Windows-Installer' }
+    Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zipPath -Headers @{ 'User-Agent' = 'InkBot-Windows-Installer' }
 
     Write-Host "Verifying SHA-256 checksum..."
-    $sumsText = (Invoke-WebRequest -Uri $sumAsset.browser_download_url -Headers @{ 'User-Agent' = 'HermesHQ-Windows-Installer' }).Content
+    $sumsText = (Invoke-WebRequest -Uri $sumAsset.browser_download_url -Headers @{ 'User-Agent' = 'InkBot-Windows-Installer' }).Content
     $expected = $null
     foreach ($line in ($sumsText -split "`r?`n")) {
         if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?(.+)$') {
@@ -239,30 +239,30 @@ try {
     Expand-ZipSafely -ZipPath $zipPath -DestinationDir $extractDir
 
     $sourceDir = $extractDir
-    if (-not (Test-Path -LiteralPath (Join-Path $sourceDir 'HermesHQ.exe'))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $sourceDir 'InkBot.exe'))) {
         $sub = Get-ChildItem -LiteralPath $extractDir -Directory | Select-Object -First 1
-        if ($sub -and $sub.Name -match '^[A-Za-z0-9._-]+$' -and $sub.Name -ne '.' -and $sub.Name -ne '..' -and (($sub.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) -and (Test-Path -LiteralPath (Join-Path $sub.FullName 'HermesHQ.exe'))) {
+        if ($sub -and $sub.Name -match '^[A-Za-z0-9._-]+$' -and $sub.Name -ne '.' -and $sub.Name -ne '..' -and (($sub.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) -and (Test-Path -LiteralPath (Join-Path $sub.FullName 'InkBot.exe'))) {
             $sourceDir = $sub.FullName
         } else {
-            throw "Archive did not contain HermesHQ.exe."
+            throw "Archive did not contain InkBot.exe."
         }
     }
 
-    $stagedExe = Join-Path $sourceDir 'HermesHQ.exe'
+    $stagedExe = Join-Path $sourceDir 'InkBot.exe'
     Write-Host "Verifying Authenticode signature..."
     $sig = Get-AuthenticodeSignature -LiteralPath $stagedExe
     if (-not $sig -or $sig.Status -ne 'Valid' -or -not $sig.SignerCertificate) {
         $status = if ($sig) { $sig.Status } else { 'Missing' }
-        throw "Authenticode signature verification failed for HermesHQ.exe (status: $status)."
+        throw "Authenticode signature verification failed for InkBot.exe (status: $status)."
     }
 
-    # Close any running HermesHQ instance before replacing files
-    $running = Get-Process -Name 'HermesHQ' -ErrorAction SilentlyContinue
+    # Close any running InkBot instance before replacing files
+    $running = Get-Process -Name 'InkBot' -ErrorAction SilentlyContinue
     if ($running) {
-        Write-Host "Closing running Hermes HQ..."
+        Write-Host "Closing running InkBot..."
         $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
         Start-Sleep -Seconds 2
-        Get-Process -Name 'HermesHQ' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process -Name 'InkBot' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
     }
 
@@ -273,18 +273,18 @@ try {
     }
 
     # Create or refresh Start Menu shortcut
-    $exePath = Join-Path $InstallDir 'HermesHQ.exe'
+    $exePath = Join-Path $InstallDir 'InkBot.exe'
     $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
     if (Test-Path -LiteralPath $startMenu) {
         $shell = New-Object -ComObject WScript.Shell
-        $lnk = $shell.CreateShortcut((Join-Path $startMenu 'Hermes HQ.lnk'))
+        $lnk = $shell.CreateShortcut((Join-Path $startMenu 'InkBot.lnk'))
         $lnk.TargetPath = $exePath
         $lnk.WorkingDirectory = $InstallDir
-        $lnk.Description = 'Hermes HQ'
+        $lnk.Description = 'InkBot'
         $lnk.Save()
     }
 
-    Write-Host "Installed Hermes HQ $($release.tag_name) to $InstallDir."
+    Write-Host "Installed InkBot $($release.tag_name) to $InstallDir."
     if (-not $NoLaunch) {
         Start-Process -FilePath $exePath -WorkingDirectory $InstallDir
     }

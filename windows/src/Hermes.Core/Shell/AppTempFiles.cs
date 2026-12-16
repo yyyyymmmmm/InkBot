@@ -13,12 +13,12 @@ public static class AppTempFiles
         "HQNTiles-*",
         "HQNMarkup-*",
         "HQNPaste-*",
-        "HermesHQ-logs-*",
+        "InkBot-logs-*",
     ];
 
     public static readonly IReadOnlyList<string> ExactDirectories =
     [
-        "HermesHQPages",
+        "InkBotPages",
         "command-center-share",
     ];
 

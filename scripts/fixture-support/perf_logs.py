@@ -1,4 +1,4 @@
-"""The Hermes HQ phone's performance log, kept on this computer (0.7).
+"""The InkBot phone's performance log, kept on this computer (0.7).
 
 The app records timings and events (socket opens and closes with their codes, app background/foreground, network
 changes, request sizes and durations, page stalls, scroll jumps, dock height changes, memory, crash/hang reports) and

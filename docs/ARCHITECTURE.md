@@ -40,13 +40,13 @@ Apple 客户端使用 Swift 6、UIKit 与 SwiftUI。用根目录的 `project.yml
 
 ## 构建身份和扩展
 
-默认使用 `native`。`HQ_ORIGINAL=YES` 生成的配置引入 `project-original.yml`，为旧身份嵌入相关扩展。核对 `App/Identity`、Keychain、App Group、URL Scheme 和关联域名后再改变分发身份。保留工程及模块名 `HermesHQNative`、历史偏好键和协议字段。
+默认使用 `native`。`HQ_ORIGINAL=YES` 生成的配置引入 `project-original.yml`，为旧身份嵌入相关扩展。核对 `App/Identity`、Keychain、App Group、URL Scheme 和关联域名后再改变分发身份。保留工程及模块名 `InkBot`、历史偏好键和协议字段。
 
 通知与分享涉及 `Shared`、`ShareKit`、`ShareExtension`、`App/Share` 和对应权限配置。系统快捷指令见 `App/Intents` 和 `HermesKit/Intents`。验证无前台窗口时的路由、账户选择及重复提交。Windows 是独立工程，Apple 目标也会读取 `windows/src/Hermes.Core/Chat/ConversationGuidance.txt`。
 
 ## 任务小组件与资料库固定
 
-旧身份构建在 `HermesHQTalkActivity` 中包含 `TalkActivityWidget/TasksWidget.swift`。默认构建和 Mac 使用应用内任务列表。由 `TasksWidgetWriter.enabled` 判断可用性。小组件通过 `HomeWidgetsKit/WidgetVault.swift` 和共享钥匙串读取任务索引及视图。应用负责完成任务、处理 `WidgetRouter` 路由并通过 `WidgetRefresh` 刷新数据。小组件不直接连接网关。
+旧身份构建在 `InkBotTalkActivity` 中包含 `TalkActivityWidget/TasksWidget.swift`。默认构建和 Mac 使用应用内任务列表。由 `TasksWidgetWriter.enabled` 判断可用性。小组件通过 `HomeWidgetsKit/WidgetVault.swift` 和共享钥匙串读取任务索引及视图。应用负责完成任务、处理 `WidgetRouter` 路由并通过 `WidgetRefresh` 刷新数据。小组件不直接连接网关。
 
 `ArtifactPins` 按账号、智能体和路径同步固定的文件、图片或链接。资料库在匹配的分类中优先显示固定项，即使来源会话已不在最近列表中。取消固定只移除引用，保留源文件和会话。
 

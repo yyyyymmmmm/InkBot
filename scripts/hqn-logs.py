@@ -129,7 +129,7 @@ def stamp(ms):
     return time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ms / 1000))
 
 
-APP_BINARIES = ('InkBot', 'InkBot', 'HQ', 'Hermes HQ')  # Includes old Mac crash logs.
+APP_BINARIES = ('InkBot', 'InkBot', 'HQ', 'InkBot')  # Includes old Mac crash logs.
 
 
 def is_mac(device):

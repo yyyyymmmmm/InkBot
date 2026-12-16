@@ -1269,10 +1269,10 @@ Runner: `scripts/e2e-groups.sh [SIM_UDID] [RUNS]`, modelled on `scripts/e2e-menu
 `TEST_RUNNER_HQN_UI_OLD_CREDENTIALS` and `TEST_RUNNER_HQN_UI_SHOTS`, runs
 
 ```
-xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 420 \
-  -only-testing:HermesHQNativeUITests/GroupsEndToEndTests
+  -only-testing:InkBotUITests/GroupsEndToEndTests
 ```
 
 prints `scripts/e2e-summary.py`'s summary, and on exit kills **only the three PIDs it started**. `HQN_GROUPS_ONLY`,

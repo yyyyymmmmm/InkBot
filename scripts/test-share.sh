@@ -1,5 +1,5 @@
 #!/bin/zsh
-# [share] Runs only the Share extension's unit and fixture tests (Tests/Share), in the Hermes HQ identity unless
+# [share] Runs only the Share extension's unit and fixture tests (Tests/Share), in the InkBot identity unless
 # HQ_IDENTITY=native. Usage: scripts/test-share.sh SIM_UDID [Suite ...]
 #
 # The fixture suite (ShareFixtureTests) runs only while this stream's stand-in gateway is up:

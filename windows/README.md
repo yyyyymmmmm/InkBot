@@ -10,7 +10,7 @@
 pwsh windows/scripts/build.ps1 -Arch x64
 ```
 
-构建 ARM64 时将 `x64` 改为 `arm64`。脚本先执行核心方案的非 E2E 测试，再发布自包含的 Release 应用。成功后可运行 `windows/build/HermesHQ-x64/HermesHQ.exe`，分发候选位于 `windows/build/HermesHQ-x64.zip`。工程和文件名沿用上游兼容标识。
+构建 ARM64 时将 `x64` 改为 `arm64`。脚本先执行核心方案的非 E2E 测试，再发布自包含的 Release 应用。成功后可运行 `windows/build/InkBot-x64/InkBot.exe`，分发候选位于 `windows/build/InkBot-x64.zip`。本地数据目录沿用兼容标识。
 
 若只需验证核心逻辑，运行以下命令。
 
@@ -23,10 +23,10 @@ dotnet test windows/InkBot.sln --filter "Category!=E2E"
 以下步骤对已构建的目录生成未签名 MSIX，并解包核对内容。它不会安装应用或更改证书信任。
 
 ```powershell
-pwsh windows/scripts/pack-msix.ps1 -Publish windows/build/HermesHQ-x64 -Arch x64
+pwsh windows/scripts/pack-msix.ps1 -Publish windows/build/InkBot-x64 -Arch x64
 ```
 
-输出位于 `windows/build/msix/HermesHQ-x64-unsigned.msix`。安装前须另外完成签名及目标设备的安装验证。发布前核实安装脚本、更新检查和下载地址是否指向预期的发行仓库。
+输出位于 `windows/build/msix/InkBot-x64-unsigned.msix`。安装前须另外完成签名及目标设备的安装验证。发布前核实安装脚本、更新检查和下载地址是否指向预期的发行仓库。
 
 ## 验收范围
 

@@ -1057,7 +1057,7 @@ internal static partial class ProofWalks
     /// The app log as written so far (the rolled-over half first), read beside the app's own writes.
     private static string ReadLog()
     {
-        var path = Path.Combine(AppPaths.Root, "logs", "hermes-hq.log");
+        var path = Path.Combine(AppPaths.Root, "logs", "inkbot.log");
         var text = new System.Text.StringBuilder();
         foreach (var file in new[] { path + ".1", path })
         {

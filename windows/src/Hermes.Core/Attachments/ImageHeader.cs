@@ -80,7 +80,7 @@ public static class InlineMediaStore
     /// Inline data: images are decoded up to 32 MB each (spec §3.9).
     public const long MaxBytes = 32L << 20;
 
-    public static string Root { get; set; } = Path.Combine(Path.GetTempPath(), "HermesHQ-inline");
+    public static string Root { get; set; } = Path.Combine(Path.GetTempPath(), "InkBot-inline");
 
     /// Writes the bytes (once per content) and answers their key.
     public static string Store(byte[] data)

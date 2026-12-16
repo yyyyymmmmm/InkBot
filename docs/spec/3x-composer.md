@@ -24,7 +24,7 @@ state.
 
 | Prefix | Path |
 |---|---|
-| `S/` | `/Users/me/Projects/hermes-hq-native-ref240/src/` (Hermes HQ phone code, build 240) |
+| `S/` | `/Users/me/Projects/hermes-hq-native-ref240/src/` (InkBot phone code, build 240) |
 | `B/` | `/Users/me/Projects/hermes-hq-native-ref240/build/` (build-time gates that rewrite vendored code) |
 | `V/` | `/Users/me/Projects/hermes-hq-native-ref240/vendor/hermes/apps/desktop/src/` (vendored Hermes renderer) |
 | `H/` | `/Users/me/.hermes/hermes-agent/` (gateway source, READ ONLY) |
@@ -700,7 +700,7 @@ None new; the card comes from the existing `approval.request` event (`docs/spec/
 when the app owns it, else sent through `slash.exec` / `command.dispatch`, and its answer is drawn as an output row in
 the transcript. Native's dispatcher (`docs/spec/1x-menus.md` §3.5-3.7, §8; `NAT/HermesKit/Chat/SlashRunner.swift`)
 already does the exec path, output rows and error wording; what is missing is the set in
-`SlashCatalog.nativeUnsupported`, which today answers "/<name> isn't available in HQ Native yet."
+`SlashCatalog.nativeUnsupported`, which today answers "/<name> isn't available in InkBot yet."
 (`SlashRunner.swift:101,124`).
 
 ### 8.2 Native design: what each command does now
@@ -728,7 +728,7 @@ Remove a name from `nativeUnsupported` only when its row below is implemented. O
 | `/help` | unchanged (existing) | — |
 
 `<command>` in those lines is the command as typed, with its slash, lower-cased (e.g. "/pet isn’t available on iPhone
-or iPad."). After this stream **no command answers "isn’t available in HQ Native yet."**; that string is deleted.
+or iPad."). After this stream **no command answers "isn’t available in InkBot yet."**; that string is deleted.
 
 Every locally-answered command still shows the typed command as the user's own row first (existing behaviour), then
 the output row, and never calls the gateway.
@@ -825,7 +825,7 @@ this finished."**
 7. `/resume` → chat list. `/resume zebra` (a title in the fixture) → that chat. `/resume qqqq` → "No chat matches
    “qqqq”."
 8. `/pet` → "/pet isn’t available on iPhone or iPad." `/wake`, `/skin`, `/browser`, `/profile` → exact lines.
-9. `grep -rn "available in HQ Native yet" App HermesKit` → no hits.
+9. `grep -rn "available in InkBot yet" App HermesKit` → no hits.
 10. Fixture strict params: no call was answered 4000 during the whole run (`/__composer/state` → `param_errors == 0`).
 
 ---

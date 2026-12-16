@@ -3,7 +3,7 @@
 # 3x — Shopping: product cards, the product page, Notify Me and the order card
 
 Owner, 2026-11-17, after a look at Grok Bot: "Let's pick some of those that we can build in. I like the shopping one."
-Comparable, not a copy: Hermes HQ's own look (dense, glass sheets, soft cards), its own words, its own data shape.
+Comparable, not a copy: InkBot's own look (dense, glass sheets, soft cards), its own words, its own data shape.
 
 ## 1. What the person gets
 
@@ -24,7 +24,7 @@ except that a reply with exactly one product shows its Buy button on the card (i
 
 ## 2. Wire: two add-on tools, as `draft_message` is (docs: the draft card)
 
-Products and orders are **tool calls of the Hermes HQ add-on** (`hermes-hq-push`), not text in the reply. The app
+Products and orders are **tool calls of the InkBot add-on** (`hermes-hq-push`), not text in the reply. The app
 draws the tool call's arguments; it never reads the tool's result. Nothing has to be hidden from the bubble, Copy,
 Read Aloud or alerts. The add-on validates strictly and answers the model in words when the data is wrong.
 
@@ -118,16 +118,16 @@ total needs a new card; never call it for something the person did not ask to bu
 
 | Tap | Message text (what the bot reads) | Your bubble shows |
 |---|---|---|
-| Buy | `[Hermes HQ shopping p-…: buy]` ↵ `Buy this for me: <title>[ (<options>)] from <store> for <price>.` ↵ `<url>` ↵ `Check the price and that it is in stock, take it to the last step of checkout, then show me the order with order_card and wait for my answer before you pay.` | Buy: `<title>` |
-| Notify Me (out of stock) | `[Hermes HQ shopping p-…: watch stock]` ↵ `Tell me when this is back in stock: <title>[ (<options>)] at <store>.` ↵ `<url>` ↵ `Set up a scheduled job that checks every 6 hours (use your price watch job if you have one) and tells me only when it is available.` | Notify me: `<title>` |
-| Notify Me of a Price Drop | `[Hermes HQ shopping p-…: watch price]` ↵ `Tell me when the price of this drops below <price>: <title> at <store>.` ↵ `<url>` ↵ same job sentence, "only when it drops". | Notify me of a price drop: `<title>` |
-| Pay | `[Hermes HQ order o-…: pay]` ↵ `Place this order now: <store>, total <total>. Pay exactly this total. If the total on the page is different now, stop and show me a new order card.` | Pay `<total>` |
-| Approve (an order with `approve_url`) | `[Hermes HQ order o-…: pay]` ↵ `Approve this order in Link: <store>, total <total>. I'm approving it in Link now. Once it says approved, place the order at exactly this total.` | Approve in Link · `<total>` |
-| Cancel | `[Hermes HQ order o-…: cancel]` ↵ `Don't place this order. Nothing should be charged.` | Cancel order |
+| Buy | `[InkBot shopping p-…: buy]` ↵ `Buy this for me: <title>[ (<options>)] from <store> for <price>.` ↵ `<url>` ↵ `Check the price and that it is in stock, take it to the last step of checkout, then show me the order with order_card and wait for my answer before you pay.` | Buy: `<title>` |
+| Notify Me (out of stock) | `[InkBot shopping p-…: watch stock]` ↵ `Tell me when this is back in stock: <title>[ (<options>)] at <store>.` ↵ `<url>` ↵ `Set up a scheduled job that checks every 6 hours (use your price watch job if you have one) and tells me only when it is available.` | Notify me: `<title>` |
+| Notify Me of a Price Drop | `[InkBot shopping p-…: watch price]` ↵ `Tell me when the price of this drops below <price>: <title> at <store>.` ↵ `<url>` ↵ same job sentence, "only when it drops". | Notify me of a price drop: `<title>` |
+| Pay | `[InkBot order o-…: pay]` ↵ `Place this order now: <store>, total <total>. Pay exactly this total. If the total on the page is different now, stop and show me a new order card.` | Pay `<total>` |
+| Approve (an order with `approve_url`) | `[InkBot order o-…: pay]` ↵ `Approve this order in Link: <store>, total <total>. I'm approving it in Link now. Once it says approved, place the order at exactly this total.` | Approve in Link · `<total>` |
+| Cancel | `[InkBot order o-…: cancel]` ↵ `Don't place this order. Nothing should be charged.` | Cancel order |
 | a follow-up | its text | its text |
 
 The card's state is read back from the transcript (as `DraftCards.answers` does), so it is the same after a relaunch
-and on another device: an order card is **waiting** until a later user message opens with its `[Hermes HQ order
+and on another device: an order card is **waiting** until a later user message opens with its `[InkBot order
 <id>: pay|cancel]`, then **approved** ("You approved $140.39"; "Sent to Link for approval" for an order with `approve_url`, kept only for a Link or PayPal page) or **cancelled** ("Cancelled. Nothing was charged.").
 An older waiting order card with a newer `order_card` call after it in the chat is **replaced** ("A newer order
 replaced this one"), with no buttons. A bare Link approval address in a reply

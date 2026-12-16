@@ -8,7 +8,7 @@ using Hermes.Core.Shell;
 using InkBot;
 using InkBot.Features.Gateways;
 using InkBot.Services;
-using Client = HermesHQ.HermesClient;
+using Client = InkBot.HermesClient;
 
 namespace Hermes.Core.Tests;
 

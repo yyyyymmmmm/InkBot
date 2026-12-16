@@ -417,7 +417,7 @@ bundle, Hermes first, then by name.
 
 **Design (D-M8).**
 - The list is **generated**, so it cannot fall behind: `scripts/licenses.py` reads
-  `HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (every resolved Swift package,
+  `InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (every resolved Swift package,
   direct and transitive: today swift-markdown and swift-cmark) plus `App/Resources/Licenses/extra.json` (things that
   ship another way) and writes `App/Resources/Licenses/licenses.json`:
   `[{"name","version","license","text"}]`, Hermes first, then by name, `text` = the package's own LICENSE / COPYING /
@@ -1091,7 +1091,7 @@ python3 scripts/fixtures/settings-gateway.py --port 10051 --hermes-cookies --cre
 ```
 
 `scripts/e2e-morepages.sh <UDID>` (a copy of `scripts/e2e-pages.sh` with these ports; it refuses a busy port, never
-prints credentials, stops every fixture it started) runs `-only-testing:HermesHQNativeUITests/MorePagesTests`
+prints credentials, stops every fixture it started) runs `-only-testing:InkBotUITests/MorePagesTests`
 (`HQN_MOREPAGES_ONLY="testU3_AddAttachment,…"` narrows it). Simulators: `HQN-m9-morepages` for builders,
 `HQN-m9-morepages-s` for the stress tester, created with
 `xcrun simctl create "HQN-m9-morepages" "iPhone 17 Pro" com.apple.CoreSimulator.SimRuntime.iOS-27-0`; never the
@@ -1251,7 +1251,7 @@ by the shortcut, with tiles. It replaced Favorites (§24) on 2026-11-22. The int
 | Q4 | Set Up: the action's own details first (bot; project, message and Send It for New Chat; message and Open the Chat for Send a Message; bot or none for Add Task; job for Run Job), then Look (Name, an icon grid, nine colours) under a live preview of the tile; Add (or Save when editing), ⌘S, and Cancel, which asks before throwing away changes. The name follows the bot or job until it is typed over. | `QuickActionSetup.swift` (`QuickActionDraft`, `QuickActionSetupHost`, `QuickActionSetupView`) |
 | Q5 | Routes are the Shortcuts twins (3x-intents I17–I21): New Chat → `NewChatRouter.open`; Talk → `NewChatRouter.talk`; Voice Memo → `RecordVoiceNoteIntent.queue`; Open a Chat → `OpenBotChatIntent.open`; Send a Message → `NewChatRouter.send` (Open the Chat on) or `AskBotIntent.send` (off); Add Task → `TasksHub.newTask`; Run Job → `RunJobIntent.run(wait: false)`; a page → its tab, or More's stack; Search Chats → the Sessions search. Nothing new is sent to the gateway. | `HermesKit/Intents/QuickTiles.swift` (`QuickTileRoute.make`), `QuickActionsRouter.run` |
 | Q6 | A tile that opens something closes the sheet and goes; a background tile (Run Job, Send a Message with Open the Chat off) keeps the page and says "✓ Running …" / "✓ Sent to …" for four seconds (or the error's own words), spoken to VoiceOver too. | `QuickActionsRouter.run`, `QuickActionsViewController.say` |
-| Q7 | A tile whose bot, job or page this gateway lacks, or a kind this build doesn't know, is drawn at 40 % and a tap says why in one sentence ("Juno isn’t on this gateway.", "Choose a job for this action in Edit.", "This action needs a newer version of Hermes HQ."); the page stays. It is never removed by itself. | `QuickTileRules.missing`, `QuickActionsViewController.collectionView(_:didSelectItemAt:)` |
+| Q7 | A tile whose bot, job or page this gateway lacks, or a kind this build doesn't know, is drawn at 40 % and a tap says why in one sentence ("Juno isn’t on this gateway.", "Choose a job for this action in Edit.", "This action needs a newer version of InkBot."); the page stays. It is never removed by itself. | `QuickTileRules.missing`, `QuickActionsViewController.collectionView(_:didSelectItemAt:)` |
 | Q8 | The list is this device's (`hqn.quickActions`): versioned JSON; a tile this build cannot read is kept as written and stays in its place; a list it cannot read at all is copied to `hqn.quickActions.unreadable` and never written over; a newer version number is kept. | `QuickTileStore` |
 | Q9 | The starter set is offered once, for the roster's first bot: Voice Memo, Talk, New Chat (Wide), Add Task, Search Chats. A list the person emptied stays empty: "No Quick Actions", one line, and an Add Action button. | `QuickTileStore.listToShow`, `.starter`, `QuickActionsViewController.loadList` |
 | Q10 | Entry points: the App Shortcut and `OpenQuickActionsIntent` (Siri, Spotlight, the Action Button, the Shortcuts app); `<scheme>://quick-actions`; the Home Screen menu's first item (no Control Center control: see 3x-intents I22); More › Quick Actions, first in the Settings group (not on the Mac); a tab of its own (`TabChoice.pageIDs`, last, leaving More); More search ("quick actions", "shortcuts", "launcher", "favorites"); the Mac Dock menu and ⌘⇧K on the Mac and iPad. A cold launch from any of them shows the page without the last chat restored under it. | `HomeWidgetsKit/OpenQuickActionsIntent.swift`, `AppDelegate.open(url:)`, `QuickActions.plan`, `PagesTabs.moreSections`, `TabOrder.swift`, `MoreSearch.pageKeywords`, `MacDockMenu`, `KeyCommands.quickActions` |

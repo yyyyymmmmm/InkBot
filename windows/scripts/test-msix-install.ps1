@@ -63,8 +63,8 @@ Write-Host "SignTool: $SignTool"
 # Step 1: Build unsigned MSIX v1 via existing pack-msix.ps1
 & (Join-Path $PSScriptRoot 'pack-msix.ps1') -Publish $Publish -Arch $Arch
 $outDir = Join-Path $windows 'build/msix'
-$unsignedV1 = Join-Path $outDir "HermesHQ-$Arch-unsigned.msix"
-$signedV1 = Join-Path $outDir "HermesHQ-$Arch-signed.msix"
+$unsignedV1 = Join-Path $outDir "InkBot-$Arch-unsigned.msix"
+$signedV1 = Join-Path $outDir "InkBot-$Arch-signed.msix"
 Copy-Item $unsignedV1 $signedV1 -Force
 
 $tempCert = $null
@@ -76,9 +76,9 @@ $installedPkgName = $null
 
 try {
     if ($DisposableTestCert) {
-        $subject = 'CN=Hermes HQ'
+        $subject = 'CN=InkBot'
         $tempCert = New-SelfSignedCertificate -Type Custom -Subject $subject -KeyUsage DigitalSignature `
-            -FriendlyName 'HermesHQ Disposable CI Proof Cert' -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -FriendlyName 'InkBot Disposable CI Proof Cert' -CertStoreLocation 'Cert:\CurrentUser\My' `
             -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
         $signThumbprint = $tempCert.Thumbprint
         Write-Host "Created throwaway test cert: $signThumbprint"
@@ -151,7 +151,7 @@ try {
     $manifest.Save($manifestPath)
 
     $makeAppx = Find-Tool 'makeappx.exe'
-    $signedV2 = Join-Path $outDir "HermesHQ-$Arch-upgrade.msix"
+    $signedV2 = Join-Path $outDir "InkBot-$Arch-upgrade.msix"
     if (Test-Path $signedV2) { Remove-Item $signedV2 -Force }
     & $makeAppx pack /d $workV2 /p $signedV2 /o
     if ($LASTEXITCODE) { throw "makeappx v2 failed (exit $LASTEXITCODE)" }

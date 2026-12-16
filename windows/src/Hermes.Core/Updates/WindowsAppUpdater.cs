@@ -59,7 +59,7 @@ public static partial class WindowsAppUpdater
     public const string ReleasesPageUrl = "https://github.com/mrcharlesiv/hermes-hq-app/releases";
     public const string WinTagPrefix = "win-v";
     public const string ChecksumsAssetName = "SHA256SUMS.txt";
-    public const string DefaultExeName = "HermesHQ.exe";
+    public const string DefaultExeName = "InkBot.exe";
 
     public const long DefaultMaxZipDownloadBytes = 512L * 1024 * 1024;
     public const long DefaultMaxChecksumsBytes = 1024L * 1024;
@@ -141,7 +141,7 @@ public static partial class WindowsAppUpdater
         Normalize(candidate) > Normalize(current);
 
     public static string ExpectedZipAssetName(Architecture arch) =>
-        arch == Architecture.Arm64 ? "HermesHQ-win-arm64.zip" : "HermesHQ-win-x64.zip";
+        arch == Architecture.Arm64 ? "InkBot-win-arm64.zip" : "InkBot-win-x64.zip";
 
     public static string ArchitectureToken(Architecture arch) =>
         arch == Architecture.Arm64 ? "win-arm64" : "win-x64";
@@ -422,7 +422,7 @@ public static partial class WindowsAppUpdater
         }
     }
 
-    /// Finds the directory inside `extractedDir` that directly contains `HermesHQ.exe`
+    /// Finds the directory inside `extractedDir` that directly contains `InkBot.exe`
     /// (supports both flat archives and archives with a single allowlisted top-level folder).
     public static string ResolveStagedContentRoot(string extractedDir, string exeName = DefaultExeName)
     {
@@ -523,9 +523,9 @@ public static partial class WindowsAppUpdater
         return Path.Combine(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     }
 
-    /// Returns a static, parameterized PowerShell script that waits for the current HermesHQ process
+    /// Returns a static, parameterized PowerShell script that waits for the current InkBot process
     /// to exit, copies the staged update over the install folder using `-LiteralPath`, relaunches
-    /// `HermesHQ.exe`, and removes the staging directory. No paths are ever interpolated into script text.
+    /// `InkBot.exe`, and removes the staging directory. No paths are ever interpolated into script text.
     public static string BuildApplyScript() =>
         """
         param(
@@ -533,7 +533,7 @@ public static partial class WindowsAppUpdater
             [Parameter(Mandatory = $true)][string]$StagedDir,
             [Parameter(Mandatory = $true)][string]$InstallDir,
             [Parameter(Mandatory = $true)][string]$StagingRoot,
-            [string]$ExeName = 'HermesHQ.exe'
+            [string]$ExeName = 'InkBot.exe'
         )
 
         $ErrorActionPreference = 'Stop'
@@ -542,7 +542,7 @@ public static partial class WindowsAppUpdater
             exit 1
         }
 
-        # Wait up to 30 seconds for HermesHQ.exe to exit cleanly
+        # Wait up to 30 seconds for InkBot.exe to exit cleanly
         for ($i = 0; $i -lt 120; $i++) {
             if (-not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { break }
             Start-Sleep -Milliseconds 250

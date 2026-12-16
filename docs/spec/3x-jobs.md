@@ -489,7 +489,7 @@ python3 scripts/fixtures/jobs-gateway.py --port 10002 --credentials build/fixtur
 python3 scripts/fixtures/jobs-gateway.py --port 10005 --credentials build/fixtures/jobs-s.json --files build/fixtures/jobs-s-files --write-delay 4
 ```
 
-`scripts/e2e-jobs.sh <udid>` (modelled on `scripts/e2e-pages.sh`): starts the fixture on its port, passes `TEST_RUNNER_HQN_UI_CREDENTIALS`, runs `xcodebuild -scheme HermesHQNativeUI -only-testing:HermesHQNativeUITests/JobEditorTests` with its own `HQN_DD` derived-data folder and shots folder `build/shots/jobs-*`, then stops **only the process it started** (by pid). Simulator: `xcrun simctl create "HQN-m9-jobs" "iPhone 17 Pro" com.apple.CoreSimulator.SimRuntime.iOS-27-0`.
+`scripts/e2e-jobs.sh <udid>` (modelled on `scripts/e2e-pages.sh`): starts the fixture on its port, passes `TEST_RUNNER_HQN_UI_CREDENTIALS`, runs `xcodebuild -scheme InkBotUI -only-testing:InkBotUITests/JobEditorTests` with its own `HQN_DD` derived-data folder and shots folder `build/shots/jobs-*`, then stops **only the process it started** (by pid). Simulator: `xcrun simctl create "HQN-m9-jobs" "iPhone 17 Pro" com.apple.CoreSimulator.SimRuntime.iOS-27-0`.
 
 The app never talks to the owner's gateway in any test; the fixture is the only host.
 
@@ -587,7 +587,7 @@ This spec was written at 03:59 and a builder then built all of it. The second sp
 
 Built on branch `feat/revisit-lock-screen`, reviving n20 item F13 (TestFlight build 400, `integrate/n20-r2`), with
 the long-turn side in `docs/spec/3x-presence.md` §17 (rules, switch, ending, limits, builds are shared — including
-D41a, which replaces n20's own-target design with reuse of `HermesHQTalkActivity`, needing no App ID of its own).
+D41a, which replaces n20's own-target design with reuse of `InkBotTalkActivity`, needing no App ID of its own).
 
 - **DECISION D-J23 — Running from the tap.** Confirming Run Now (`JobActions.performRun`) starts the activity at
   once: the bot's name, "Running" with the job's title as its detail, a timer. Starting at the tap (not when the

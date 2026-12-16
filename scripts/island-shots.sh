@@ -1,7 +1,7 @@
 #!/bin/zsh
 # [island-fit] Photographs the Dynamic Island's small views in every shape (UITests/live/IslandFitTests.swift).
 # Usage: scripts/island-shots.sh [SIM_UDID]   (HQN_ISLAND_SPECS="turn:970;turn:970,talk:30" for a few; shots: .build/island)
-# Builds the Hermes HQ identity: only it carries the widget extension.
+# Builds the InkBot identity: only it carries the widget extension.
 set -e
 cd "$(dirname "$0")/.."
 [[ -z $DEVELOPER_DIR && -d /Applications/Xcode-27.2.app ]] && export DEVELOPER_DIR=/Applications/Xcode-27.2.app/Contents/Developer

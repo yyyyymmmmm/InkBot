@@ -272,18 +272,18 @@ Add a `"hits": {"<path or method>": [timestamps]}` map to `GET /__settings/state
 * Shared renderer: `REF/vendor/hermes/apps/shared/src/data-url-read-max.ts:15-27` default 16 MB, min 1, max 4096.
 * The phone overrides both the cap and the default: `REF/src/bridge/platform.ts:117` and `REF/ios/App/App/HermesPlatform.swift:1334-1337` clamp to 1…32, key `hermes.attachmentLimitMb`; `REF/ios/App/App/PickedFiles.swift:30` default **32**.
 * Control: `$V/app/settings/config-settings.tsx:521-590` `AttachmentSizeSetting`: a number field, empty = default, commits on blur or Enter, selection haptic on success.
-* Phone wording (`REF/build/fe-platform-gates.ts`): title "Largest Attachment"; description "The largest file Hermes HQ attaches or previews, in MB. Up to 32, which is the default. Set on this device only, whichever profile it applies to."; unit "MB".
+* Phone wording (`REF/build/fe-platform-gates.ts`): title "Largest Attachment"; description "The largest file InkBot attaches or previews, in MB. Up to 32, which is the default. Set on this device only, whichever profile it applies to."; unit "MB".
 
 **DECISION 4.1** Default is **32 MB**, not the row's 16. 16 is the desktop renderer's number; the phone's own code and its own wording say 32.
 
 ### Native today
 
-Hard-coded: `HermesKit/Attachments/AttachmentStaging.swift:13` `static let maxItemBytes: Int64 = 32 * 1024 * 1024`, read by `App/Chat/Attachments/ChatAttachmentsController.swift:302`, `HermesKit/Attachments/PhotoNormalizer.swift:44,73` and `App/Share/ShareRosterWriter.swift:212` (which writes it as `limitBytes` into the roster the Share extension reads). In `AttachmentStaging` the message "“\(name)” is larger than 32 MB, the most HQ Native can send." (wrong on the original identity: it names the app in a fixed string). `HermesKit/Media/MediaLoader.swift` has a 32 MB image ceiling and 512 MB for file previews.
+Hard-coded: `HermesKit/Attachments/AttachmentStaging.swift:13` `static let maxItemBytes: Int64 = 32 * 1024 * 1024`, read by `App/Chat/Attachments/ChatAttachmentsController.swift:302`, `HermesKit/Attachments/PhotoNormalizer.swift:44,73` and `App/Share/ShareRosterWriter.swift:212` (which writes it as `limitBytes` into the roster the Share extension reads). In `AttachmentStaging` the message "“\(name)” is larger than 32 MB, the most InkBot can send." (wrong on the original identity: it names the app in a fixed string). `HermesKit/Media/MediaLoader.swift` has a 32 MB image ceiling and 512 MB for file previews.
 
 ### Design
 
 * `HermesKit/Attachments/AttachmentLimit.swift`: `enum AttachmentLimit { static let range = 1...32; static let defaultMB = 32; static var megabytes: Int { get set }; static var bytes: Int }`, key `hqn.attachmentLimitMb` in `UserDefaults.standard`, absent = 32, values clamped on read.
-* Settings root, section "Chat": a row **Largest Attachment** with the value on the right ("32 MB"). It pushes a small page (small title "Largest Attachment") with a `Stepper`-backed row "Size" showing "N MB" (1…32, step 1) and a "Use Default" button shown only when N ≠ 32. Footer: "The largest file Hermes HQ attaches or previews, in MB. Up to 32, which is the default. Set on this device only, whichever profile it applies to." The app name in that footer comes from `AppIdentity.displayName`, never a literal.
+* Settings root, section "Chat": a row **Largest Attachment** with the value on the right ("32 MB"). It pushes a small page (small title "Largest Attachment") with a `Stepper`-backed row "Size" showing "N MB" (1…32, step 1) and a "Use Default" button shown only when N ≠ 32. Footer: "The largest file InkBot attaches or previews, in MB. Up to 32, which is the default. Set on this device only, whichever profile it applies to." The app name in that footer comes from `AppIdentity.displayName`, never a literal.
 * **DECISION 4.2** A stepper, not a free number field: the range is 32 values, a stepper cannot hold an invalid value, and it needs no keyboard.
 * Consumers:
   * `AttachmentStaging`: `maxItemBytes` reads `AttachmentLimit.bytes`. Message becomes "“<name>” is larger than <N> MB, the largest attachment this iPhone is set to send. You can change it in Settings › Largest Attachment." when N < 32, and "“<name>” is larger than 32 MB, the most <app name> can send." when N = 32.
@@ -906,7 +906,7 @@ python3 scripts/fixtures/settings-gateway.py --port 10060 --credentials build/m9
 | Plugin alerts | Only the Kanban plugin: `$V/plugins/kanban/completion-notify.ts`. Terminal event kinds `completed`, `blocked`, `block_loop_detected`, `gave_up`, `crashed`, `timed_out` from the WebSocket `/api/plugins/kanban/events?since=<id>&board=<slug>` (rows `{id, task_id, run_id, kind, payload, created_at}`); baseline = `GET /board` → `latest_event_id`. Fires as an OS alert only while the person is away | Titles (`$V/plugins/kanban/i18n.ts:440-449`): "Task completed"; "Task blocked — needs your input"; "Task routed to triage — needs a decision"; "Task stopped" with body "Hermes couldn’t finish this task. Open Kanban to see why and reassign it."; "Task hit a problem — Hermes will retry it automatically"; "Task took too long — Hermes will retry it automatically". Body otherwise = the event's summary or reason |
 | Questions, Settings test | — | Already native |
 
-Previews-off wording (`REF/docs/notifications.md`): background task "A background task finished"; credits "Your credit balance changed"; plugin: the title only, with the generic body "Open Hermes HQ to see what’s new" (the web source says the old product name there; native uses `AppIdentity.displayName`). Relevance scores in the same file: 1.0 / 0.9 / 0.8 / 0.6 / 0.4 by kind.
+Previews-off wording (`REF/docs/notifications.md`): background task "A background task finished"; credits "Your credit balance changed"; plugin: the title only, with the generic body "Open InkBot to see what’s new" (the web source says the old product name there; native uses `AppIdentity.displayName`). Relevance scores in the same file: 1.0 / 0.9 / 0.8 / 0.6 / 0.4 by kind.
 
 ### Native today
 
@@ -1054,12 +1054,12 @@ Reminder from the owner's push-for-everyone.md: `simctl push` never runs notific
 
 `REF/src/push-setup.ts` (whole file):
 
-* Missing or old plugin → an alert offering "Ask <bot>". Accepting opens the main bot's chat and **queues** the install prompt: `enqueueQueuedPrompt(sessionId, {text: PUSH_SETUP_PROMPT, displayText: QUEUE_TITLE, attachments: []})`, with `QUEUE_TITLE = 'Install the Hermes HQ notification plugin on this Hermes.'`. If the same prompt is already queued it is not queued twice. The transcript shows the short title, not the long prompt.
+* Missing or old plugin → an alert offering "Ask <bot>". Accepting opens the main bot's chat and **queues** the install prompt: `enqueueQueuedPrompt(sessionId, {text: PUSH_SETUP_PROMPT, displayText: QUEUE_TITLE, attachments: []})`, with `QUEUE_TITLE = 'Install the InkBot notification plugin on this Hermes.'`. If the same prompt is already queued it is not queued twice. The transcript shows the short title, not the long prompt.
 * Errors: "Couldn’t open the bot’s chat. Try again from Settings › Notifications." / "The bot’s chat didn’t open in time. Try again from Settings › Notifications." / "Couldn’t send the request to the bot. Try again from Settings › Notifications."
-* Then it polls the plugin every 20 s for 15 minutes and registers when it appears. Done notices: "Notifications are on. <name> installed the plugin." or "<name> installed the plugin. Allow notifications for Hermes HQ in iOS Settings to get alerts."
+* Then it polls the plugin every 20 s for 15 minutes and registers when it appears. Done notices: "Notifications are on. <name> installed the plugin." or "<name> installed the plugin. Allow notifications for InkBot in iOS Settings to get alerts."
 * "Not Now" is kept a week per account. "Update Notifications?" for an old plugin.
 * Two further, separate offers, each once per account:
-  * Themes (`shouldOfferThemesUpdate`: plugin ready and `themes === false`; key `dispatch.pushThemes.asked`). Title "Update Hermes HQ’s Add-on?". Message: "A newer version adds Hermes HQ themes to the Hermes desktop app: this app’s look, and Nous with High Contrast. Your notifications keep working either way. <name> can update it for you; Hermes restarts for a moment." Buttons "Not Now" / "Ask <name>". Done notice (8 s): "<name> updated the add-on. In the Hermes desktop app, pick Hermes HQ or Nous High Contrast in Settings › Appearance › Theme."
+  * Themes (`shouldOfferThemesUpdate`: plugin ready and `themes === false`; key `dispatch.pushThemes.asked`). Title "Update InkBot’s Add-on?". Message: "A newer version adds InkBot themes to the Hermes desktop app: this app’s look, and Nous with High Contrast. Your notifications keep working either way. <name> can update it for you; Hermes restarts for a moment." Buttons "Not Now" / "Ask <name>". Done notice (8 s): "<name> updated the add-on. In the Hermes desktop app, pick InkBot or Nous High Contrast in Settings › Appearance › Theme."
   * Restart guard (`shouldOfferGuardUpdate`: ready, `themes === true`, `restartGuard === false`; key `dispatch.pushGuard.asked`). Same title. Message: "A newer version stops a bot’s restart of Hermes from repeating, which can keep Hermes down and lock this app out. Your notifications keep working either way. <name> can update it for you; Hermes restarts for a moment." Done notice (6 s): "<name> updated the add-on."
 * All offers are skipped while voice is busy.
 
@@ -1073,12 +1073,12 @@ Owner notes: restart-guard-plugin.md (push plugin 0.7.0 carries the restart guar
 
 **17a. Queue instead of type.** The queueing function exists since the presence stream: `MainBotRequest.queue(text:title:linkReady:)` (`App/Presence/MainBotRequest.swift:85`). It opens the main bot's chat (closing what is over the root, refusing while something is being edited), answers `.alreadyQueued` when the same text is waiting (`step(queued:text:)`), sends at once on an idle bot and queues behind a running reply, and the bubble shows the title (`LiveChatSession.sentTitles`). Watch Browser uses it (`App/Browser/AppModel+Browser.swift:28`).
 
-1. `PushSetupOffer` calls `MainBotRequest.queue(text: Self.prompt, title: Self.queueTitle)` where it calls `AppModel.askMainBot(Self.prompt)` today. `queueTitle = "Install the Hermes HQ notification plugin on this Hermes."` (the web's `QUEUE_TITLE`; the product name comes from `AppIdentity.displayName`, as `MainBotRequest.browserTitle` should too: check it on the HQ Native identity).
+1. `PushSetupOffer` calls `MainBotRequest.queue(text: Self.prompt, title: Self.queueTitle)` where it calls `AppModel.askMainBot(Self.prompt)` today. `queueTitle = "Install the InkBot notification plugin on this Hermes."` (the web's `QUEUE_TITLE`; the product name comes from `AppIdentity.displayName`, as `MainBotRequest.browserTitle` should too: check it on the InkBot identity).
 2. Register the title for bubbles restored later, as presence does for its own (`LiveChatSession.sentTitles.note(text:title:)`, `App/Presence/AppModel+Presence.swift:15`).
 3. `AppModel.askMainBot` then has no caller: delete it (and its comment at `AppModel+Browser.swift:77-78`).
 4. Errors. `MainBotRequest` throws its own words ("Couldn’t open the bot’s chat. Try again.", "The bot’s chat didn’t open in time. Try again.", "Couldn’t send the request to the bot. Try again.", "Couldn’t find the main bot on the computer running Hermes. Open Bots and try again.", "Save or discard what you’re editing, then try again."). For the push offer the web's endings apply: map the first three to "… Try again from Settings › Notifications." by giving `queue` a `retryHint: String = "Try again."` parameter that the three strings end with; the push offer passes "Try again from Settings › Notifications.". Shown as the standard alert with "OK".
 
-**DECISION 17.1** One queueing path for every "ask the main bot" request (Watch Browser already moved to it), so the two behave alike. The display title for the update variants: "Update the Hermes HQ notification plugin on this Hermes."
+**DECISION 17.1** One queueing path for every "ask the main bot" request (Watch Browser already moved to it), so the two behave alike. The display title for the update variants: "Update the InkBot notification plugin on this Hermes."
 
 **17b. Themes and restart-guard offers.** In `PushSetupOffer`, after the plugin state is known and is `ready`:
 
@@ -1098,7 +1098,7 @@ Owner notes: restart-guard-plugin.md (push plugin 0.7.0 carries the restart guar
 
 ### States and wording
 
-All quoted above. Buttons: "Not Now" / "Ask <name>". Alert title for the two extra offers: "Update Hermes HQ’s Add-on?" with the app name from `AppIdentity.displayName`.
+All quoted above. Buttons: "Not Now" / "Ask <name>". Alert title for the two extra offers: "Update InkBot’s Add-on?" with the app name from `AppIdentity.displayName`.
 
 ### Stand-in
 
@@ -1118,7 +1118,7 @@ HQN_ANY_PORT=1 HQN_PUSH_PORT=10062 scripts/e2e-push.sh <UDID>
 ### Acceptance
 
 1. Unit: `shouldOfferThemes` / `shouldOfferGuard` truth tables (port of `push-setup.ts:68-76`): state not ready, themes false, themes true + guard false, already asked, from Settings; one offer per launch; skipped while voice is busy.
-2. Simulator, plugin missing: launch → the Turn On offer; "Ask <name>" → the main bot's chat opens, your bubble reads "Install the Hermes HQ notification plugin on this Hermes.", fixture state holds the full prompt text exactly once. Tap the Settings row again while it is still queued → still once.
+2. Simulator, plugin missing: launch → the Turn On offer; "Ask <name>" → the main bot's chat opens, your bubble reads "Install the InkBot notification plugin on this Hermes.", fixture state holds the full prompt text exactly once. Tap the Settings row again while it is still queued → still once.
 3. Bot busy (fixture long turn) → the bubble shows as queued and sends when the turn ends.
 4. Flip the fixture to ready within the watch → "Notifications are on. <name> installed the plugin." (or the Allow variant when iOS permission is denied).
 5. `desktopThemes:false` → themes alert with the exact message; "Not Now" → relaunch → no alert; Settings shows "Update Add-on"; use it → queued; flip the flag → the 8 s notice.

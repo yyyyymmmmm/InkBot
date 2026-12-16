@@ -8,7 +8,7 @@
   </PropertyGroup>
   <Target Name="StampNarratorChat" AfterTargets="Publish"
           Condition="'$(MSBuildProjectName)' == 'InkBot.Windows' and '$(StartupObject)' == 'InkBot.NarratorChatEntry' and '$(RuntimeIdentifier)' == 'win-x64'">
-    <GetFileHash Files="$([System.IO.Path]::Combine('$(PublishDir)', 'HermesHQ.exe'));$([System.IO.Path]::Combine('$(PublishDir)', 'HermesHQ.dll'))" Algorithm="SHA256">
+    <GetFileHash Files="$([System.IO.Path]::Combine('$(PublishDir)', 'InkBot.exe'));$([System.IO.Path]::Combine('$(PublishDir)', 'InkBot.dll'))" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="_NarratorBinary" />
     </GetFileHash>
     <WriteLinesToFile File="$([System.IO.Path]::Combine('$(PublishDir)', 'narrator-chat.build'))"

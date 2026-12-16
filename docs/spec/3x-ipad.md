@@ -136,8 +136,8 @@ The row is done only when all of §10 was seen working on an iPad simulator AND 
 ### 4.1 Project files (both identities)
 
 `project.yml`:
-- target `HermesHQNative`: `TARGETED_DEVICE_FAMILY: "1,2"`.
-- target `HermesHQNotifications`: `TARGETED_DEVICE_FAMILY: "1,2"` (an iPhone-only extension inside an iPad app is
+- target `InkBot`: `TARGETED_DEVICE_FAMILY: "1,2"`.
+- target `InkBotNotifications`: `TARGETED_DEVICE_FAMILY: "1,2"` (an iPhone-only extension inside an iPad app is
   rejected at upload).
 - `project-original.yml` only sets `HQ_IDENTITY_CHOICE` and the extension dependency, so the family comes from
   `project.yml` for both identities. The builder must still build BOTH (`scripts/build.sh build <udid>` and
@@ -549,7 +549,7 @@ documents the command here.
 
 New script **`scripts/e2e-ipad.sh <PAD_UDID> [PHONE_UDID]`** (modelled on `scripts/e2e.sh`): starts the performance
 fixture on `${HQN_IPAD_PORT:-10110}`, passes `TEST_RUNNER_HQN_UI_CREDENTIALS` and `TEST_RUNNER_HQN_SHOTS_DIR`, runs
-`-only-testing:HermesHQNativeUITests/IPadLayoutTests` and `…/KeyboardShortcutTests` on the iPad simulator with derived
+`-only-testing:InkBotUITests/IPadLayoutTests` and `…/KeyboardShortcutTests` on the iPad simulator with derived
 data `${HQN_DD:-build/dd}`, then (when a phone UDID is given) `KeyboardShortcutTests` on the phone, and stops the
 fixture it started. The stress tester runs it with `HQN_IPAD_PORT=10115`.
 
@@ -705,7 +705,7 @@ Run by the stress tester on its own simulators (`HQN-m9-ipad-s*`) and ports 1011
 ## 12. Owner to-do
 
 Nothing in this stream needs the relay, a plugin or the real gateway. One App Store fact the owner should know is
-written in `docs/owner-todo/ipad.md`: the shipped Hermes HQ app has always been iPhone-only; this build makes it a real
+written in `docs/owner-todo/ipad.md`: the shipped InkBot app has always been iPhone-only; this build makes it a real
 iPad app. That is free for TestFlight. For an App Store release it needs iPad screenshots, and once an iPad version is
 released on the App Store, Apple does not let a later version drop the iPad. The app does not depend on the answer.
 

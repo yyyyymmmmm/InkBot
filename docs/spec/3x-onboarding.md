@@ -195,8 +195,8 @@ protocol GuideLinks    { func open(_ url: URL) async -> Bool }           // live
 | Heading (two lines, `.largeTitle.bold()`) | `Your Hermes,` / `wherever you are.` |
 | Lead (`.body`, secondary) | `Chat with your agents, see what they’re working on, and get a ping when they’re done, right from your iPhone.` |
 | Row 1 (`desktopcomputer`) | **`Hermes stays on your computer.`** `Your agents, chats and files stay there.` |
-| Row 2 (`iphone`) | **`Hermes HQ connects your iPhone to it.`** `Set it up once; it takes a few minutes.` |
-| Row 3 (`lock`) | **`Only you can get in.`** `Hermes HQ never stores your password.` |
+| Row 2 (`iphone`) | **`InkBot connects your iPhone to it.`** `Set it up once; it takes a few minutes.` |
+| Row 3 (`lock`) | **`Only you can get in.`** `InkBot never stores your password.` |
 | Primary button | `Get Started` → `go(.hermes)` |
 | Secondary button | `I already have an address` → `go(.connect)` |
 
@@ -317,7 +317,7 @@ The message (`OnboardingCopy.hermesConnectPrompt`), exact, with `connectCommand`
 `curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh`:
 
 ```text
-Please connect this computer to Hermes HQ, the iPhone app for Hermes, so I can reach you from anywhere and sign in with my Nous account.
+Please connect this computer to InkBot, the iPhone app for Hermes, so I can reach you from anywhere and sign in with my Nous account.
 
 Run this in your terminal, on this computer itself (if your terminal runs in a container, sandbox or another machine, stop and tell me):
 curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --agent
@@ -326,7 +326,7 @@ It's safe to run again and again. Each time it either finishes or prints a NEXT 
 
 It uses Tailscale on this computer (free) to give it an address my phone can reach; my phone doesn't need Tailscale. Never send me files from this computer, and put any file path you mention in backticks.
 
-When it says DONE, send me the address it prints and tell me to paste it into Hermes HQ and tap Sign in with Nous. If it says it can't run on this computer, tell me why.
+When it says DONE, send me the address it prints and tell me to paste it into InkBot and tap Sign in with Nous. If it says it can't run on this computer, tell me why.
 ```
 
 The message uses straight apostrophes and says "the iPhone app" on every device, as the web's does (it is text for an
@@ -382,9 +382,9 @@ prompt and `SETUP_COMMANDS` in sync (test checks order)."
 * Paragraph: `When the setup is done, Terminal shows a QR code. It holds your Mac’s address, so you don’t have to type it.`
 * Numbered steps:
   1. `Open the ` **`Camera`** ` app and point it at the QR code on the screen.`
-  2. `Tap ` **`Open in Hermes HQ`** `.`
+  2. `Tap ` **`Open in InkBot`** `.`
   3. `Tap ` **`Sign in with Nous`** `, with the same Nous account you used on your Mac.`
-* Note card: `Keep your Mac on and awake: Hermes HQ can reach Hermes only while it is.`
+* Note card: `Keep your Mac on and awake: InkBot can reach Hermes only while it is.`
 * Secondary button `Type the Address Instead` → `go(.connect)`.
 
 Scanning works today in the shipped identity: the QR holds `hermes://connect?url=…`, which the app already handles;
@@ -428,7 +428,7 @@ VoiceOver as words.
 **`linux3`** — `Step 3 of 3`, heading `Scan the QR code with this iPhone.`
 * Paragraph: `When the setup is done, the terminal shows a QR code. It holds that computer’s address, so you don’t have to type it.`
 * Steps: 1 and 2 as on `mac3`; 3. `Tap ` **`Sign in with Nous`** `, with the same Nous account you used there.`
-* Note card: `Keep that computer on: Hermes HQ can reach Hermes only while it is.`
+* Note card: `Keep that computer on: InkBot can reach Hermes only while it is.`
 * Secondary `Type the Address Instead` → `go(.connect)`.
 
 Identifiers: `onboarding.linux-1/2/3` with the same suffixes as the Mac screens.
@@ -500,14 +500,14 @@ at the largest text size the open list scrolls and `Next` is still reachable.
 `start` = `hermes dashboard --no-open`):
 
 ```text
-Please set up this computer so I can use Hermes from Hermes HQ, the iPhone app for Hermes. Use your terminal tools and do each step yourself; stop and ask me only for what you can't do. If your terminal runs somewhere other than this computer (a container, sandbox or remote machine), stop and tell me.
+Please set up this computer so I can use Hermes from InkBot, the iPhone app for Hermes. Use your terminal tools and do each step yourself; stop and ask me only for what you can't do. If your terminal runs somewhere other than this computer (a container, sandbox or remote machine), stop and tell me.
 
 1. Check that Tailscale is installed, running and signed in (tailscale status). If it isn't, tell me how to install it and sign in, and wait for me. Remind me to install Tailscale on my phone with the same account, and to turn on MagicDNS and HTTPS certificates in the Tailscale admin console (https://login.tailscale.com/admin/dns).
 
 2. Run tailscale serve status. If nothing is being served, run: tailscale serve --bg 9119
 If something is already served, don't replace it; run tailscale serve --bg --https=8443 9119 instead and use :8443 in the address. The address is https:// plus this computer's MagicDNS name (Self.DNSName in tailscale status --json, without the trailing dot), e.g. https://your-computer.your-tailnet.ts.net
 
-3. Ask me for the username and password I want to type into Hermes HQ, or offer to generate a strong password. These are sign-in details for this computer's Hermes, not an AI provider login. Generate a secret with: openssl rand -base64 32
+3. Ask me for the username and password I want to type into InkBot, or offer to generate a strong password. These are sign-in details for this computer's Hermes, not an AI provider login. Generate a secret with: openssl rand -base64 32
 
 4. Back up ~/.hermes/.env, then set these four lines in it (replace any existing values for the same keys, don't duplicate them):
 HERMES_DASHBOARD_BASIC_AUTH_USERNAME=your-username
@@ -520,7 +520,7 @@ using my username and password, the secret from step 3 and the address from step
 
 6. Check it: curl -sI on the address should answer, not "400 Invalid Host header". If it fails, fix it and check again.
 
-When you're done, tell me in plain words the address and username to type into Hermes HQ, and anything I still have to do myself. Don't repeat the password back in the chat.
+When you're done, tell me in plain words the address and username to type into InkBot, and anything I still have to do myself. Don't repeat the password back in the chat.
 ```
 
 Identifiers: `onboarding.other-1` (`.get-tailscale`, `.next`), `onboarding.other-2` (`.copy`, `.show-message`,
@@ -568,7 +568,7 @@ Copy All Steps copies `OnboardingCopy.setupStepsText`, exact (`W:src/connection-
 newline):
 
 ```text
-Hermes HQ setup (type these on the computer where Hermes is installed)
+InkBot setup (type these on the computer where Hermes is installed)
 
 Before you start: Tailscale is installed and signed in on this computer and on your iPhone, with the same account. In the Tailscale admin console (https://login.tailscale.com/admin/dns), MagicDNS and HTTPS Certificates are on.
 
@@ -589,7 +589,7 @@ HERMES_DASHBOARD_PUBLIC_URL=https://your-computer.your-tailnet.ts.net
 hermes dashboard --no-open
 (Restart it whenever you change those lines.)
 
-4. In Hermes HQ, enter the address from step 1 and the username and password from step 2.
+4. In InkBot, enter the address from step 1 and the username and password from step 2.
 
 More on sign-in, including a hashed password: https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard
 ```
@@ -684,7 +684,7 @@ tests that pin the short strings are updated to the web's strings (a wording cha
 assertion).
 
 **(Superseded by D36, §16: inside this stream's flow the form now carries the web's heading and first lead.)**
-**DECISION D9:** the form's own heading and first subtitle stay as they are today ("Hermes HQ" and the ways subtitle);
+**DECISION D9:** the form's own heading and first subtitle stay as they are today ("InkBot" and the ways subtitle);
 those rows are already ✅ in the parity doc and belong to no m9 stream. The web's "Sign in to Hermes." /
 "Add a gateway." headings are not introduced here.
 
@@ -848,8 +848,8 @@ screen's layout): centred when it fits, scrolling from the top otherwise.
 |---|---|
 | Icon | `LaunchIcon`, 72 pt, decorative |
 | Title (`.title2.bold()`, centred, header trait) | `Update Hermes` |
-| Recovery, when `canUpdate` | `Hermes HQ needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. On the computer running Hermes, run “hermes update”, then check again.` |
-| Recovery, when not | `Hermes HQ needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. Update Hermes on the computer running Hermes the way it was installed, then check again.` |
+| Recovery, when `canUpdate` | `InkBot needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. On the computer running Hermes, run “hermes update”, then check again.` |
+| Recovery, when not | `InkBot needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. Update Hermes on the computer running Hermes the way it was installed, then check again.` |
 | Card line 1 (`.headline`) | the gateway's name: `GatewayNaming.title(url:label:)` (the Name just typed wins; else the computer's friendly name; else `Your Gateway`) |
 | Card line 2 (`.subheadline`, secondary) | `Hermes 0.21.4 · released 2026.9.10` (with a version) or `Hermes · released 2026.9.10` (without) |
 | Primary button | `Check Again` |
@@ -936,13 +936,13 @@ a good sign-in away.
   | | |
   |---|---|
   | Title | `Sign in again?` |
-  | Message | `Hermes HQ couldn’t read your saved sign-in. Drafts on this iPhone are kept aside and won’t move to the account you sign in with.` |
+  | Message | `InkBot couldn’t read your saved sign-in. Drafts on this iPhone are kept aside and won’t move to the account you sign in with.` |
   | Buttons | `Sign In Again` (default) · `Cancel` (cancel) |
 
-  The web's `confirm()` is one sentence ("Sign in again? Hermes HQ couldn’t read…") with OK and Cancel; the alert
+  The web's `confirm()` is one sentence ("Sign in again? InkBot couldn’t read…") with OK and Cancel; the alert
   splits it at the question mark and names the action on the button.
 * On Sign In Again: `discardUnreadableSignIn()`. If it throws, nothing else happens and the launch problem's message
-  becomes `Hermes HQ couldn’t switch this iPhone’s saved app data to this account. Your drafts are kept. If iPhone storage is almost full, free up some space, then try again.`
+  becomes `InkBot couldn’t switch this iPhone’s saved app data to this account. Your drafts are kept. If iPhone storage is almost full, free up some space, then try again.`
   (the web's `STORAGE_FAILURE`, `W:src/main.ts:44`). If it succeeds: the sign-in form shows as a returning start
   (`[welcome, connect]`), with the address filled in when the train has the `offline` stream's `LastGatewayHint`
   (§12.1) and empty otherwise.
@@ -1105,7 +1105,7 @@ exists). Never the scripts' default simulator; always pass the UDID.
 
 **`scripts/e2e-onboarding.sh <SIM_UDID>`**, modelled on `scripts/e2e-settings.sh`: starts A and B (and the Nous
 fixture when `HQN_ONBOARDING_NOUS=1`), passes `TEST_RUNNER_HQN_ONBOARDING_A/_B`, `TEST_RUNNER_HQN_SHOTS`, runs
-`-only-testing:HermesHQNativeUITests/OnboardingEndToEndTests`, prints `scripts/e2e-summary.py`, stops its fixtures.
+`-only-testing:InkBotUITests/OnboardingEndToEndTests`, prints `scripts/e2e-summary.py`, stops its fixtures.
 `HQN_ONBOARDING_PORTS="9995 9996 9997 9998"` moves it for the stress tester.
 
 ## 9. Tests
@@ -1307,7 +1307,7 @@ them and shuts its simulator down at the end.
 | D6 | The App Store link opens the App Store app | better than a store page inside a Safari sheet |
 | D7 | The typed address survives a trip to the guide | asking for help should not cost the address |
 | D8 | Copy and Send are always shown | iOS always has a pasteboard and a share sheet |
-| D9 | The form's heading stays "Hermes HQ" (superseded by D36, §16) | that row is already ✅ and not this stream's |
+| D9 | The form's heading stays "InkBot" (superseded by D36, §16) | that row is already ✅ and not this stream's |
 | D10 | The version check runs before the app shows, capped at 4 s | web behaviour; avoids the app flashing under a full screen |
 | D11 | Check Again with an unknown answer enters the app | web behaviour (fails open) |
 | D12 | In the Add Gateway sheet the Update screen sits over an app already switched | the previous client has already ended at sign-in success |
@@ -1366,7 +1366,7 @@ The `offline` stream replaces `LaunchViewController.showProblem` with a full off
   rebuilds that screen. Never two alerts, never two discards.
 * Both streams edit `SceneDelegate`. This stream's edits are confined to `showSignIn`, the `.unavailable` branch of
   `restore()`, `open(_:)`'s connect branch and the removal of `checkCompatibility`; everything else goes in new files.
-* `offline` lists a `gateway-outdated` offline reason ("…Hermes HQ keeps trying."). That is the launch-time refusal by
+* `offline` lists a `gateway-outdated` offline reason ("…InkBot keeps trying."). That is the launch-time refusal by
   a Hermes with no sign-in endpoints, a different situation from R15's screen, which follows a successful sign-in.
 
 ### 12.2 Others
@@ -1561,7 +1561,7 @@ already tailnet-only, but the Mac and Linux one command always opened Funnel and
 
 ## 19. One question first (11 November, native only)
 
-The owner asked for a first run "so simple that anybody can easily figure out how to get Hermes HQ up and running".
+The owner asked for a first run "so simple that anybody can easily figure out how to get InkBot up and running".
 Photographed on a phone, the screen after Get Started ("Let Hermes set it up.") had two detours above its one action
 (a Hermes Cloud row and the Tailscale switch), its ways on below the fold, and nothing for someone with no Hermes but
 a footnote. The chooser behind Set It Up Myself had five long rows, two of them not computers. What changed:
@@ -1619,7 +1619,7 @@ Hermes, or needed an address the device could reach by some other means.
 * **The computer's identity is confirmed once.** Connect first asks only for the host key (nothing else is sent)
   and shows its SHA256 fingerprint, as `ssh-keygen -lf` prints it, in an alert: "Connect to This Computer?". The key
   agreed to is saved with the gateway and is the only one taken afterwards; another one reads "That computer’s
-  identity isn’t the one Hermes HQ trusted…" and nothing is sent. A computer a saved gateway already trusts is not
+  identity isn’t the one InkBot trusted…" and nothing is sent. A computer a saved gateway already trusts is not
   asked about again.
 * **Signing in to Hermes** needs no account: a Hermes on its loopback has no sign-in gate. It hands the token of its
   current run to whoever loads its page from that loopback and takes it as a bearer, and as `?token=` on sockets (it
@@ -1632,7 +1632,7 @@ Hermes, or needed an address the device could reach by some other means.
     a sign-in of its own…": its cookies are marked for https and its Nous sign-in returns to its public address,
     neither of which works at a loopback. That Hermes already has an address to use.
   * The Share extension and the notification extension run outside the app and have no tunnel, so sharing into an
-    SSH gateway from another app does not work while Hermes HQ is not running.
+    SSH gateway from another app does not work while InkBot is not running.
   * iOS suspends the app in the background, so the tunnel is down then and comes back when the app does.
   * RSA host keys and RSA user keys are not supported (SwiftNIO SSH has Ed25519 and ECDSA); every current OpenSSH
     offers an Ed25519 host key.

@@ -21,12 +21,12 @@ Do not edit `docs/parity-240.md` or `docs/parity.md`.
 | `W:` | `/Users/me/Projects/hermes-hq-native-ref240/` | Reference web app, build 240, and its Swift shell. Read only. |
 | `WA:` | `/Users/me/Projects/hermes-hq-native-ref240-archive/Dispatch.xcarchive/Products/Applications/App.app/` | The shipped build-240 app. Read only. `Metadata.appintents/extract.actionsdata` is what iOS knows about its intents. |
 | `HA:` | `/Users/me/.hermes/hermes-agent/` | The Hermes server. Read only. Never run it or import it. |
-| `NAT:` | `/Users/me/Projects/hermes-hq-native-wt/m9-intents/` | HQ Native, this stream's worktree. |
+| `NAT:` | `/Users/me/Projects/hermes-hq-native-wt/m9-intents/` | InkBot, this stream's worktree. |
 | `MEM:` | `~/.claude/projects/-Users-me-Projects-hermes-ios/memory/` | Owner history and taste. |
 | `SDK:` | Xcode 27's `AppIntents.swiftinterface` (iOS 26/27 SDK) | API facts checked for this spec. |
 
-`<App>` below is `AppIdentity.current.displayName` (`NAT:HermesKit/Net/AppIdentity.swift:26,30`): "Hermes HQ" in the
-shipping identity, "HQ Native" in the development identity. Wherever the web says "Hermes HQ" in a sentence built at
+`<App>` below is `AppIdentity.current.displayName` (`NAT:HermesKit/Net/AppIdentity.swift:26,30`): "InkBot" in the
+shipping identity, "InkBot" in the development identity. Wherever the web says "InkBot" in a sentence built at
 run time, native says `<App>`, as the voice spec does (1x-voice V11). `<Bot>` is the bot's display name.
 
 Ground rules that apply to every section:
@@ -47,7 +47,7 @@ Every place where the web's behaviour does not map onto a native app, or where t
 
 | # | Question | DECISION | Why / source |
 |---|---|---|---|
-| I1 | Do shortcuts saved under the web app keep working? | Yes, by keeping every identifier iOS stored: the Swift type names `RecordVoiceNoteIntent`, `DispatchMemoIntent`, `DispatchOpenBotIntent`, `VoiceNoteBot`, `DispatchBotEntity`, `VoiceNoteBotQuery`, `DispatchBotQuery`; the parameter name `bot`; the entity id formulas; the UserDefaults keys (§3.2). The intents stay in the **app target** (not an extension). | `WA:Metadata.appintents/extract.actionsdata` identifies actions and entities by unqualified type name; the shipping identity keeps bundle id `com.charlesmcdowell.dispatch` (`NAT:project-original.yml`). The module name changed (`App` → `HermesHQNative`) and is not part of the identifier. |
+| I1 | Do shortcuts saved under the web app keep working? | Yes, by keeping every identifier iOS stored: the Swift type names `RecordVoiceNoteIntent`, `DispatchMemoIntent`, `DispatchOpenBotIntent`, `VoiceNoteBot`, `DispatchBotEntity`, `VoiceNoteBotQuery`, `DispatchBotQuery`; the parameter name `bot`; the entity id formulas; the UserDefaults keys (§3.2). The intents stay in the **app target** (not an extension). | `WA:Metadata.appintents/extract.actionsdata` identifies actions and entities by unqualified type name; the shipping identity keeps bundle id `com.charlesmcdowell.dispatch` (`NAT:project-original.yml`). The module name changed (`App` → `InkBot`) and is not part of the identifier. |
 | I2 | `openAppWhenRun` is deprecated in the iOS 26 SDK. | Use `static let supportedModes: IntentModes = .foreground(.immediate)`. If the built metadata or a run shows the app does not come forward, fall back to `static let openAppWhenRun = true` and accept the deprecation warning. | `SDK:` "Please provide 'supportedModes' instead". `W:ios/App/App/VoiceNoteIntent.swift:27` set `openAppWhenRun = true`. |
 | I3 | How is "parameters refreshed when bots change" observable? | Call `updateAppShortcutParameters()` whenever the stored bot catalog changes (web behaviour), **and add one parameterized phrase**: "Record a voice note for `<Bot>` in `<App>`" beside the web's phrase. Then Spotlight, the Shortcuts app and the Action Button picker list one entry per bot. If the metadata processor or the simulator's Shortcuts app rejects it, ship only the web's phrase and say so in the report. | Native addition, flagged. The web calls the refresh but has no phrase that uses the parameter (`W:ios/App/App/HermesUIPages.swift:362-366`), so nothing visibly changes. Owner: "voice memos in fewer taps" (`MEM:finish-everything-push.md:36`). |
 | I4 | Which bots are offered? | The signed-in gateway's roster only, hidden bots included, at most 512, names cut to 160 characters. Nothing is written while the roster has not loaded. | `W:src/action-voice-runtime.ts:40-45` (non-ghost rows; returns early with no snapshot and no rows). The caps are new and defensive. |
@@ -57,7 +57,7 @@ Every place where the web's behaviour does not map onto a native app, or where t
 | I8 | Where do shortcut failures show? | A system alert (title + the web's sentence + **OK**), presented over whatever is on top. One at a time: a newer one replaces it; a successful start dismisses it. | The web shows an 8-second warning toast (`W:src/action-voice-runtime.ts:117`). Owner: "I get an error but I can't read what it is. The unreadable error display is itself a bug." (`MEM:finish-everything-push.md:16`). The shortcut may fail before any chat is open, so the chat's memo notice card cannot carry it. |
 | I9 | The "Saved voice note" alert is unreachable in build 240. | Build it, with the web's exact words, for the one case it was written for: a shortcut asks to record while a saved voice note from an older build still waits (§8). It never shows for an ordinary memo draft chip. | `W:ios/App/App/VoiceNoteIntent.swift:112,124,139-140`: `requested` is never set, so `presentIfReady` returns before the alert at `:142-152`. The row is assigned; the saved-note recovery it belongs to is live in 240 (`W:src/action-voice-runtime.ts:83-97`). Fast path kept: "voice memos in fewer taps". |
 | I10 | Where does a saved older-build note go? | Into its bot chat's composer as the native **memo draft chip** (1x-voice §3.6). It is never sent by itself. | The web attaches it to the composer draft (`W:build/action-voice-gates.ts:9-15`, `W:src/action-voice-draft.ts`). `W:docs/action-button-voice-notes.md`: "It never sends automatically." |
-| I11 | Static intent text that names the app. | `IntentDescription` literals keep "Hermes HQ" (one string, on the hidden "Send a Memo to Bot" intent). Sentences built at run time use `<App>`. | Intent metadata is extracted at build time and cannot read the display name. The shipping identity is Hermes HQ. |
+| I11 | Static intent text that names the app. | `IntentDescription` literals keep "InkBot" (one string, on the hidden "Send a Memo to Bot" intent). Sentences built at run time use `<App>`. | Intent metadata is extracted at build time and cannot read the display name. The shipping identity is InkBot. |
 | I12 | "Open Bot" always failed in build 240. | It works natively: it opens the bot's chat. | `W:ios/App/App/HermesUIPages.swift:334-344` routes through the quick-action catalog, which 240 kept empty. With I5 the catalog has bots. |
 | I13 | Donation of the conversation (L609). | The app donates when it posts a **local** reply or approval alert for a known chat, whether or not the build carries the Communication Notifications entitlement. The notification extension does not donate. | `W:ios/App/App/HermesPlatformExtras.swift:279-284,295-297` donates from the app only. The web gates it on the entitlement; un-gating makes it the same in both identities and checkable in the simulator, and a donation carries no message text. |
 | I14 | Sign-out and gateway switch. | Sign-out clears requests, the bot catalog, the quick-action catalog, account and epoch, the Home Screen items, the saved older-build note and its file. Switching to a **different** account clears the same except the saved note (never lose audio). Activating the same account clears nothing. | `W:ios/App/App/HermesNative.swift:1967,1971,2157,2189,2212-2213,2259`. Keeping the note on a switch is native (1x-voice §3.6 "Never loses audio"); the web's own wording expects it: "Sign back in to recover it." |
@@ -69,7 +69,7 @@ Every place where the web's behaviour does not map onto a native app, or where t
 | I20 | Can a shortcut start Talk with a bot? | Yes (owner 2026-11-20 picked "Talk to a bot"): `TalkToBotIntent` "Talk to Bot", parameter `bot` (`VoiceNoteBot`), `.foreground(.immediate)`; `NewChatRouter.talk` takes the Bots tab's Talk tile road (`TalkWiring.startTalking`, its first-time intro included). Link `<scheme>://talk?bot=<profile or name>`. App Shortcut short title Talk to Bot, `waveform`. | Native addition. |
 | I21 | Can a shortcut add a task or run a job without opening the app? | Yes (owner 2026-11-20 picked "Add a task" and "Run a job"), both `.background` and connecting as the Share extension does (`ShareSender.rest`, the Keychain's sign-in, `AskRoster`'s account). `AddTaskIntent` "Add Task": title, optional bot, who (You and the Bot / The Bot), due (+ whether the time matters), notes; the New Task sheet's body (`TodoWire.newTask`, `ShortcutTaskBody`) to POST `/api/plugins/hermes-hq-push/tasks`; returns the title. `RunJobIntent` "Run Job": a `ShortcutJob` from `JobShortcutCatalog` (key `hq.intents.jobs`, the Jobs list as last read via `JobsStore.onListed`, cleared at sign-out and on another account) and Wait for Result (default on); Run Now's calls (GET the job, POST `/trigger?profile=<owner>`, a paused job paused again), then the newest run's preview or title from `/runs` as its result (the gateway keeps previews only). A refusal is the gateway's own `detail` (`ShortcutGateway.refusal`). | Native addition. |
 | I22 | Can one shortcut open a page of the owner's own actions? | Yes (owner 2026-11-21: "I want everyone to be able to build a custom quick action page so every thing they would need is one click away after triggering the shortcut to open the quick action"; the owner picked its own page, opened by the shortcut, with tiles; Favorites stays as it is). `OpenQuickActionsIntent` "Open Quick Actions" (`HomeWidgetsKit/OpenQuickActionsIntent.swift`, `.foreground(.immediate)`, no parameters) presents the Quick Actions page as a sheet over whatever is on top (`QuickActionsRouter.present`); a cold launch does not restore the last chat under it. App Shortcut "Open quick actions in `<App>`" / "Show quick actions in `<App>`", short title Quick Actions, `square.grid.2x2.fill`. The same page from the link `<scheme>://quick-actions`, the Home Screen menu's first item, Quick Actions (then the memo, one recent chat, Search Chats: four in all), More › Quick Actions, a tab of its own, the Mac Dock menu and ⌘⇧K. Tiles route through the twins of I17–I21 (`NewChatRouter`, `RecordVoiceNoteIntent.queue`, `AskBotIntent.send`, `RunJobIntent.run`, `TasksHub.newTask`); nothing new reaches the gateway. No Control Center control: one was built in the widget extension, but the simulator's control gallery never listed it ("No Results"), so it was left out unverified rather than shipped. Rules: 3x-morepages §25. | Native addition. |
-| I23 | Can Messages' "Add to Reminders" suggestion (and Siri's and Shortcuts' "create a reminder") put a task in Hermes HQ? | Yes (owner 2026-11-23: "How can we integrate to iMessage like this?" — his screenshot showed the chip with Home Assistant's icon; he said build it). `App/Intents/RemindersSchemaIntents.swift`, iOS 27 only, left out of the Mac (Catalyst) build because Apple offers no reminders schemas there: `CreateInkBotReminderIntent` conforms to `.reminders.createReminder` (title, list, note, flagged, images, tags, urls, due, recurrence; `.background`), `InkBotReminder` to `.reminders.reminder` (a task, read back through GET `/tasks`), `InkBotReminderList` to `.reminders.list` (Tasks, the only list). The reminder becomes a task of your own (`who: me`) through `ReminderTaskBody` (`TodoWire.newTask` + priority 1 when flagged, tags), POSTed as Add Task does (I21, `ShortcutGateway`): links go under the note, a due without a time is a day, a due weekday without a date is the next one, and only the repeats Tasks keeps (daily, weekdays, weekly, monthly, yearly, every 1, no end) carry over. Images are dropped. Which app's icon the Messages chip shows is the system's choice: conforming makes Hermes HQ eligible, it can't claim the chip. | Native addition. |
+| I23 | Can Messages' "Add to Reminders" suggestion (and Siri's and Shortcuts' "create a reminder") put a task in InkBot? | Yes (owner 2026-11-23: "How can we integrate to iMessage like this?" — his screenshot showed the chip with Home Assistant's icon; he said build it). `App/Intents/RemindersSchemaIntents.swift`, iOS 27 only, left out of the Mac (Catalyst) build because Apple offers no reminders schemas there: `CreateInkBotReminderIntent` conforms to `.reminders.createReminder` (title, list, note, flagged, images, tags, urls, due, recurrence; `.background`), `InkBotReminder` to `.reminders.reminder` (a task, read back through GET `/tasks`), `InkBotReminderList` to `.reminders.list` (Tasks, the only list). The reminder becomes a task of your own (`who: me`) through `ReminderTaskBody` (`TodoWire.newTask` + priority 1 when flagged, tags), POSTed as Add Task does (I21, `ShortcutGateway`): links go under the note, a due without a time is a day, a due weekday without a date is the next one, and only the repeats Tasks keeps (daily, weekdays, weekly, monthly, yearly, every 1, no end) carry over. Images are dropped. Which app's icon the Messages chip shows is the system's choice: conforming makes InkBot eligible, it can't claim the chip. | Native addition. |
 
 ### 0.2 Rows to sections
 
@@ -100,7 +100,7 @@ Every place where the web's behaviour does not map onto a native app, or where t
   reported apart, row by row.
 - **Nothing App Store–risky.** "We can't do something that could stop apple from approving us."
   (`MEM:native-composer.md:11`). Public App Intents, UIKit and Intents API only.
-- **Never "Dispatch".** "it is "Hermes HQ", never "Dispatch" in anything user-facing"
+- **Never "Dispatch".** "it is "InkBot", never "Dispatch" in anything user-facing"
   (`MEM:hermes-hq-native.md:98`).
 - **Hermes is not ours.** "We can't make any changes to hermes agent code since we don't control it."
   (`MEM:hermes-code-not-ours.md:8`). Everything here is phone-side.
@@ -112,7 +112,7 @@ Every place where the web's behaviour does not map onto a native app, or where t
 1. **Record Voice Note.** `RecordVoiceNoteIntent` (`W:ios/App/App/VoiceNoteIntent.swift:24-37`): title "Record Voice
    Note"; description "Open your selected bot’s chat and start recording a voice note."; opens the app; one parameter
    `bot` titled "Bot" of entity `VoiceNoteBot`; summary "Record a voice note for `<bot>`". `perform()` looks the bot up
-   in the stored catalog by id; missing → throws "Open Hermes HQ to refresh your bots, then choose a bot in this
+   in the stored catalog by id; missing → throws "Open InkBot to refresh your bots, then choose a bot in this
    shortcut." (`:38-41`); found → writes a request (`:117-121`).
 2. **App Shortcut.** `DispatchAppShortcuts` (`W:ios/App/App/HermesUIPages.swift:362-366`): one shortcut for
    `RecordVoiceNoteIntent`, phrase "Record a voice note in `<application name>`", short title "Record Voice Note",
@@ -135,7 +135,7 @@ Every place where the web's behaviour does not map onto a native app, or where t
    `DispatchOpenBotIntent` "Open Bot", both `isDiscoverable = false`, parameter `bot` of `DispatchBotEntity` whose id
    is `epoch + ":bot:" + key`. The memo intent resolves that id against the voice catalog inside the same sign-in
    epoch and account (`DispatchShortcutPolicy.legacyMemoBotKey`, `:193-200`) and then uses the same request queue.
-   Failure text: "Open Hermes HQ and choose the bot again. This shortcut is no longer available." (`:358-361`).
+   Failure text: "Open InkBot and choose the bot again. This shortcut is no longer available." (`:358-361`).
 7. **Saved voice note.** Builds 26–28 recorded in a native sheet and stored `{id, bot, path}` at
    `dispatch.voice.pending` (`W:VoiceNoteIntent.swift:42-46,95-98`). Build 240 no longer shows the sheet; the
    renderer recovers such a note quietly into its bot chat's draft on a foreground with no request
@@ -425,7 +425,7 @@ shows in the Shortcuts action list or in Spotlight; they only run from a shortcu
 | | `DispatchMemoIntent` | `DispatchOpenBotIntent` |
 |---|---|---|
 | Title | Send a Memo to Bot | Open Bot |
-| Description | Opens the chat and starts a voice memo. You review or send it in Hermes HQ. (DECISION I11) | none |
+| Description | Opens the chat and starts a voice memo. You review or send it in InkBot. (DECISION I11) | none |
 | Parameter | `bot`, titled "Bot", entity `DispatchBotEntity` | the same |
 | Opens the app | yes (DECISION I2) | yes |
 | `perform()` | `guard let selected = legacyBot(bot.id) else { throw DispatchShortcutError.unavailable }`, then the same enqueue and `requestArrived()` as §5.2 | `guard await QuickActions.route("open", id: bot.id, epoch: nil) else { throw DispatchShortcutError.unavailable }` (§9.4) |
@@ -842,7 +842,7 @@ HQN_INTENTS_PORT=9921 HQN_INTENTS_PAGES_PORT=9922 scripts/e2e-intents.sh <HQN-m9
 `scripts/e2e-intents.sh` follows `scripts/e2e-voice.sh`: refuses a busy port and any port outside 9920–9929; writes
 the invented credentials 0600 under `build/fixtures/` and never prints them; passes
 `TEST_RUNNER_HQN_UI_CREDENTIALS` (C1's) and `TEST_RUNNER_HQN_UI_CREDENTIALS_PAGES` (C2's); runs only
-`HermesHQNativeUITests/IntentsEndToEndTests` (`HQN_INTENTS_ONLY` narrows it); kills only the fixture pids it
+`InkBotUITests/IntentsEndToEndTests` (`HQN_INTENTS_ONLY` narrows it); kills only the fixture pids it
 started. One sign-in per test; never a sign-in loop. Never contact 100.101.102.104, any `*.ts.net` host, or a local
 port this stream did not start.
 
@@ -1169,7 +1169,7 @@ UNKNOWN (check, then write the answer into the report):
 Only on a real iPhone (list these in the report as not done here, never as done):
 
 - the Action Button itself, including from a locked phone;
-- Siri hearing "Record a voice note in Hermes HQ" and asking which bot;
+- Siri hearing "Record a voice note in InkBot" and asking which bot;
 - a shortcut saved under build 240 running after the update (R1);
 - the real microphone, a real call interrupting the take, a Bluetooth headset;
 - Siri Suggestions offering a donated conversation and opening its chat.

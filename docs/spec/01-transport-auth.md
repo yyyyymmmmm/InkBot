@@ -2,7 +2,7 @@
 
 # 01 · Transport, connection and authentication
 
-Implementation-ready description of how Hermes HQ (web app in a Capacitor WKWebView, reference **release-build238**)
+Implementation-ready description of how InkBot (web app in a Capacitor WKWebView, reference **release-build238**)
 finds a gateway, signs in, keeps a session alive, talks REST and JSON-RPC over WebSocket, and recovers from drops.
 Where the web client and Hermes's own code or docs disagree, **the web client's behaviour is the spec** and the
 disagreement is flagged (section 20).
@@ -34,14 +34,14 @@ Ground rules that every section below assumes:
 
 ### 0.1 Milestone-1 decisions (open questions resolved 2026-10-09)
 
-Each row is settled from source. The detail and citations are in the section named. Where HQ Native deliberately
+Each row is settled from source. The detail and citations are in the section named. Where InkBot deliberately
 differs from the web client, the section says so.
 
 | # | Question | M1 decision | Section |
 | --- | --- | --- | --- |
-| D1 | Send `client.capabilities {"server_requests":true}` after `gateway.ready`? | **No.** Never send it. Never answer a server→client request frame or an `open_requests` entry, not even with an error. When HQ Native is the only client on a session, the gateway fails every question fast and the turn continues. When the desktop or web HQ app is attached and has advertised, that app answers. | 11.6.1 |
+| D1 | Send `client.capabilities {"server_requests":true}` after `gateway.ready`? | **No.** Never send it. Never answer a server→client request frame or an `open_requests` entry, not even with an error. When InkBot is the only client on a session, the gateway fails every question fast and the turn continues. When the desktop or web HQ app is attached and has advertised, that app answers. | 11.6.1 |
 | D2 | Token field on the sign-in screen? | **No token field.** The screen shows the address, then Sign in with Nous and/or username + password, as the probe (4.1) says. This is the recommended default and the owner may overrule it. | 3.1 |
-| D3 | Keychain for `com.charlesmcdowell.hermeshq.native` | Use the app's own item: service `ai.hermes.hqnative.gateway`, account `primary`, the app's default access group, and the same `SavedAccounts` JSON. No shared access group and no migration: the owner signs in once in HQ Native. (Resolves UNKNOWN 21.5.) | 2.4.1 |
+| D3 | Keychain for `com.charlesmcdowell.hermeshq.native` | Use the app's own item: service `ai.hermes.hqnative.gateway`, account `primary`, the app's default access group, and the same `SavedAccounts` JSON. No shared access group and no migration: the owner signs in once in InkBot. (Resolves UNKNOWN 21.5.) | 2.4.1 |
 | D4 | What makes `GET /api/auth/me` "verified"? | An HTTP 2xx whose body parses as a JSON **object**. Its contents are ignored, and every field decodes as optional. | 5.1 step 4 |
 | D5 | Connect links / QR | Not handled in M1. Never claim the `hermes` scheme. Register only `hermeshq-native`, and use it as the Nous web-auth callback scheme. | 2.3 |
 | D6 | Nous renewal when the access TTL is ≤ 60 s | Renew once `max(lifetime − 60 s, lifetime / 2)` has passed since the pair arrived, measured on the phone's clock, instead of before every request. 401 → renew → retry once stays as the safety net. For lifetimes under 120 s this deliberately differs from the web client. Build 296: from half the lifetime the renewal runs alongside the request; only D6's point makes a request wait. | 7.1 |
@@ -122,17 +122,17 @@ path empty or `/`, ≤ 300 chars; stored as `https://<host lowercased>[:port]` (
 It **only prefills** the sign-in form; it never signs in. With another account already saved it opens "Add Gateway"
 (`W:src/main.ts:505-521`).
 
-**HQ Native M1 (D5): no connect-link or QR handling.**
+**InkBot M1 (D5): no connect-link or QR handling.**
 - The QR that `hermes-hq-connect.mjs` prints encodes `hermes://connect?url=…` (`hermes-hq-connect.mjs:787-791`), and the
   web app claims `hermes` (`W:ios/App/App/Info.plist:29`). When two installed apps claim one custom scheme, iOS opens
-  one of them, and Apple documents no rule for which (platform behaviour, not in this repo). If HQ Native also claimed
-  `hermes`, the camera's "Open in Hermes HQ" could land in either app on the owner's phone, where both are installed.
-  So HQ Native registers only `hermeshq-native` (`NAT:App/Info.plist:15-19`) and never `hermes`.
+  one of them, and Apple documents no rule for which (platform behaviour, not in this repo). If InkBot also claimed
+  `hermes`, the camera's "Open in InkBot" could land in either app on the owner's phone, where both are installed.
+  So InkBot registers only `hermeshq-native` (`NAT:App/Info.plist:15-19`) and never `hermes`.
 - Nothing produces a `hermeshq-native://` link today, and the connect script already offers the typed path. Agent mode
   prints the address to paste (`hermes-hq-connect.mjs:782-785`). QR mode prints "type: <url>" under the code (`:791`).
   In M1, the user pastes the address into the address field, and the probe (4.1) picks the sign-in buttons.
 - The Nous `ASWebAuthenticationSession` needs a callback scheme, but the callback never fires because the loopback relay
-  ends the sheet (6.1 step 5). HQ Native passes `.customScheme("hermeshq-native")` there, not the web app's `"hermes"`
+  ends the sheet (6.1 step 5). InkBot passes `.customScheme("hermeshq-native")` there, not the web app's `"hermes"`
   (`HermesNousSignIn.swift:121`). The scheme does not need to be registered for this.
 - A later milestone that adds prefill should accept `hermeshq-native://connect?url=…`, with exactly the validation above
   (`HermesPlatform.swift:1426-1432`) and the same prefill-only rule. Emitting such a link needs a change to
@@ -164,15 +164,15 @@ Stored shape (Swift `Codable` default keys; values invented):
               {"name":"__Host-hermes_session_rt","value":"…","domain":"…","path":"/","expires":1793700000,"secure":true,"httpOnly":true,"sameSite":"lax"}]}]}
 ```
 Cookie record fields: `name, value, domain, path, expires (epoch s, optional), secure, httpOnly?, sameSite?`
-(`HermesNative.swift:12-29`). HQ Native cannot read this item and does not try (2.4.1).
+(`HermesNative.swift:12-29`). InkBot cannot read this item and does not try (2.4.1).
 
-#### 2.4.1 HQ Native's own item (D3)
+#### 2.4.1 InkBot's own item (D3)
 
 Facts:
 - The web app's query names no `kSecAttrAccessGroup` (`HermesNative.swift:119-120`). Its item therefore lives in the
   app's default group, which is its application identifier `2Y6UGK7GET.com.charlesmcdowell.dispatch`
   (`W:docs/share-extension.md:33`, `W:scripts/release_checks.py:50`).
-- HQ Native is `com.charlesmcdowell.hermeshq.native` on the same team, `2Y6UGK7GET` (`NAT:project.yml:12,32`). It has no
+- InkBot is `com.charlesmcdowell.hermeshq.native` on the same team, `2Y6UGK7GET` (`NAT:project.yml:12,32`). It has no
   entitlements file, so its default group is `2Y6UGK7GET.com.charlesmcdowell.hermeshq.native`, and it cannot see the
   web item.
 - Sharing is technically possible. Team provisioning profiles allow every `TEAMID.*` group, and the Share extension
@@ -185,7 +185,7 @@ Facts:
     The "signed out" flag lives in each app's own `UserDefaults` (`W:ios/App/App/HermesNativeExtras.swift:30-36`), so
     the two apps would disagree about it.
 
-| Item | HQ Native value |
+| Item | InkBot value |
 | --- | --- |
 | Class / service / account | `kSecClassGenericPassword`, service **`ai.hermes.hqnative.gateway`**, account `primary` |
 | Access group | None named, so the app default (`2Y6UGK7GET.com.charlesmcdowell.hermeshq.native`). No `keychain-access-groups` entitlement in M1. |
@@ -193,7 +193,7 @@ Facts:
 | Encoding | The same `SavedAccounts` JSON as above, plus an optional `nous.obtainedAt` (D6, 7.1). Never write `password`, and ignore it when decoding. No legacy single-`Credentials` fallback is needed. |
 | Serialisation / errors | Same as the table above: one serial queue; `keychain-locked` / `keychain-unreadable` / `keychain-unavailable`. |
 | Signed-out flag | `UserDefaults["hqnative.vault.signedOut"]`, with the same semantics as `dispatch.vault.signedOut` |
-| Migration | None. The owner signs in once in HQ Native. Each `/auth/native/token` exchange starts from a fresh authorization code, which gives a new refresh-token family (the fixture mints a new family per exchange: `nous-fixture-gateway.py:149-157,268-275`). HQ Native and the web app therefore hold independent Nous sessions and cannot revoke each other. A password sign-in adds a second stateless `basic` session, which is harmless (5.1). |
+| Migration | None. The owner signs in once in InkBot. Each `/auth/native/token` exchange starts from a fresh authorization code, which gives a new refresh-token family (the fixture mints a new family per exchange: `nous-fixture-gateway.py:149-157,268-275`). InkBot and the web app therefore hold independent Nous sessions and cannot revoke each other. A password sign-in adds a second stateless `basic` session, which is harmless (5.1). |
 
 A distinct service name, and not only a distinct group, keeps a later build safe. If that build adds the web app's
 group so it can offer a one-time import, a query without `kSecAttrAccessGroup` still cannot match the wrong item.
@@ -221,11 +221,11 @@ Every request and socket asks `admitTransport` (`HermesNative.swift:1606-1610`);
 | C. Legacy session token (`X-Hermes-Session-Token`, `Authorization: Bearer <_SESSION_TOKEN>`, `?token=` on WS) | Only when **not** gated (loopback/desktop-owned backend) (`HA:hermes_cli/web_server.py:387,457-477,702-720`; `HA:hermes_cli/web_server_chat.py:369-374`) | **No.** Native WS refuses `token`/`ticket` in renderer URLs (`socket.ts:238`, `HermesNative.swift:2524`); `request` never adds the header. Gated mode explicitly rejects `_SESSION_TOKEN` (`web_server_chat.py:250-268`). | — | — |
 | D. Gated `?token=<session access token>` on WS | Accepted (`web_server_chat.py:332-365`) | No (tickets only) | — | — |
 | E. Ticket in `Sec-WebSocket-Protocol` (`hermes-gateway-v1` + `hermes-gateway-ticket.<t>`) | Accepted; selected protocol echoed is `hermes-gateway-v1` (`web_server_chat.py:207-222,299-317`) | No | — | — |
-| F. Other session providers (e.g. `self-hosted` OIDC, `HA:plugins/dashboard_auth/self_hosted/__init__.py:83`) via native PKCE | Server's native flow is provider-agnostic (`routes.py:279-335`) | No (iOS pins `provider=nous`, `HermesNousSignIn.swift:58-66`). **HQ Native: yes** ([own-login], below) | `Authorization: Bearer` (the provider's verified ID token) | `?ticket=` |
+| F. Other session providers (e.g. `self-hosted` OIDC, `HA:plugins/dashboard_auth/self_hosted/__init__.py:83`) via native PKCE | Server's native flow is provider-agnostic (`routes.py:279-335`) | No (iOS pins `provider=nous`, `HermesNousSignIn.swift:58-66`). **InkBot: yes** ([own-login], below) | `Authorization: Bearer` (the provider's verified ID token) | `?ticket=` |
 
 The native rebuild needs **A and B**.
 
-**[own-login] Mode F in HQ Native** (a tester, 2026-11-12: self-hosted OIDC login). When `/api/status`
+**[own-login] Mode F in InkBot** (a tester, 2026-11-12: self-hosted OIDC login). When `/api/status`
 lists `native_pkce` but no `nous` provider, the probe reads `GET /api/auth/providers` and takes the first provider that
 is neither `nous` nor a password one (`NousGatewayProtocol.ownLogin`). The form's browser button then reads "Sign in
 with Single Sign-On" (or "Sign in with <display_name>" for a provider the gateway named itself), and the sign-in is
@@ -473,7 +473,7 @@ app and the OAuth client to Nous Portal. The app never talks to Portal's token e
    ```
    Query built with `URLComponents`; any literal `+` re-encoded as `%2B` (`HermesNousSignIn.swift:58-66`).
    `prefersEphemeralWebBrowserSession = false` (share Safari's Portal cookies); callback `.customScheme("hermes")`
-   which never fires — the relay closes the sheet (`HermesNousSignIn.swift:121-132`). HQ Native uses
+   which never fires — the relay closes the sheet (`HermesNousSignIn.swift:121-132`). InkBot uses
    `.customScheme("hermeshq-native")` instead (D5, 2.3). With a Cloudflare Access service token this step opens the
    access web view instead (§3 [cf-access]): the system sheet cannot carry the token past this first request.
 6. Gateway validates (`HA:hermes_cli/dashboard_auth/routes.py:242-335`): method must be `S256`, challenge non-empty,
@@ -529,7 +529,7 @@ with no cookie read/write (`HA:hermes_cli/dashboard_auth/middleware.py:169-182`)
 - Connections: at most **4** accepted per sign-in; each must deliver its request head (`\r\n\r\n`, ≤ 8 KiB) within
   **10 s** or is cancelled. Every connection (including `/favicon.ico` or a preconnect) is answered
   `HTTP/1.1 200 OK`, `Content-Type: text/html; charset=utf-8`, `Cache-Control: no-store`, `Connection: close`, body
-  a small "✓ Signed in — Return to Hermes HQ to finish connecting." page.
+  a small "✓ Signed in — Return to InkBot to finish connecting." page.
 - Only a request whose path is exactly `/callback` and whose query contains `code` or `error` settles:
   `{code, error, iss, state}` from the query. Settling cancels the listener and all its connections, wakes waiters,
   and (only when `code` or `state` present) calls `closeBrowser`.
@@ -580,7 +580,7 @@ renewals a minute from one address get 429 (`hermes-hq-edge.mjs:91,154-157,390-3
 renewal then fails with `Gateway HTTP 429` without ever being sent (`HermesNative.swift:1625,1793`). Real Portal's
 lifetime is UNKNOWN (21.1). At 120 s or more, none of this happens.
 
-**HQ Native (D6).** It uses the same three triggers, with a margin that takes the lifetime into account:
+**InkBot (D6).** It uses the same three triggers, with a margin that takes the lifetime into account:
 ```
 obtainedAt = phone clock (s since 1970) when this pair arrived (sign-in or renewal); saved in Keychain with the pair
 lifetime   = expiresAt − obtainedAt
@@ -603,7 +603,7 @@ proactive  = lifetime > 0 && now ≥ renewAt
   UNKNOWN 21.1.
 - Rules 7.3 (single flight, successor map, persist before use, compare-and-swap) are unchanged.
 
-**Renewal alongside (HQ Native, build 296).** `proactive` above is the point where a request *waits* for the renewal.
+**Renewal alongside (InkBot, build 296).** `proactive` above is the point where a request *waits* for the renewal.
 Earlier, from half the lifetime, the renewal runs *alongside* the request instead (`NousTokens.renewsAlongside`,
 `GatewayAuth.renewIfDue`):
 ```
@@ -900,7 +900,7 @@ A frame with `id` (not null) and no `method` is a response; match it to the pend
   Fixtures add `"desktop_contract":8` here (`W:scripts/build47-fixture-gateway.py:144`); real Hermes reports
   `desktop_contract` on session create/resume results instead (`HA:tui_gateway/methods_session.py:115,380,488,745`).
   On `gateway.ready` the web client (1) sends `client.capabilities` (11.6), (2) starts the heartbeat iff
-  `payload.heartbeat === true` (12.2), and (3) adopts `replay_epoch` (13.3). **HQ Native M1 does (2) and (3) and
+  `payload.heartbeat === true` (12.2), and (3) adopts `replay_epoch` (13.3). **InkBot M1 does (2) and (3) and
   skips (1)** (D1, 11.6.1). The milestone that adds approval/clarify UI adds (1).
 
 ### 11.5 "Subscribe" semantics
@@ -922,7 +922,7 @@ Frame rule: `id` is a string, `method` is a string and not `"event"` (`json-rpc-
 `HA:tui_gateway/server_requests.py:82-84`). Methods: `clarify`, `setup_choose`, `approval`, `sudo`, `secret`,
 `vault.unlock_prompt`, `vault.save_login`, `vault.code`, `terminal.read`, `preview.read`, `window.read`, `preview.act`,
 `tour`, `display.install.sudo` (`HA:tui_gateway/contracts/server_requests.py:55-245`, `contracts/display.py:167`).
-Rules the web client follows (they apply to HQ Native only from the milestone that answers requests; M1 follows 11.6.1):
+Rules the web client follows (they apply to InkBot only from the milestone that answers requests; M1 follows 11.6.1):
 - Answer exactly once with `{"jsonrpc":"2.0","id":"srq-…","result":{…}}` or `{"…","error":{"code":…,"message":…}}`.
   The client guards against a second send (`json-rpc-channel.ts:352-367`), and the server drops answers for requests
   no longer open (`HA:tui_gateway/server_requests.py:265-280`).
@@ -975,20 +975,20 @@ A 4404 sent for `approval` would resolve as **deny**, because `server.py:844` re
 none. 4404 belongs only to the five window-owned methods
 (`V:desktop/src/app/session/hooks/use-message-stream/gateway-event/server-requests.ts:79`).
 
-**M1 rule. HQ Native M1 has no approval or clarify UI (`NAT:PLAN.md:9-10`).**
-1. **Do not send `client.capabilities`.** The gateway then treats HQ Native as a client that cannot answer. When it is
+**M1 rule. InkBot M1 has no approval or clarify UI (`NAT:PLAN.md:9-10`).**
+1. **Do not send `client.capabilities`.** The gateway then treats InkBot as a client that cannot answer. When it is
    the only client on a session, every question fails fast as the table shows and the turn keeps going. Nothing waits
    out a deadline.
 2. **Never answer** a server→client request frame (string `id`, string `method` ≠ `"event"`, `json-rpc-channel.ts:61-62`)
-   or an `open_requests` entry, not even with an error. Such a frame reaches HQ Native only when another attached
-   client has advertised. An `-32601` from HQ Native would settle that question before the owner can answer it in the
+   or an `open_requests` entry, not even with an error. Such a frame reaches InkBot only when another attached
+   client has advertised. An `-32601` from InkBot would settle that question before the owner can answer it in the
    other app.
 3. `request.cancel` events need no reply. While a request it has seen is open, the UI may show a passive "Answer this
-   on your computer or in Hermes HQ" line. A `request.cancel` with the same `id` clears it, and so does the next event
+   on your computer or in InkBot" line. A `request.cancel` with the same `id` clears it, and so does the next event
    for that session. The second trigger matters because an answer given in another app emits no event
    (`resolve_response` settles silently, `server_requests.py:265-305`). That line is UI, not transport.
 4. Rejected alternatives:
-   - Advertise and answer `-32601`: the same result when HQ Native is alone, but it cancels questions the desktop or
+   - Advertise and answer `-32601`: the same result when InkBot is alone, but it cancels questions the desktop or
      web app is showing.
    - Advertise and stay silent: the agent waits the full deadline (clarify defaults to 300 s, `server.py:1408-1415`)
      with nothing on screen.
@@ -1321,7 +1321,7 @@ Maps onto `HermesKit/Net/*` in `docs/ARCHITECTURE.md`. Swift 6, main-actor defau
   Start waiting before presenting the browser. Redirect URI `http://127.0.0.1:<port>/callback` (IPv4 literal; never
   `localhost`, which Hermes rejects).
 - `ASWebAuthenticationSession(url: authorizeURL, callback: .customScheme("hermeshq-native")) { … }` (the web app passes
-  `"hermes"`; HQ Native must not use or claim that scheme, D5) with
+  `"hermes"`; InkBot must not use or claim that scheme, D5) with
   `prefersEphemeralWebBrowserSession = false` and a `presentationContextProvider`. The callback never fires; when the
   listener settles with a code, call `session.cancel()` yourself and ignore the resulting `.canceledLogin`. A
   `.canceledLogin` **before** the listener settled = user cancelled → cancel the listener → `nous-cancelled`.
@@ -1383,20 +1383,20 @@ hooks. Keep the behaviours, not the mechanisms.
    `expires_in` (replay) or nothing (fake) (9.1). Strict `Codable` models that require fields would fail against
    fixtures that the web client handles fine.
 10. The web client's fixed 60 s Nous renewal margin makes every request rotate when the TTL is ≤ 60 s, which is the Nous
-    fixture's default (7.1). HQ Native deliberately deviates (D6).
+    fixture's default (7.1). InkBot deliberately deviates (D6).
 11. The Nous fixture's `/auth/native/refresh` lacks Hermes's server-side single flight
     (`nous-fixture-gateway.py:276-295` vs `HA:hermes_cli/dashboard_auth/refresh_singleflight.py:25-30,54-83`). Against
     the fixture, a duplicate concurrent refresh revokes the family. Against real Hermes, a duplicate within 30 s gets
     the same rotated pair. So the fixture is the stricter test, which is useful, but behaviour differs.
 12. 11.4 previously said the client "must" send `client.capabilities`. That is true of the web client and of any client
-    that answers requests, but HQ Native M1 deliberately does not send it (D1, 11.6.1).
+    that answers requests, but InkBot M1 deliberately does not send it (D1, 11.6.1).
 
 ---
 
 ## 21. UNKNOWNs
 
 1. Nous Portal access-token lifetime (only "short-lived"); and whether Portal accepts non-443 Funnel ports in the
-   gateway's registered callback (`W:docs/remote-access.md:225`). D6 (7.1) works for any lifetime. HQ Native logs the
+   gateway's registered callback (`W:docs/remote-access.md:225`). D6 (7.1) works for any lifetime. InkBot logs the
    measured lifetime after each sign-in and renewal, so the first device run against the owner's gateway answers the
    first half.
 2. Real-device behaviour of cookie names behind Tailscale Serve/proxies (`__Host-` vs bare depends on the scheme Hermes
@@ -1405,7 +1405,7 @@ hooks. Keep the behaviours, not the mechanisms.
 3. Whether the server-side `profile` query on `/api/ws` gains meaning in other Hermes versions (ignored at `d94b70f`).
 4. Exact `URLSessionWebSocketTask` error/`response` when the upgrade is refused with HTTP 403/401 (expected
    `NSURLErrorBadServerResponse` with `task.response.statusCode`), unverified.
-5. ~~Keychain migration from the Capacitor app~~ **Resolved (D3, 2.4.1):** no migration and no shared group. HQ Native
+5. ~~Keychain migration from the Capacitor app~~ **Resolved (D3, 2.4.1):** no migration and no shared group. InkBot
    keeps its own item (`ai.hermes.hqnative.gateway` / `primary`) and the owner signs in once. Sharing would let two apps
    rotate one Nous refresh-token family and risk signing out both.
 6. Self-hosted OIDC (or any non-`nous` session provider) through `/auth/native/authorize`: server-supported; HQ
@@ -1417,13 +1417,13 @@ hooks. Keep the behaviours, not the mechanisms.
 9. Hermes versions older than `d94b70f` / the vendored `02e4118`: field presence in `/api/status`, `ping`,
    `client.capabilities`, `session.events.since` may differ; the client already treats `-32601` on `ping` and
    `client.capabilities` as benign.
-10. Whether real Nous Portal caps concurrent sessions per account. D3 has HQ Native and the web app each hold their own
+10. Whether real Nous Portal caps concurrent sessions per account. D3 has InkBot and the web app each hold their own
     Nous session for the same account on the same gateway. The fixture mints an independent family per exchange
     (`nous-fixture-gateway.py:149-157`), but no source here states whether Portal has a limit.
 11. Owner sign-off on D2 (no token field in M1). The recommendation rests on source (3.1), but `NAT:PLAN.md` still
     says "password/token".
 12. Gateways older than the server-request protocol (contract < 7, `HA:tui_gateway/server.py:2288-2290`) still emit
-    `<kind>.request` notifications instead of `srq-` frames. HQ Native M1 ignores both. On a typed sign-in, the
+    `<kind>.request` notifications instead of `srq-` frames. InkBot M1 ignores both. On a typed sign-in, the
     `CONTRACT_RELEASES[8]` check (4.3) already shows such gateways as outdated.
 
 ## 22. n20 B1: signed out after updating, finished (2026-10-31)

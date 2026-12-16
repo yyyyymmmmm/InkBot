@@ -68,4 +68,4 @@
 - [3x — Offline screen, launch screen and reconnect behaviour (m9 stream `offline`)](3x-offline.md)
 - [接入、登录与网关兼容参考](3x-onboarding.md)
 - [3x · Settings, haptics and notification leftovers (m9 stream "settings")](3x-settings.md)
-- [3x — Share extension ("Hermes HQ" in other apps' share sheets)](3x-share.md)
+- [3x — Share extension ("InkBot" in other apps' share sheets)](3x-share.md)

@@ -3,7 +3,7 @@
 # gateway (scripts/fixtures/share-gateway.py). docs/spec/3x-share.md §10.4.
 #
 # Usage: scripts/e2e-share.sh SIM_UDID [RUNS]
-#   Always the Hermes HQ identity (HQ_ORIGINAL=YES): only that build embeds the extension.
+#   Always the InkBot identity (HQ_ORIGINAL=YES): only that build embeds the extension.
 #   Starts the fixture on 127.0.0.1:${HQN_SHARE_PORT:-9910} and a second gateway on ${HQN_SHARE_PORT_B:-9914}
 #   (9910-9919 only; refuses a busy port), writes their invented credentials to build/fixtures/share*.json (0600, never
 #   printed), makes the invented media, builds for testing, checks the built extension

@@ -43,5 +43,5 @@ jobs:
           path: |
             windows/build/shots/*.png
             windows/build/shots/automation.log
-            windows/build/shots/hermes-hq.log
-            windows/build/shots/hermes-hq.log.1
+            windows/build/shots/inkbot.log
+            windows/build/shots/inkbot.log.1

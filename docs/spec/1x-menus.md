@@ -25,7 +25,7 @@ pins/unread/archive/delete writes, Watch Browser, Find in chat, regenerate/edit/
 
 | Prefix | Path |
 |---|---|
-| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (Hermes HQ phone code, release-build238) |
+| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (InkBot phone code, release-build238) |
 | `B/` | `/Users/me/Projects/hermes-hq-native-ref238/build/` (build-time gates that rewrite vendored code) |
 | `V/` | `/Users/me/Projects/hermes-hq-native-ref238/vendor/hermes/apps/desktop/src/` (vendored Hermes renderer, `02e41181`) |
 | `SH/` | `/Users/me/Projects/hermes-hq-native-ref238/vendor/hermes/apps/shared/src/` |
@@ -817,7 +817,7 @@ what native does with each:
 | `/save [md|html|json] [filename] [redact]` | action `session.export` | Export with explicit `format` (default `json`) and `redact` (default `false`), plus the session/profile scope. Whitespace-separated arguments may appear in any order; aliases `markdown`, `snapshot`, `--redact` are accepted. Stage returned UTF-8 `content` in a unique temporary directory and present the native file share sheet, anchored on ⋯ on iPad/Catalyst. Use the sanitized requested basename, else the gateway's filename (`hermes_session_<safe-id>.<format>` fallback). Completion/cancellation removes the temporary copy. Only a missing-method error may fall back to `session.save`, and only for default JSON without a filename/redaction; preserve its existing host-file message. Never fall back for other errors, malformed exports, or requested redaction/non-default options. |
 | `/new` [`/reset` `/clear`] | desktop action | **Built 2026-10-27** (3x-composer §8.2): a new chat with this chat's bot opens in this one's place, the words after the command in its field; no output row. Listed in the drawer and the sheet ("Start a new chat"). |
 | `/compress` [`/compact`] | desktop action (`session.compress`) | **Built 2026-10-27** (3x-composer §8.3): `session.compress {session_id, focus_topic?}` with a 660 s wait, "Compressing context…" running row, the summary's headline / token line / note as the result; `-32601` → exec path. Listed in the drawer and the sheet. |
-| `/branch` [`/fork`], `/btw`, `/bg` [`/background`], `/resume` [`/sessions` `/switch`], `/profile`, `/skin`, `/wake`, `/handoff`, `/browser`, `/journey` [`/learning` `/memory-graph`], `/pet`, `/hatch` [`/generate-pet`] | desktop actions / pickers | **native-unsupported**: hidden from the sheet; typed → output **"/<name> isn't available in HQ Native yet."** Never sent to `slash.exec` (the web keeps them off it on purpose, e.g. `/compress` times out there, `slash.ts:652-660`; `/new` would run in a throwaway CLI). |
+| `/branch` [`/fork`], `/btw`, `/bg` [`/background`], `/resume` [`/sessions` `/switch`], `/profile`, `/skin`, `/wake`, `/handoff`, `/browser`, `/journey` [`/learning` `/memory-graph`], `/pet`, `/hatch` [`/generate-pet`] | desktop actions / pickers | **native-unsupported**: hidden from the sheet; typed → output **"/<name> isn't available in InkBot yet."** Never sent to `slash.exec` (the web keeps them off it on purpose, e.g. `/compress` times out there, `slash.ts:652-660`; `/new` would run in a throwaway CLI). |
 | catalog `desktop` reason | unavailable | output the web's line (`desktop-slash-commands.ts:475-482`): terminal → "/x is only available in the terminal interface."; messaging → "/x is only used from messaging platforms."; settings → "/x is managed from the desktop sidebar."; advanced → "/x is not shown in the desktop slash palette. Use the relevant desktop control or terminal interface instead."; composer-voice → "Voice chat lives in the composer here: …" (verbatim) |
 | everything else (registry `exec`, skills, quick, plugin) | exec | §8.3 |
 
@@ -1073,7 +1073,7 @@ kill $(cat build/fixtures/menus.pid)            # stop only the one you started
   still lists and picks (its rows have no `argument_mode`, so most send).
 - Never contact the owner's gateway; never restart a fixture in a loop (each restart ends the sim's sign-in).
 - An e2e wrapper `NAT/scripts/e2e-menus.sh` = `scripts/e2e.sh` with this fixture, default port 9729, scheme
-  `HermesHQNativeUI`, `-only-testing:HermesHQNativeUITests/MenusTests` (`NAT/scripts/e2e.sh:1-50` is the pattern).
+  `InkBotUI`, `-only-testing:InkBotUITests/MenusTests` (`NAT/scripts/e2e.sh:1-50` is the pattern).
 
 ### 12.4 Which fixture exercises what
 
@@ -1224,7 +1224,7 @@ protocol ChatSessionActions: AnyObject {
 14. Opening ⋯ twice: no `model.options` before the first open; exactly one background `model.options` after it (§3.1
     warm-up); none on later opens within 30 s.
 
-### 14.3 UI (XCUITest `MenusTests`, sim "HQ Native", signed in to 9729)
+### 14.3 UI (XCUITest `MenusTests`, sim "InkBot", signed in to 9729)
 
 15. ⋯ shows tiles Share + Info, then Model with subtitle "Sonnet 5", then (Trip planning chat only) Rename…; a bot chat
     has no Rename.
@@ -1249,7 +1249,7 @@ protocol ChatSessionActions: AnyObject {
 25. Tap /title (insert) → field reads "/title " + the old draft, caret after the space, keyboard up.
 26. Type "/usage" and send → multi-line output row, left-aligned; type "/release-notes v2" → a user bubble "/release-notes
     v2" and a streaming reply; "/gif-search cats" → bubble "/gif-search cats"; "/undo" → the last message is back in
-    the field; "/branch" → "/branch isn't available in HQ Native yet."; "/new" → a new chat with the bot opens; "/config" → "/config is only available in the terminal
+    the field; "/branch" → "/branch isn't available in InkBot yet."; "/new" → a new chat with the bot opens; "/config" → "/config is only available in the terminal
     interface."; "/yolo" → "YOLO on for this session".
 27. While a reply streams, "/status" runs at once (not queued); "/plan x" queues with "session busy — message queued…".
 28. Trip planning chat → ⋯ › Rename… → alert prefilled "Trip planning", Save disabled until changed → "Trip to Lisbon"
@@ -1280,7 +1280,7 @@ protocol ChatSessionActions: AnyObject {
 3. **⚑ DECISION** `session.info` model/provider ignored while this phone's switch is in flight (§2.1.3).
 4. **⚑ DECISION** "Running…" placeholder for slash output (§8.4).
 5. **⚑ DECISION** `/help` opens the Commands sheet; its description "Show the commands list" (§7.2, §8.2).
-6. **⚑ DECISION** fourteen desktop-only slash actions hidden and answered "isn't available in HQ Native yet" (§8.2).
+6. **⚑ DECISION** fourteen desktop-only slash actions hidden and answered "isn't available in InkBot yet" (§8.2).
 7. **⚑ DECISION** transcript speaker = bot's name, not always "Hermes"; Info Reasoning uses `effortLabel`;
    too-long share message in plain words (§4.3, §4.4).
 8. **Resolved (review round 2)** the profile's configured default reasoning effort (`$defaultReasoningEffort`): read

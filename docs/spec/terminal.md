@@ -72,7 +72,7 @@ A tester (Discord, 2026-11-04): "Adding multiple shells would be neat (tabs etc.
   | 4501 | unsupported (Windows without pywinpty) | No Terminal Here, with how to repair Hermes on Windows |
   | 4429 | 8 shells open | Too Many Shells Open |
   | 4400 / 4500 | refused | Couldn't Open a Shell |
-  | HTTP 404 on the upgrade (no close frame) | a relay on the way only passes the sockets it knows: the Hermes HQ edge before 2026-11-02 answered `ws-path-blocked` | Terminal Blocked on the Way, run the connect command again |
+  | HTTP 404 on the upgrade (no close frame) | a relay on the way only passes the sockets it knows: the InkBot edge before 2026-11-02 answered `ws-path-blocked` | Terminal Blocked on the Way, run the connect command again |
 
   Anything else dials again with backoff: 0.5 s doubling to 8 s, or at once when the app comes back to the front. A
   first open that fails 8 dials in a row (about 30 s) stops on Can't Reach the Shell with Try Again; a shell that was

@@ -1,10 +1,10 @@
 namespace InkBot.Services;
 
-/// %LOCALAPPDATA%\HermesHQ\logs\hermes-hq.log. Never logs tokens, cookies, passwords or message text.
+/// %LOCALAPPDATA%\HermesHQ\logs\inkbot.log. Never logs tokens, cookies, passwords or message text.
 public static class AppLog
 {
     private static readonly object Gate = new();
-    private static readonly string FilePath = Path.Combine(AppPaths.Root, "logs", "hermes-hq.log");
+    private static readonly string FilePath = Path.Combine(AppPaths.Root, "logs", "inkbot.log");
 
     private static readonly object Writer = new();
     private static readonly Queue<string> Pending = new();

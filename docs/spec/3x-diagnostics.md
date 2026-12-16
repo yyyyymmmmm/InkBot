@@ -291,8 +291,8 @@ read as none), `StabilityCounts.count(_ name:, by:)`.
 | Label | Value | Raw | Shown |
 |---|---|---|---|
 | Crashes reported by iOS | `<n>` + ` · last <MMM d, h:mm a>` when n > 0 | `crashes` | always |
-| Crashes caught by Hermes HQ | same form | `caughtCrashes` | when > 0 (exception / signal records of this build, native extra) |
-| Hermes HQ stopped responding | same form | `mainHangs` | when > 0 (main-thread watchdog, a wait ≥ 2 s; §8.4) |
+| Crashes caught by InkBot | same form | `caughtCrashes` | when > 0 (exception / signal records of this build, native extra) |
+| InkBot stopped responding | same form | `mainHangs` | when > 0 (main-thread watchdog, a wait ≥ 2 s; §8.4) |
 | Longest unresponsive stretch | `<s> s` | `mainHangLongestSeconds` | when > 0 |
 | CPU limit reports | same form | `cpuExceptions` | when > 0 |
 | Disk write reports | same form | `diskWriteExceptions` | when > 0 |
@@ -303,7 +303,7 @@ read as none), `StabilityCounts.count(_ name:, by:)`.
 DECISION D-2.4: "Web view reloads", "Reloads into a safe start", "Reload loops stopped" and "Web view stopped
 responding" count WebKit content-process events; a native app has no such process (parity row "WebContent termination
 loop breaker … (web-shell only)" is already marked —). The native stand-ins for "the app broke but kept running" are
-"Crashes caught by Hermes HQ" and "Hermes HQ stopped responding".
+"Crashes caught by InkBot" and "InkBot stopped responding".
 
 ---
 
@@ -334,7 +334,7 @@ DECISION D-3.1: the sub-header reads **"Before the last launch"**. The web's "Be
 reload, which a native app does not have; what the list holds on native is what happened before the app was last
 started (a crash, a force-quit, an iOS termination). Copy Diagnostics uses the same words.
 
-DECISION D-3.2: the empty wording changes from native's "No errors since Hermes HQ started." to the web's
+DECISION D-3.2: the empty wording changes from native's "No errors since InkBot started." to the web's
 "None since launch." (and "  None since launch" in the copied text).
 
 Acceptance: `AppLog.error` the same message five times → one row "×5 · last <time>"; kill the app, relaunch → the row is
@@ -350,7 +350,7 @@ under "Before the last launch" with " · on <screen>"; a build-number change (un
 **Native** `DiagnosticsReport.text(sections:errors:earlier:reports:now:)`, exactly this shape:
 
 ```
-Hermes HQ diagnostics
+InkBot diagnostics
 2026-10-12T09:14:03.120Z
 
 App
@@ -683,7 +683,7 @@ segment is gone), `pending(after:)`, `clear()`. Cursor in UserDefaults `hqn.perf
 - `upload(reason:background:force:)`: one upload at a time (`uploading` holds until the upload itself ends, the web's
   "crashes #12" fix); up to 6 batches foreground, 2 in the background; moves the cursor only after a 200; a failure sets
   `nextAttempt` by `retryDelay`; `force` (a mark) skips the wait once. Triggers: a 300 s timer (30 s tolerance) while
-  active; `appDidEnterBackground` (inside a `beginBackgroundTask` named "Hermes HQ performance log", ended by the upload
+  active; `appDidEnterBackground` (inside a `beginBackgroundTask` named "InkBot performance log", ended by the upload
   or by iOS, whose expiry only stops the loop after the batch in flight); 4 s after returning to the foreground;
   sign-in (`setSender`); the switch turning on; a mark.
 - `markMoment(by:) -> String`: 12 hex digits; records `mark {by, id}`, flushes, `upload(reason: "mark", force: true)`,
@@ -759,9 +759,9 @@ optional note (hq-logs.py reading native kinds) and the caution in §9.
 What the client must do for the row to count: (a) every line native produces survives the real cleaner unchanged
 (proved by running the ref240 `perf_logs.py` itself inside the stand-in gateway, §15.1, and diffing sent vs written);
 (b) the app degrades plainly when the sink is missing: a 404 sets the 6 h wait and Diagnostics › Gateway shows a plain sentence in the "Logs last sent" row. DECISION D-8.2, exact words: on 404
-**"Not sent: this gateway’s Hermes HQ plugin is missing or too old to keep logs."**, on 401/403
+**"Not sent: this gateway’s InkBot plugin is missing or too old to keep logs."**, on 401/403
 **"Not sent: sign in to your gateway again."**, on 409 **"Not sent: too many devices are logging to this computer."**,
-on any other failure **"Not sent yet: Hermes HQ will try again."**; these replace the bare HTTP status in the
+on any other failure **"Not sent yet: InkBot will try again."**; these replace the bare HTTP status in the
 "Logs last sent" row (the raw status stays in the copied text as `lastStatus`). No alert, no banner: the log is
 background plumbing.
 
@@ -781,8 +781,8 @@ Settings › About shows two cards (`V/app/settings/about-settings.tsx:59-61`, `
 
 - **Client** (`S/ios-update-status.ts:1-70`): how far the build's pinned Hermes renderer trails upstream, from GitHub's
   compare API, cached 6 h (`ios.hermesDrift`); it can never update itself, so it is one line with no buttons:
-  "Hermes HQ gets newer Hermes features in app updates." (no data), "Hermes HQ includes the latest Hermes." (0 behind),
-  "Newer Hermes features will arrive in a future Hermes HQ update." (behind).
+  "InkBot gets newer Hermes features in app updates." (no data), "InkBot includes the latest Hermes." (0 behind),
+  "Newer Hermes features will arrive in a future InkBot update." (behind).
 - **Gateway**: `GET /api/hermes/update/check[?force=true]` → verdict line, "Last checked …" line, buttons
   "Check for Updates", and when an update is ready "Update Now…" and "What's New".
 
@@ -843,7 +843,7 @@ Unit tests port **every** case of `S/ios-update-status.test.ts`.
 1. First section: footer becomes two lines: the existing credit line, then the client line.
    DECISION D-9.1: native has no pinned renderer (parity row "About: pinned Hermes renderer commit row (web-only)" is
    —), so there is nothing to compare with upstream and **no call to api.github.com is made**; the client line is the
-   web's no-data sentence, always: **"Hermes HQ gets newer Hermes features in app updates."** The 6 h drift cache is
+   web's no-data sentence, always: **"InkBot gets newer Hermes features in app updates."** The 6 h drift cache is
    web-shell-only for that reason. (No word of TestFlight, as the web comment says: the same text ships to the App
    Store.)
 2. A new section, header **"Hermes on Your Gateway"**, between the version section and the links. The existing
@@ -859,7 +859,7 @@ Unit tests port **every** case of `S/ios-update-status.test.ts`.
 | cannot update from the app (`can_apply` false) | the gateway's `message`, or "This version of Hermes can’t update itself from inside the app." | — | none |
 | check failed: gateway's own fetch failed (`github`, `git fetch/pull/ls-remote`, `update server`, `could not resolve host`, `pypi`) | "We couldn't reach the update server." | the readable message (≤ 200 characters, no `{}<>`), then "Tried just now" | "Check for Updates" |
 | check failed: timed out (`took too long`, `timed out`, `timeout`, `-1001`) | "Your gateway didn’t answer in time" | "It may be busy. Check again in a moment." then "Tried …" | "Check for Updates" |
-| check failed: unreachable (`can't reach`, `could not connect`, `not connected`, `offline`, `network`, `socket`, `-1003/-1004/-1005/-1009`) | "Hermes HQ couldn’t reach your gateway" | "Check your connection, then check again." then "Tried …" | "Check for Updates" |
+| check failed: unreachable (`can't reach`, `could not connect`, `not connected`, `offline`, `network`, `socket`, `-1003/-1004/-1005/-1009`) | "InkBot couldn’t reach your gateway" | "Check your connection, then check again." then "Tried …" | "Check for Updates" |
 | check failed: anything else | "Couldn’t check for updates" | the readable message if any, then "Tried …" | "Check for Updates" |
 | update running | "An update is currently installing." | the stage line (below) | none |
 
@@ -871,11 +871,11 @@ need nothing special, and the apply sheet is a form sheet there (`ChatSheet.wrap
 
 **Update Now…** → a system alert (`UIAlertController`, `.alert`):
 title **"Update Hermes on <host>?"**, or **"Update Hermes on your gateway computer?"** when the host is an address;
-message **"The gateway runs the update and restarts, and running chats pause until it’s back. Hermes HQ reconnects on
+message **"The gateway runs the update and restarts, and running chats pause until it’s back. InkBot reconnects on
 its own."**; actions **"Update Gateway"** and **"Not Now"** (cancel). Nothing is sent until "Update Gateway".
 
 Then a sheet (`ChatSheet.wrap`, ✕ leading, inline title "Gateway update available" → becomes the stage title), body:
-"Your gateway computer is installing the update and will restart. Hermes HQ reconnects on its own when it’s back.", a
+"Your gateway computer is installing the update and will restart. InkBot reconnects on its own when it’s back.", a
 progress row with the stage line: "Updating the gateway…" (after `POST`), "The gateway is updating…" (polling, running),
 "The gateway is restarting to load the update…" (status polls fail: the gateway is restarting), then
 "Update complete" with a "Done" button, or the failure: title "Update didn’t finish", body
@@ -884,7 +884,7 @@ progress row with the stage line: "Updating the gateway…" (after `POST`), "The
 "Try again" and "Done". When `POST` answers `ok:false`: title "Can't update from here", body = the gateway's `message` (or
 "No update is available for this gateway."), and when `update_command` is non-empty the line
 "The Hermes backend is managed outside this app. Run this on the server that hosts it:" → DECISION D-9.2: reword on
-the phone to **"Hermes on your gateway computer is managed outside Hermes HQ. Update it there with:"** followed by the
+the phone to **"Hermes on your gateway computer is managed outside InkBot. Update it there with:"** followed by the
 command in a monospaced, selectable row with a "Copy" button (→ "Copied" 2 s) — "backend" and "server" are not words
 this app uses (the web gates already replace "backend" with "gateway" in every other update string,
 `B/fe-platform-gates.ts:50-53`).
@@ -1210,8 +1210,8 @@ after leaving the app (background task "Hermes active turn"), and the perf-log u
 
 **Native today**: `App/Info.plist:32` has the same single mode (the file is shared by both identities:
 `project.yml:72`); the silent settle push is handled (`App/AppDelegate.swift`); background tasks exist for the socket
-grace ("Hermes HQ socket grace"), the cache flush ("Hermes HQ cache flush"), pages cache and attachments. The only
-piece missing is the log upload's background task (§8.3 adds it: "Hermes HQ performance log").
+grace ("InkBot socket grace"), the cache flush ("InkBot cache flush"), pages cache and attachments. The only
+piece missing is the log upload's background task (§8.3 adds it: "InkBot performance log").
 
 DECISION D-14.1: nothing else is added. No `BGTaskScheduler`, no `fetch`, no `processing`, no `audio` mode from this
 stream (the talk stream owns whether live voice needs `audio`; App Review rejects declared modes an app does not use).
@@ -1331,7 +1331,7 @@ changed (D-3.2) rather than loosening them.
   states in order.
 - L5 Switch off: no file under `perflog/`, no upload for 10 s of activity, meters stopped (no display link, no watchdog
   timer: assert through a DEBUG counter); on again → `log.on` is the first event.
-- L6 Failures: `logs 404` → "Not sent: this gateway’s Hermes HQ plugin is missing or too old to keep logs." and no retry
+- L6 Failures: `logs 404` → "Not sent: this gateway’s InkBot plugin is missing or too old to keep logs." and no retry
   for 6 h (inject the clock in a unit test); `500` ×3 → 30/60/120 s; `hang` → the upload times out and nothing is lost
   (pending bytes unchanged, next upload sends the same lines once); no duplicate lines after background + foreground
   uploads race (the web's crashes #12).
@@ -1529,7 +1529,7 @@ failure with the evidence (screenshot, log excerpt, sink file).
 | D-2.1 | Diagnostics stays a pushed page inside the Settings sheet (no second sheet, no "Done"). |
 | D-2.2 | "Event listeners" row dropped (a web-page count); "Logs waiting to send" / "Logs last sent" kept as native rows. |
 | D-2.3 | Startup shows native timings only; no "Interface load" / page-side "Sign-in restore". |
-| D-2.4 | Web-view rows of Stability replaced by "Crashes caught by Hermes HQ" and "Hermes HQ stopped responding". |
+| D-2.4 | Web-view rows of Stability replaced by "Crashes caught by InkBot" and "InkBot stopped responding". |
 | D-3.1 | "Before the last reload" reads "Before the last launch" on native. |
 | D-3.2 | Empty errors wording is the web's "None since launch." |
 | D-4.1 | No "Couldn’t copy — try again" state (the copy cannot fail natively). |

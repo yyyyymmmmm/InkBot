@@ -5,7 +5,7 @@
 # Release build, no trace of the DEBUG-only debug.json hook.
 #
 #   scripts/check-share-target.sh build/dd/Build/Products/Debug-iphonesimulator/InkBot.app
-#   scripts/check-share-target.sh path/to/HermesHQ.xcarchive/Products/Applications/InkBot.app
+#   scripts/check-share-target.sh path/to/InkBot.xcarchive/Products/Applications/InkBot.app
 #
 # Reads only. A simulator build keeps its entitlements beside the build (…-Simulated.xcent); a signed build is asked
 # through codesign.

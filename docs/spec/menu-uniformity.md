@@ -2,7 +2,7 @@
 
 # Menu & Settings Row Uniformity
 
-Hermes HQ uses native Apple `UIMenu` / `UIAction` menus and grouped SwiftUI Settings cards. Because UIKit draws any `UIAction.subtitle` or `UIMenu.subtitle` on a second line (growing a row from ~24 pt to ~36 pt on Mac and ~44 pt to ~60 pt on iPhone), selective subtitles create uneven, ragged menus and push actions off-screen.
+InkBot uses native Apple `UIMenu` / `UIAction` menus and grouped SwiftUI Settings cards. Because UIKit draws any `UIAction.subtitle` or `UIMenu.subtitle` on a second line (growing a row from ~24 pt to ~36 pt on Mac and ~44 pt to ~60 pt on iPhone), selective subtitles create uneven, ragged menus and push actions off-screen.
 
 ## Standing Rules
 

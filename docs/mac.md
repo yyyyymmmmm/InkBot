@@ -1,6 +1,6 @@
 # InkBot 的 Mac Catalyst 构建
 
-Mac 与 iOS 使用相同的 `HermesHQNative` 方案。Mac 产品名为 `InkBot.app`。依赖和项目生成步骤见 [README](../README.md)。
+Mac 与 iOS 使用相同的 `InkBot` 方案。Mac 产品名为 `InkBot.app`。依赖和项目生成步骤见 [README](../README.md)。
 
 ## 本地构建
 

@@ -43,7 +43,7 @@ code** (build 238), except where a `DECISION` row in §0.1 says otherwise and gi
 | V8 | Tips | A small UIKit popover (`UIPopoverPresentationController`, adaptive `.none`) anchored at the mic. **Not** TipKit. | It does the same job with no extra framework at launch (`NAT:docs/ARCHITECTURE.md` "Keep heavy frameworks out of launch"). |
 | V9 | After the gateway accepts a memo | The local file **moves into the playback cache** under its gateway path. Your own memos never download again. | New. The web streams it again. This saves data and makes playback instant. |
 | V10 | Waveform bar count in a bubble | Draw `min(48, floor((waveWidth + 2) / 4))` bars resampled from the 48 peaks, so the shape is never clipped. | The web draws 48 and clips its overflow (`W:src/phone-ui-voice.css:163-165`). At the bubble's minimum width that hides the end of the memo and its progress. |
-| V11 | Microphone-permission copy | Use the bundle's display name ("HQ Native", which is what iOS Settings lists). Drop "and talk with <Bot>" until Talk ships. | The web says "Hermes HQ … to record memos and talk with Ivy" (`W:src/ui-voice/memo-live.ts:303`). The words must match what the owner sees in Settings. |
+| V11 | Microphone-permission copy | Use the bundle's display name ("InkBot", which is what iOS Settings lists). Drop "and talk with <Bot>" until Talk ships. | The web says "InkBot … to record memos and talk with Ivy" (`W:src/ui-voice/memo-live.ts:303`). The words must match what the owner sees in Settings. |
 | V12 | Settings keys | `hq.voice.sendOnRelease` (Bool, default **true**) and `hq.voice.memoSpeed` (1, 1.5 or 2, default 1), both in `UserDefaults.standard`. The switch UI belongs to the settings stream. | `W:src/ui-voice/flags.ts:10-18`; `W:src/ui-voice/memo-player.ts:8-22`. |
 | V13 | Memo while a reply runs | It follows Settings › Chat › Send While Replying as typed words do (owner 2026-11-18). Steer (the default): its bubble shows under the running reply, it stages, then `session.redirect` carries its prompt; turned down, it joins the queue. Queue (or Send › Queue, ⌘Return): the existing local queue as a memo item, drained with `queued:true`. | Until 2026-11-18 a memo always queued, which the owner hit as "it wouldn't send; I had to stop and send". |
 | V14 | Background playback | Not this round. No `UIBackgroundModes audio`. Playback pauses when the app leaves the screen. | The web has none (`W:ios/App/App/Info.plist:69-72`). Adding it later needs Now Playing and its own review. |
@@ -929,7 +929,7 @@ HQN_VOICE_PORT=9727 scripts/e2e-voice.sh <HQN-voice udid> [runs]
 
 Rules:
 - Use your own simulator, **`HQN-voice`**. Create it if it is missing:
-  `xcrun simctl create HQN-voice "iPhone 17 Pro"`. Never use `HQ Native`, `HQN-*` of other streams, or any web
+  `xcrun simctl create HQN-voice "iPhone 17 Pro"`. Never use `InkBot`, `HQN-*` of other streams, or any web
   app sim.
 - Never log in in a loop: one sign-in per test (`NAT:docs/ARCHITECTURE.md`; spec 01 §0 rule 4).
 - Never contact 100.101.102.104 or `*.ts.net`.
@@ -950,7 +950,7 @@ The Simulator's microphone is not reliable. The web found "voice memo recording 
 | `-InkBotDebugMemoProbe YES` | Exposes the locked recorder's live waveform to UI tests (`memo.live`, value `bars=<n>;distinct=<k>`) |
 
 Add `NSMicrophoneUsageDescription` to `NAT:App/Info.plist` (it is missing today, and recording would crash):
-"HQ Native uses the microphone to record voice memos you send to your bots."
+"InkBot uses the microphone to record voice memos you send to your bots."
 
 ## 9. Acceptance checks (all must pass before the stream is "done")
 

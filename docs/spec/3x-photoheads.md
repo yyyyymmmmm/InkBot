@@ -2,7 +2,7 @@
 
 # 3x — Photo heads
 
-Implementation spec for the "photoheads" stream of HQ Native's m9 run: a bot can wear a photo instead of its head.
+Implementation spec for the "photoheads" stream of InkBot's m9 run: a bot can wear a photo instead of its head.
 It covers the single-photo picker, the Move and Scale framer, the rule that decides whether a bot shows a photo or
 its head, the picture picker inside Edit Bot (Head tab and Upload tab), and the photo-library permission string.
 Five parity rows, listed in §1 and copied verbatim in `docs/briefs/m9/photoheads-rows.md`.
@@ -20,7 +20,7 @@ open question was decided here, none was left as a question.
 
 | Prefix | Path |
 | --- | --- |
-| `S/` | `/Users/me/Projects/hermes-hq-native-ref240/src/` (Hermes HQ phone code, build 240) |
+| `S/` | `/Users/me/Projects/hermes-hq-native-ref240/src/` (InkBot phone code, build 240) |
 | `B/` | `/Users/me/Projects/hermes-hq-native-ref240/build/` (gates: exact-string patches of the vendored renderer, i.e. what the phone actually runs) |
 | `V/` | `/Users/me/Projects/hermes-hq-native-ref240/vendor/hermes/apps/desktop/src/` |
 | `HB/` | `V/plugins/hermes-bots/` |
@@ -149,7 +149,7 @@ No row is proposed as web-shell-only. No row needs a relay, plugin or real-gatew
 
 ### 2.5 The permission string (L1027)
 
-`NSPhotoLibraryUsageDescription` = "Select photos to attach to your Hermes HQ chat." (`IOS/App/Info.plist:27`).
+`NSPhotoLibraryUsageDescription` = "Select photos to attach to your InkBot chat." (`IOS/App/Info.plist:27`).
 Native's `App/Info.plist` has the camera, microphone, local-network and photo-add strings (`NAT/App/Info.plist:36-39`)
 and no photo-library string.
 
@@ -756,8 +756,8 @@ Add to `NAT/App/Info.plist`, next to the camera string:
 <key>NSPhotoLibraryUsageDescription</key><string>Choose photos to attach to your chat or to use as a bot’s picture.</string>
 ```
 
-- **DECISION:** this wording, not the web's "Select photos to attach to your Hermes HQ chat." Why: the same plist
-  serves both identities ("HQ Native" and "Hermes HQ"), native's camera string already dropped the app name
+- **DECISION:** this wording, not the web's "Select photos to attach to your InkBot chat." Why: the same plist
+  serves both identities ("InkBot" and "InkBot"), native's camera string already dropped the app name
   ("Take a photo to attach to your chat."), and the string now also has to cover bot pictures.
 - The system never shows it today: both pickers run out of process and need no permission. It is there so that a
   later feature that does ask for the library has a string and the row is closed. Do not add
@@ -842,7 +842,7 @@ Stress tester: the same three on **9955**, **9956**, **9957**, with `--bots 200`
 The shape of `scripts/e2e-settings.sh`: refuses busy ports, starts the fixtures above on
 `HQN_PHOTOHEADS_PORTS` (default `"9950 9951 9952"`), stops only what it started, passes
 `TEST_RUNNER_HQN_PHOTOHEADS_A/_B/_OLD`, `TEST_RUNNER_HQN_PHOTOHEADS_MEDIA` and `TEST_RUNNER_HQN_SHOTS`, runs
-`-only-testing:HermesHQNativeUITests/PhotoHeadsEndToEndTests` on the given simulator with
+`-only-testing:InkBotUITests/PhotoHeadsEndToEndTests` on the given simulator with
 `-derivedDataPath ${HQN_DD:-build/dd-photoheads}`, and prints `scripts/e2e-summary.py`. `HQN_E2E_ONLY` picks tests.
 The simulator UDID is required when `HQ_SIM` is unset (no default simulator in this script).
 

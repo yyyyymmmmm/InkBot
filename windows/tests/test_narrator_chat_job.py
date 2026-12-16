@@ -96,7 +96,7 @@ class Workflow(unittest.TestCase):
         build = self.doc['jobs']['build']
         self.assertNotIn('needs', build)
         self.assertNotIn('narrator-chat', json.dumps(build).lower())
-        product = [s['with']['path'] for s in build['steps'] if s.get('with', {}).get('name') == 'HermesHQ-win-x64']
+        product = [s['with']['path'] for s in build['steps'] if s.get('with', {}).get('name') == 'InkBot-win-x64']
         self.assertEqual(product, ['windows/build/app'])
         gates = {s.get('name'): s.get('if') for s in build['steps']}
         broad = "runner.os == 'Windows' && runner.environment == 'github-hosted' && vars.HQW_DESKTOP_PROOF == '1'"

@@ -2,7 +2,7 @@
 
 # 03 — Opening a chat and its history
 
-Spec for the native (Swift) rebuild of Hermes HQ. Describes what the web client (release-build238) does today when a
+Spec for the native (Swift) rebuild of InkBot. Describes what the web client (release-build238) does today when a
 chat is opened: the history reads, the message model, the caches that make reopen instant, how tool calls are drawn,
 markdown/code rules and what one turn looks like. Streaming events, sending, approvals and the socket itself are
 specified elsewhere; they appear here only where the open path depends on them.
@@ -506,7 +506,7 @@ anything is happening"). `HermesKit/Chat/ExternalTurn.swift`, `LiveChatSession+E
 - **Signal.** The gateway's durable ledger: `session_admissions` (`queued`/`started`) and `worker_executions`
   (`registered`/`running`) rows for the chat in the profile's `state.db` — the read `hermes serve` itself makes before
   refusing a typed send with `4090 SESSION_OWNER_BUSY` (`tui_gateway/session_lifecycle._canonical_ledger_refusal`).
-  Hermes exposes it through no API, so the Hermes HQ add-on (0.9.6+) serves it: `GET
+  Hermes exposes it through no API, so the InkBot add-on (0.9.6+) serves it: `GET
   /api/plugins/hermes-hq-push/sessions/working?profile=P` → `{"sessions": [{profile, id, status, kind}]}`
   (`unknown` admissions never count: they don't end by themselves). Authoritative when present.
 - **Fallback (no route, 404; asked again after 10 min).** The stored rows: the gateway writes each step as it goes, so

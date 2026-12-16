@@ -960,7 +960,7 @@ the viewer on success. With a legacy plugin and no browser, the same request sit
 `askToInstall`, `R:src/browser-watch/setup.ts:34-51`: the main bot of the gateway (`setupBot`); open its chat
 (`openBotFromBots`); wait up to 80 × 50 ms for the chat's session; if the queue already holds a prompt with the same
 text, done; else `enqueueQueuedPrompt(sessionId, {text: BROWSER_SETUP_PROMPT, displayText: QUEUE_TITLE,
-attachments: []})` with `QUEUE_TITLE = 'Install the Hermes HQ browser plugin on this Hermes.'` (`:28`). The queue
+attachments: []})` with `QUEUE_TITLE = 'Install the InkBot browser plugin on this Hermes.'` (`:28`). The queue
 sends it when the bot is free: at once when idle, after the running reply otherwise
 (`V:store/composer-queue.ts:198-230`); the bubble and the queue row show the title, not the long prompt
 (`V:app/session/hooks/use-prompt-actions/submit.ts:418`). Errors (`:37,38,46,49`):
@@ -982,7 +982,7 @@ New `N:App/Presence/MainBotRequest.swift`:
 ```swift
 @MainActor enum MainBotRequest {
     struct Failure: LocalizedError { let errorDescription: String? }
-    static let browserTitle = "Install the Hermes HQ browser plugin on this Hermes."
+    static let browserTitle = "Install the InkBot browser plugin on this Hermes."
 
     /// The gateway's main bot, or the web's words for why there is none.
     static func mainBot(_ bots: [Bot]) throws -> Bot      // PushSetupOffer.setupBot; else Failure("Couldn’t find the main bot…")
@@ -1060,8 +1060,8 @@ change it.
 | Legacy plugin, no browser | the existing empty state with `Ask Hermes to Update It` |
 | After the tap | button `Asking…`, disabled |
 | No main bot in the roster | under the button: `Couldn’t find the main bot on the computer running Hermes. Open Bots and try again.` |
-| Main bot idle | viewer closes; the main bot's chat opens; a sending bubble reads `Install the Hermes HQ browser plugin on this Hermes.`; the bot starts replying |
-| Main bot mid-reply | viewer closes; the chat opens; the queue card above the composer lists `Install the Hermes HQ browser plugin on this Hermes.`; it sends when the reply ends |
+| Main bot idle | viewer closes; the main bot's chat opens; a sending bubble reads `Install the InkBot browser plugin on this Hermes.`; the bot starts replying |
+| Main bot mid-reply | viewer closes; the chat opens; the queue card above the composer lists `Install the InkBot browser plugin on this Hermes.`; it sends when the reply ends |
 | Asked twice while still queued | one queue row, not two |
 | Chat did not open in 4 s | alert `Couldn’t Ask Hermes` · `The bot’s chat didn’t open in time. Try again.` |
 | Asked from Bot Info (or from a viewer the notice opened over a sheet) | the sheet closes with the viewer; the main bot's chat shows the request |
@@ -1074,9 +1074,9 @@ The field is left empty: nothing is typed for the person to send.
 ### 10.5 Acceptance
 
 - G1. `/__fixture/browser {"plugin":"missing"}`, chat ⋯ › Watch Browser → setup screen; tap the button: within 3 s
-  the main bot's chat is on screen with a user bubble "Install the Hermes HQ browser plugin on this Hermes.", the
+  the main bot's chat is on screen with a user bubble "Install the InkBot browser plugin on this Hermes.", the
   composer is empty, and `GET /__fixture/state` shows exactly one `prompt.submit` for `default` whose `text` starts
-  with "Please install Hermes HQ's browser plugin".
+  with "Please install InkBot's browser plugin".
 - G2. With a reply running (`/__fixture/plan {"plans":[{"replyDelay":20}]}` and a first message sent), ask from the
   viewer: the queue card shows the title, no `prompt.submit` with the install text yet; after `/__fixture/finish`
   one such submit carries `queued: true`.
@@ -1185,7 +1185,7 @@ closed in the background (a held browser stays held two minutes on the plugin's 
 ### 11.3 UI states
 
 No new words. While the link is down the viewer shows what it shows today ("Reconnecting…" over the last page; the
-stalled state's "<Name>’s Browser Isn’t Responding" / "It may be busy or restarting. Hermes HQ keeps trying."). The
+stalled state's "<Name>’s Browser Isn’t Responding" / "It may be busy or restarting. InkBot keeps trying."). The
 change is how soon the page moves again.
 
 ### 11.4 Acceptance
@@ -1282,7 +1282,7 @@ Stress tester: the same with `--port 9935 --bots 50` and its own credentials fil
 A copy of `scripts/e2e-browser.sh` that: refuses to run without a UDID argument; uses
 `PORT=${HQN_PRESENCE_PORT:-9930}`; starts `presence-gateway.py`; passes
 `TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/build/fixtures/e2e-presence.json TEST_RUNNER_HQN_UI_PRESENCE=1`; runs
-`-only-testing:HermesHQNativeUITests/PresenceEndToEndTests` (`HQN_PRESENCE_ONLY` narrows it); honours `HQN_DD`
+`-only-testing:InkBotUITests/PresenceEndToEndTests` (`HQN_PRESENCE_ONLY` narrows it); honours `HQN_DD`
 (default `build/dd`, inside the worktree) and `HQN_SKIP_XCODEGEN`; stops the fixture on exit; writes
 `build/last-e2e-presence.log`.
 
@@ -1544,11 +1544,11 @@ Jobs side: `docs/spec/3x-jobs.md` §12. Owner steps (there are none to take): `d
 
 **DECISION D41a (revises n20's D41/D47) — one shared extension, no new build flag.** Rather than a target of its own
 (`HermesHQLive`, gated by `project-live.yml`/`HQ_LIVE_ACTIVITY=YES`, needing `com.charlesmcdowell.dispatch.live`
-registered), this reuses `HermesHQTalkActivity` — the extension Talk's own Live Activity already ships in
+registered), this reuses `InkBotTalkActivity` — the extension Talk's own Live Activity already ships in
 (`docs/spec/3x-talk-background.md`) — by vending a second `Widget` from its one `WidgetBundle`. It is embedded, and
 `NSSupportsLiveActivities` is already set, under exactly the same condition Talk's already is: the original identity
 (`HQ_IDENTITY=original`), never the Mac. `LiveActivityBuild.extensionEmbedded` checks for
-`HermesHQTalkActivity.appex` (was `HermesHQLive.appex`). This needed no App ID, no profile, and no `Info.plist`
+`InkBotTalkActivity.appex` (was `HermesHQLive.appex`). This needed no App ID, no profile, and no `Info.plist`
 change — Talk's shipped feature already carries all three.
 
 ### 17.1 A long turn
@@ -1629,7 +1629,7 @@ tool calls for whatever bot or session it's showing so that you can understand w
 - **DECISION D50 — the words stay sealed.** A pushed `content-state` carries only `phase`, `startedAt`, `endedAt` and
   `seal` — the trail as `{"step", "recent", "steps"}` sealed with the same per-account key, box and `kid` as a sealed
   alert (`Shared/PushSeal.swift`). The widget extension opens it (`Shared/LiveStepsSeal.swift`) with the keys it reads
-  through its new keychain group (`TalkActivityWidget/HermesHQTalkActivity.entitlements`, the same group
+  through its new keychain group (`TalkActivityWidget/InkBotTalkActivity.entitlements`, the same group
   NotificationService reads; team profiles allow it, no portal change). The relay accepts a liveactivity push only in
   that shape, so it and Apple still see no words. A seal no key here opens falls back to "Working…".
 - `NSSupportsLiveActivitiesFrequentUpdates` is on (`App/Info.plist`) for a larger budget of prompt pushed updates.
@@ -1665,9 +1665,9 @@ Talk's — use `lockScreenGlass()` (TalkActivityWidget/LockScreenGlass.swift):
 ### 17.5 Builds
 
 **DECISION D47 (revises n20's D47):** no `project-live.yml`, no `HQ_LIVE_ACTIVITY` flag. `project.yml` adds
-`LiveKit` to three existing targets' sources — `HermesHQNative`, `HermesHQNotifications`, `HermesHQTalkActivity` —
+`LiveKit` to three existing targets' sources — `InkBot`, `InkBotNotifications`, `InkBotTalkActivity` —
 and nothing else changes about how any of them are built. Availability rides entirely on whether
-`HermesHQTalkActivity` is embedded, which `project-original.yml` already decides for Talk's sake. Mac Catalyst
+`InkBotTalkActivity` is embedded, which `project-original.yml` already decides for Talk's sake. Mac Catalyst
 compiles every file here (guarded with `#if canImport(ActivityKit) && !targetEnvironment(macCatalyst)` where it
 touches ActivityKit, matching `App/Chat/Voice/TalkActivity.swift`'s existing pattern) but shows no switch and starts
 nothing (`LiveActivityBuild.extensionEmbedded` is `false` under `targetEnvironment(macCatalyst)`).

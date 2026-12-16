@@ -148,7 +148,7 @@ jobs:
         shell: pwsh
         run: |
           & ./windows/build/reply-probe/ReplyProbe.exe guard toasts; if ($LASTEXITCODE -ne 0) { throw 'Desktop proof refused.' }
-          if ((Test-Path "$env:LOCALAPPDATA/HermesHQ") -or (Get-Process HermesHQ -ErrorAction SilentlyContinue)) { throw 'Refusing an existing app profile or process.' }
+          if ((Test-Path "$env:LOCALAPPDATA/HermesHQ") -or (Get-Process InkBot -ErrorAction SilentlyContinue)) { throw 'Refusing an existing app profile or process.' }
           if (Test-Path "windows/build/shots") { throw 'Refusing a pre-existing screenshot directory.' }
           $fix = "windows/build/fixtures"; $shots = (New-Item -ItemType Directory "windows/build/shots").FullName
           Remove-Item "$fix/shots-perf.json" -ErrorAction SilentlyContinue
@@ -311,11 +311,11 @@ jobs:
           $cfg | ConvertTo-Json -Depth 5 | Set-Content "$fix/automation.json"
           $env:HQW_AUTOMATION = (Resolve-Path "$fix/automation.json").Path
           # [WIN-EXIT-CRASH-DUMP] 0xC000027B (a stowed WinUI exception) at exit hit 4 of 7 runs on 2026-11-22 with an empty
-          # Application event log. Windows Error Reporting keeps a minidump of any HermesHQ.exe crash (every launch in this
+          # Application event log. Windows Error Reporting keeps a minidump of any InkBot.exe crash (every launch in this
           # job, runner only) in shots/dumps, and a crash's dump is read with cdb's !analyze below, so the run names what threw.
           $dumps = "$shots/dumps"
           New-Item -ItemType Directory -Force -Path $dumps | Out-Null
-          $wer = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\HermesHQ.exe'
+          $wer = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\InkBot.exe'
           New-Item -Force -Path $wer | Out-Null
           New-ItemProperty -Force -Path $wer -Name DumpFolder -PropertyType ExpandString -Value (Resolve-Path $dumps).Path | Out-Null
           New-ItemProperty -Force -Path $wer -Name DumpType -PropertyType DWord -Value 2 | Out-Null
@@ -336,7 +336,7 @@ jobs:
           $launchLog = "$shots/launch.log"
           "runner shell: $((whoami /groups | Select-String 'Mandatory Label') -replace '\s+', ' ')" | Tee-Object -FilePath $launchLog -Append
           "runner UAC EnableLUA: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name EnableLUA -ErrorAction SilentlyContinue).EnableLUA)" | Tee-Object -FilePath $launchLog -Append
-          $exe = (Resolve-Path "windows/build/app/HermesHQ.exe").Path
+          $exe = (Resolve-Path "windows/build/app/InkBot.exe").Path
           $app = Start-Process $exe -PassThru
           "launch: normal app process (pid $($app.Id))" | Tee-Object -FilePath $launchLog -Append
           if (-not $app.WaitForExit(900000)) { Stop-Process -Id $app.Id -Force; Write-Host "the app didn't finish in 15 minutes" }
@@ -377,7 +377,7 @@ jobs:
           # Only the exact cold reply read back by THIS app/run; no synthetic activation, relaunch, or fallback.
           $coldLog = "$shots/toast-cold.log"
           $stamp = "$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)"
-          $appLog = "$env:LOCALAPPDATA/HermesHQ/logs/hermes-hq.log"
+          $appLog = "$env:LOCALAPPDATA/HermesHQ/logs/inkbot.log"
           $walkLogs = @("$appLog.1", $appLog) | Where-Object { Test-Path $_ }
           $quietVerdict = python windows/ci/check_toast_quiet.py
           $quietOk = $LASTEXITCODE -eq 0 -and $quietVerdict -is [string] -and $quietVerdict -ceq 'quiet readback: complete; banner unverified'
@@ -398,7 +398,7 @@ jobs:
             throw 'Missing or conflicting verdict for the cold notification; no invocation.'
           } elseif (!(Test-Path -LiteralPath $receipt -PathType Leaf) -or (Get-Item -LiteralPath $receipt).Length -ne $stamp.Length -or ![string]::Equals([IO.File]::ReadAllText($receipt), $stamp, [StringComparison]::Ordinal)) {
             throw 'Missing or stale one-use cold receipt; no invocation.'
-          } elseif (Get-Process HermesHQ -ErrorAction SilentlyContinue) {
+          } elseif (Get-Process InkBot -ErrorAction SilentlyContinue) {
             throw 'Cold launch requires the app to be stopped.'
           } else {
             $coldKey = $ready[0].Matches[0].Groups[1].Value
@@ -420,7 +420,7 @@ jobs:
                 $opened = $new -match "toast cold launch opened chat key $coldKey$"
                 if ($launched -and $opened) { break }
               }
-              $relaunched = @(Get-Process HermesHQ -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.StartTime.ToUniversalTime() -ge $invokeAt })
+              $relaunched = @(Get-Process InkBot -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.StartTime.ToUniversalTime() -ge $invokeAt })
               if ($launched -and $opened -and $relaunched.Count -eq 1 -and (Test-Path "$shots/toast-cold-opened.png")) {
                 "cold launch: verified new app, Kind AppNotification and loaded chat key $coldKey" | Tee-Object -FilePath $coldLog
               } elseif ($relaunched.Count -gt 0 -or $launched -or $opened) {
@@ -435,13 +435,13 @@ jobs:
           # [link-drop guard] AppState's '[rpc] link dropped' and 'listener threw' notes between the first composer walk
           # and the next extra's sign-in (WalkProof.LinkDrops): printed first, and the step fails on any.
           $linkDrops = @(); $inComposer = $false
-          foreach ($line in @(Get-Content "$shots/hermes-hq.log.1", "$shots/hermes-hq.log" -ErrorAction SilentlyContinue)) {
+          foreach ($line in @(Get-Content "$shots/inkbot.log.1", "$shots/inkbot.log" -ErrorAction SilentlyContinue)) {
             if ($line.Contains('[automation] composer walk ')) { $inComposer = $true }
             elseif ($inComposer -and ($line.Contains('[automation] signed in to ') -or $line.EndsWith('[automation] done'))) { $inComposer = $false }
             if ($inComposer -and ($line.Contains('[rpc] link dropped') -or $line.Contains('listener threw'))) { $linkDrops += $line }
           }
           Write-Host "--- link drops during the composer walks: $($linkDrops.Count)"; $linkDrops | ForEach-Object { Write-Host $_ }
-          Write-Host "--- app log"; Get-Content "$shots/hermes-hq.log" -ErrorAction SilentlyContinue
+          Write-Host "--- app log"; Get-Content "$shots/inkbot.log" -ErrorAction SilentlyContinue
           Write-Host "--- .pri files"; Get-ChildItem windows/build/app -Filter *.pri | Format-Table Name, Length
           Write-Host "--- Windows Application log errors (last 10 min)"
           Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue |
@@ -468,7 +468,7 @@ jobs:
           python windows/ci/check_walk_pngs.py $shots; if ($LASTEXITCODE -ne 0) { throw "Invalid screenshots." }
           $walk = Get-Content "$shots/automation.log"
           if (-not ($walk -match ' done$') -or ($walk -match ' failed:')) { throw "The screenshot walk did not finish cleanly." }
-          if (Select-String -Path "$shots/hermes-hq.log" -SimpleMatch "couldn't open ") { throw "A place opened its error page." }
+          if (Select-String -Path "$shots/inkbot.log" -SimpleMatch "couldn't open ") { throw "A place opened its error page." }
           foreach ($d in $extraDefs) {
             foreach ($place in $d.places) {
               if (-not (Test-Path "$shots/*-$($d.tag)-$place.png")) { throw "Missing screenshot: $($d.tag)-$place" }
@@ -495,7 +495,7 @@ jobs:
         run: |
           & ./windows/build/reply-probe/ReplyProbe.exe guard; if ($LASTEXITCODE -ne 0) { throw 'Desktop proof refused.' }
           $fix = "windows/build/fixtures"
-          $exe = (Resolve-Path "windows/build/app/HermesHQ.exe").Path
+          $exe = (Resolve-Path "windows/build/app/InkBot.exe").Path
           function Run-Pass($tag, $port, $walk, $shotNames) {
             $dir = (New-Item -ItemType Directory -Force "windows/build/shots/$tag").FullName
             Remove-Item "$fix/shots-$tag.json" -ErrorAction SilentlyContinue
@@ -515,12 +515,12 @@ jobs:
             } finally {
               Remove-Item Env:HQW_AUTOMATION -ErrorAction SilentlyContinue
               Stop-Process -Id $gw.Id -Force -ErrorAction SilentlyContinue
-              Copy-Item "$env:LOCALAPPDATA/HermesHQ/logs/hermes-hq.log" "$dir/hermes-hq.log" -ErrorAction SilentlyContinue
+              Copy-Item "$env:LOCALAPPDATA/HermesHQ/logs/inkbot.log" "$dir/inkbot.log" -ErrorAction SilentlyContinue
             }
             Get-ChildItem $dir | Format-Table Name, Length
             if (-not (Test-Path "$dir/automation.log")) { throw "The $tag run left no automation.log." }
             Get-Content "$dir/automation.log"
-            Select-String -Path "$dir/hermes-hq.log" -SimpleMatch "walk $walk" -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+            Select-String -Path "$dir/inkbot.log" -SimpleMatch "walk $walk" -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
             $log = Get-Content "$dir/automation.log"
             if ($app.ExitCode -ne 0 -or -not ($log -match ' done$') -or ($log -match ' failed:')) { throw "The $tag walk did not finish cleanly." }
             python windows/ci/check_walk_pngs.py $dir; if ($LASTEXITCODE -ne 0) { throw "Invalid $tag screenshots." }
@@ -575,7 +575,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: success()
         with:
-          name: HermesHQ-win-x64
+          name: InkBot-win-x64
           path: windows/build/app
 
   # One push must explicitly request this proof. No repository setting grants it;

@@ -300,13 +300,13 @@ public sealed class WindowsCoreSecurityFixesTests
     // ---------------------------------------------------------------- SEC-H15 + SEC-M19 / WCA-02 + WUW-07 + WCA-03
 
     [Theory]
-    [InlineData("https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.0.0/HermesHQ-win-x64.zip", true)]
+    [InlineData("https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.0.0/InkBot-win-x64.zip", true)]
     [InlineData("https://objects.githubusercontent.com/github-production-release-asset/123", true)]
     [InlineData("https://release-assets.githubusercontent.com/github-production-release-asset/123", true)]
     [InlineData("https://api.github.com/repos/mrcharlesiv/hermes-hq-app/releases", true)]
-    [InlineData("http://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.0.0/HermesHQ-win-x64.zip", false)]
-    [InlineData("https://example.invalid/HermesHQ-win-x64.zip", false)]
-    [InlineData("https://github.com.evil.example/HermesHQ-win-x64.zip", false)]
+    [InlineData("http://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.0.0/InkBot-win-x64.zip", false)]
+    [InlineData("https://example.invalid/InkBot-win-x64.zip", false)]
+    [InlineData("https://github.com.evil.example/InkBot-win-x64.zip", false)]
     [InlineData("https://user:pass@github.com/mrcharlesiv/hermes-hq-app/releases", false)]
     [InlineData("https://@github.com/mrcharlesiv/hermes-hq-app/releases", false)]
     [InlineData("file:///C:/Windows/System32/calc.exe", false)]
@@ -327,7 +327,7 @@ public sealed class WindowsCoreSecurityFixesTests
             "prerelease": false,
             "html_url": "file:///C:/Windows/notepad.exe",
             "assets": [
-              { "name": "HermesHQ-win-x64.zip", "browser_download_url": "https://evil.example/HermesHQ-win-x64.zip", "size": 100 },
+              { "name": "InkBot-win-x64.zip", "browser_download_url": "https://evil.example/InkBot-win-x64.zip", "size": 100 },
               { "name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v9.9.9/SHA256SUMS.txt", "size": 100 }
             ]
           },
@@ -337,7 +337,7 @@ public sealed class WindowsCoreSecurityFixesTests
             "prerelease": false,
             "html_url": "javascript:alert(1)",
             "assets": [
-              { "name": "HermesHQ-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.0.0/HermesHQ-win-x64.zip", "size": 100 },
+              { "name": "InkBot-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.0.0/InkBot-win-x64.zip", "size": 100 },
               { "name": "SHA256SUMS.txt", "browser_download_url": "https://objects.githubusercontent.com/sums/SHA256SUMS.txt", "size": 100 }
             ]
           }
@@ -357,29 +357,29 @@ public sealed class WindowsCoreSecurityFixesTests
         Directory.CreateDirectory(tempRoot);
         try
         {
-            // Build a valid test zip containing HermesHQ.exe
+            // Build a valid test zip containing InkBot.exe
             var srcDir = Path.Combine(tempRoot, "src");
             Directory.CreateDirectory(srcDir);
-            File.WriteAllText(Path.Combine(srcDir, "HermesHQ.exe"), "stub-exe");
+            File.WriteAllText(Path.Combine(srcDir, "InkBot.exe"), "stub-exe");
             var sampleZip = Path.Combine(tempRoot, "sample.zip");
             ZipFile.CreateFromDirectory(srcDir, sampleZip);
             var zipBytes = File.ReadAllBytes(sampleZip);
             var zipSha = Convert.ToHexString(SHA256.HashData(zipBytes)).ToLowerInvariant();
-            var sumsText = $"{zipSha}  HermesHQ-win-x64.zip\n";
+            var sumsText = $"{zipSha}  InkBot-win-x64.zip\n";
 
-            var zipAsset = new WindowsReleaseAsset("HermesHQ-win-x64.zip", "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.2.3/HermesHQ-win-x64.zip", zipBytes.Length);
+            var zipAsset = new WindowsReleaseAsset("InkBot-win-x64.zip", "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.2.3/InkBot-win-x64.zip", zipBytes.Length);
             var sumAsset = new WindowsReleaseAsset("SHA256SUMS.txt", "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v1.2.3/SHA256SUMS.txt", sumsText.Length);
 
             using var http = new HttpClient(new StubHandler(req =>
             {
                 var u = req.RequestUri!.AbsoluteUri;
-                if (u.EndsWith("HermesHQ-win-x64.zip", StringComparison.Ordinal) && u.Contains("github.com", StringComparison.Ordinal))
+                if (u.EndsWith("InkBot-win-x64.zip", StringComparison.Ordinal) && u.Contains("github.com", StringComparison.Ordinal))
                 {
                     var redirect = new HttpResponseMessage(HttpStatusCode.Found);
-                    redirect.Headers.Location = new Uri("https://objects.githubusercontent.com/assets/HermesHQ-win-x64.zip");
+                    redirect.Headers.Location = new Uri("https://objects.githubusercontent.com/assets/InkBot-win-x64.zip");
                     return redirect;
                 }
-                if (u == "https://objects.githubusercontent.com/assets/HermesHQ-win-x64.zip")
+                if (u == "https://objects.githubusercontent.com/assets/InkBot-win-x64.zip")
                     return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(zipBytes) };
                 if (u.EndsWith("SHA256SUMS.txt", StringComparison.Ordinal))
                     return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(sumsText, Encoding.UTF8, "text/plain") };
@@ -406,14 +406,14 @@ public sealed class WindowsCoreSecurityFixesTests
                 fullRelease,
                 u3Root,
                 signatureVerifier: p => { verifiedPath = p; return new AuthenticodeResult(true, Subject: "CN=Hermes"); });
-            Assert.Equal(Path.Combine(staged.ContentDir, "HermesHQ.exe"), verifiedPath);
+            Assert.Equal(Path.Combine(staged.ContentDir, "InkBot.exe"), verifiedPath);
             Assert.True(File.Exists(verifiedPath));
 
             // 4. Redirect to untrusted host fails closed
             using var evilRedirectHttp = new HttpClient(new StubHandler(_ =>
             {
                 var r = new HttpResponseMessage(HttpStatusCode.Found);
-                r.Headers.Location = new Uri("https://evil.example/HermesHQ-win-x64.zip");
+                r.Headers.Location = new Uri("https://evil.example/InkBot-win-x64.zip");
                 return r;
             }));
             await Assert.ThrowsAsync<InvalidDataException>(() =>
@@ -518,7 +518,7 @@ public sealed class WindowsCoreSecurityFixesTests
         {
             var sub = Path.Combine(root, badFolder);
             Directory.CreateDirectory(sub);
-            File.WriteAllText(Path.Combine(sub, "HermesHQ.exe"), "stub");
+            File.WriteAllText(Path.Combine(sub, "InkBot.exe"), "stub");
             Assert.Throws<InvalidDataException>(() => WindowsAppUpdater.ResolveStagedContentRoot(root));
         }
         finally

@@ -16,17 +16,17 @@
 set -eu
 stage="$(mktemp -d)"
 xcodegen generate
-mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative \
+mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+xcodebuild -project InkBot.xcodeproj -scheme InkBot \
   -configuration Release -destination 'generic/platform=iOS' \
   -derivedDataPath "$stage/dd" -onlyUsePackageVersionsFromResolvedFile \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' DEVELOPMENT_TEAM='' ARCHS=arm64 build
-app="$stage/Payload/HermesHQNative.app"
+app="$stage/Payload/InkBot.app"
 mkdir -p "$stage/Payload"
-ditto --norsrc --noextattr "$stage/dd/Build/Products/Release-iphoneos/HermesHQNative.app" "$app"
+ditto --norsrc --noextattr "$stage/dd/Build/Products/Release-iphoneos/InkBot.app" "$app"
 plutil -p "$app/Info.plist"
-lipo -archs "$app/HermesHQNative"
+lipo -archs "$app/InkBot"
 printf '%s\n' "$stage"
 ```
 
