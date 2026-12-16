@@ -32,6 +32,8 @@ struct InkBotFeedbackView: View {
     @State private var screenshots: [Data] = []
     @State private var diagnostics: String?
     @State private var preview = false
+    @State private var log: String?
+    @State private var logPreview = false
     @State private var sending = false
     @State private var refreshing = false
     @State private var failure: String?
@@ -43,7 +45,8 @@ struct InkBotFeedbackView: View {
     private var text: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var busy: Bool { sending || !selection.isEmpty }
     private var fallbackText: String {
-        ["InkBot · " + category.title, text, contact, diagnostics ?? ""]
+        ["InkBot · " + category.title, text, contact, diagnostics ?? "",
+         log == nil ? "" : "[Log attached: \(Service.logAttachmentFilename)]"]
             .filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
@@ -93,7 +96,7 @@ struct InkBotFeedbackView: View {
         .task(id: scenePhase) { if scenePhase == .active { await refresh() } }
         .task(id: selection) { await loadScreenshots() }
         .sheet(isPresented: $mail) {
-            FeedbackMail(text: fallbackText, images: screenshots) { result in
+            FeedbackMail(text: fallbackText, images: screenshots, log: log) { result in
                 mail = false
                 if result == .failed { failure = String(localized: "Email could not be sent.") }
             }
@@ -182,6 +185,23 @@ struct InkBotFeedbackView: View {
                     Text(verbatim: diagnostics).font(Font.inkBotMono(.footnote)).textSelection(.enabled)
                 }
             }
+            Toggle(isOn: Binding(
+                get: { log != nil },
+                set: { log = $0 ? Service.logAttachmentText() : nil; logPreview = false }
+            )) {
+                SettingsRowLabel(title: String(localized: "Attach recent log"), systemImage: "doc.text")
+            }
+            .accessibilityIdentifier("feedback.attachLog")
+            if let log {
+                DisclosureGroup("Preview log attachment", isExpanded: $logPreview) {
+                    VStack(alignment: .leading, spacing: dp(6)) {
+                        Text(String(localized: "Attached as \(Service.logAttachmentFilename) (\(Self.size(log))). Secrets and addresses are removed."))
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                        Text(verbatim: String(log.suffix(6000)))
+                            .font(Font.inkBotMono(.footnote)).textSelection(.enabled)
+                    }
+                }
+            }
         } header: {
             InkBotSectionLabel { Text("Additional information (optional)") }
         } footer: {
@@ -225,6 +245,10 @@ struct InkBotFeedbackView: View {
         } header: { InkBotSectionLabel { Text("Recent submissions") } }
     }
 
+    private static func size(_ text: String) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(text.utf8.count), countStyle: .file)
+    }
+
     private func status(_ raw: String) -> String {
         switch raw {
         case "received": String(localized: "Received")
@@ -246,12 +270,14 @@ struct InkBotFeedbackView: View {
         failure = nil
         do {
             receipt = try await service.submit(category: category, message: text, contact: contact,
-                                               screenshots: screenshots, diagnostics: diagnostics)
+                                               screenshots: screenshots, diagnostics: diagnostics, log: log)
             message = ""
             contact = ""
             screenshots = []
             diagnostics = nil
             preview = false
+            log = nil
+            logPreview = false
         } catch {
             failure = error.localizedDescription
         }
@@ -293,6 +319,7 @@ struct InkBotFeedbackView: View {
 private struct FeedbackMail: UIViewControllerRepresentable {
     let text: String
     let images: [Data]
+    let log: String?
     let finish: (MFMailComposeResult) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
@@ -305,6 +332,10 @@ private struct FeedbackMail: UIViewControllerRepresentable {
         composer.setMessageBody(text, isHTML: false)
         for (index, jpeg) in images.enumerated() {
             composer.addAttachmentData(jpeg, mimeType: "image/jpeg", fileName: "screenshot-\(index + 1).jpg")
+        }
+        if let log {
+            composer.addAttachmentData(Data(log.utf8), mimeType: "text/plain",
+                                       fileName: InkBotFeedbackService.logAttachmentFilename)
         }
         return composer
     }

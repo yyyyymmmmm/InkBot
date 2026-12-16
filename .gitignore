@@ -11,5 +11,3 @@ __pycache__/
 *.swiftdoc
 *.swiftsourceinfo
 
-# Local support destination imported from the companion app
-/App/Resources/InkBotFeedback.plist

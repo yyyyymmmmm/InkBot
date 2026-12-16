@@ -39,7 +39,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         MacSavedWidth.migrate()                           // [mac-idiom] saved pane widths in screen points, once
         #endif
         AppVisibility.shared.install()                    // [battery] unified Mac occlusion / focus / sleep state
-        CrashCapture.install()                         // Documents/Logs: the app log and crash records (DiagnosticLog.swift)
+        CrashCapture.install()                         // Library/Caches/Logs: the app log and crash records (DiagnosticLog.swift)
         #if targetEnvironment(macCatalyst)
         // [perf] Defer Sparkle framework dlopen + SPUUpdater setup past the first frame.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { MacUpdater.start() }
