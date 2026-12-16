@@ -89563,6 +89563,16 @@
         }
       }
     },
+    "This setting isn’t available on this gateway.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此网关没有这项设置。"
+          }
+        }
+      }
+    },
     "This setup link has expired. Create a new one.": {
       "localizations": {
         "zh-Hans": {

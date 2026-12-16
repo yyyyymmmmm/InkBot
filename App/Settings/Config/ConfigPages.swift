@@ -582,9 +582,26 @@ struct ConfigFieldEditor: View {
 
     private var field: ConfigFieldModel? { store.field(key) }
 
+    private var loadFailed: Bool {
+        if case .failed = store.phase { return true }
+        return false
+    }
+
     var body: some View {
         List { Group {
             ConfigFailureSection(store: store)
+            if field == nil {
+                // Never a blank page: loading, or a key this gateway does not offer.
+                if store.config == nil, !loadFailed {
+                    LoadingSection()
+                } else {
+                    Section {
+                        Text("This setting isn’t available on this gateway.")
+                            .foregroundStyle(Color.inkBotLabel2)
+                            .accessibilityIdentifier("config-editor.unavailable")
+                    }
+                }
+            }
             if let field {
                 editor(field)
                 if let description = field.description {
