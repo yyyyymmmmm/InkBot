@@ -6,16 +6,16 @@
 import SwiftUI
 import UIKit
 
-final class CapabilitiesHubController: UIHostingController<HQScaledRoot<CapabilitiesHubView>> {
+final class CapabilitiesHubController: UIHostingController<InkBotScaledRoot<CapabilitiesHubView>> {
     /// `settingsPage`: opened under Settings, so on the Mac its rows (and its pages' rows) are Settings' rows.
     init(services: any AppServices, settingsPage: Bool = false, reveal: String? = nil) {
         let router = SettingsRouter(services: services, navigation: nil)
-        super.init(rootView: HQScaledRoot(CapabilitiesHubView(services: services, router: router, settingsPage: settingsPage, reveal: reveal)))
+        super.init(rootView: InkBotScaledRoot(CapabilitiesHubView(services: services, router: router, settingsPage: settingsPage, reveal: reveal)))
         title = settingsPage ? String(localized: "Tools & Extensions") : String(localized: "Capabilities")
         navigationItem.largeTitleDisplayMode = .never
         view.accessibilityIdentifier = "capabilities.hub"
         #if targetEnvironment(macCatalyst)
-        view.backgroundColor = HQPalette.paneGroupedPage
+        view.backgroundColor = InkBotPalette.paneGroupedPage
         #endif
     }
 
@@ -130,7 +130,7 @@ struct CapabilitiesHubView: View {
                             .accessibilityHint(DeviceWord.isMac ? "" : tab.purpose)
                             .accessibilityIdentifier("capabilities.row.\(tab.rawValue)")
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(Self.footer)
                 } }
                 if settingsPage, router.gatewaySettings?.configStore != nil {
@@ -145,14 +145,14 @@ struct CapabilitiesHubView: View {
                             router.push(ConnectAppsScreens.makeRoot(services: services))
                         }
                         .accessibilityIdentifier("capabilities.row.composio")
-                    } footer: { HQSectionFooter {
+                    } footer: { InkBotSectionFooter {
                         Text(Self.composioFooter)
                     } }
                 }
                 if let app = services as? AppModel, Self.canUpdatePlugins(app) {
                     pluginUpdatesSection(app: app)
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList(settingsPage: settingsPage)
             #if targetEnvironment(macCatalyst)
             .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
@@ -161,7 +161,7 @@ struct CapabilitiesHubView: View {
                 guard let reveal, !didReveal else { return }
                 didReveal = true
                 try? await Task.sleep(for: .milliseconds(350))
-                HQMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
                 revealed = reveal
                 try? await Task.sleep(for: .seconds(1.4))
                 revealed = nil
@@ -178,10 +178,10 @@ struct CapabilitiesHubView: View {
                 HStack(spacing: dp(12)) {
                     SettingsIndexIcon(symbol: tab.symbol)
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        HQFormRow(value: value, valueColor: issue ? Color.hqRed : nil, controlSuppliesValue: true) {
-                            Text(tab.title).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                        InkBotFormRow(value: value, valueColor: issue ? Color.inkBotRed : nil, controlSuppliesValue: true) {
+                            Text(tab.title).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         }
-                        Text(tab.purpose).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(tab.purpose).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -206,7 +206,7 @@ struct CapabilitiesHubView: View {
             .accessibilityValue(PluginUpdateReminder.shared.hubValue ?? "")
             .accessibilityIdentifier("settings.inkbot-deployment")
             .revealRow("row:inkbot-deployment", revealed)
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             if updating {
                 Text("正在更新插件，请在更新完成后管理 InkBot 扩展。")
             } else {
@@ -230,7 +230,7 @@ struct CapabilitiesHubView: View {
                 SettingsRowLabel(title: String(localized: "Check Automatically"), systemImage: "arrow.triangle.2.circlepath")
             }
             .onAppear { checkAutomatically = PluginUpdateReminder.isAutomatic(account: app.account?.id) }
-            .onReceive(NotificationCenter.default.publisher(for: .hqGatewayDidSwitch)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .inkBotGatewayDidSwitch)) { _ in
                 checkAutomatically = PluginUpdateReminder.isAutomatic(account: app.account?.id)
             }
             .accessibilityHint(PluginUpdateReminder.autoCheckFooter)
@@ -248,14 +248,14 @@ struct CapabilitiesHubView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .hqMacFormRowHeight()
-            .hqMacRowHover()
+            .inkBotMacFormRowHeight()
+            .inkBotMacRowHover()
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("settings.check-plugin-updates")
             .revealRow("row:check-plugin-updates", revealed)
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Plugin Updates")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text(PluginUpdateReminder.autoCheckFooter)
         } }
     }

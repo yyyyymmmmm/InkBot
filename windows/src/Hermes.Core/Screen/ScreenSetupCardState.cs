@@ -20,7 +20,7 @@ public sealed class ScreenSetupCardState(bool controlOnly)
     public Func<Task<ScreenSetupError?>>? OnSetup { get; set; }
     /// "Check setup": the readiness line.
     public Func<Task<string>>? OnCheck { get; set; }
-    /// Said aloud (the Mac's HQAnnounce).
+    /// Said aloud (the Mac's InkBotAnnounce).
     public Action<string>? Announce { get; set; }
     /// Fired after every change; the view draws `Look`.
     public event Action? Changed;

@@ -1207,8 +1207,8 @@ struct OpenClawWorkboardView: View {
         OCSection(String(localized: "Workboard plugin")) {
             OCCard {
                 Text("Workboard is bundled with OpenClaw but disabled on this gateway.")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                 OCHint(String(localized: "Enable the Workboard plugin to manage Kanban cards, agent dispatch, and rule-based Sessions boards."))
                 if model.isAdmin {
                     Button {
@@ -1220,8 +1220,8 @@ struct OpenClawWorkboardView: View {
                     .disabled(model.busy)
                 } else {
                     Text("Enabling plugins requires operator.admin access.")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqOrange)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotOrange)
                 }
             }
         }
@@ -1233,8 +1233,8 @@ struct OpenClawWorkboardView: View {
         if model.isSessionsBoardSelected {
             HStack(spacing: dp(12)) {
                 Text(sessionsSummary)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 searchButton
                 filtersButton
@@ -1253,8 +1253,8 @@ struct OpenClawWorkboardView: View {
             HStack(spacing: dp(10)) {
                 statusMenu
                 Text(cardCountWords)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 searchButton
@@ -1286,12 +1286,12 @@ struct OpenClawWorkboardView: View {
         } label: {
             HStack(spacing: dp(6)) {
                 Text(model.selectedStatus == "all" ? "All work" : OpenClawWorkboardModel.statusLabel(model.selectedStatus))
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(Font.hq(.caption2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
@@ -1305,8 +1305,8 @@ struct OpenClawWorkboardView: View {
             searchOpen.toggle()
         } label: {
             Image(systemName: "magnifyingglass")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(searchOpen || !model.searchText.isEmpty ? OCColor.accentText : Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(searchOpen || !model.searchText.isEmpty ? OCColor.accentText : Color.inkBotLabel2)
                 .frame(minWidth: dp(32), minHeight: dp(32))
                 .contentShape(Rectangle())
         }
@@ -1322,9 +1322,9 @@ struct OpenClawWorkboardView: View {
                 Image(systemName: "line.3.horizontal.decrease").accessibilityHidden(true)
                 Text(model.filterCount > 0 ? "Filters · \(model.filterCount)" : "Filters").lineLimit(1)
             }
-            .font(Font.hq(.footnote, weight: .medium))
+            .font(Font.inkBot(.footnote, weight: .medium))
             // The accent with the look off (iOS's tint on a control); grey in the look until a filter is on.
-            .foregroundStyle(model.filterCount > 0 || !OCLook.on ? OCColor.accentText : Color.hqLabel2)
+            .foregroundStyle(model.filterCount > 0 || !OCLook.on ? OCColor.accentText : Color.inkBotLabel2)
             .frame(minHeight: dp(32))
             .contentShape(Rectangle())
             .ocTapRoom(drawn: dp(32))
@@ -1352,8 +1352,8 @@ struct OpenClawWorkboardView: View {
                 searchOpen = false
             }
             .buttonStyle(.plain)
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.horizontal, dp(4))
             .padding(.vertical, dp(4))
         }

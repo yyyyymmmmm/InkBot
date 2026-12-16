@@ -55,7 +55,7 @@ final class IPadAuditTests: IPadTestCase {
 
         // The same scroll on an ordinary list, for the direction: Settings in a short window, where it is taller
         // than the screen.
-        let short = IPad.launch(account, reset: false, arguments: ["-HQDebugPaneHeight", "480"])
+        let short = IPad.launch(account, reset: false, arguments: ["-InkBotDebugPaneHeight", "480"])
         XCTAssertTrue(short.buttons["tab-bots"].waitForExistence(timeout: 20))
         // The first key of a launch is the unreliable one on the simulator (docs/briefs/m9/ipad-report.md): once it
         // reached iPadOS instead of the app and opened the system's Settings. Let the launch settle, press through

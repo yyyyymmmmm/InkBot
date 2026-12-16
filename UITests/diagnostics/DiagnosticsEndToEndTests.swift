@@ -63,7 +63,7 @@ extension SettingsEndToEndTests {
 
     @MainActor func testD1_PageSectionsFoldedRedactedErrorCopyAndTheNextLaunch() throws {
         _ = try sinkState()
-        let app = launchSignedIn(["-HQDebugPlantError", "5", "-HQDebugFieldFixture", "week"])
+        let app = launchSignedIn(["-InkBotDebugPlantError", "5", "-InkBotDebugFieldFixture", "week"])
         Thread.sleep(forTimeInterval: 2.5)          // the planted error is logged two seconds after launch
         openDiagnostics(app)
         shot(app, "diagnostics-top")
@@ -122,7 +122,7 @@ extension SettingsEndToEndTests {
         closeSettings(app)
         Thread.sleep(forTimeInterval: 1.0)
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"]
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"]
         app.launch()
         XCTAssertTrue(app.cells["bot-row-ivy"].waitForExistence(timeout: 20), "signed in still")
         openSettings(app)
@@ -144,7 +144,7 @@ extension SettingsEndToEndTests {
 
     @MainActor func testD2_PerformanceLogReachesTheRealSinkWithMemoryAndPowerEvents() throws {
         let base = (try sinkState()["events"] as? [String: Int]) ?? [:]
-        let app = launchSignedIn(["-HQDebugExposeStatus", "YES"])
+        let app = launchSignedIn(["-InkBotDebugExposeStatus", "YES"])
         let probe = app.descendants(matching: .any)["debug.diag"]
         XCTAssertTrue(probe.waitForExistence(timeout: 8), "the DEBUG probe")
         func value(_ key: String) -> Int {
@@ -238,7 +238,7 @@ extension SettingsEndToEndTests {
 
     @MainActor func testD4_ScreenProblemIsOneRowAndOneLogEvent() throws {
         _ = try sinkState()
-        let app = launchSignedIn(["-HQDebugScreenFault", "jobs|list did not decode: missing key|JobsViewController,JobRowView"])
+        let app = launchSignedIn(["-InkBotDebugScreenFault", "jobs|list did not decode: missing key|JobsViewController,JobRowView"])
         Thread.sleep(forTimeInterval: 4.5)          // reported 3 s after launch and again 1 s later
         openDiagnostics(app)
         let row = text(app, containing: "Screen problem in jobs: list did not decode: missing key · at JobsViewController › JobRowView")

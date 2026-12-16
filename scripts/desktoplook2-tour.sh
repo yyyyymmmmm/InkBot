@@ -2,7 +2,7 @@
 # desktoplook2: screenshots of every screen, look on and off, light and dark, into build/shots/desktoplook2/.
 # Usage: scripts/desktoplook2-tour.sh <udid> [skin…]          (default skins: midnight)
 #   HQN_TOUR_LOOKS="on off"  HQN_TOUR_MODES="dark light"  HQN_TOUR_SCREENS="bots sessions …"  HQN_TOUR_PORTS="10060 10061"
-#   HQN_TOUR_EXTRA="-HQDebugTourDetent large"  more launch arguments for every shot
+#   HQN_TOUR_EXTRA="-InkBotDebugTourDetent large"  more launch arguments for every shot
 #   Starts its own stand-in gateways (groups fixture: bots, sections, a room, chats; pages fixture: Jobs and Kanban)
 #   on the given ports, refuses busy ones, and stops only what it started. Needs a Debug build in build/dd.
 set -e
@@ -38,8 +38,8 @@ for skin in $SKINS; do
         [[ $screen == jobs || $screen == tab3 || $screen == sheet ]] && cred=$FIX/pages.json
         wait=${HQN_SHOT_WAIT:-8}
         HQN_SHOT_WAIT=$wait scripts/desktoplook-shots.sh $U $OUT/$screen-$skin-look$look-$mode.png $cred -- \
-          -HQDebugResetAccounts YES -HQDebugResetTheme YES -HQDebugSkin $skin -HQDebugDesktopLook $flag \
-          -HQDebugAppearance $mode -hqn.appearance $mode -HQDebugTour $screen -HQDebugNoSwipePeek YES -HQDebugTalkIntroSeen YES ${=HQN_TOUR_EXTRA} >/dev/null
+          -InkBotDebugResetAccounts YES -InkBotDebugResetTheme YES -InkBotDebugSkin $skin -InkBotDebugDesktopLook $flag \
+          -InkBotDebugAppearance $mode -hqn.appearance $mode -InkBotDebugTour $screen -InkBotDebugNoSwipePeek YES -InkBotDebugTalkIntroSeen YES ${=HQN_TOUR_EXTRA} >/dev/null
         echo "$OUT/$screen-$skin-look$look-$mode.png"
       done
     done

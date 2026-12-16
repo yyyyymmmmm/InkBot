@@ -94,7 +94,7 @@ final class ComposerGlassButton: UIVisualEffectView {
             let side = min(dp(30), min(box.width, box.height))
             let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
             return PointerEffects.Outline(rect: self.convert(rect, from: self.contentView),
-                                          radius: HQShape.radius(side / 2, .control), plate: self.contentView)
+                                          radius: InkBotShape.radius(side / 2, .control), plate: self.contentView)
         }
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -192,7 +192,7 @@ final class ComposerGlassDisc: UIVisualEffectView {
     }
 
     func press(_ down: Bool) {
-        HQMotion.spring(duration: 0.32, damping: 0.8, changes: {
+        InkBotMotion.spring(duration: 0.32, damping: 0.8, changes: {
             self.transform = down ? CGAffineTransform(scaleX: 0.9, y: 0.9) : .identity
         }, reduced: { self.alpha = down ? 0.6 : 1 })
     }

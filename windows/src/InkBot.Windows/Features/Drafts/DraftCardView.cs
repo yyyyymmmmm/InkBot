@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Media;
 namespace InkBot.Features.Drafts;
 
 /// Native WinUI 3 draft card for `draft_message` (App/Questions/PromptRows.swift `draftWaiting` + `ChatPromptCell`):
-/// single-surface calm card (`HQPromptCardBrush` / `HQPromptEdgeBrush`) with To/Cc/Bcc/From/Via/Subject header fields
+/// single-surface calm card (`InkBotPromptCardBrush` / `InkBotPromptEdgeBrush`) with To/Cc/Bcc/From/Via/Subject header fields
 /// (12-name cap via `DraftCards.ShownPeople`), optional conversation thread preview, left-accent bar beside body,
 /// subtle divider, and Don't Send / Edit (opening `DraftEditDialog`) / Send actions.
 public static class DraftCardView
@@ -41,8 +41,8 @@ public static class DraftCardView
             Margin = new Thickness(16, 6, 16, 6),
             MaxWidth = MaxCardWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetAutomationId(card, "draft.card");
@@ -68,7 +68,7 @@ public static class DraftCardView
                 CornerRadius = new CornerRadius(13),
                 Background = ThemeBrushes.Get(state == DraftState.Skipped
                     ? "ControlStrongFillColorDisabledBrush"
-                    : state == DraftState.Sent ? "HQGreenBrush" : "AccentFillColorDefaultBrush"),
+                    : state == DraftState.Sent ? "InkBotGreenBrush" : "AccentFillColorDefaultBrush"),
                 Child = new FontIcon
                 {
                     Glyph = state == DraftState.Sent ? "\uE73E" : GlyphFor(current),
@@ -140,7 +140,7 @@ public static class DraftCardView
                 {
                     Width = 2.5,
                     CornerRadius = new CornerRadius(1.25),
-                    Background = ThemeBrushes.Get("HQSeparatorBrush"),
+                    Background = ThemeBrushes.Get("InkBotSeparatorBrush"),
                 });
                 var messagesStack = new StackPanel { Spacing = 6 };
                 var shownMessages = threadExpanded
@@ -196,7 +196,7 @@ public static class DraftCardView
                 Width = 2.5,
                 Margin = new Thickness(11, 2, 0, 2),
                 CornerRadius = new CornerRadius(1.25),
-                Background = ThemeBrushes.Get(state == DraftState.Waiting ? "HQTintBrush" : "HQSeparatorBrush"),
+                Background = ThemeBrushes.Get(state == DraftState.Waiting ? "InkBotTintBrush" : "InkBotSeparatorBrush"),
             });
 
             var bodyStack = new StackPanel { Spacing = 4 };
@@ -244,7 +244,7 @@ public static class DraftCardView
                 {
                     Glyph = state == DraftState.Sent ? "\uE73E" : "\uE738",
                     FontSize = 13,
-                    Foreground = ThemeBrushes.Get(state == DraftState.Sent ? "HQGreenBrush" : "TextFillColorTertiaryBrush"),
+                    Foreground = ThemeBrushes.Get(state == DraftState.Sent ? "InkBotGreenBrush" : "TextFillColorTertiaryBrush"),
                 });
                 statusRow.Children.Add(new TextBlock
                 {

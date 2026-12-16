@@ -838,7 +838,7 @@ struct OpenClawInitialFace: View {
                 .accessibilityHidden(true)
         } else {
             Text(String(trimmed.prefix(1)).uppercased())
-                .font(Font.hq(.caption2, weight: .semibold))
+                .font(Font.inkBot(.caption2, weight: .semibold))
                 .foregroundStyle(OCColor.accentText)
                 .frame(width: dp(diameter), height: dp(diameter))
                 .background(OCColor.accent.opacity(0.18), in: Circle())
@@ -855,9 +855,9 @@ private struct OpenClawActivityLink: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Font.hq(.caption))
+                .font(Font.inkBot(.caption))
                 .underline()
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minHeight: dp(24))
                 .contentShape(Rectangle())
                 .ocTapRoom(drawn: dp(24))
@@ -879,7 +879,7 @@ struct OpenClawActivityView: View {
         HStack(spacing: 0) {
             page(wide: wide)
             if wide, let inspector = model.inspectorModel {
-                Rectangle().fill(OCColor.divider).frame(width: HQShape.hairline)
+                Rectangle().fill(OCColor.divider).frame(width: InkBotShape.hairline)
                 OpenClawRunInspectorPanel(model: inspector) { model.inspectorModel = nil }
                     .frame(width: dp(372))
                     .id(inspector.id)
@@ -933,8 +933,8 @@ struct OpenClawActivityView: View {
             .refreshable { await model.load() }
             .onChange(of: model.liveEvents.first?.id) { _, _ in
                 guard model.selectedTab == .live, model.liveAutoFollow else { return }
-                if HQMotion.reduced { proxy.scrollTo(Self.liveTop, anchor: .top) }
-                else { withAnimation(.easeOut(duration: HQMotion.fade)) { proxy.scrollTo(Self.liveTop, anchor: .top) } }
+                if InkBotMotion.reduced { proxy.scrollTo(Self.liveTop, anchor: .top) }
+                else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { proxy.scrollTo(Self.liveTop, anchor: .top) } }
             }
         }
     }
@@ -984,7 +984,7 @@ private struct OpenClawActivitySessionsTab: View {
         }
         if model.feedSessions.isEmpty {
             if model.isLoading(.feed) {
-                HQDelayedProgressView(label: String(localized: "Loading sessions…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading sessions…"))
             } else if model.readErrors[.feed] == nil {
                 if !model.feedFiltersAreDefault {
                     OCEmpty(String(localized: "No matching sessions"), systemImage: "magnifyingglass") {
@@ -1106,21 +1106,21 @@ private struct OpenClawActivitySessionsTab: View {
 
     private func automationFold(_ day: String, count: Int, open: Bool) -> some View {
         Button {
-            if HQMotion.reduced { flipAutomation(day) }
-            else { withAnimation(.easeOut(duration: HQMotion.fade)) { flipAutomation(day) } }
+            if InkBotMotion.reduced { flipAutomation(day) }
+            else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { flipAutomation(day) } }
         } label: {
             HStack(spacing: dp(12)) {
                 Image(systemName: "clock")
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(width: dp(28))
                     .accessibilityHidden(true)
                 Text("\(count) automation sessions")
                     .font(OCLook.rowTitle)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .rotationEffect(.degrees(open ? 90 : 0))
                     .accessibilityHidden(true)
             }
@@ -1172,11 +1172,11 @@ private struct OpenClawActivityPulseCard: View {
         OCCard {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Image(systemName: "waveform.path.ecg")
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .accessibilityHidden(true)
                 Text(model.feedRange.long)
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 0)
                 if wide { stats }
             }
@@ -1196,8 +1196,8 @@ private struct OpenClawActivityPulseCard: View {
                 Spacer(minLength: 0)
                 Text(edgeLabel(counts.count - 1))
             }
-            .font(Font.hq(.caption2))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption2))
+            .foregroundStyle(Color.inkBotLabel2)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(model.feedRange.long): \(statsLine)")
@@ -1205,9 +1205,9 @@ private struct OpenClawActivityPulseCard: View {
 
     private var stats: some View {
         Text(statsLine)
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             .monospacedDigit()
-            .foregroundStyle(Color.hqLabel2)
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -1285,8 +1285,8 @@ private struct OpenClawActivitySessionCard: View {
     private var titleLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             Text(row.title)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1297,8 +1297,8 @@ private struct OpenClawActivitySessionCard: View {
             }
             if wide && !ago.isEmpty {
                 Text(ago)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
     }
@@ -1313,30 +1313,30 @@ private struct OpenClawActivitySessionCard: View {
             }
             if !wide && !ago.isEmpty { Text(ago) }
         }
-        .font(Font.hq(.caption))
-        .foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.caption))
+        .foregroundStyle(Color.inkBotLabel2)
     }
 
     @ViewBuilder private var recap: some View {
         if let headline = row.summaryHeadline {
             Text(headline)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let text = row.summaryText, text != row.summaryHeadline {
             Text(text)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(row.summaryHeadline == nil ? Color.hqLabel : Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(row.summaryHeadline == nil ? Color.inkBotLabel : Color.inkBotLabel2)
                 .multilineTextAlignment(.leading)
                 .lineLimit(4)
         }
         if !hasRecap, let preview = row.preview {
             // No recap yet: the session's last words, so the card says what happened (activity.html).
             Text(preview)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.leading)
                 .lineLimit(3)
         }
@@ -1359,8 +1359,8 @@ private struct OpenClawActivitySessionCard: View {
             }
         } else if model.feedImagesDone.contains(row.id) {
             Text("No images")
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
         }
     }
 
@@ -1369,8 +1369,8 @@ private struct OpenClawActivitySessionCard: View {
         OCFlowLayout(spacing: dp(12)) {
             if let note = recapNote {
                 Text(note)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minHeight: dp(24))
             }
             if canRetry {
@@ -1411,20 +1411,20 @@ private struct OpenClawActivityEntryRow<Footer: View>: View {
     private var failed: Bool { OpenClawActivityWords.tone(status) == .bad }
 
     private var titleFont: Font {
-        monoTitle ? Font.hqSystem(.subheadline, design: .monospaced).weight(.semibold) : Font.hq(.subheadline, weight: .semibold)
+        monoTitle ? Font.inkBotSystem(.subheadline, design: .monospaced).weight(.semibold) : Font.inkBot(.subheadline, weight: .semibold)
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
             Text(time)
-                .font(Font.hqSystem(.caption2, design: .monospaced))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel3)
                 .frame(minWidth: dp(48), alignment: .leading)
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Text(title)
                         .font(titleFont)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                     if wide && !who.isEmpty { whoText }
                     Spacer(minLength: 0)
@@ -1435,8 +1435,8 @@ private struct OpenClawActivityEntryRow<Footer: View>: View {
                 if !wide && !who.isEmpty { whoText }
                 if !detail.isEmpty {
                     Text(detail)
-                        .font(monoDetail ? Font.hqSystem(.caption, design: .monospaced) : Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(monoDetail ? Font.inkBotSystem(.caption, design: .monospaced) : Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.leading)
                         .lineLimit(expanded ? nil : 2)
                 }
@@ -1447,14 +1447,14 @@ private struct OpenClawActivityEntryRow<Footer: View>: View {
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(10))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(failed ? Color.hqRed.opacity(0.06) : Color.clear)
+        .background(failed ? Color.inkBotRed.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
     }
 
     private var whoText: some View {
         Text(who)
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .lineLimit(1)
     }
 }
@@ -1467,8 +1467,8 @@ private struct OpenClawActivityLine: View {
     var body: some View {
         OCCard {
             Text(text)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -1496,7 +1496,7 @@ private struct OpenClawActivityLiveTab: View {
             OCRows {
                 if model.activeSessions.isEmpty {
                     if model.isLoading(.live) {
-                        HQDelayedProgressView(label: String(localized: "Checking active sessions…")).padding(dp(12))
+                        InkBotDelayedProgressView(label: String(localized: "Checking active sessions…")).padding(dp(12))
                     } else if model.readErrors[.live] == nil {
                         OCRow(String(localized: "No active sessions."), titleTone: .neutral)
                     }
@@ -1570,8 +1570,8 @@ private struct OpenClawActivityLiveTab: View {
 
     private var followToggle: some View {
         Toggle("Auto-follow", isOn: $model.liveAutoFollow)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel)
             .ocSwitch()
             .fixedSize()
     }
@@ -1731,7 +1731,7 @@ private struct OpenClawActivityAuditTab: View {
         .padding(.top, dp(4))
         if model.events.isEmpty {
             if model.isLoading(.audit) {
-                HQDelayedProgressView(label: String(localized: "Loading audit events…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading audit events…"))
             } else if model.readErrors[.audit] == nil {
                 if model.auditKindFilter == "all" && model.auditStatusFilter == "all" {
                     OCEmpty(String(localized: "No audit events yet"), systemImage: "list.bullet.rectangle")
@@ -1811,13 +1811,13 @@ private struct OpenClawActivityAuditTab: View {
         ) {
             OCFlowLayout(spacing: dp(12)) {
                 Text(kindWord(event))
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .frame(minHeight: dp(24))
                 if let ms = event.durationMs {
                     Text("\(ms) ms")
-                        .font(Font.hqSystem(.caption2, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .frame(minHeight: dp(24))
                 }
                 if let runId = event.runId, !runId.isEmpty {
@@ -1843,7 +1843,7 @@ private struct OpenClawActivityTasksTab: View {
         OCLabel(String(localized: "Task suggestions"), count: model.suggestions.count)
         if model.suggestions.isEmpty {
             if model.isLoading(.suggestions) {
-                HQDelayedProgressView(label: String(localized: "Loading suggestions…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading suggestions…"))
             } else if model.readErrors[.suggestions] == nil {
                 OCEmpty(String(localized: "No pending task suggestions"), systemImage: "checklist")
             }
@@ -1872,19 +1872,19 @@ private struct OpenClawActivityTasksTab: View {
                 OpenClawInitialFace(name: suggestion.agentId ?? suggestion.title, bot: suggestion.agentId != nil)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(suggestion.title)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     if !suggestion.tldr.isEmpty {
                         Text(suggestion.tldr)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if !suggestion.cwd.isEmpty {
                         Text(suggestion.cwd)
-                            .font(Font.hqSystem(.caption2, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel3)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -1893,8 +1893,8 @@ private struct OpenClawActivityTasksTab: View {
             }
             HStack(spacing: dp(10)) {
                 Text("Mode")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                 ViewThatFits(in: .horizontal) {
                     OCSeg(String(localized: "Mode"), options: Self.modes, selection: mode(suggestion.id))
                     Menu {
@@ -1978,7 +1978,7 @@ private struct OpenClawActivityArtifactsTab: View {
             .padding(.top, dp(4))
         if model.artifacts.isEmpty {
             if model.isLoading(.artifacts) || (!hasScope && model.isLoading(.feed)) {
-                HQDelayedProgressView(label: String(localized: "Loading artifacts…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading artifacts…"))
             } else if model.readErrors[.artifacts] == nil {
                 OpenClawActivityLine(hasScope
                     ? "No artifacts found for this selection."
@@ -2043,19 +2043,19 @@ private struct OpenClawActivityArtifactCard: View {
     var body: some View {
         OCCard {
             Image(systemName: isImage ? "photo" : "doc")
-                .font(Font.hq(.title2))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.title2))
+                .foregroundStyle(Color.inkBotLabel3)
                 .frame(maxWidth: .infinity, minHeight: dp(72))
                 .background(OCColor.inset, in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
                 .accessibilityHidden(true)
             Text(artifact.filename ?? artifact.title)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Text(facts)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
             Button(isImage ? String(localized: "Open") : String(localized: "Download")) {
                 Task { await model.downloadArtifact(artifact) }
@@ -2240,7 +2240,7 @@ struct OpenClawLabsView: View {
             if model.loaded {
                 features(wide: wide)
             } else if model.loading {
-                HQDelayedProgressView(label: String(localized: "Loading experimental features…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading experimental features…"))
             }
         }
         .refreshable { await model.load() }
@@ -2346,23 +2346,23 @@ private struct OpenClawLabsFeatureRow: View {
         HStack(alignment: .top, spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 // "Documentation" runs on at the end of the explanation, as on the web page.
                 Text(explanation)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .tint(OCColor.accentText)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: dp(4)) {
                     Text(OpenClawLabsWords.defaultLine(feature, on: state.defaultEnabled))
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                     if state.overridden {
                         Text("· Overridden")
                             .foregroundStyle(OCColor.accentText)
                     }
                 }
-                .font(Font.hq(.caption))
+                .font(Font.inkBot(.caption))
                 .accessibilityElement(children: .combine)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -2391,11 +2391,11 @@ private struct OpenClawLabsExecutorRow: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             Text("Code Mode executor")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             Text(Self.explanation)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2419,8 +2419,8 @@ private struct OpenClawLabsExecutorRow: View {
                     Text(pick).lineLimit(1)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down")
-                        .font(Font.hq(.caption, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity)

@@ -10,8 +10,8 @@ extension MorePages {
     static func installImportSessions() {
         factories["import-sessions"] = { context in ImportSessionsScreens.makeList(context) }
         #if DEBUG
-        // UI tests start from the default bot (`-HQImportForgetBot YES`).
-        if UserDefaults.standard.bool(forKey: "HQImportForgetBot") {
+        // UI tests start from the default bot (`-InkBotImportForgetBot YES`).
+        if UserDefaults.standard.bool(forKey: "InkBotImportForgetBot") {
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("pages.more.bot.import-sessions.") {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -118,10 +118,10 @@ struct ImportSessionsView: View {
     let coordinator: ImportSessionsCoordinator
 
     private var sourcePicker: some View {
-        HQSegmentedPicker(String(localized: "Source"), options: ForeignSessionsStore.Source.allCases.map { ($0.title, $0) },
+        InkBotSegmentedPicker(String(localized: "Source"), options: ForeignSessionsStore.Source.allCases.map { ($0.title, $0) },
                           selection: Binding(get: { store.source }, set: { store.setSource($0) }))   // [desktoplook3]
         .accessibilityIdentifier("import-sessions.source")
-        .hqSegmentRow(otherwise: EdgeInsets())
+        .inkBotSegmentRow(otherwise: EdgeInsets())
         .listRowSeparator(.hidden)
     }
 
@@ -137,13 +137,13 @@ struct ImportSessionsView: View {
             Section {
                 VStack(alignment: .leading, spacing: dp(6)) {
                     Text(ForeignSessions.subtitle)
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                         Image(systemName: "desktopcomputer").accessibilityHidden(true)
                         Text(ForeignSessions.readingFrom(store.host))
                             .accessibilityIdentifier("import-sessions.host")
                     }
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, dp(4))
@@ -154,7 +154,7 @@ struct ImportSessionsView: View {
                                           trailing: DeviceWord.isMac ? MacInset.side : 16))
                 // The intro is text standing on the page in both looks, on every device (on iPhone Desktop Look,
                 // leaving this row unmarked boxed both the intro and the bare segments row under it).
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
                 if !DeviceWord.isMac { sourcePicker }
             }
             .listRowSeparator(.hidden)
@@ -162,11 +162,11 @@ struct ImportSessionsView: View {
             // Center (they were fused to the text above).
             if DeviceWord.isMac { Section { sourcePicker } }
             content
-        }.hqMacSettingsRowInsets() }
-        .hqMacForm()   // [mac] Stress test 2026-10-28 #8: the segments and rows at a readable width
-        .hqGroupedPage()
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8: the segments and rows at a readable width
+        .inkBotGroupedPage()
         .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // the first card at Capabilities' height (UX study #174)   // [mac] Stress test 2026-10-28 #53
-        .hqMacListHeight()   // [mac] Stress test 2026-10-28 round 7: its empty state centred in the room under the segments
+        .inkBotMacListHeight()   // [mac] Stress test 2026-10-28 round 7: its empty state centred in the room under the segments
         .refreshable {
             store.reload(keeping: true)
             await store.settle()
@@ -181,17 +181,17 @@ struct ImportSessionsView: View {
                     .frame(height: dp(360))
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-                    .hqDesktopBareRow()
-            } header: { HQSectionLabel {
+                    .inkBotDesktopBareRow()
+            } header: { InkBotSectionLabel {
                 Text(ForeignSessions.scanning).textCase(nil)
             } }
         case .failed(let help, let reason):
             Section {
                 MoreErrorState(title: ForeignSessions.scanErrorTitle, reason: help, page: String(localized: "Import Sessions")) { store.reload() }
-                    .hqListedEmptyState(minHeight: dp(320), above: 250)   // [mac] Stress test 2026-10-28 #9: centred in the room left, no box
+                    .inkBotListedEmptyState(minHeight: dp(320), above: 250)   // [mac] Stress test 2026-10-28 #9: centred in the room left, no box
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
                     .accessibilityHint(reason)
             }
         case .loaded:
@@ -201,10 +201,10 @@ struct ImportSessionsView: View {
                     MoreEmptyState(symbol: store.searching ? "magnifyingglass" : "tray",
                                    title: store.searching ? ForeignSessions.noMatchesTitle : ForeignSessions.emptyTitle,
                                    text: store.searching ? ForeignSessions.noMatchesText : ForeignSessions.emptyText)
-                        .hqListedEmptyState(minHeight: dp(280), above: 250)   // [mac] Stress test 2026-10-28 #9
+                        .inkBotListedEmptyState(minHeight: dp(280), above: 250)   // [mac] Stress test 2026-10-28 #9
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
-                        .hqDesktopBareRow()
+                        .inkBotDesktopBareRow()
                 }
             } else {
                 Section {
@@ -215,7 +215,7 @@ struct ImportSessionsView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("import-sessions.row.\(session.id)")
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     if store.unreadable > 0 {
                         Text(ForeignSessions.skipped).accessibilityIdentifier("import-sessions.skipped")
                     }
@@ -225,7 +225,7 @@ struct ImportSessionsView: View {
                 Section {
                     Button { store.loadMore() } label: {
                         HStack(spacing: dp(10)) {
-                            Text(ForeignSessions.loadMore).foregroundStyle(Color.hqTintText)
+                            Text(ForeignSessions.loadMore).foregroundStyle(Color.inkBotTintText)
                             Spacer(minLength: 8)
                             if store.loadingMore { ProgressView() }
                         }
@@ -233,9 +233,9 @@ struct ImportSessionsView: View {
                     }
                     .disabled(store.loadingMore)
                     .accessibilityIdentifier("import-sessions.more")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     if let reason = store.moreError {
-                        Text("Couldn’t load more. \(reason)").foregroundStyle(Color.hqRed)
+                        Text("Couldn’t load more. \(reason)").foregroundStyle(Color.inkBotRed)
                             .accessibilityIdentifier("import-sessions.more-error")
                     } else {
                         Text(store.rows.count == 1 ? "1 session loaded." : "\(store.rows.count) sessions loaded.")
@@ -243,7 +243,7 @@ struct ImportSessionsView: View {
                     }
                 } }
             } else if !store.rows.isEmpty {
-                Section {} footer: { HQSectionFooter {
+                Section {} footer: { InkBotSectionFooter {
                     Text(store.rows.count == 1 ? "1 session." : "\(store.rows.count) sessions.")
                         .accessibilityIdentifier("import-sessions.count")
                 } }
@@ -260,13 +260,13 @@ struct ImportSessionRow: View {
         HStack(alignment: .top, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(ForeignSessions.title(session))
-                    .font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                     .lineLimit(3)
                 DotSeparatedText(pieces: detail)
-                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 if let excerpt = ForeignSessions.excerpt(session) {
                     Text(excerpt)
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                         .padding(.top, 1)
                 }
@@ -359,9 +359,9 @@ final class ImportPreviewModel {
                 // Its own fill: the Desktop Look greys a bar button view's tint (DesktopBars.quietGlyph), which made
                 // the one action of the page a grey pill.
                 var look = UIButton.Configuration.borderedProminent()
-                look.baseBackgroundColor = HQPalette.tintFill
-                look.baseForegroundColor = HQPalette.onTintFill   // [paper-ink]
-                let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.act() }).hqPad()
+                look.baseBackgroundColor = InkBotPalette.tintFill
+                look.baseForegroundColor = InkBotPalette.onTintFill   // [paper-ink]
+                let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.act() }).inkBotPad()
                 button.accessibilityIdentifier = "import-sessions.import"
                 // One width that holds the longest words: in the Desktop Look the bar never re-measured it, and "Open in
                 // Hermes" wrapped in an "Import"-wide pill.
@@ -471,7 +471,7 @@ struct ImportPreviewView: View {
                     header(preview)
                     if preview.messages.isEmpty {
                         Text(ForeignSessions.emptyPreview)
-                            .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.vertical, dp(24))
                             .accessibilityIdentifier("import-sessions.preview.empty")
@@ -485,8 +485,8 @@ struct ImportPreviewView: View {
                 .padding(.top, dp(8))
                 .padding(.bottom, dp(32))
             }
-            .hqMacForm()
-            .background(Color.hqGroupedPage)
+            .inkBotMacForm()
+            .background(Color.inkBotGroupedPage)
             .accessibilityIdentifier("import-sessions.preview.scroll")
         }
     }
@@ -494,10 +494,10 @@ struct ImportPreviewView: View {
     @ViewBuilder private func header(_ preview: ForeignPreview) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             Text(ForeignSessions.title(model.session))
-                .font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 .accessibilityAddTraits(.isHeader)
             Text("\(model.session.label) · \(ForeignSessions.messages(max(preview.total, model.session.turnCount)))")
-                .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             if model.importedId != nil {
                 notice(ForeignSessions.alreadyHere, symbol: "checkmark.circle.fill", identifier: "import-sessions.preview.already")
             }
@@ -518,13 +518,13 @@ struct ImportPreviewView: View {
 
     private func notice(_ text: String, symbol: String, identifier: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-            Image(systemName: symbol).foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
-            Text(text).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Image(systemName: symbol).foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
+            Text(text).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         }
         .padding(.vertical, dp(12))
         .padding(.horizontal, dp(12))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: HQPalette.lifted), in: RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous))
+        .background(Color(uiColor: InkBotPalette.lifted), in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -544,8 +544,8 @@ struct ImportPreviewView: View {
                 }
             }
         }
-        .font(Font.hq(.footnote))
-        .foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.footnote))
+        .foregroundStyle(Color.inkBotLabel2)
         .padding(.top, dp(6))
     }
 }
@@ -559,15 +559,15 @@ struct ImportTurnBubble: View {
         let mine = turn.isUser
         VStack(alignment: mine ? .trailing : .leading, spacing: dp(4)) {
             Text(ForeignSessions.speaker(turn, label: label))
-                .font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 .padding(.horizontal, dp(6))
             Text(Self.styled(turn))
-                .font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                 .textSelection(.enabled)
                 .padding(.vertical, dp(10))
                 .padding(.horizontal, dp(14))
-                .background(mine ? Color.hqTint.opacity(0.18) : Color(uiColor: HQPalette.lifted),
-                            in: RoundedRectangle(cornerRadius: HQShape.radius(18, .card), style: .continuous))
+                .background(mine ? Color.inkBotTint.opacity(0.18) : Color(uiColor: InkBotPalette.lifted),
+                            in: RoundedRectangle(cornerRadius: InkBotShape.radius(18, .card), style: .continuous))
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .padding(mine ? .leading : .trailing, 36)

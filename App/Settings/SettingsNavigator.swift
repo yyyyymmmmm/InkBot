@@ -306,7 +306,7 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
                                        action: String(localized: "Import Anyway"), from: router.presenter) { [weak self] in self?.applyImport(patch, store: store) }
                 } else if changes == 0 {
                     onStatus?(SettingsImportWords.unchanged)
-                    HQAnnounce.say(SettingsImportWords.unchanged)
+                    InkBotAnnounce.say(SettingsImportWords.unchanged)
                 } else {
                     // Says how much changes before anything is written.
                     TextPrompt.confirm(title: SettingsImportWords.confirmTitle, message: SettingsImportWords.confirmMessage(changes: changes),
@@ -468,11 +468,11 @@ struct CompletionSoundPicker: View {
                         CompletionCue.preview(preset.id)
                     } label: {
                         // [mac] Stress test 2026-10-28 #51: a radio group on the Mac.
-                        HQOptionRowLabel(title: preset.name, selected: selected == preset.id)
+                        InkBotOptionRowLabel(title: preset.name, selected: selected == preset.id)
                     }
                     .accessibilityAddTraits(selected == preset.id ? .isSelected : [])
                     .accessibilityIdentifier("sound.\(preset.id)")
-                    .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+                    .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
                     .overlay(alignment: .trailing) {
                         if DeviceWord.isMac {
                             // [mac] #51: the footer says "Click one to hear it"; a play button hears one without
@@ -482,7 +482,7 @@ struct CompletionSoundPicker: View {
                             } label: {
                                 Image(systemName: "play.circle")
                                     .font(MacIcon.rowFont)
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .frame(width: MacIcon.rowColumn, height: MacIcon.rowColumn)
                                     .contentShape(Rectangle())
                             }
@@ -494,7 +494,7 @@ struct CompletionSoundPicker: View {
                     }
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
     }
 }
@@ -510,13 +510,13 @@ struct AttachmentLimitPage: View {
             Section {
                 Stepper(value: $megabytes, in: AttachmentLimit.range) {
                     HStack {
-                        Text("Size").foregroundStyle(Color.hqLabel)
+                        Text("Size").foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 12)
-                        Text("\(megabytes) MB").foregroundStyle(Color.hqLabel2).monospacedDigit()
+                        Text("\(megabytes) MB").foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                             .accessibilityIdentifier("attachment-limit.value")
                     }
                 }
-                .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                 .accessibilityIdentifier("attachment-limit.stepper")
                 if megabytes != AttachmentLimit.defaultMB {
                     Button("Use Default") {
@@ -525,10 +525,10 @@ struct AttachmentLimitPage: View {
                     }
                     .accessibilityIdentifier("attachment-limit.default")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(AttachmentLimit.footer())
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .onChange(of: megabytes) { _, value in
             AttachmentLimit.megabytes = value

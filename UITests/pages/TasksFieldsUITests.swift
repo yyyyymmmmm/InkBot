@@ -9,7 +9,7 @@ import XCTest
 extension PagesTests {
     @MainActor func testTasks_Fields() throws {
         // A task with everything set: one row each, and a file of your own under Files.
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Go through the open job applications"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Go through the open job applications"])
         let priority = app.descendants(matching: .any)["task.priority"].firstMatch
         XCTAssertTrue(priority.waitForExistence(timeout: 15), "the priority row")
         XCTAssertTrue(priority.label.contains("High priority"), priority.label)
@@ -25,7 +25,7 @@ extension PagesTests {
 
         // A task that has started: in Today until it's due; its start day is a row.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesSeedFile", "brief.pdf"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesSeedFile", "brief.pdf"])
         let taxes = app.cells["task-row-Gather the tax papers"].firstMatch
         XCTAssertTrue(taxes.waitForExistence(timeout: 15), "a task that has started is in Today")
         let spoken = taxes.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Medium priority")).firstMatch
@@ -123,7 +123,7 @@ extension PagesTests {
 
     @MainActor private func wordAttachment() throws -> XCUIElement {
         try account.control("/__fixture/tasks-mode", ["word_file": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Find 3 venues for the party"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Find 3 venues for the party"])
         let file = app.buttons["task.made.file"].firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 20))
         return file
@@ -152,7 +152,7 @@ extension PagesTests {
     @MainActor func testTasks_FieldsNeedTheAddOn() throws {
         try account.control("/__fixture/tasks-mode", ["older_addon": true])
         defer { _ = try? account.control("/__fixture/tasks-mode", ["older_addon": false]) }
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Pick up dry cleaning"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Pick up dry cleaning"])
         XCTAssertTrue(app.descendants(matching: .any)["task.who"].firstMatch.waitForExistence(timeout: 15), "the task opens")
         XCTAssertTrue(app.descendants(matching: .any)["task.repeat.add"].firstMatch.exists, "what it always had")
         for id in ["task.priority", "task.priority.add", "task.tags", "task.tags.add", "task.start", "task.start.add", "task.file.add", "task.files.add"] {

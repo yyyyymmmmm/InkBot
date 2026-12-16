@@ -60,7 +60,7 @@ final class ScreenStageView: UIView {
         layer.addSublayer(dimLayer)
         ring.fillColor = UIColor.white.cgColor
         ring.strokeColor = UIColor.black.withAlphaComponent(0.56).cgColor
-        ring.lineWidth = HQShape.hairline
+        ring.lineWidth = InkBotShape.hairline
         ring.path = UIBezierPath(ovalIn: CGRect(x: -7, y: -7, width: 14, height: 14)).cgPath
         ring.opacity = 0
         ring.actions = ["position": NSNull()]
@@ -184,7 +184,7 @@ final class ScreenStageView: UIView {
     /// Sets the local view (Fit, compact typing). Animated unless Reduce Motion is on.
     func setView(_ next: ScreenView, animated: Bool) {
         gesture.setView(next, context)
-        if animated, !HQMotion.reduced {
+        if animated, !InkBotMotion.reduced {
             let target = ScreenViewMath.drawn(stage: bounds.size, aspect: aspect, view: gesture.view)
             let move = CABasicAnimation(keyPath: "bounds.size")
             move.fromValue = pictureLayer.bounds.size
@@ -312,7 +312,7 @@ final class ScreenStageView: UIView {
         if moveLink == nil {
             // A weak proxy: a display link keeps its target alive, and the stage (with its last frame) must not outlive the screen.
             let link = CADisplayLink(target: DisplayTarget { [weak self] in self?.flushMove() }, selector: #selector(DisplayTarget.tick))   // motion-ok: not an animation: paces pointer moves to the display
-            link.preferredFrameRateRange = HQMotion.smoothFrameRate
+            link.preferredFrameRateRange = InkBotMotion.smoothFrameRate
             link.add(to: .main, forMode: .common)
             moveLink = link
         }
@@ -334,7 +334,7 @@ final class ScreenStageView: UIView {
     private func showRing(_ on: Bool) {
         ring.removeAllAnimations()
         ring.position = gesture.pointer.point(in: pictureLayer.frame)
-        if on || HQMotion.reduced {
+        if on || InkBotMotion.reduced {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             ring.opacity = on ? 0.9 : 0

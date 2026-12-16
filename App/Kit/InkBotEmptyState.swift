@@ -1,22 +1,22 @@
 // [design-study step 2] Owner 2026-12-05 (Grok Bot design study): one empty state. The app had six ways to draw one
 // (`PageStates.empty`, about twenty hand-built `UIContentUnavailableConfiguration`s, SwiftUI's `ContentUnavailableView`,
-// `SheetEmptyState`, `MoreEmptyState`, `HQStackedEmptyStateView`) and nine one-off views, each with its own symbol size,
+// `SheetEmptyState`, `MoreEmptyState`, `InkBotStackedEmptyStateView`) and nine one-off views, each with its own symbol size,
 // title weight and gaps. Grok Bot draws one: a symbol, a Title Case title, one instruction line, and at most two
 // buttons. Here is that one spec, in two forms that draw the same sizes:
 //
-//   UIKit    `HQEmptyState.configuration(…)` (a `UIContentUnavailableConfiguration`), `.search`, `.error`, `.loading`;
-//            `UIContentUnavailableConfiguration.hqScaled()` applies the same metrics to a state built by hand.
-//   SwiftUI  `HQEmptyStateView` (a full page, or `.inline` for a state that is a row in a list).
+//   UIKit    `InkBotEmptyState.configuration(…)` (a `UIContentUnavailableConfiguration`), `.search`, `.error`, `.loading`;
+//            `UIContentUnavailableConfiguration.inkBotScaled()` applies the same metrics to a state built by hand.
+//   SwiftUI  `InkBotEmptyStateView` (a full page, or `.inline` for a state that is a row in a list).
 //
-// The look of the parts comes from one table (`HQEmptyState.Metrics`): the title and line are HQFont text styles (the
-// Mac's MacType roles there), one symbol size, gaps on the scale (`HQSpace`). The buttons keep each look's own kind
+// The look of the parts comes from one table (`InkBotEmptyState.Metrics`): the title and line are InkBotFont text styles (the
+// Mac's MacType roles there), one symbol size, gaps on the scale (`InkBotSpace`). The buttons keep each look's own kind
 // (the Mac's push button, the Desktop Look's outlined one, the iOS look's capsule), as before.
 
 import SwiftUI
 import UIKit
 
 /// A button under an empty state.
-struct HQEmptyAction {
+struct InkBotEmptyAction {
     var title: String
     var identifier: String? = nil
     var run: () -> Void
@@ -29,23 +29,23 @@ struct HQEmptyAction {
 }
 
 @MainActor
-enum HQEmptyState {
+enum InkBotEmptyState {
     /// The one set of sizes. In design points (through `dp()` for the Mac).
     enum Metrics {
         /// The symbol's point size before Dynamic Type (iOS, relative to Title 1) and UI Scale. The Mac keeps its
         /// one symbol size (`MacType.emptySymbol`), which every Mac pane already matches.
         static let symbolPoints: CGFloat = 40
-        static var symbolGap: CGFloat { dp(HQSpace.s12) }
-        static var lineGap: CGFloat { dp(HQSpace.s6) }
-        static var buttonGap: CGFloat { dp(HQSpace.s20) }
+        static var symbolGap: CGFloat { dp(InkBotSpace.s12) }
+        static var lineGap: CGFloat { dp(InkBotSpace.s6) }
+        static var buttonGap: CGFloat { dp(InkBotSpace.s20) }
         static var buttonsGap: CGFloat { dp(InkBotSpacing.controlGap) }
         /// The side margin of a state that fills a page (the Mac narrows it further to `MacInset.emptyMeasure`).
-        static var side: CGFloat { MacIdiom.pt(HQSpace.s32) }
+        static var side: CGFloat { MacIdiom.pt(InkBotSpace.s32) }
 
         static var titleFont: UIFont {
-            DeviceWord.isMac ? MacType.emptyTitle : HQFont.preferred(.title3).pagesWeight(.hqBold)
+            DeviceWord.isMac ? MacType.emptyTitle : InkBotFont.preferred(.title3).pagesWeight(.inkBotBold)
         }
-        static var textFont: UIFont { DeviceWord.isMac ? MacType.emptyBody : HQFont.preferred(.subheadline) }
+        static var textFont: UIFont { DeviceWord.isMac ? MacType.emptyBody : InkBotFont.preferred(.subheadline) }
         static var symbolConfiguration: UIImage.SymbolConfiguration {
             if DeviceWord.isMac { return MacType.emptySymbol }
             return UIImage.SymbolConfiguration(pointSize: symbolPointSize, weight: .regular)
@@ -54,23 +54,23 @@ enum HQEmptyState {
         static var symbolFont: Font { Font.system(size: symbolPointSize) }   // a11y-font-ok: scaled in symbolPointSize
         /// The symbol's point size as drawn (after Dynamic Type and UI Scale).
         static var symbolPointSize: CGFloat {
-            if DeviceWord.isMac { return HQFont.scaled(34) }   // `MacType.emptySymbol`
-            return UIFontMetrics(forTextStyle: .title1).scaledValue(for: HQFont.scaled(symbolPoints))
+            if DeviceWord.isMac { return InkBotFont.scaled(34) }   // `MacType.emptySymbol`
+            return UIFontMetrics(forTextStyle: .title1).scaledValue(for: InkBotFont.scaled(symbolPoints))
         }
     }
 
     // MARK: UIKit
 
     /// Applies the one look to a state (fonts, colours, symbol, gaps). `glass`: the state stands on a sheet's Liquid
-    /// Glass, where its line takes the primary ink (`HQPalette.glassInk2`) to stay readable over the chat.
+    /// Glass, where its line takes the primary ink (`InkBotPalette.glassInk2`) to stay readable over the chat.
     static func style(_ config: UIContentUnavailableConfiguration, glass: Bool = false) -> UIContentUnavailableConfiguration {
         var copy = config
         copy.textProperties.font = Metrics.titleFont
-        copy.textProperties.color = HQPalette.label
+        copy.textProperties.color = InkBotPalette.label
         copy.secondaryTextProperties.font = Metrics.textFont
-        copy.secondaryTextProperties.color = glass ? HQPalette.glassInk2 : HQPalette.label2
+        copy.secondaryTextProperties.color = glass ? InkBotPalette.glassInk2 : InkBotPalette.label2
         copy.imageProperties.preferredSymbolConfiguration = Metrics.symbolConfiguration
-        copy.imageProperties.tintColor = HQPalette.label2
+        copy.imageProperties.tintColor = InkBotPalette.label2
         copy.imageToTextPadding = Metrics.symbolGap
         copy.textToSecondaryTextPadding = Metrics.lineGap
         copy.textToButtonPadding = Metrics.buttonGap
@@ -95,24 +95,24 @@ enum HQEmptyState {
     }
 
     /// The primary button under a state, in the look's kind: the Mac's push button, the Desktop Look's outlined
-    /// button, the iOS look's glass capsule (`hqPush`); on a sheet's glass, the sheet's action capsule.
+    /// button, the iOS look's glass capsule (`inkBotPush`); on a sheet's glass, the sheet's action capsule.
     static func primaryButton(_ title: String, glass: Bool = false) -> UIButton.Configuration {
-        var button = glass ? UIButton.Configuration.hqSheetAction() : .hqPush()
+        var button = glass ? UIButton.Configuration.inkBotSheetAction() : .inkBotPush()
         button.title = title
         return button
     }
 
     /// The second button: the Mac's push button, a plain word elsewhere (Copy Details, Show Details).
     static func secondaryButton(_ title: String, glass: Bool = false) -> UIButton.Configuration {
-        var button = glass ? UIButton.Configuration.hqSheetAction() : .hqMacPush(or: .plain())
+        var button = glass ? UIButton.Configuration.inkBotSheetAction() : .inkBotMacPush(or: .plain())
         button.title = title
         return button
     }
 
     /// The one empty state: a symbol, a Title Case title, one instruction line, and up to two buttons.
     /// `primaryButton`: a button kind of the caller's own in place of the standard one (Try Again's filled capsule).
-    static func configuration(symbol: String?, title: String, text: String?, primary: HQEmptyAction? = nil,
-                              secondary: HQEmptyAction? = nil, primaryButton: UIButton.Configuration? = nil,
+    static func configuration(symbol: String?, title: String, text: String?, primary: InkBotEmptyAction? = nil,
+                              secondary: InkBotEmptyAction? = nil, primaryButton: UIButton.Configuration? = nil,
                               glass: Bool = false) -> UIContentUnavailableConfiguration {
         var config = style(.empty(), glass: glass)
         config.image = symbol.flatMap { UIImage(systemName: $0) }
@@ -141,11 +141,11 @@ enum HQEmptyState {
 
     /// A first read that failed with nothing to show: the reason in words, Try Again and Copy Details.
     static func error(title: String, reason: String, retry: @escaping () -> Void) -> UIContentUnavailableConfiguration {
-        var tryAgain = UIButton.Configuration.hqEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
+        var tryAgain = UIButton.Configuration.inkBotEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
         tryAgain.title = String(localized: "Try Again")
         return configuration(symbol: "exclamationmark.triangle", title: title, text: reason,
-                             primary: HQEmptyAction(String(localized: "Try Again"), run: retry),
-                             secondary: HQEmptyAction(String(localized: "Copy Details")) {
+                             primary: InkBotEmptyAction(String(localized: "Try Again"), run: retry),
+                             secondary: InkBotEmptyAction(String(localized: "Copy Details")) {
                                  UIPasteboard.general.string = "\(title)\n\(PageStates.scrubbed(reason))"
                                  PagesHaptics.success()
                              },
@@ -165,19 +165,19 @@ enum HQEmptyState {
     /// the detail pane) styles its parts here, so it draws the same symbol, title, line and gaps as the rest.
     static func styleSymbol(_ view: UIImageView, symbol: String?) {
         view.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: Metrics.symbolConfiguration) }
-        view.tintColor = HQPalette.label2
+        view.tintColor = InkBotPalette.label2
         view.contentMode = .scaleAspectFit
     }
 
     static func styleTitle(_ label: UILabel) {
         label.font = Metrics.titleFont
-        label.textColor = HQPalette.label
+        label.textColor = InkBotPalette.label
         styleWords(label)
     }
 
     static func styleText(_ label: UILabel) {
         label.font = Metrics.textFont
-        label.textColor = HQPalette.label2
+        label.textColor = InkBotPalette.label2
         styleWords(label)
     }
 
@@ -197,11 +197,11 @@ enum HQEmptyState {
 
 // MARK: - SwiftUI
 
-/// The one empty state in SwiftUI: the same symbol, title, line, gaps and buttons as `HQEmptyState.configuration`.
+/// The one empty state in SwiftUI: the same symbol, title, line, gaps and buttons as `InkBotEmptyState.configuration`.
 /// `placement`: `.page` fills its space and sits where every page's state sits (a little above the middle on the Mac);
 /// `.inline` is as tall as its words (a sheet's state, or one placed by its container); `.row` is a state that is a
 /// row in a list (No Tools under the tab rows), with the room a list row's state has above and below.
-struct HQEmptyStateView<Actions: View>: View {
+struct InkBotEmptyStateView<Actions: View>: View {
     enum Placement { case page, inline, row }
 
     var symbol: String?
@@ -215,7 +215,7 @@ struct HQEmptyStateView<Actions: View>: View {
     /// The line's own accessibility identifier, for a test that reads it.
     var textIdentifier: String? = nil
     @ViewBuilder var actions: () -> Actions
-    @Environment(\.hqGlassSheet) private var glass
+    @Environment(\.inkBotGlassSheet) private var glass
     @Environment(\.dynamicTypeSize) private var typeSize   // the fonts are read again when the text size changes
 
     init(symbol: String?, title: String, text: String?, placement: Placement = .page, background: Color? = nil,
@@ -235,56 +235,56 @@ struct HQEmptyStateView<Actions: View>: View {
         case .page:
             column
                 .frame(maxWidth: DeviceWord.isMac ? MacInset.emptyMeasure : .infinity)
-                .hqMacEmptyPlacement()
+                .inkBotMacEmptyPlacement()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(background ?? .clear)
         case .inline:
             column.frame(maxWidth: .infinity)
         case .row:
-            column.frame(maxWidth: .infinity).padding(.vertical, dp(HQSpace.s24))
+            column.frame(maxWidth: .infinity).padding(.vertical, dp(InkBotSpace.s24))
         }
     }
 
     private var column: some View {
         VStack(spacing: 0) {
             if let picture {
-                let side = HQEmptyState.Metrics.symbolPointSize
+                let side = InkBotEmptyState.Metrics.symbolPointSize
                 Image(uiImage: picture).renderingMode(.template).resizable().scaledToFit()
                     .frame(width: side, height: side)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .accessibilityHidden(true)
-                    .padding(.bottom, HQEmptyState.Metrics.symbolGap)
+                    .padding(.bottom, InkBotEmptyState.Metrics.symbolGap)
             } else if let symbol {
                 Image(systemName: symbol)
-                    .font(HQEmptyState.Metrics.symbolFont)
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(InkBotEmptyState.Metrics.symbolFont)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .accessibilityHidden(true)
-                    .padding(.bottom, HQEmptyState.Metrics.symbolGap)
+                    .padding(.bottom, InkBotEmptyState.Metrics.symbolGap)
             }
             // A state that is only its line (an empty day in Tasks) leaves the title out.
             if !title.isEmpty {
                 Text(title)
-                    .font(Font(HQEmptyState.Metrics.titleFont))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font(InkBotEmptyState.Metrics.titleFont))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
             }
             if let text, !text.isEmpty {
                 Text(text)
-                    .font(Font(HQEmptyState.Metrics.textFont))
-                    .foregroundStyle(glass && !Theme.isDesktop && !DeviceWord.isMac ? Color.hqLabel : Color.hqLabel2)
-                    .padding(.top, title.isEmpty ? 0 : HQEmptyState.Metrics.lineGap)
+                    .font(Font(InkBotEmptyState.Metrics.textFont))
+                    .foregroundStyle(glass && !Theme.isDesktop && !DeviceWord.isMac ? Color.inkBotLabel : Color.inkBotLabel2)
+                    .padding(.top, title.isEmpty ? 0 : InkBotEmptyState.Metrics.lineGap)
                     .modifier(OptionalIdentifier(id: textIdentifier))
             }
-            VStack(spacing: HQEmptyState.Metrics.buttonsGap) { actions() }
-                .padding(.top, Actions.self == EmptyView.self ? 0 : HQEmptyState.Metrics.buttonGap)
+            VStack(spacing: InkBotEmptyState.Metrics.buttonsGap) { actions() }
+                .padding(.top, Actions.self == EmptyView.self ? 0 : InkBotEmptyState.Metrics.buttonGap)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, placement == .inline ? 0 : HQEmptyState.Metrics.side)
+        .padding(.horizontal, placement == .inline ? 0 : InkBotEmptyState.Metrics.side)
     }
 }
 
-extension HQEmptyStateView {
+extension InkBotEmptyStateView {
     /// The state with a picture of the app's own in place of its symbol.
     func picture(_ image: UIImage?) -> Self { var copy = self; copy.picture = image; return copy }
     /// The line's accessibility identifier.
@@ -298,48 +298,48 @@ private struct OptionalIdentifier: ViewModifier {
     }
 }
 
-extension HQEmptyStateView where Actions == EmptyView {
+extension InkBotEmptyStateView where Actions == EmptyView {
     init(symbol: String?, title: String, text: String?, placement: Placement = .page, background: Color? = nil) {
         self.init(symbol: symbol, title: title, text: text, placement: placement, background: background) { EmptyView() }
     }
 }
 
 /// The standard buttons, for a SwiftUI state that has the spec's primary and secondary actions.
-struct HQEmptyActionsView: View {
-    var primary: HQEmptyAction?
-    var secondary: HQEmptyAction?
-    @Environment(\.hqGlassSheet) private var glass
+struct InkBotEmptyActionsView: View {
+    var primary: InkBotEmptyAction?
+    var secondary: InkBotEmptyAction?
+    @Environment(\.inkBotGlassSheet) private var glass
 
     var body: some View {
         if let primary {
             Button(primary.title, action: primary.run)
-                .hqEmptyActionButtonStyle(glass: glass)
+                .inkBotEmptyActionButtonStyle(glass: glass)
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier(primary.identifier ?? "hq.empty-state.primary")
         }
         if let secondary {
             Button(secondary.title, action: secondary.run)
-                .hqMacPushOnly()
+                .inkBotMacPushOnly()
                 .accessibilityIdentifier(secondary.identifier ?? "hq.empty-state.secondary")
         }
     }
 }
 
-extension HQEmptyStateView where Actions == HQEmptyActionsView {
-    init(symbol: String?, title: String, text: String?, primary: HQEmptyAction?, secondary: HQEmptyAction? = nil,
+extension InkBotEmptyStateView where Actions == InkBotEmptyActionsView {
+    init(symbol: String?, title: String, text: String?, primary: InkBotEmptyAction?, secondary: InkBotEmptyAction? = nil,
          placement: Placement = .page, background: Color? = nil) {
         self.init(symbol: symbol, title: title, text: text, placement: placement, background: background) {
-            HQEmptyActionsView(primary: primary, secondary: secondary)
+            InkBotEmptyActionsView(primary: primary, secondary: secondary)
         }
     }
 
 }
 
-extension HQEmptyState {
+extension InkBotEmptyState {
     /// A search with no matches in SwiftUI (`ContentUnavailableView.search(text:)`, in the one look).
-    static func searchView(_ words: String, placement: HQEmptyStateView<EmptyView>.Placement = .row) -> HQEmptyStateView<EmptyView> {
+    static func searchView(_ words: String, placement: InkBotEmptyStateView<EmptyView>.Placement = .row) -> InkBotEmptyStateView<EmptyView> {
         let words = words.trimmingCharacters(in: .whitespaces)
-        return HQEmptyStateView(symbol: "magnifyingglass", title: words.isEmpty ? String(localized: "No Results") : String(localized: "No Results for “\(words)”"),
+        return InkBotEmptyStateView(symbol: "magnifyingglass", title: words.isEmpty ? String(localized: "No Results") : String(localized: "No Results for “\(words)”"),
                                 text: String(localized: "Check the spelling, or try another word."), placement: placement)
     }
 }

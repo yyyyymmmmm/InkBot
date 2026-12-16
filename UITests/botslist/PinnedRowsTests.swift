@@ -15,7 +15,7 @@ final class PinnedRowsTests: XCTestCase {
 
     @MainActor private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugAppearance", env["HQN_SHOTS_DARK"] == "1" ? "dark" : "light"]
+        app.launchArguments = ["-InkBotDebugAppearance", env["HQN_SHOTS_DARK"] == "1" ? "dark" : "light"]
         if let path = env["HQN_PINNED_CRED"], let data = FileManager.default.contents(atPath: path),
            let cred = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             app.launchEnvironment["HQN_SIGNIN_URL"] = cred["url"] as? String

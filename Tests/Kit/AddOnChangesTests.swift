@@ -124,12 +124,12 @@ import Testing
         #expect(AddOnChanges.bestTargetVersion(liveNewest: nil, fallbackTo: nil, plugin: "hermes-hq-browser") == BrowserAddOn.wantedVersion)
     }
 
-    @Test func hqPluginHelpersAndGuaranteedFallbackCopy() {
-        #expect(AddOnChanges.isHQPlugin("hermes-hq-push"))
-        #expect(AddOnChanges.isHQPlugin("hermes-hq-browser"))
-        #expect(AddOnChanges.isHQPlugin("hermes-hq-proactive"))
-        #expect(AddOnChanges.isHQPlugin("hermes-hq-future"))
-        #expect(!AddOnChanges.isHQPlugin("web-clipper"))
+    @Test func inkBotPluginHelpersAndGuaranteedFallbackCopy() {
+        #expect(AddOnChanges.isInkBotPlugin("hermes-hq-push"))
+        #expect(AddOnChanges.isInkBotPlugin("hermes-hq-browser"))
+        #expect(AddOnChanges.isInkBotPlugin("hermes-hq-proactive"))
+        #expect(AddOnChanges.isInkBotPlugin("hermes-hq-future"))
+        #expect(!AddOnChanges.isInkBotPlugin("web-clipper"))
 
         #expect(AddOnChanges.displayTitle(for: "hermes-hq-push") == "InkBot Add-on")
         #expect(AddOnChanges.displayTitle(for: "hermes-hq-browser") == "Browser Add-on")

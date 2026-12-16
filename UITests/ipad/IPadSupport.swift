@@ -58,12 +58,12 @@ enum IPadFixture { case perf, sessions, pages }
         }
     }
 
-    /// A clean launch signed in to `account`. `arguments`: extra launch arguments (`-HQDebugPaneWidth`, `420`).
+    /// A clean launch signed in to `account`. `arguments`: extra launch arguments (`-InkBotDebugPaneWidth`, `420`).
     static func launch(_ account: FixtureAccount, reset: Bool = true, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // [ipad-polish] On a simulator that was never asked, "Know When a Bot Replies?" came up after the first reply
         // and sat over the chat for the rest of the test (the pointer test could not reach the transcript).
-        app.launchArguments = (reset ? ["-HQDebugResetAccounts", "YES"] : []) + ["-dispatch.notifications.asked", "YES"] + arguments
+        app.launchArguments = (reset ? ["-InkBotDebugResetAccounts", "YES"] : []) + ["-dispatch.notifications.asked", "YES"] + arguments
         app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
         app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
@@ -142,7 +142,7 @@ enum IPadFixture { case perf, sessions, pages }
 
     /// Command-period, the "Stop or Close" command's second key. XCUITest cannot deliver a plain Escape key press on
     /// this runtime (KeyboardShortcutTests.test5 checks that and skips), so the ladder is driven through this key:
-    /// it runs the same action (`AppDelegate.hqEscape`). Tests say "Stop or Close", not "Escape", for what they saw.
+    /// it runs the same action (`AppDelegate.inkBotEscape`). Tests say "Stop or Close", not "Escape", for what they saw.
     @discardableResult
     static func stopOrClose(_ app: XCUIApplication, _ what: String, done: () -> Bool) -> Bool {
         app.typeKey(".", modifierFlags: .command)

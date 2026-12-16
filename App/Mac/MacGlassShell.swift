@@ -53,7 +53,7 @@ enum MacGlassShell {
 
     /// Whether live behind-window glass and subtle canvas translucency are active right now.
     nonisolated static var isTransparencyEnabled: Bool {
-        !HQAccessibility.reduceTransparency && userTransparencyEnabled
+        !InkBotAccessibility.reduceTransparency && userTransparencyEnabled
     }
 
     private static var effectViewKey: UInt8 = 0
@@ -89,7 +89,7 @@ enum MacGlassShell {
                         for window in ws.windows {
                             if window.rootViewController is RootSplitController { apply(to: window) }
                             window.updateTraitsIfNeeded()
-                            UINavigationBar.hqSyncPinnedStyles(in: window)
+                            UINavigationBar.inkBotSyncPinnedStyles(in: window)
                         }
                     }
                 }
@@ -240,7 +240,7 @@ enum MacGlassShell {
             return dark ? UIColor(white: 14 / 255, alpha: 1)
                         : UIColor(white: 245 / 255, alpha: 1)
         }
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let page = set.tokens(dark: dark, increaseContrast: high).page.uiColor
         return adjusted(page, delta: dark ? -0.04 : -0.055)
     }
@@ -255,7 +255,7 @@ enum MacGlassShell {
             return dark ? UIColor(white: 14 / 255, alpha: 0.8)
                         : UIColor(white: 245 / 255, alpha: 0.92)
         }
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let page = set.tokens(dark: dark, increaseContrast: high).page.uiColor
         if dark {
             // A skin's frame is the skin's colour first and the desktop second, so it stays one piece with its canvas.
@@ -268,7 +268,7 @@ enum MacGlassShell {
     nonisolated static let canvasBaseColor = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let page = set.tokens(dark: dark, increaseContrast: high).page.uiColor
         if set.isDefaultSkin {
             return dark ? UIColor(white: 22 / 255, alpha: 1) : .white
@@ -283,7 +283,7 @@ enum MacGlassShell {
         let dark = traits.userInterfaceStyle == .dark
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
         if !isTransparencyEnabled {
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return set.tokens(dark: dark, increaseContrast: high).page.uiColor
         }
         let base = canvasBaseColor.resolvedColor(with: traits)
@@ -302,7 +302,7 @@ enum MacGlassShell {
     /// plain look the words would stand on the desktop's colour with nothing behind them).
     nonisolated static func clearCanvas(_ traits: UITraitCollection) -> Bool {
         guard isTransparencyEnabled else { return false }
-        if traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast { return false }
+        if traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast { return false }
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
         // [mac-ui-audit 2026-12-04] Owner: the Hermes look is "all see-through, like Native" too. Its replies are
         // plain words, so its card keeps a little more body (`canvasSurfaceColor`).
@@ -318,7 +318,7 @@ enum MacGlassShell {
         let dark = traits.userInterfaceStyle == .dark
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
         if !set.usesDefaultNeutrals {
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return set.tokens(dark: dark, increaseContrast: high).botBubble.uiColor.withAlphaComponent(dark ? 0.80 : 0.92)
         }
         return dark ? UIColor(white: 27 / 255, alpha: 0.80)
@@ -330,7 +330,7 @@ enum MacGlassShell {
         let dark = traits.userInterfaceStyle == .dark
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
         if !set.usesDefaultNeutrals {
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return set.tokens(dark: dark, increaseContrast: high).strokeTertiary.uiColor
         }
         return .clear
@@ -341,7 +341,7 @@ enum MacGlassShell {
         let dark = traits.userInterfaceStyle == .dark
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
         if !set.usesDefaultNeutrals {
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return set.tokens(dark: dark, increaseContrast: high).elevated.uiColor.withAlphaComponent(dark ? 0.92 : 0.96)
         }
         return dark ? UIColor(white: 31 / 255, alpha: 0.92)
@@ -371,7 +371,7 @@ enum MacGlassShell {
         let dark = traits.userInterfaceStyle == .dark
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
         if !set.isDefaultSkin {
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return set.tokens(dark: dark, increaseContrast: high).strokeSecondary.uiColor
         }
         return dark ? UIColor(white: 245 / 255, alpha: 0.08) : UIColor(white: 28 / 255, alpha: 0.10)
@@ -387,7 +387,7 @@ enum MacGlassShell {
     }
 
     #if DEBUG
-    /// [mac-inside-glass] The stand-in desktop of `-HQDebugGlassDesk` (see `MacShellBackdrop.refresh`): drawn soft and
+    /// [mac-inside-glass] The stand-in desktop of `-InkBotDebugGlassDesk` (see `MacShellBackdrop.refresh`): drawn soft and
     /// pulled toward light or dark, roughly as the window's material leaves a desktop, with the frame's veil over it.
     static func debugDesk(_ name: String, dark: Bool, veil: UIColor) -> UIImage {
         let size = CGSize(width: dp(1600), height: dp(1000))
@@ -624,10 +624,10 @@ final class MacShellBackdrop: UIView {
         let solid = !MacGlassShell.isTransparencyEnabled
         backgroundColor = solid ? MacGlassShell.fallbackShellColor : MacGlassShell.glassVeilColor
         #if DEBUG
-        // [mac-inside-glass] `-HQDebugGlassDesk pastel|vivid|busy|white|yellow`: a stand-in desktop under the frame's
+        // [mac-inside-glass] `-InkBotDebugGlassDesk pastel|vivid|busy|white|yellow`: a stand-in desktop under the frame's
         // veil, for pictures of the see-through window (a capture of one window leaves the real desktop out, and the
         // app's sandbox reads no picture file).
-        if !solid, let name = UserDefaults.standard.string(forKey: "HQDebugGlassDesk") {
+        if !solid, let name = UserDefaults.standard.string(forKey: "InkBotDebugGlassDesk") {
             let dark = traitCollection.userInterfaceStyle == .dark
             let veil = MacGlassShell.glassVeilColor.resolvedColor(with: traitCollection)
             let desk = debugDeskView ?? {

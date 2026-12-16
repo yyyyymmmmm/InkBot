@@ -452,7 +452,7 @@ actor AsyncLimiter {
 
     private func gatewayOriginal(path: String, context: MediaContext, visible: Bool) async throws -> URL {
         #if DEBUG
-        if context.accountId == MediaContext.demoAccount { return URL(fileURLWithPath: path) }   // -HQDemoPhotos: this Mac's file
+        if context.accountId == MediaContext.demoAccount { return URL(fileURLWithPath: path) }   // -InkBotDemoPhotos: this Mac's file
         #endif
         let store = store(for: context.accountId)
         let key = MediaStore.gatewayKey(accountId: context.accountId, profile: context.profile, path: path)
@@ -521,7 +521,7 @@ actor AsyncLimiter {
               keptOnFailure: Bool = true) async throws -> URL {
         let name = MediaStore.fileName(name, path: path)
         #if DEBUG
-        if context.accountId == MediaContext.demoAccount {   // -HQDemoPage: this Mac's file, or a local server's (the Mac app's sandbox)
+        if context.accountId == MediaContext.demoAccount {   // -InkBotDemoPage: this Mac's file, or a local server's (the Mac app's sandbox)
             guard path.hasPrefix("http"), let remote = URL(string: path) else { return URL(fileURLWithPath: path) }
             let (data, _) = try await URLSession.shared.data(from: remote)
             let local = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: remote.lastPathComponent)

@@ -63,12 +63,12 @@ final class SoulEditorViewController: UIViewController, UITextViewDelegate, Esca
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.groupedPage
+        view.backgroundColor = InkBotPalette.groupedPage
         view.accessibilityIdentifier = "soul.page"
 
         textView.backgroundColor = .clear
-        textView.textColor = HQPalette.label
-        textView.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: HQFont.mono(ofSize: 15, weight: .regular))
+        textView.textColor = InkBotPalette.label
+        textView.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.mono(ofSize: 15, weight: .regular))
         textView.adjustsFontForContentSizeCategory = true
         textView.textContainerInset = UIEdgeInsets(top: dp(12), left: dp(16), bottom: dp(24), right: dp(16))
         textView.alwaysBounceVertical = true
@@ -90,9 +90,9 @@ final class SoulEditorViewController: UIViewController, UITextViewDelegate, Esca
 
         placeholder.text = SoulRules.placeholder
         // A hint, not the file's text: the body face, not the editor's code face (it read as the file's contents).
-        placeholder.font = HQFont.preferred(.body)
+        placeholder.font = InkBotFont.preferred(.body)
         placeholder.adjustsFontForContentSizeCategory = true
-        placeholder.textColor = HQPalette.label3
+        placeholder.textColor = InkBotPalette.label3
         placeholder.numberOfLines = 0
         placeholder.isHidden = true
         placeholder.accessibilityIdentifier = "soul.placeholder"
@@ -171,7 +171,7 @@ final class SoulEditorViewController: UIViewController, UITextViewDelegate, Esca
 
     private func load() {
         loadTask?.cancel()
-        var loading = UIContentUnavailableConfiguration.loading().hqScaled()
+        var loading = UIContentUnavailableConfiguration.loading().inkBotScaled()
         loading.text = String(localized: "Loading Instructions…")
         contentUnavailableConfiguration = loading
         loadTask = Task { [weak self] in
@@ -437,25 +437,25 @@ final class SoulNoticeView: UIView {
     private let card = UIView()
     private let titleLabel = UILabel()
     private let reasonLabel = UILabel()
-    private let retry = UIButton(configuration: .tinted()).hqPad()
+    private let retry = UIButton(configuration: .tinted()).inkBotPad()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        card.backgroundColor = HQPalette.card   // a card on the grouped page, as a list row is
-        card.layer.cornerRadius = HQShape.radius(16, .card)
+        card.backgroundColor = InkBotPalette.card   // a card on the grouped page, as a list row is
+        card.layer.cornerRadius = InkBotShape.radius(16, .card)
         card.layer.cornerCurve = .continuous
         card.translatesAutoresizingMaskIntoConstraints = false
         addSubview(card)
 
-        titleLabel.font = HQFont.preferred(.headline)
+        titleLabel.font = InkBotFont.preferred(.headline)
         titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.textColor = HQPalette.red
+        titleLabel.textColor = InkBotPalette.red
         titleLabel.numberOfLines = 0
-        reasonLabel.font = HQFont.preferred(.subheadline)
+        reasonLabel.font = InkBotFont.preferred(.subheadline)
         reasonLabel.adjustsFontForContentSizeCategory = true
-        reasonLabel.textColor = HQPalette.label
+        reasonLabel.textColor = InkBotPalette.label
         reasonLabel.numberOfLines = 4
-        var config = UIButton.Configuration.hqMacPush(or: .tinted(), capsule: true)   // [mac] Stress test 2026-10-28 #55 (round 6)
+        var config = UIButton.Configuration.inkBotMacPush(or: .tinted(), capsule: true)   // [mac] Stress test 2026-10-28 #55 (round 6)
         config.title = String(localized: "Try Again")
         if !DeviceWord.isMac { config.buttonSize = .small }
         retry.configuration = config
@@ -489,7 +489,7 @@ final class SoulNoticeView: UIView {
         titleLabel.text = title
         titleLabel.isHidden = false
         reasonLabel.text = reason
-        reasonLabel.textColor = HQPalette.label
+        reasonLabel.textColor = InkBotPalette.label
         retry.isHidden = false
         accessibilityIdentifier = "soul.save-failure"
         isHidden = false
@@ -498,7 +498,7 @@ final class SoulNoticeView: UIView {
     func showInfo(_ text: String) {
         titleLabel.isHidden = true
         reasonLabel.text = text
-        reasonLabel.textColor = HQPalette.label2
+        reasonLabel.textColor = InkBotPalette.label2
         retry.isHidden = true
         accessibilityIdentifier = "soul.offline"
         isHidden = false

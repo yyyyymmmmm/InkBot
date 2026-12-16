@@ -14,7 +14,7 @@
 //   (`SoftCard.density`): a calm or dimmed picture gets a card that is barely there, a bright photo in the dark a
 //   denser one;
 // - a hairline edge in the theme's ink, so a card on a picture of its own tone still has a shape;
-// - the grouped cards' corners (`HQShape`).
+// - the grouped cards' corners (`InkBotShape`).
 
 import SwiftUI
 import UIKit
@@ -60,7 +60,7 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
 
 @MainActor enum SoftCard {
     /// The corners of every soft card.
-    static var radius: CGFloat { HQShape.radius(26, .card) }
+    static var radius: CGFloat { InkBotShape.radius(26, .card) }
     /// The lightest and the densest a card gets.
     nonisolated static let densityRange = 0.2...0.9
     /// What the faintest words on a card must measure against it (WCAG).
@@ -68,31 +68,31 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
 
     /// A grouped row on a soft card: nothing of its own (the card is behind it), and the ink at 9 % while pressed.
     static let rowClear = UIColor { @Sendable _ in .clear }
-    static let rowPressed = UIColor { @Sendable traits in HQPalette.label.resolvedColor(with: traits).withAlphaComponent(0.08) }
+    static let rowPressed = UIColor { @Sendable traits in InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(0.08) }
     static let edge = UIColor { @Sendable traits in
-        HQPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.09 : 0.06)
+        InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.09 : 0.06)
     }
 
     /// The theme's page colour at the density this picture needs, for `traits` (Light or Dark, the skin).
     /// [bubble-card] `backdrop`: the picture the card stands on (a chat's reply stands on the chats').
     static func tint(_ traits: UITraitCollection, on backdrop: Backdrop = .app) -> UIColor {
-        HQPalette.page.resolvedColor(with: traits).withAlphaComponent(CGFloat(density(traits, on: backdrop)))
+        InkBotPalette.page.resolvedColor(with: traits).withAlphaComponent(CGFloat(density(traits, on: backdrop)))
     }
 
     /// [soft-card-style] The style the cards draw just now.
-    static var style: SoftCardStyle { Backdrop.app.cardStyle.shown(reduceTransparency: HQAccessibility.reduceTransparency) }
+    static var style: SoftCardStyle { Backdrop.app.cardStyle.shown(reduceTransparency: InkBotAccessibility.reduceTransparency) }
 
     static func density(_ traits: UITraitCollection, on backdrop: Backdrop = .app) -> Double {
         let dark = traits.userInterfaceStyle == .dark
         let tone = backdrop.picture(for: traits).flatMap { picture in
             BackdropImages.shared.image(picture).map { SoftCardTone.of($0, picture: picture) }
         }
-        let ink = HQPalette.label2.resolvedColor(with: traits)
+        let ink = InkBotPalette.label2.resolvedColor(with: traits)
         var alpha: CGFloat = 1
         ink.getRed(nil, green: nil, blue: nil, alpha: &alpha)
         // No picture made yet: the worst one (white in the dark, black in the light).
         return density(picture: tone.map { dark ? $0.bright : $0.dark } ?? (dark ? 1 : 0), dim: Double(backdrop.dim) / 100,
-                       page: luminance(HQPalette.page.resolvedColor(with: traits)), card: luminance(HQPalette.page.resolvedColor(with: traits)),
+                       page: luminance(InkBotPalette.page.resolvedColor(with: traits)), card: luminance(InkBotPalette.page.resolvedColor(with: traits)),
                        ink: luminance(ink.withAlphaComponent(1)), inkAlpha: Double(alpha))
     }
 
@@ -242,7 +242,7 @@ final class SoftCardSurface: UIView {
         rim.isHidden = style == .glass
         switch style {
         case .tinted: tint.backgroundColor = SoftCard.tint(traitCollection, on: backdrop)
-        case .solid: tint.backgroundColor = HQPalette.card.resolvedColor(with: traitCollection).withAlphaComponent(1)
+        case .solid: tint.backgroundColor = InkBotPalette.card.resolvedColor(with: traitCollection).withAlphaComponent(1)
         case .glass: break
         }
         rim.layer.borderColor = SoftCard.edge.resolvedColor(with: traitCollection).cgColor
@@ -279,7 +279,7 @@ final class SoftCardSurface: UIView {
         blur?.frame = bounds
         tint.frame = bounds
         // The edge runs off an open side, where the card's own clipping cuts it.
-        let line = HQShape.line(1 / max(traitCollection.displayScale, 2))   // [Mac AAA 2026-11-16] one whole pixel on the Mac
+        let line = InkBotShape.line(1 / max(traitCollection.displayScale, 2))   // [Mac AAA 2026-11-16] one whole pixel on the Mac
         var frame = bounds
         if open.contains(.top) { frame.origin.y -= radius + 2; frame.size.height += radius + 2 }
         if open.contains(.bottom) { frame.size.height += radius + 2 }
@@ -295,7 +295,7 @@ final class SoftCardSurface: UIView {
     }
 }
 
-/// The surface behind a SwiftUI view (`hqPictureBacking`).
+/// The surface behind a SwiftUI view (`inkBotPictureBacking`).
 struct SoftCardBackground: UIViewRepresentable {
     var capsule = false
     /// [bubble-card] A chat bubble's corner, on the chats' picture (the Chat Bubbles preview).

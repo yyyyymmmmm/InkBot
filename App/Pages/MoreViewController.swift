@@ -36,7 +36,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.paneGroupedPage
+        view.backgroundColor = InkBotPalette.paneGroupedPage
         var config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
         config.headerMode = .supplementary
         // [backdrop-cards] Clear: the page under it is the grouped colour (it follows the skin). The list's own colour
@@ -86,7 +86,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.delegate = self
         collectionView.accessibilityIdentifier = "more.list"
-        collectionView.backgroundColor = HQPalette.paneGroupedPage   // [desktoplook] the page follows the skin
+        collectionView.backgroundColor = InkBotPalette.paneGroupedPage   // [desktoplook] the page follows the skin
         view.addSubview(collectionView)
         ListBarAppearance.pinTitle(in: self, grouped: true, softEdgeAround: collectionView)   // owner 2026-11-01: every tab's top
         PageBackdrop.install(in: self, clearing: [collectionView])   // [backdrop] Theme › App Background
@@ -203,19 +203,19 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
 
     /// A group's name as More draws it.
     static func headerContent(_ text: String?) -> UIContentConfiguration {
-        HQSectionHeaderStyle.content(text)   // [design-study step 2] the one section header
+        InkBotSectionHeaderStyle.content(text)   // [design-study step 2] the one section header
     }
 
     /// A row's tile (or glyph), title and status as More draws them in the current skin.
     static func rowContent(_ row: MoreRow, status: MoreRowStatus?) -> UIListContentConfiguration {
         // [capabilities] a row with a status is a value cell: the value sits before the chevron, red for an issue,
         // and wraps under the title at accessibility sizes (the system's own stacked layout).
-        var content = status == nil ? UIListContentConfiguration.cell().hqScaled() : UIListContentConfiguration.valueCell().hqScaled()
+        var content = status == nil ? UIListContentConfiguration.cell().inkBotScaled() : UIListContentConfiguration.valueCell().inkBotScaled()
         let isAX = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
         content.text = row.title
         content.textProperties.numberOfLines = isAX ? 0 : 1
         // [ui-sizing 2026-11-09] × UI Scale on the iPhone too, as the Mac's: the rows grew and the tiles stayed 29 pt.
-        let side = HQFont.scaled(29)
+        let side = InkBotFont.scaled(29)
         content.image = Self.tile(row, side: side)
         content.imageProperties.maximumSize = CGSize(width: side, height: side)
         content.imageToTextPadding = dp(14)
@@ -224,21 +224,21 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         if Theme.inkIcons == .plain {   // [paper-icons] the glyph alone in the theme's text, in the tile's column
             content.image = Self.glyph(row, configuration: UIImage.SymbolConfiguration(pointSize: 18 * side / 29, weight: .regular))
             content.imageProperties.reservedLayoutSize = CGSize(width: side, height: side)
-            content.imageProperties.tintColor = HQPalette.label
+            content.imageProperties.tintColor = InkBotPalette.label
         }
         if Theme.isDesktop {   // [desktoplook2] the desktop's small monochrome glyph, no coloured tile (css:157-162)
             content.image = Self.glyph(row)
             content.imageProperties.maximumSize = CGSize(width: dp(20), height: dp(20))
             content.imageProperties.reservedLayoutSize = CGSize(width: dp(20), height: dp(20))
-            content.imageProperties.tintColor = HQPalette.label2
+            content.imageProperties.tintColor = InkBotPalette.label2
             content.imageToTextPadding = dp(12)
-            content.textProperties.font = HQFont.preferred(.callout)
+            content.textProperties.font = InkBotFont.preferred(.callout)
         }
         if DeviceWord.isMac {
             // [mac] Stress test 2026-10-28 #58: one glyph size and weight (`MacIcon.row`, the row text's size) in a
             // fixed column, so Changes and Spawn Tree aren't shrunk thin and Kanban and Bot Profiles aren't bigger;
             // the iOS look's tiles grow with the text as the rows do (except Paper & Ink `.plain`, which keeps its glyph).
-            let column = Theme.isDesktop ? MacIcon.rowColumn : HQFont.scaled(29)
+            let column = Theme.isDesktop ? MacIcon.rowColumn : InkBotFont.scaled(29)
             if Theme.isDesktop { content.image = Self.macGlyph(row) }
             else if Theme.inkIcons != .plain { content.image = Self.tile(row, side: column) }
             content.imageProperties.maximumSize = CGSize(width: column, height: column)
@@ -246,7 +246,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         }
         if let status {
             content.secondaryText = status.text
-            content.secondaryTextProperties.color = status.isIssue ? .systemRed : HQPalette.label2
+            content.secondaryTextProperties.color = status.isIssue ? .systemRed : InkBotPalette.label2
             content.secondaryTextProperties.numberOfLines = isAX ? 0 : 1
             // [mac-audit] Owner 2026-11-02 (#21): the value at the row's own size; in the Desktop Look the rows are
             // callout and "Update Hermes" stood larger than the name beside it.
@@ -257,7 +257,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
             // "Update Hermes" as quiet as its title; the row still opens the page, which says why.
             content.textProperties.color = Self.dimmedInk
             content.secondaryTextProperties.color = Self.dimmedInk
-            content.imageProperties.tintColor = HQPalette.label3   // the glyph (and the faded tile) say it's unavailable
+            content.imageProperties.tintColor = InkBotPalette.label3   // the glyph (and the faded tile) say it's unavailable
             if let image = content.image, image.renderingMode != .alwaysTemplate, !image.isSymbolImage {
                 let alpha: CGFloat = Theme.isDesktop ? 0.4 : 0.55
                 content.image = UIGraphicsImageRenderer(size: image.size).image { _ in
@@ -318,7 +318,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         // [mac] Stress test 2026-10-28 round 6: in the iOS look the list's bar is opaque with no hairline in any state
         // (#57), so at laptop width the gateway card slid under it and looked cut off. A hairline shows under the bar
         // while rows are under it; the Desktop Look's frost bar shows them through and keeps none.
-        edgeLine.backgroundColor = HQPalette.separator
+        edgeLine.backgroundColor = InkBotPalette.separator
         edgeLine.isUserInteractionEnabled = false
         edgeLine.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(edgeLine)
@@ -326,7 +326,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
             edgeLine.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             edgeLine.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             edgeLine.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            edgeLine.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)),
+            edgeLine.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)),
         ])
         updateEdgeLine()
         #endif
@@ -340,7 +340,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         guard collectionView != nil else { return }
         let under = collectionView.contentOffset.y + collectionView.adjustedContentInset.top > 0.5
         edgeLine.isHidden = Theme.isDesktop || !under
-        edgeLine.backgroundColor = HQPalette.separator
+        edgeLine.backgroundColor = InkBotPalette.separator
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { updateEdgeLine() }
@@ -364,7 +364,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         super.viewDidAppear(animated)
         installBarItemTips()   // [Mac UI check 2026-11-13] the bar's icon buttons name themselves under the pointer
         #if DEBUG
-        guard UserDefaults.standard.bool(forKey: "HQDebugScrollMoreEnd") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugScrollMoreEnd") else { return }
         for delay in [1.0, 1.5, 2.0] {   // again once the footer has sized itself
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let cv = self?.collectionView else { return }
@@ -425,7 +425,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
     /// [Mac UI check 2026-11-13] A page this Hermes doesn't have: its name and "Update Hermes" in the secondary label,
     /// grey beside the other rows' full ink but comfortably readable (about 6:1 on the light card; the third label was
     /// about 2.2:1 there, and the label at 55 % still only about 3.7:1). Its faded tile or glyph says it's unavailable.
-    static var dimmedInk: UIColor { HQPalette.label2 }
+    static var dimmedInk: UIColor { InkBotPalette.label2 }
 
     /// A 29 pt rounded square in the row's colour with its white glyph.
     static func tile(_ row: MoreRow, side: CGFloat = 29) -> UIImage {
@@ -433,8 +433,8 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         // [paper-icons] A skin with ink icons: its own tile and its text for the glyph, for the current appearance.
         let ink = Theme.inkIcons != nil
         let traits = UITraitCollection.current
-        let fill = ink ? HQPalette.iconTile.resolvedColor(with: traits) : row.tile
-        let glyphColour = ink ? HQPalette.label.resolvedColor(with: traits) : UIColor.white
+        let fill = ink ? InkBotPalette.iconTile.resolvedColor(with: traits) : row.tile
+        let glyphColour = ink ? InkBotPalette.label.resolvedColor(with: traits) : UIColor.white
         return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
             fill.setFill()
             UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: side, height: side), cornerRadius: 7 * side / 29).fill()
@@ -624,11 +624,11 @@ final class MoreLinksFooter: UICollectionReusableView {
     ]
 
     private let stack = UIStackView()
-    private let buttons = links.map { _ in UIButton(type: .system).hqPad() }
+    private let buttons = links.map { _ in UIButton(type: .system).inkBotPad() }
     /// [backdrop-ink] Owner 2026-11-15 (More on a night sky, Soft Cards): "Look at … link pills at bottom." The two
     /// buttons stand on the page itself, not on a card: iOS's grey capsule with label 2 on it was dark on the dark
     /// picture. While the page's picture shows with Soft Cards on, each stands on a soft capsule of the cards' own
-    /// material instead (as a loose line does, `hqPictureBacking`). With Soft Cards off the list is drawn in the mode
+    /// material instead (as a loose line does, `inkBotPictureBacking`). With Soft Cards off the list is drawn in the mode
     /// that reads on the picture, and iOS's grey capsule follows it.
     private let cards = links.map { _ in SoftCardSurface() }
     private var watches: [NSObjectProtocol] = []
@@ -666,7 +666,7 @@ final class MoreLinksFooter: UICollectionReusableView {
             PointerEffects.outline(button) { [weak button, weak card] in
                 guard let button, button.bounds.width > 0, button.bounds.height > 0 else { return nil }
                 let radius: CGFloat = if let card, !card.isHidden {
-                    HQShape.radius(button.bounds.height / 2, .capsule)
+                    InkBotShape.radius(button.bounds.height / 2, .capsule)
                 } else if Theme.isDesktop && DeviceWord.isMac {
                     DesktopRows.radius
                 } else {
@@ -716,7 +716,7 @@ final class MoreLinksFooter: UICollectionReusableView {
             config.cornerStyle = .capsule
             config.imagePadding = 6
             config.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: dp(12), bottom: dp(6), trailing: dp(12))
-            let font = HQFont.preferred(.footnote)
+            let font = InkBotFont.preferred(.footnote)
             // [Mac AAA 2026-11-16] The glyph from the words' own font: the system's footnote style is the iPhone's size,
             // so on the Mac (text a step larger) the globe and </> came out about two-thirds of the words' height.
             config.image = UIImage(systemName: link.symbol, withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small))
@@ -724,10 +724,10 @@ final class MoreLinksFooter: UICollectionReusableView {
             // [Mac AAA 2026-11-17] Q23, owner: in the Desktop Look the words were scaled twice (`preferred` already
             // carries UI Scale, `system` multiplied it again: about 20 pt on screen, "Website" cut at laptop size). There
             // they take the footnote size once, as the look's other small outlined buttons; the iOS look is unchanged.
-            text.font = DeviceWord.isMac ? HQFont.face(ofSize: font.pointSize, weight: .medium)
-                                         : HQFont.system(ofSize: font.pointSize, weight: .medium)
+            text.font = DeviceWord.isMac ? InkBotFont.face(ofSize: font.pointSize, weight: .medium)
+                                         : InkBotFont.system(ofSize: font.pointSize, weight: .medium)
             config.attributedTitle = text
-            config.baseForegroundColor = HQPalette.label2
+            config.baseForegroundColor = InkBotPalette.label2
             if Theme.isDesktop, DeviceWord.isMac, !soft {
                 // [Mac AAA 2026-11-16] The Desktop Look's own outlined button (4 pt corners, 1 pt line), not iOS's grey
                 // capsule, as its New Job… and every other button in the look.

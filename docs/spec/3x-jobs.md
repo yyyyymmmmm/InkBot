@@ -165,7 +165,7 @@ Other changes:
 - UI tests find the first header by `job.editor.top`.
 
 **2026-10-31 glass pass (branch `feat/job-editor-glass`).** In the iOS look:
-- The sheet is glass at every height (`hqGlassPage(everyHeight: true)`); the Desktop Look's stays solid.
+- The sheet is glass at every height (`inkBotGlassPage(everyHeight: true)`); the Desktop Look's stays solid.
 - The Bot, Start From and Schedule strips run edge to edge with nothing behind them. Their picks are interactive
   glass in one container: bot tiles and template cards radius 20, the chosen one tinted and ringed; chips are 36 pt
   capsules, the chosen one filled with the tint. See All is a small glass capsule (under the title at the
@@ -611,9 +611,9 @@ D41a, which replaces n20's own-target design with reuse of `HermesHQTalkActivity
 
 1. Committed the builder's work as found, as a checkpoint (so nothing could be lost and the train could be merged). It was not rebuilt or re-run at that commit.
 2. Merged `m9/train` (c5a3508: offline, sessions, groups, talk, desktoplook, ipad, a11y and the rest) into `m9/jobs`. Two files conflicted; both were resolved by keeping both sides:
-   - `App/Pages/Jobs/JobDetailViewController.swift`: the "Delivers To" line keeps this stream's words and id (`job.delivers`, D-J8) in the train's font (`Font.hq(.subheadline)`); the failed-run card keeps this stream's two buttons (§6.3) in the train's font, and the train's `HQMotion.withAnimation` on the fold.
+   - `App/Pages/Jobs/JobDetailViewController.swift`: the "Delivers To" line keeps this stream's words and id (`job.delivers`, D-J8) in the train's font (`Font.inkBot(.subheadline)`); the failed-run card keeps this stream's two buttons (§6.3) in the train's font, and the train's `InkBotMotion.withAnimation` on the fold.
    - `HermesKit/Pages/JobsStore.swift`: this stream's `blueprintsByProfile`, `changeTick`, `cachedJobsLimit` beside offline's `flight` (`ReadFlight`) and `cacheLimit`; `performRefresh` keeps the blueprint read beside the list; the cache write is now **the first 500 jobs, written only when their JSON is at most 300 000 bytes** (see D-J21).
-3. Converted the two lines the train's source scans would refuse (the scans have teeth on the train now, `Tests/Accessibility/A11yLintTests.swift`): `withAnimation(.snappy)` in `JobEditorView.swift` → `HQMotion.withAnimation(.snappy)`; `.font(.system(size: 40))` in `JobsEmptyNoteView` → `.hqSymbolFont(40, cap: 56)`.
+3. Converted the two lines the train's source scans would refuse (the scans have teeth on the train now, `Tests/Accessibility/A11yLintTests.swift`): `withAnimation(.snappy)` in `JobEditorView.swift` → `InkBotMotion.withAnimation(.snappy)`; `.font(.system(size: 40))` in `JobsEmptyNoteView` → `.inkBotSymbolFont(40, cap: 56)`.
 4. Built the native identity on `HQN-m9-jobs` after the merge: `scripts/build.sh build 5FFE18B7-F7FE-4A77-AE5E-19990BECE31E` → exit 0.
 
 **Not done by the second pass, so not known:** the original identity build (`HQ_IDENTITY=original`), the unit suite, and every UI test, after the merge. Every proof in `jobs-rows.md` was seen **before** the merge. Until they are seen again on the merged tree the rows are honestly "done before the merge, to be re-seen", and the next stage must treat them so.
@@ -624,8 +624,8 @@ D41a, which replaces n20's own-target design with reuse of `HermesHQTalkActivity
 |---|---|---|
 | List reads go through `ReadFlight`: one at a time, none while the app is away, one catch-up on return (`3x-offline.md` §6.7) | `JobsStore.refresh(background:)` → `performRefresh()` | After a create or an edit the store's refresh may be **joined to a read already in flight** that started before the write. Check that the new or changed row still appears (JE01 "row scrolled into view", JE09, JE10): if the joined read predates the write, `replace(_:)` with the write's own answer must already have put the row there. Do not bypass `ReadFlight` to fix it. |
 | The Jobs cache is not written over 300 000 bytes, and the older copy is removed (`3x-offline.md` §6.10; `WarmOrderTests.aJobsListOverTheLimitIsNotSaved`) | `JobsStore.cacheLimit`, `PagesCache.write(_:to:maxBytes:)` | D-J21 below. |
-| One font factory, `HQFont` / `Font.hq(…)`; Bold Text and Increase Contrast inside the theme (`3x-a11y.md`) | all of `App/` | The new editor files still use plain SwiftUI text styles (`.font(.subheadline)` and so on: 16 lines in `JobEditorView.swift`, `JobEditorSheet.swift`, `JobRowView.swift`). The scans allow a SwiftUI text style, so they pass, but under a Desktop Look theme with its own typeface these lines will not follow the theme. Builder: change them to `Font.hq(…)` as the rest of `App/Pages/Jobs` now is, and look at the editor under one non-default theme. |
-| Motion is checked per call (`HQMotion`) | `A11yLintTests` | Any new animation in the editor needs `HQMotion` on its line or within six lines above. |
+| One font factory, `InkBotFont` / `Font.inkBot(…)`; Bold Text and Increase Contrast inside the theme (`3x-a11y.md`) | all of `App/` | The new editor files still use plain SwiftUI text styles (`.font(.subheadline)` and so on: 16 lines in `JobEditorView.swift`, `JobEditorSheet.swift`, `JobRowView.swift`). The scans allow a SwiftUI text style, so they pass, but under a Desktop Look theme with its own typeface these lines will not follow the theme. Builder: change them to `Font.inkBot(…)` as the rest of `App/Pages/Jobs` now is, and look at the editor under one non-default theme. |
+| Motion is checked per call (`InkBotMotion`) | `A11yLintTests` | Any new animation in the editor needs `InkBotMotion` on its line or within six lines above. |
 | iPad: a two-pane root; sheets are form sheets on iPad (`3x-ipad.md`) | `ChatSheet`, the tab root | The editor has only been seen on iPhone. See §11.4. |
 | Offline header and launch screen (`3x-offline.md`) | Jobs tab header says "Offline" | With the gateway down the `+` and Edit entries must still open the editor (the form is local) and Create must answer with the connection words (§9 Relaunch, third point). Re-see it against the merged tree. |
 
@@ -635,7 +635,7 @@ D41a, which replaces n20's own-target design with reuse of `HermesHQTalkActivity
 
 1. `HQ_IDENTITY=original scripts/build.sh build <udid>` then `xcodegen generate -q` (both identities must build; only native was seen).
 2. `scripts/build.sh test <udid>`: the whole unit suite, including `A11yLintTests`, `WarmOrderTests`, `JobsLongListTests`, `JobRunsSharedReadTests`, `JobEditorModelTests`. Report any failure as a failure.
-3. D-J21 and the `Font.hq` change (§11.2), with their tests.
+3. D-J21 and the `Font.inkBot` change (§11.2), with their tests.
 4. `scripts/e2e-jobs.sh 5FFE18B7-F7FE-4A77-AE5E-19990BECE31E 10000` in full (about 45 minutes), and the 15 Jobs tests of `PagesTests` on ports 10002/10003 (the command is in the report). Look at the screenshots again, light and dark: the train changed fonts and colours under every one of them.
 5. Fill in the report's Results section with what was actually seen (replace `RESULTS_PLACEHOLDER`), and correct `jobs-rows.md` wherever a proof no longer holds.
 

@@ -17,7 +17,7 @@ final class SessionStripTests: XCTestCase {
 
     @MainActor func launch(stripOn: Bool? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoSwipePeek", "YES", "-HQDebugResetSessionsView", "YES", "-HQDebugResetUnread", "YES", "-dispatch.notifications.asked", "YES", "-HQDebugResetTheme", "YES", "-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES", "-HQDebugAppearance", env["HQN_SESSIONS_DARK"] == "1" ? "dark" : "light"]
+        app.launchArguments = ["-InkBotDebugNoSwipePeek", "YES", "-InkBotDebugResetSessionsView", "YES", "-InkBotDebugResetUnread", "YES", "-dispatch.notifications.asked", "YES", "-InkBotDebugResetTheme", "YES", "-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES", "-InkBotDebugAppearance", env["HQN_SESSIONS_DARK"] == "1" ? "dark" : "light"]
         if let stripOn { app.launchArguments += ["-hqn.sessionStrip", stripOn ? "YES" : "NO"] }
         app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username

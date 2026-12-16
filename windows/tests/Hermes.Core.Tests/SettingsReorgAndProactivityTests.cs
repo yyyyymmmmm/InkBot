@@ -478,7 +478,7 @@ public sealed class SettingsReorgAndProactivityTests
         Assert.Equal("https://github.com/yyyyymmmmm/oneday-app/issues", CommunityInvite.FeedbackUrl);
         Assert.Equal("https://oneday.didichou.site", CommunityInvite.WebsiteUrl);
         Assert.Equal("https://github.com/yyyyymmmmm/oneday-app", CommunityInvite.GitHubUrl);
-        Assert.Equal("https://github.com/mrcharlesiv/hermes-hq-app", CommunityInvite.HQUrl);
+        Assert.Equal("https://github.com/mrcharlesiv/hermes-hq-app", CommunityInvite.InkBotUrl);
         Assert.Equal("https://github.com/NousResearch/hermes-agent", CommunityInvite.AgentUrl);
         Assert.Equal("hqn.more.discordInvite.closed", CommunityInvite.DismissedKey);
 

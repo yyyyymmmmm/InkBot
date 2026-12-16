@@ -179,7 +179,7 @@ public static class HotelDetailDialog
             {
                 Glyph = "\uE707",
                 FontSize = 15,
-                Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+                Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
             });
             var addrText = new TextBlock
@@ -236,15 +236,15 @@ public static class HotelDetailDialog
             {
                 notes.Children.Add(TravelUi.SectionHeading("WHY IT FITS"));
                 foreach (var line in hotel.Why)
-                    notes.Children.Add(TravelUi.BulletRow(line, "\uE73E", "HQGreenBrush"));
+                    notes.Children.Add(TravelUi.BulletRow(line, "\uE73E", "InkBotGreenBrush"));
             }
             if (hotel.Caution.Count > 0)
             {
-                var heading = TravelUi.SectionHeading("THINGS TO NOTE", "HQOrangeBrush");
+                var heading = TravelUi.SectionHeading("THINGS TO NOTE", "InkBotOrangeBrush");
                 if (hotel.Why.Count > 0) heading.Margin = new Thickness(0, 6, 0, 0);
                 notes.Children.Add(heading);
                 foreach (var line in hotel.Caution)
-                    notes.Children.Add(TravelUi.BulletRow(line, "\uE7BA", "HQOrangeBrush"));
+                    notes.Children.Add(TravelUi.BulletRow(line, "\uE7BA", "InkBotOrangeBrush"));
             }
             body.Children.Add(TravelUi.SectionCard(notes));
         }

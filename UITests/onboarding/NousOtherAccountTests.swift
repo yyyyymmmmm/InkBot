@@ -12,7 +12,7 @@ final class NousOtherAccountTests: XCTestCase {
 
     @MainActor func testN1_accountMenuKeepsSwitchingAvailableAfterRefusal() {
         for dark in [false, true] {
-            let app = a11yLaunch(["-HQDemoSignIn", "-HQDemoAddress", "notowner-nous.example"], dark: dark)
+            let app = a11yLaunch(["-InkBotDemoSignIn", "-InkBotDemoAddress", "notowner-nous.example"], dark: dark)
             let check = app.buttons["sign-in-continue"]
             if check.waitForExistence(timeout: 3) { check.tap() }
             let nous = app.buttons["sign-in-nous"]

@@ -7,18 +7,18 @@ import UIKit
 
 enum MemoRecorderStyle {
     static func timerFont(cap: CGFloat, base: UIFont.TextStyle) -> UIFont {
-        let size = min(cap, HQFont.preferred(base).pointSize)
-        return HQFont.monoDigitFace(ofSize: size, weight: .semibold)
+        let size = min(cap, InkBotFont.preferred(base).pointSize)
+        return InkBotFont.monoDigitFace(ofSize: size, weight: .semibold)
     }
 
     static func capped(_ style: UIFont.TextStyle, _ cap: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
-        HQFont.face(ofSize: min(cap, HQFont.preferred(style).pointSize), weight: weight)
+        InkBotFont.face(ofSize: min(cap, InkBotFont.preferred(style).pointSize), weight: weight)
     }
 
     /// The red dot's 1 s pulse (none under Reduce Motion).
     static func pulse(_ layer: CALayer) {
         layer.removeAnimation(forKey: "pulse")
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
         pulse.fromValue = 1
         pulse.toValue = 0.35
@@ -26,7 +26,7 @@ enum MemoRecorderStyle {
         pulse.autoreverses = true
         pulse.repeatCount = .infinity
         pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        pulse.preferredFrameRateRange = HQMotion.pulseFrameRate
+        pulse.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         layer.add(pulse, forKey: "pulse")
     }
 
@@ -35,7 +35,7 @@ enum MemoRecorderStyle {
         config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .regular))
         config.baseForegroundColor = color
         config.contentInsets = .zero
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.accessibilityLabel = label
         button.accessibilityIdentifier = id
         return button
@@ -74,7 +74,7 @@ final class MemoHoldRow: UIView {
         addSubview(timer)
         // Grows with "Slide to Cancel" beside it (Subheadline capped at 20), to 17.
         chevron.image = UIImage(systemName: "chevron.left",
-                                withConfiguration: UIImage.SymbolConfiguration(pointSize: HQFont.symbolSize(13, like: .subheadline, cap: 17), weight: .semibold))
+                                withConfiguration: UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(13, like: .subheadline, cap: 17), weight: .semibold))
         chevron.tintColor = ChatPalette.label2
         chevron.contentMode = .center
         // In a tight room the words shrink a little (`minimumScaleFactor`), never the "‹" before them.
@@ -116,7 +116,7 @@ final class MemoHoldRow: UIView {
         if armed != self.armed || slideLabel.text == nil {
             self.armed = armed
             chevron.isHidden = armed
-            UIView.transition(with: slideLabel, duration: HQMotion.quick, options: [.transitionCrossDissolve, .beginFromCurrentState]) {   // motion-ok: cross-fade
+            UIView.transition(with: slideLabel, duration: InkBotMotion.quick, options: [.transitionCrossDissolve, .beginFromCurrentState]) {   // motion-ok: cross-fade
                 self.slideLabel.text = armed ? String(localized: "Release to Cancel") : String(localized: "Slide to cancel")
                 self.slideLabel.font = MemoRecorderStyle.capped(.subheadline, 20, weight: armed ? .semibold : .regular)
                 self.slideLabel.textColor = armed ? ChatPalette.red : ChatPalette.label2
@@ -209,7 +209,7 @@ final class MemoLiveWave: UIView {
         if link == nil { setNeedsLayout() }
     }
 
-    private var moving: Bool { running && !isHidden && window != nil && !HQMotion.reduced }
+    private var moving: Bool { running && !isHidden && window != nil && !InkBotMotion.reduced }
 
     override var isHidden: Bool { didSet { if isHidden != oldValue { syncLink() } } }
 
@@ -312,7 +312,7 @@ final class MemoLiveWave: UIView {
         glow.shadowRadius = 4 + 6 * loud
         CATransaction.commit()
         #if DEBUG
-        // `-HQDebugMemoProbe YES` (UI tests): how many bars show and how many different heights they have.
+        // `-InkBotDebugMemoProbe YES` (UI tests): how many bars show and how many different heights they have.
         if VoiceDebugHooks.probe {
             isAccessibilityElement = true
             accessibilityIdentifier = "memo.live"
@@ -505,8 +505,8 @@ final class MemoLockedRow: UIView {
 
     private func startReviewLink() {
         guard reviewLink == nil, AppVisibility.shared.isVisible else { return }
-        let proxy = HQDisplayLinkProxy(owner: self) { row, _ in row.reviewTick() }
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))   // motion-ok: a readout (playback position), not a move
+        let proxy = InkBotDisplayLinkProxy(owner: self) { row, _ in row.reviewTick() }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: a readout (playback position), not a move
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 30)
         link.add(to: .main, forMode: .common)
         reviewLink = link
@@ -686,14 +686,14 @@ final class MemoRecorderOverlay: UIView {
         place()
         setLockNear(false)
         alpha = 1
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             circle.transform = .identity
         } else {
             // 44 → 64 pt over 0.28 s with an overshoot.
             circle.transform = CGAffineTransform(scaleX: 44 / 64, y: 44 / 64)
             halo.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
             lock.alpha = 0
-            UIView.animate(withDuration: HQMotion.move, delay: 0, usingSpringWithDamping: 0.62, initialSpringVelocity: 0,   // motion-ok: the else branch of the Reduce Motion check above
+            UIView.animate(withDuration: InkBotMotion.move, delay: 0, usingSpringWithDamping: 0.62, initialSpringVelocity: 0,   // motion-ok: the else branch of the Reduce Motion check above
                            options: [.beginFromCurrentState, .allowUserInteraction]) {
                 self.circle.transform = .identity
                 self.halo.transform = .identity
@@ -706,7 +706,7 @@ final class MemoRecorderOverlay: UIView {
         guard shown else { return }
         shown = false
         ripples.sublayers?.forEach { $0.removeFromSuperlayer() }
-        UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.beginFromCurrentState]) {   // motion-ok: opacity only
+        UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.beginFromCurrentState]) {   // motion-ok: opacity only
             self.alpha = 0
         } completion: { _ in
             if !self.shown { self.isHidden = true }
@@ -727,7 +727,7 @@ final class MemoRecorderOverlay: UIView {
     /// sends a ring out of the circle, more often and further the louder it is.
     func setLevel(_ level: Double) {
         let voice = MemoLiveWave.shape(level)
-        if !HQMotion.reduced, voice > 0.2 {
+        if !InkBotMotion.reduced, voice > 0.2 {
             let now = CACurrentMediaTime()
             if now - lastRipple > Double(0.42 - 0.24 * voice), (ripples.sublayers?.count ?? 0) < 8 {
                 lastRipple = now
@@ -737,7 +737,7 @@ final class MemoRecorderOverlay: UIView {
         let scale = 1 + voice * 0.6
         guard scale != haloScale else { return }
         haloScale = scale
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             halo.transform = .identity
         } else {
             UIView.animate(withDuration: 0.09, delay: 0, options: [.curveLinear, .beginFromCurrentState, .allowUserInteraction]) {
@@ -757,14 +757,14 @@ final class MemoRecorderOverlay: UIView {
         ring.opacity = 0
         CATransaction.begin()
         CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
-        let grow = CABasicAnimation(keyPath: "transform.scale")   // motion-ok: only when not HQMotion.reduced (setLevel)
+        let grow = CABasicAnimation(keyPath: "transform.scale")   // motion-ok: only when not InkBotMotion.reduced (setLevel)
         grow.fromValue = 1
         grow.toValue = 1.7 + strength * 1.1
         grow.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.7, 0.3, 1)
         let fade = CAKeyframeAnimation(keyPath: "opacity")
         fade.values = [0, 0.35 + 0.5 * strength, 0]
         fade.keyTimes = [0, 0.12, 1]
-        let thin = CABasicAnimation(keyPath: "lineWidth")   // motion-ok: same ripple as grow, only when not HQMotion.reduced
+        let thin = CABasicAnimation(keyPath: "lineWidth")   // motion-ok: same ripple as grow, only when not InkBotMotion.reduced
         thin.fromValue = 2 + 2 * strength
         thin.toValue = 0.5
         let group = CAAnimationGroup()

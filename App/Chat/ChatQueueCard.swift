@@ -37,20 +37,20 @@ final class ChatQueueCard: UIView {
     }()
     private let header = UILabel()
     private lazy var resume: UIButton = {
-        var config = UIButton.Configuration.hqGlass()   // [desktoplook3] outlined in the look
+        var config = UIButton.Configuration.inkBotGlass()   // [desktoplook3] outlined in the look
         config.title = String(localized: "Resume")
         config.buttonSize = .small
         if !Theme.isDesktop { config.cornerStyle = .capsule }
         config.baseForegroundColor = ChatPalette.tint
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var out = incoming
-            out.font = HQFont.preferred(.subheadline)
+            out.font = InkBotFont.preferred(.subheadline)
             return out
         }
         let button = QueueRowButton(configuration: config, primaryAction: UIAction { [weak self] _ in
             Haptics.play(.selection)
             self?.onResume?()
-        }).hqPad()
+        }).inkBotPad()
         button.accessibilityLabel = String(localized: "Resume queue")
         button.accessibilityIdentifier = "queue.resume"
         button.setContentHuggingPriority(.required, for: .horizontal)
@@ -84,7 +84,7 @@ final class ChatQueueCard: UIView {
         stack.spacing = dp(2)
         stack.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(stack)
-        header.font = HQFont.preferred(.caption1)
+        header.font = InkBotFont.preferred(.caption1)
         header.adjustsFontForContentSizeCategory = true
         header.textColor = ChatPalette.label2
         header.accessibilityIdentifier = "chat.queue.header"
@@ -197,7 +197,7 @@ final class ChatQueueCard: UIView {
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var out = incoming
-            out.font = HQFont.preferred(.subheadline)
+            out.font = InkBotFont.preferred(.subheadline)
             return out
         }
         let toggle = QueueRowButton(configuration: config, primaryAction: UIAction { [weak self] _ in
@@ -206,7 +206,7 @@ final class ChatQueueCard: UIView {
             self.expanded.toggle()
             self.rebuildRows()
             self.onResize?()
-        }).hqPad()
+        }).inkBotPad()
         toggle.contentHorizontalAlignment = .leading
         toggle.accessibilityIdentifier = "queue.showmore"
         toggle.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(36)).isActive = true
@@ -223,7 +223,7 @@ final class ChatQueueCard: UIView {
     /// never more than 30 % of the room above the keyboard (88 pt at least), so at large text, in landscape or with
     /// the keyboard up the card stays under the title instead of covering the chat.
     private var restCap: CGFloat {
-        let rows = max(132, (HQFont.preferred(.subheadline).lineHeight * 2 + MacIdiom.pt(12)) * 3)
+        let rows = max(132, (InkBotFont.preferred(.subheadline).lineHeight * 2 + MacIdiom.pt(12)) * 3)
         guard let host = superview else { return rows }
         let room = host.keyboardLayoutGuide.layoutFrame.minY - host.safeAreaInsets.top
         return room > 0 ? min(rows, max(88, room * 0.3)) : rows
@@ -267,7 +267,7 @@ final class ChatQueueCard: UIView {
 
     private func row(_ item: QueuedMessage) -> UIView {
         let text = UILabel()
-        text.font = HQFont.preferred(.subheadline)
+        text.font = InkBotFont.preferred(.subheadline)
         text.adjustsFontForContentSizeCategory = true
         let words = Self.rowText(item)        // [activity] a goal continuation in label-2
         text.textColor = words.quiet ? ChatPalette.label2 : ChatPalette.label
@@ -302,7 +302,7 @@ final class ChatQueueCard: UIView {
         var column: [UIView] = [text]
         if let captionText {
             let caption = UILabel()
-            caption.font = HQFont.preferred(.footnote)
+            caption.font = InkBotFont.preferred(.footnote)
             caption.adjustsFontForContentSizeCategory = true
             caption.textColor = ChatPalette.label2
             caption.numberOfLines = 1
@@ -337,7 +337,7 @@ final class ChatQueueCard: UIView {
             guard let body else { return nil }
             let box = body.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: box.insetBy(dx: -dp(4), dy: -dp(2)), radius: HQShape.radius(6, .control), strong: false)
+            return PointerEffects.Outline(rect: box.insetBy(dx: -dp(4), dy: -dp(2)), radius: InkBotShape.radius(6, .control), strong: false)
         }
         body.accessibilityLabel = spoken
         body.accessibilityHint = String(localized: "Shows what you can do with this message")
@@ -347,20 +347,20 @@ final class ChatQueueCard: UIView {
 
         var trailing: [UIView] = []
         if editing == nil, !isSending, controls[item.id]?.sendNow == true {
-            var config = UIButton.Configuration.hqGlass()     // the Desktop Look's outlined button, not glass
+            var config = UIButton.Configuration.inkBotGlass()     // the Desktop Look's outlined button, not glass
             config.title = String(localized: "Send Now")
             config.buttonSize = .small
             if !Theme.isDesktop { config.cornerStyle = .capsule }
             config.baseForegroundColor = ChatPalette.tint
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var out = incoming
-                out.font = HQFont.preferred(.subheadline)
+                out.font = InkBotFont.preferred(.subheadline)
                 return out
             }
             let send = QueueRowButton(configuration: config, primaryAction: UIAction { [weak self] _ in
                 Haptics.play(.selection)
                 self?.onSendNow?(item.id)
-            }).hqPad()
+            }).inkBotPad()
             send.accessibilityLabel = String(localized: "Send Now")
             // While a reply runs, Send Now steers: the message joins that reply (owner-approved, one label).
             send.accessibilityHint = running ? String(localized: "Adds it to the current reply") : nil
@@ -445,7 +445,7 @@ final class ChatQueueCard: UIView {
         config.image = UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .regular))
         config.baseForegroundColor = ChatPalette.label2
         config.contentInsets = .zero
-        let button = QueueRowButton(configuration: config).hqPad()
+        let button = QueueRowButton(configuration: config).inkBotPad()
         button.menu = menu
         button.preferredMenuElementOrder = .fixed
         button.showsMenuAsPrimaryAction = true
@@ -463,7 +463,7 @@ final class ChatQueueCard: UIView {
         config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(22), weight: .regular))
         config.baseForegroundColor = tint
         config.contentInsets = .zero
-        let button = QueueRowButton(configuration: config, primaryAction: UIAction { _ in action() }).hqPad()
+        let button = QueueRowButton(configuration: config, primaryAction: UIAction { _ in action() }).inkBotPad()
         button.accessibilityLabel = label
         // 44 pt wide; 36 pt tall in the row (the card keeps its height) with a 44 pt tall touch target.
         button.widthAnchor.constraint(equalToConstant: dp(44)).isActive = true
@@ -487,7 +487,7 @@ private final class QueueWordsButton: UIButton {
     init(content: UIView) {
         self.content = content
         super.init(frame: .zero)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         content.isUserInteractionEnabled = false
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)

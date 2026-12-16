@@ -229,7 +229,7 @@ final class NewTodoModel {
             self.addedCount += 1
             let words = String(localized: "Added “\(made.title)”")
             self.added = words
-            HQAnnounce.say(words)
+            InkBotAnnounce.say(words)
             self.addedWork?.cancel()
             let work = DispatchWorkItem { [weak self] in self?.added = nil }
             self.addedWork = work
@@ -261,15 +261,15 @@ enum NewTodoSheet {
 }
 
 /// A scrollable task sheet on mobile and a roomy form dialog on Mac.
-final class NewTodoHost: UIHostingController<HQScaledRoot<NewTodoView>>, EditingPage {
+final class NewTodoHost: UIHostingController<InkBotScaledRoot<NewTodoView>>, EditingPage {
     let model: NewTodoModel
     private var addItem: UIBarButtonItem!
 
     init(model: NewTodoModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(NewTodoView(model: model)))
+        super.init(rootView: InkBotScaledRoot(NewTodoView(model: model)))
         model.controller = self
-        rootView = HQScaledRoot(NewTodoView(model: model))
+        rootView = InkBotScaledRoot(NewTodoView(model: model))
         title = String(localized: "New Task")
         addItem = UIBarButtonItem(title: String(localized: "Add"), primaryAction: UIAction { [weak self] _ in self?.model.add() })
         addItem.style = .prominent
@@ -283,14 +283,14 @@ final class NewTodoHost: UIHostingController<HQScaledRoot<NewTodoView>>, Editing
     override func viewDidLoad() {
         super.viewDidLoad()
         view.accessibilityIdentifier = "tasks.new.sheet"
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         observeForm()
     }
 
     func installClose() {
-        let close = UIBarButtonItem.hqClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in self?.closeAsking() })
+        let close = UIBarButtonItem.inkBotClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in self?.closeAsking() })
         close.accessibilityIdentifier = "sheet.close"
-        navigationItem.hqPlaceFormClose(close)
+        navigationItem.inkBotPlaceFormClose(close)
     }
 
     // Any typed draft requires confirmation before dismissing the sheet.
@@ -353,14 +353,14 @@ enum QuickAddSheet {
     static func configure(_ host: UIViewController, identifier: String, height: @escaping () -> CGFloat) {
         host.modalPresentationStyle = DeviceWord.isMac ? .formSheet : .pageSheet
         host.preferredContentSize = CGSize(width: dp(520), height: height())
-        host.view.backgroundColor = HQPalette.groupedCard   // solid-ok: a quick-add bar a few rows tall riding the keyboard; its fields sit on one opaque card
+        host.view.backgroundColor = InkBotPalette.groupedCard   // solid-ok: a quick-add bar a few rows tall riding the keyboard; its fields sit on one opaque card
         host.view.accessibilityIdentifier = identifier + ".sheet"
         if let sheet = host.sheetPresentationController {
             sheet.detents = [.custom(identifier: .init(identifier)) { _ in height() }]
             sheet.prefersGrabberVisible = false
             sheet.prefersScrollingExpandsWhenScrolledToEdge = false
             sheet.prefersEdgeAttachedInCompactHeight = true
-            let sheetRadius = HQShape.desktopRadius(.sheet)
+            let sheetRadius = InkBotShape.desktopRadius(.sheet)
             sheet.preferredCornerRadius = Theme.isDesktop ? (sheetRadius == 0 ? 0 : min(26, sheetRadius + 2)) : nil
         }
     }
@@ -373,7 +373,7 @@ enum QuickAddSheet {
         store(next)
         host.preferredContentSize = CGSize(width: dp(520), height: next)
         guard let sheet = host.sheetPresentationController else { return }
-        if host.view.window == nil || HQMotion.reduced {
+        if host.view.window == nil || InkBotMotion.reduced {
             sheet.invalidateDetents()
         } else {
             sheet.animateChanges { sheet.invalidateDetents() }
@@ -390,16 +390,16 @@ struct QuickAddChip: View {
 
     var body: some View {
         HStack(spacing: dp(6)) {
-            if let symbol { Image(systemName: symbol).imageScale(.small).foregroundStyle(tint ?? (set ? Color.hqTintText : Color.hqLabel2)) }
+            if let symbol { Image(systemName: symbol).imageScale(.small).foregroundStyle(tint ?? (set ? Color.inkBotTintText : Color.inkBotLabel2)) }
             if let words { Text(words).lineLimit(1) }
         }
-        .font(Font.hq(.footnote, weight: set && !DeviceWord.isMac ? .semibold : .regular))   // [type] Mac: the tint shows it is set
-        .foregroundStyle(set ? Color.hqTintText : Color.hqLabel)
+        .font(Font.inkBot(.footnote, weight: set && !DeviceWord.isMac ? .semibold : .regular))   // [type] Mac: the tint shows it is set
+        .foregroundStyle(set ? Color.inkBotTintText : Color.inkBotLabel)
         .padding(.horizontal, dp(12))
         .frame(minHeight: dp(34))
-        .background(Capsule().fill(set ? Color.hqTint.opacity(0.12) : Color.hqFill3))
+        .background(Capsule().fill(set ? Color.inkBotTint.opacity(0.12) : Color.inkBotFill3))
         .overlay {
-            if set { Capsule().strokeBorder(Color.hqTint.opacity(0.32), lineWidth: HQShape.hairline) }
+            if set { Capsule().strokeBorder(Color.inkBotTint.opacity(0.32), lineWidth: InkBotShape.hairline) }
         }
         .contentShape(Capsule())
     }
@@ -421,8 +421,8 @@ struct QuickAddButton: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(Font.hq(.title, weight: .regular))
-                        .foregroundStyle(enabled ? Color.hqTint : Color.hqLabel3)
+                        .font(Font.inkBot(.title, weight: .regular))
+                        .foregroundStyle(enabled ? Color.inkBotTint : Color.inkBotLabel3)
                 }
             }
             .frame(width: dp(36), height: dp(36))
@@ -451,7 +451,7 @@ struct NewTodoView: View {
                 VStack(alignment: .leading, spacing: dp(8)) {
                     TextField(String(localized: "What needs to be done?"), text: $model.title, axis: .vertical)
                         .lineLimit(1...3)
-                        .font(Font.hq(.body, weight: .medium))
+                        .font(Font.inkBot(.body, weight: .medium))
                         .focused($focus, equals: .title)
                         .submitLabel(.done)
                         .onChange(of: model.title) { _, text in
@@ -464,8 +464,8 @@ struct NewTodoView: View {
                     if parsedDifferent {
                         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                             Text(model.literalTitle ? String(localized: "Using your title exactly as typed") : parsedSummary(read))
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(2)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityLabel(model.literalTitle ? String(localized: "Using your title exactly as typed") : String(localized: "Will be named \(read.title)"))
@@ -474,8 +474,8 @@ struct NewTodoView: View {
                                 PagesHaptics.selection()
                                 model.literalTitle.toggle()
                             }
-                            .font(Font.hq(.footnote, weight: .medium))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.footnote, weight: .medium))
+                            .foregroundStyle(Color.inkBotTintText)
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("tasks.new.literal")
                         }
@@ -486,13 +486,13 @@ struct NewTodoView: View {
 
                 TextField(String(localized: "Notes (optional)"), text: $model.notes, axis: .vertical)
                     .lineLimit(2...5)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .focused($focus, equals: .notes)
                     .padding(.vertical, dp(4))
                     .accessibilityIdentifier("tasks.new.notes")
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             // Card 2: Who's involved (visual face-avatar strip right under Title/Notes — one tap above the keyboard, zero huge menu).
             if !model.bots.isEmpty {
@@ -500,22 +500,22 @@ struct NewTodoView: View {
                     whoStrip
                     if let helper = model.helper {
                         // Through the looks' strip (ThemeLintTests): the Desktop Look draws its own segments. setWho plays the tick.
-                        HQSegmentedPicker(String(localized: "How to work"), options: [(String(localized: "Work together"), false), (String(localized: "Give to \(model.botName(helper))"), true)],
+                        InkBotSegmentedPicker(String(localized: "How to work"), options: [(String(localized: "Work together"), false), (String(localized: "Give to \(model.botName(helper))"), true)],
                                           selection: Binding(get: { model.alone }, set: { model.setWho(helper, alone: $0) }), ticks: false)
                         .padding(.vertical, dp(2))
                         .accessibilityIdentifier("tasks.new.mode")
                     }
                 } header: {
-                    HQSectionLabel { Text(String(localized: "Who's Involved")) }
+                    InkBotSectionLabel { Text(String(localized: "Who's Involved")) }
                 } footer: {
                     if let helper = model.helper {
-                        HQSectionFooter {
+                        InkBotSectionFooter {
                             Text(model.alone ? "\(model.botName(helper))’s chat opens and it starts on the task right away." : TodoWords.newTaskHelpNote(model.botName(helper)))
                                 .accessibilityIdentifier("tasks.new.help-note")
                         }
                     }
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
 
             // Card 3: Schedule (time-based fields grouped cleanly as native rows).
@@ -524,9 +524,9 @@ struct NewTodoView: View {
                 if model.fields { startsRow }
                 if model.who != .bot && (model.who == .me || model.fields) { repeatRow }
             } header: {
-                HQSectionLabel { Text("Schedule") }
+                InkBotSectionLabel { Text("Schedule") }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             // Card 4: Organize (filing and classification fields grouped cleanly as native rows).
             if !model.store.sections.isEmpty || model.fields || !model.activeGoals.isEmpty {
@@ -536,30 +536,30 @@ struct NewTodoView: View {
                     if model.fields { tagsRow }
                     if !model.activeGoals.isEmpty { goalRow }
                 } header: {
-                    HQSectionLabel { Text("Organize") }
+                    InkBotSectionLabel { Text("Organize") }
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
 
             if let failure = model.failure {
                 Section {
                     Text(failure)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("tasks.new.failure")
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             } else if let added = model.added {
                 Section {
                     Label(added, systemImage: "checkmark")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityIdentifier("tasks.new.added")
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .scrollDismissesKeyboard(.interactively)
         .disabled(model.saving)
         .onAppear { focus = .title }
@@ -580,22 +580,22 @@ struct NewTodoView: View {
     private func formRowLabel(title: String, symbol: String, symbolColor: Color? = nil, value: String, set: Bool, chevron: String = "chevron.up.chevron.down") -> some View {
         HStack(spacing: dp(12)) {
             Image(systemName: symbol)
-                .font(Font.hq(.body))
-                .foregroundStyle(symbolColor ?? (set ? Color.hqTint : Color.hqLabel2))
+                .font(Font.inkBot(.body))
+                .foregroundStyle(symbolColor ?? (set ? Color.inkBotTint : Color.inkBotLabel2))
                 .frame(width: dp(22))
                 .accessibilityHidden(true)
             Text(title)
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotLabel)
             Spacer(minLength: 12)
             HStack(spacing: dp(6)) {
                 Text(value)
-                    .font(Font.hq(.subheadline, weight: set ? .medium : .regular))
-                    .foregroundStyle(set ? Color.hqTintText : Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline, weight: set ? .medium : .regular))
+                    .foregroundStyle(set ? Color.inkBotTintText : Color.inkBotLabel2)
                     .lineLimit(1)
                 Image(systemName: chevron)
-                    .font(Font.hq(.caption2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
         }
@@ -768,14 +768,14 @@ struct NewTodoView: View {
                     if let id {
                         HeadImage(raw: model.head(id), profile: id, size: dp(42)).frame(width: dp(42), height: dp(42))
                     } else {
-                        Image(systemName: "person.crop.circle.fill").resizable().frame(width: dp(42), height: dp(42)).foregroundStyle(Color.hqLabel3)
+                        Image(systemName: "person.crop.circle.fill").resizable().frame(width: dp(42), height: dp(42)).foregroundStyle(Color.inkBotLabel3)
                     }
                 }
                 .padding(dp(4))
-                .overlay(Circle().stroke(selected ? Color.hqTint : .clear, lineWidth: dp(2)))
-                Text(name).font(Font.hq(.caption, weight: selected ? .semibold : .regular)).lineLimit(column ? 2 : 1)
+                .overlay(Circle().stroke(selected ? Color.inkBotTint : .clear, lineWidth: dp(2)))
+                Text(name).font(Font.inkBot(.caption, weight: selected ? .semibold : .regular)).lineLimit(column ? 2 : 1)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(selected ? Color.hqTintText : Color.hqLabel2)
+                    .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel2)
             }.frame(minWidth: dp(54), maxWidth: column ? .infinity : nil, minHeight: dp(64), alignment: .top)
             .contentShape(Rectangle())   // the whole face and name take the click, not only their drawn pixels
         }

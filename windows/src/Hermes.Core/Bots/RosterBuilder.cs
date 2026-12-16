@@ -401,14 +401,14 @@ public static class BotList
         return presence && bot.Unread ? FaceBadge.Unread : FaceBadge.None;
     }
 
-    /// What a face's badges sit on, so what they are ringed in (BotRowViews.swift `hqBadgeRing`).
+    /// What a face's badges sit on, so what they are ringed in (BotRowViews.swift `inkBotBadgeRing`).
     public enum BadgeGround { Page, SidebarPanel }
 
     /// [WIN-ROW-FACE-RING-PANEL] Every face badge (unread and waiting dots, working dots, attention, the waking spinner) has
-    /// a ring this wide round it (`.background(Circle().fill(ring ?? Color.hqPage).padding(-2))`).
+    /// a ring this wide round it (`.background(Circle().fill(ring ?? Color.inkBotPage).padding(-2))`).
     public const double BadgeRingWidth = 2;
 
-    /// [WIN-ROW-FACE-RING-PANEL] The ring's colour: the page by default (`hqBadgeRing` nil → `Color.hqPage`); the Mac's
+    /// [WIN-ROW-FACE-RING-PANEL] The ring's colour: the page by default (`inkBotBadgeRing` nil → `Color.inkBotPage`); the Mac's
     /// sidebar, both the open sidebar's rows and the folded rail (MacBotsRail.swift `MacRailHead.configuration`), sets it
     /// to the sidebar panel's (`MacSidebar.panelColor`), where a page-white ring showed as a halo round every dot.
     public static Hermes.Core.Settings.Rgba BadgeRing(BadgeGround ground, Hermes.Core.Settings.ThemeTokens t) =>
@@ -416,7 +416,7 @@ public static class BotList
 
     /// The brush the app paints the ring with (Features/Settings/ThemeService.cs maps each to its token).
     public static string BadgeRingBrushKey(BadgeGround ground) =>
-        ground == BadgeGround.SidebarPanel ? "HQSidebarPanelBrush" : "HQPageBrush";
+        ground == BadgeGround.SidebarPanel ? "InkBotSidebarPanelBrush" : "InkBotPageBrush";
 
     /// `clamp(14, 0.36 × head, 22)`: 20 on a 56 head (`BotAvatar.badgeSize`).
     public static double BadgeSize(double size) => Math.Round(Math.Min(22, Math.Max(14, size * 0.36)), MidpointRounding.AwayFromZero);

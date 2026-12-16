@@ -53,7 +53,7 @@ public static class ThinkingWalkProof
     public const string StepsTab = "Steps";
     public const string StepCount = "1 step";
     /// ChatInspector's kept tab (the walk sets Info first, so the click is what opens Steps).
-    public const string InspectorTabKey = "HQMacInspectorTab";
+    public const string InspectorTabKey = "InkBotMacInspectorTab";
     /// What the stand-in's held turn writes once released (settings-gateway.py `stream_intro`).
     public const string Reply = "Hi! I'm Ivy.";
 

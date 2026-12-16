@@ -66,8 +66,8 @@ import UIKit
     /// OpenClaw's #BCBCC0 body text: kit.css). The theme's label carried most of the way to white on a dark page, to
     /// black on a light one, so the bar reads as the page's brightest words, never as switched off.
     nonisolated static let ink = UIColor { @Sendable traits in
-        let label = HQPalette.label.resolvedColor(with: traits)
-        let page = HQPalette.page.resolvedColor(with: traits)
+        let label = InkBotPalette.label.resolvedColor(with: traits)
+        let page = InkBotPalette.page.resolvedColor(with: traits)
         var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         var (pr, pg, pb, pa): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         label.getRed(&r, green: &g, blue: &b, alpha: &a)
@@ -81,7 +81,7 @@ import UIKit
     /// The glyph colour of a bar item on `item`'s bar: the bar's ink on a marked page in the look, the Desktop Look's
     /// quiet grey (`label2`) everywhere else (`DesktopBars.flattenButtons`).
     static func glyphInk(for item: UINavigationItem) -> UIColor {
-        active && isRound(item) ? ink : HQPalette.label2
+        active && isRound(item) ? ink : InkBotPalette.label2
     }
 
     /// Whether the round, page-coloured bar is drawn now: the OpenClaw Look, off the Mac.
@@ -119,7 +119,7 @@ import UIKit
         let appearance = UINavigationBarAppearance()
         if ListBarAppearance.owns(item) && ListBarAppearance.hasBand(item) {
             appearance.configureWithOpaqueBackground()
-            appearance.backgroundColor = HQPalette.page
+            appearance.backgroundColor = InkBotPalette.page
         } else {
             appearance.configureWithTransparentBackground()
         }
@@ -163,7 +163,7 @@ import UIKit
     private static func pageBar(scrolled: Bool) -> UINavigationBarAppearance {
         let appearance = ThemeChrome.solidBar(solid: true)
         appearance.backgroundEffect = nil
-        appearance.backgroundColor = HQPalette.page
+        appearance.backgroundColor = InkBotPalette.page
         appearance.shadowColor = scrolled ? DesktopFrost.whisperLine : .clear
         appearance.titleTextAttributes[.foregroundColor] = ink
         appearance.largeTitleTextAttributes[.foregroundColor] = ink
@@ -281,7 +281,7 @@ final class OCBarDisc: UIView {
         isUserInteractionEnabled = false
         layer.cornerRadius = diameter / 2
         layer.cornerCurve = .circular
-        layer.borderWidth = HQShape.hairline
+        layer.borderWidth = InkBotShape.hairline
         autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
         backgroundColor = ThemedColor.make(\.elevated)
         accessibilityElementsHidden = true
@@ -294,7 +294,7 @@ final class OCBarDisc: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func tint() {
-        layer.borderColor = HQPalette.label.withAlphaComponent(HQAlpha.border).resolvedColor(with: traitCollection).cgColor
+        layer.borderColor = InkBotPalette.label.withAlphaComponent(InkBotAlpha.border).resolvedColor(with: traitCollection).cgColor
     }
 
     /// [openclaw-look] Stretched to a capsule over `frame` (the Chats tab's three buttons).

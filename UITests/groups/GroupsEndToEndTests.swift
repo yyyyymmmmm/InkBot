@@ -83,8 +83,8 @@ final class GroupsEndToEndTests: XCTestCase {
                                    expecting row: String? = "bot-row-ivy") -> XCUIApplication {
         let app = XCUIApplication()
         // A clean first run: no sign-in, no rooms or marks on the phone, no mutes and the first-mute tip unseen.
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugResetBotMutes", "YES"] + appearanceArguments + arguments
-            + (drag ? [] : ["-HQDebugNoDrag", "YES"])
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetBotMutes", "YES"] + appearanceArguments + arguments
+            + (drag ? [] : ["-InkBotDebugNoDrag", "YES"])
         app.launch()
         signIn(app, fixture ?? a)
         if let row {
@@ -110,7 +110,7 @@ final class GroupsEndToEndTests: XCTestCase {
     /// Relaunches with the saved sign-in (and the run's text size).
     @MainActor func relaunch(_ app: XCUIApplication, _ arguments: [String] = [], drag: Bool = false) {
         app.terminate()
-        app.launchArguments = appearanceArguments + sizeArguments + arguments + (drag ? [] : ["-HQDebugNoDrag", "YES"])
+        app.launchArguments = appearanceArguments + sizeArguments + arguments + (drag ? [] : ["-InkBotDebugNoDrag", "YES"])
         app.launch()
     }
 

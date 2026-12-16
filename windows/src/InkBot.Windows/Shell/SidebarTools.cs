@@ -62,18 +62,18 @@ public static class SidebarTools
         inside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var glass = new FontIcon
         {
-            Glyph = Glass, FontSize = SidebarSearch.GlassSize, Foreground = Res("HQLabel2Brush"),
+            Glyph = Glass, FontSize = SidebarSearch.GlassSize, Foreground = Res("InkBotLabel2Brush"),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         var word = new TextBlock
         {
-            Text = SidebarSearch.SearchName, FontSize = SidebarSearch.WordSize, Foreground = Res("HQLabel2Brush"),
+            Text = SidebarSearch.SearchName, FontSize = SidebarSearch.WordSize, Foreground = Res("InkBotLabel2Brush"),
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         };
         Grid.SetColumn(word, 1);
         var hint = new TextBlock
         {
-            Text = SidebarSearch.SearchHint, FontSize = SidebarSearch.HintSize, Foreground = Res("HQLabelBrush"),
+            Text = SidebarSearch.SearchHint, FontSize = SidebarSearch.HintSize, Foreground = Res("InkBotLabelBrush"),
             Opacity = SidebarSearch.QuietInk, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(SidebarSearch.HintGap - 12, 0, 0, 0),
         };
@@ -88,7 +88,7 @@ public static class SidebarTools
         Well(compose);
         compose.Width = side;
         compose.Height = side;
-        compose.Content = new FontIcon { Glyph = Pencil, FontSize = SidebarSearch.ComposeGlyphSize(rail: false), Foreground = Res("HQLabelBrush") };
+        compose.Content = new FontIcon { Glyph = Pencil, FontSize = SidebarSearch.ComposeGlyphSize(rail: false), Foreground = Res("InkBotLabelBrush") };
         Grid.SetColumn(compose, 1);
         row.Children.Add(compose);
         return row;
@@ -106,8 +106,8 @@ public static class SidebarTools
             b.Width = side;
             b.Height = side;
         }
-        search.Content = new FontIcon { Glyph = Glass, FontSize = SidebarSearch.RailGlassSize, Foreground = Res("HQLabel2Brush") };
-        compose.Content = new FontIcon { Glyph = Pencil, FontSize = SidebarSearch.ComposeGlyphSize(rail: true), Foreground = Res("HQLabel2Brush") };
+        search.Content = new FontIcon { Glyph = Glass, FontSize = SidebarSearch.RailGlassSize, Foreground = Res("InkBotLabel2Brush") };
+        compose.Content = new FontIcon { Glyph = Pencil, FontSize = SidebarSearch.ComposeGlyphSize(rail: true), Foreground = Res("InkBotLabel2Brush") };
         var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = SidebarSearch.RailGap, HorizontalAlignment = HorizontalAlignment.Center };
         pair.Children.Add(search);
         pair.Children.Add(compose);

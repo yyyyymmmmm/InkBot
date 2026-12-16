@@ -14,25 +14,25 @@ import UIKit
         @MainActor var radius: CGFloat {
             switch self {
             case .card:
-                return Theme.isDesktop ? DesktopRows.radius : HQShape.radius(16, .card)
+                return Theme.isDesktop ? DesktopRows.radius : InkBotShape.radius(16, .card)
             case .well:
-                return Theme.isDesktop ? HQShape.desktopRadius(.inline) : HQShape.radius(10, .card)
+                return Theme.isDesktop ? InkBotShape.desktopRadius(.inline) : InkBotShape.radius(10, .card)
             }
         }
     }
 
     // MARK: - Tokens
 
-    nonisolated static let surface = HQPalette.paneCard
+    nonisolated static let surface = InkBotPalette.paneCard
 
     /// A light outline keeps a standalone card legible when its fill matches a plain page.
     /// Keep the stronger outline in the desktop look and with Increase Contrast.
     nonisolated static let edge = UIColor { @Sendable traits in
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         if high || ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self], { $0.state.desktopLook }) {
             return ChatPalette.decisionEdge.resolvedColor(with: traits)
         }
-        return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.09 : 0.06)
+        return InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.09 : 0.06)
     }
 
     /// Recessed inner well fill: steps slightly deeper toward `page` in dark mode (staying in the skin's exact hue)
@@ -40,7 +40,7 @@ import UIKit
     nonisolated static let wellFill = UIColor { @Sendable traits in
         if traits.userInterfaceStyle == .dark {
             let card = rgba(surface.resolvedColor(with: traits))
-            let page = rgba(HQPalette.page.resolvedColor(with: traits))
+            let page = rgba(InkBotPalette.page.resolvedColor(with: traits))
             let ground = page.over(.white)
             let base = card.over(ground)
             // Mix 58 % surface toward 42 % page so the well is always gently recessed in the skin's hue.
@@ -51,7 +51,7 @@ import UIKit
 
     /// Fine hairline framing a recessed well.
     nonisolated static let wellEdge = UIColor { @Sendable traits in
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let base = ChatPalette.separator.resolvedColor(with: traits)
         if high { return base }
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -62,7 +62,7 @@ import UIKit
     /// Quiet card fill (completed/paused goals): recessed tone with a soft hairline and no shadow.
     nonisolated static let quietSurface = UIColor { @Sendable traits in
         if traits.userInterfaceStyle == .dark {
-            let page = rgba(HQPalette.page.resolvedColor(with: traits)).over(.white)
+            let page = rgba(InkBotPalette.page.resolvedColor(with: traits)).over(.white)
             let card = rgba(surface.resolvedColor(with: traits)).over(page)
             return card.mixOklab(52, page).uiColor
         }
@@ -73,11 +73,11 @@ import UIKit
     /// so yellow/amber/grey icons always read crisply inside a recessed well in both light and dark themes.
     nonisolated static func readableWellGlyph(_ tone: UIColor) -> UIColor {
         UIColor { @Sendable traits in
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-            let ground = rgba(HQPalette.page.resolvedColor(with: traits)).over(.white)
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
+            let ground = rgba(InkBotPalette.page.resolvedColor(with: traits)).over(.white)
             let card = rgba(surface.resolvedColor(with: traits)).over(ground)
             let well = rgba(wellFill.resolvedColor(with: traits)).over(card)
-            let ink = rgba(HQPalette.label.resolvedColor(with: traits)).over(well)
+            let ink = rgba(InkBotPalette.label.resolvedColor(with: traits)).over(well)
             let raw = rgba(tone.resolvedColor(with: traits))
             let ratio = high ? 4.5 : 3.1
             return ThemeMath.readable(raw, text: ink, on: well, ratio: ratio).uiColor
@@ -104,14 +104,14 @@ import UIKit
             surface.alpha = dimmed ? 0.56 : 1
             background.customView = surface
         } else {
-            let fill = inSheet ? HQPalette.sheetCard : Self.surface
+            let fill = inSheet ? InkBotPalette.sheetCard : Self.surface
             background.backgroundColor = dimmed ? UIColor { @Sendable traits in
                 let color = fill.resolvedColor(with: traits)
                 return color.withAlphaComponent(color.cgColor.alpha * 0.56)
             } : fill
-            let stroke = inSheet ? HQPalette.glassEdge : Self.edge
+            let stroke = inSheet ? InkBotPalette.glassEdge : Self.edge
             background.strokeColor = stroke
-            background.strokeWidth = HQShape.pixel(cell.traitCollection.displayScale)
+            background.strokeWidth = InkBotShape.pixel(cell.traitCollection.displayScale)
         }
         cell.backgroundConfiguration = background
     }
@@ -168,14 +168,14 @@ struct EditorialCardModifier: ViewModifier {
                 if soft {
                     EditorialSoftBacking(radius: radius)
                 } else {
-                    let fill: UIColor = inSheet ? HQPalette.sheetCard : (quiet ? EditorialCard.quietSurface : EditorialCard.surface)
+                    let fill: UIColor = inSheet ? InkBotPalette.sheetCard : (quiet ? EditorialCard.quietSurface : EditorialCard.surface)
                     shape.fill(Color(uiColor: fill))
                 }
             }
             .overlay {
                 if !soft {
-                    let rim: UIColor = inSheet ? HQPalette.glassEdge : (quiet ? EditorialCard.wellEdge : EditorialCard.edge)
-                    shape.strokeBorder(Color(uiColor: rim), lineWidth: HQShape.hairline).allowsHitTesting(false)
+                    let rim: UIColor = inSheet ? InkBotPalette.glassEdge : (quiet ? EditorialCard.wellEdge : EditorialCard.edge)
+                    shape.strokeBorder(Color(uiColor: rim), lineWidth: InkBotShape.hairline).allowsHitTesting(false)
                 }
             }
     }
@@ -191,7 +191,7 @@ struct EditorialWellModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
         content
             .background { shape.fill(Color(uiColor: EditorialCard.wellFill)) }
-            .overlay { shape.strokeBorder(Color(uiColor: EditorialCard.wellEdge), lineWidth: HQShape.hairline).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(Color(uiColor: EditorialCard.wellEdge), lineWidth: InkBotShape.hairline).allowsHitTesting(false) }
             .clipShape(shape)
     }
 }
@@ -205,11 +205,11 @@ struct EditorialIconWell: View {
 
     var body: some View {
         let _ = Theme.touch()
-        let radius = Theme.isDesktop ? HQShape.desktopRadius(.inline) : side * 0.28
+        let radius = Theme.isDesktop ? InkBotShape.desktopRadius(.inline) : side * 0.28
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         shape
             .fill(Color(uiColor: EditorialCard.wellFill))
-            .overlay { shape.strokeBorder(Color(uiColor: EditorialCard.wellEdge), lineWidth: HQShape.hairline) }
+            .overlay { shape.strokeBorder(Color(uiColor: EditorialCard.wellEdge), lineWidth: InkBotShape.hairline) }
             .overlay {
                 Image(systemName: symbol)
                     .font(.system(size: side * 0.48, weight: weight))   // a11y-font-ok: glyph sized to its scaled well
@@ -222,13 +222,13 @@ struct EditorialIconWell: View {
 
 extension View {
     /// A grouped card with a single hairline around its content.
-    func hqEditorialCard(_ tier: EditorialCard.Tier = .card, inSheet: Bool = false,
+    func inkBotEditorialCard(_ tier: EditorialCard.Tier = .card, inSheet: Bool = false,
                          softOverBackdrop: Bool = false, quiet: Bool = false, clipContent: Bool = true) -> some View {
         modifier(EditorialCardModifier(tier: tier, inSheet: inSheet, softOverBackdrop: softOverBackdrop, quiet: quiet, clipContent: clipContent))
     }
 
     /// Applies the Editorial Layered recessed inner well (`wellFill` + `wellEdge`).
-    func hqEditorialWell(radius: CGFloat? = nil) -> some View {
+    func inkBotEditorialWell(radius: CGFloat? = nil) -> some View {
         modifier(EditorialWellModifier(radius: radius))
     }
 }

@@ -38,7 +38,7 @@ final class GroupAvatarView: UIView {
         photo.isHidden = true
         addSubview(photo)
         empty.image = UIImage(systemName: "person.2.fill")
-        empty.tintColor = HQPalette.label3
+        empty.tintColor = InkBotPalette.label3
         empty.contentMode = .scaleAspectFit
         empty.isHidden = true
         addSubview(empty)

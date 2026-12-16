@@ -91,7 +91,7 @@ nonisolated struct SavedHold: Codable, Equatable, Sendable {
         }
         var age = now().timeIntervalSince1970 - hold.at
         #if DEBUG
-        age += defaults.double(forKey: "HQScreenHoldAge")       // stress plan R9: a launch argument ages the hold
+        age += defaults.double(forKey: "InkBotScreenHoldAge")       // stress plan R9: a launch argument ages the hold
         #endif
         guard age >= 0, age < Self.maxAge else {
             defaults.removeObject(forKey: key)

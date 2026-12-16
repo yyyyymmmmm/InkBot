@@ -1821,7 +1821,7 @@ and a path that is not exactly `/api/display/ws` is never dialled.
 | R6 | Corrupt the stores on the tester's own simulator (`xcrun simctl spawn <udid> defaults write <bundle id> hq.screen.held.<account>.default garbage`) | ignored and overwritten; no crash; no badge |
 | R7 | Shut down and boot `HQN-m9-screen-s` with a hold saved | as R1 |
 | R8 | Install the train's previous build, sign in, then install this build over it | no migration needed; first open reads "View Screen" |
-| R9 | A hold saved 25 h ago (launch argument `-HQScreenHoldAge 90000`, DEBUG only) | no badge; the stale record is removed |
+| R9 | A hold saved 25 h ago (launch argument `-InkBotScreenHoldAge 90000`, DEBUG only) | no badge; the stale record is removed |
 
 ### 9.7 Accessibility sizes
 

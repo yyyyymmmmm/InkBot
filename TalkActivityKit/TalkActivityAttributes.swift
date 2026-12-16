@@ -27,7 +27,7 @@ nonisolated struct TalkActivityAttributes: ActivityAttributes {
     var startedAt: Date
     /// `<scheme>://session/<stored id>`: a tap opens the conversation's chat (nil before the chat has an id).
     var link: String?
-    /// The app's accent, as `HQLiveAttributes.accent`.
+    /// The app's accent, as `InkBotLiveAttributes.accent`.
     var accent: [Double]? = nil
 }
 

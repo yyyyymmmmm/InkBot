@@ -413,7 +413,7 @@ static func rowBadge(_ bot: Bot) -> RowBadge? {
 
 `N:App/Bots/BotRowViews.swift`, `BotAvatar` (`:10-14`): the overlay becomes
 `switch BotList.rowBadge(bot) { case .working: WorkingBadge(...) case .computer: ComputerBadge(...) case nil: EmptyView() }`.
-New `ComputerBadge(height:)`: a `Color.hqTint` circle of `BotAvatar.badgeSize(size)` with
+New `ComputerBadge(height:)`: a `Color.inkBotTint` circle of `BotAvatar.badgeSize(size)` with
 `Image(systemName: "display")` in white, `font(.system(size: height * 0.5, weight: .bold))`, the same 2 pt
 page-colour ring as `WorkingBadge`, `accessibilityHidden(true)`. Pinned tiles use `BotAvatar` too, so they get the
 badge. The head's own `working:` animation stays tied to `bot.isWorking`.
@@ -634,7 +634,7 @@ import UIKit
 - C3. With the gateway down (`/__fixture/presence {"gateway":"down"}`), within 2 s Watch Browser and the switch are
   dimmed and do nothing; the footer under Organize says "You can change this bot again once its gateway is back.";
   back up, they work again without reopening the sheet.
-- C4. Setting `BotComputerHooks.screenRow` in a DEBUG test hook (`-HQDebugScreenRow YES` adds a plain "Watch Screen"
+- C4. Setting `BotComputerHooks.screenRow` in a DEBUG test hook (`-InkBotDebugScreenRow YES` adds a plain "Watch Screen"
   row) puts that row first in the group; without it the group has no empty gap.
 - C5. `test3_BotInfoBrowserChoice` in `BrowserEndToEndTests` still passes (identifiers kept).
 
@@ -694,7 +694,7 @@ flip takes effect for the next tool call, on this phone at once and on other dev
 | Flip, gateway saves | the switch stays where it was put; nothing else |
 | Flip, gateway refuses | switch returns; alert title `Couldn’t Change the Alert`, reason from the gateway or `Your gateway didn’t save the change.`; buttons Try Again, OK |
 | Flip on an older gateway | alert reason `This gateway can’t save bot settings yet. Update Hermes on the computer, then try again.` |
-| Flip in a read-only build (`-HQDebugReadOnly YES`) | alert reason `Changes are turned off for this gateway in this build.` |
+| Flip in a read-only build (`-InkBotDebugReadOnly YES`) | alert reason `Changes are turned off for this gateway in this build.` |
 | Flip, link drops mid-write | switch returns; the transport's own words (for example "The connection changed before your gateway answered. Try again.") |
 | Offline | switch dimmed, not tappable |
 
@@ -812,7 +812,7 @@ material for in-app banners (`MEM:reply-peek.md`), it never covers the chat's st
 - It leaves by itself after 8 s (`ScreenTools.noticeSeconds`), 16 s while VoiceOver runs, and not while touched or
   VoiceOver-focused, with one limit (**DECISION D37**): a finger that has not moved for 30 s
   (`restingFingerSeconds`) no longer holds it, and the notice leaves. Nothing can keep a notice on screen for good.
-  DEBUG: `-HQDebugNoticeHold YES` holds it 60 s for UI tests.
+  DEBUG: `-InkBotDebugNoticeHold YES` holds it 60 s for UI tests.
 - A name too long for the two lines is shortened with "…" (`PresenceNotice.fitted`), so "is using its browser" is
   never the part cut off; VoiceOver still hears the whole name (**DECISION D38**).
 - Appear and leave: the peek's motion (spring drop with the glass materialising; fade only with Reduce Motion).
@@ -878,7 +878,7 @@ Screen: `BotComputerHooks.openScreen?(bot, top)` after the same steps 1–2.
 
 ### 8.6 Fixture and acceptance
 
-Fixture §12 on 9930; UI tests launch with `-HQDebugNoticeHold YES`.
+Fixture §12 on 9930; UI tests launch with `-InkBotDebugNoticeHold YES`.
 
 - E1. Open Ivy's chat, go back to Bots, send
   `{"profile":"ivy","type":"tool.start","payload":{"tool_id":"t1","name":"browser_navigate"}}` to `/__fixture/event`:
@@ -893,7 +893,7 @@ Fixture §12 on 9930; UI tests launch with `-HQDebugNoticeHold YES`.
   does notify, and its Watch closes Ivy's viewer and opens Hermes's.
 - E6. Switch off (§7) for Ivy: no notice for Ivy; Hermes still notifies.
 - E7. `computer_use_click` with no screen hook: no notice, row says "Using its computer". With
-  `-HQDebugScreenRow YES` (which also sets `openScreen` to a stub that shows an alert titled "Screen"): notice
+  `-InkBotDebugScreenRow YES` (which also sets `openScreen` to a stub that shows an alert titled "Screen"): notice
   "Ivy is using its screen", Watch runs the stub.
 - E8. Left alone, the notice leaves after 8 s (measured 7.5–9 s without the hold flag); swipe up dismisses at once.
 - E9. A reply peek arriving while the notice shows replaces it, and the other way round; never two banners.
@@ -1346,7 +1346,7 @@ locked sheet and an alert are never closed. 19. a held capsule stays held when a
 put in a chat that is still opening goes out once (`TitledRequestChatTests`).
 
 UI (`scripts/e2e-presence.sh <UDID>`), `UITests/presence/PresenceEndToEndTests.swift`, skipped unless
-`HQN_UI_PRESENCE=1`; launch as `BrowserEndToEndTests.launch()` does plus `-HQDebugNoticeHold YES`; each test resets
+`HQN_UI_PRESENCE=1`; launch as `BrowserEndToEndTests.launch()` does plus `-InkBotDebugNoticeHold YES`; each test resets
 the fixture first; screenshots attached with `attach(_:)`:
 
 - `test1_RowSaysUsingItsComputer` (A1, A2, A4)
@@ -1356,7 +1356,7 @@ the fixture first; screenshots attached with `attach(_:)`:
 - `test5_ChatMenuOffline` (F1–F3)
 - `test6_AskHermesQueues` (G1–G3)
 - `test7_ViewerComesBackWithTheLink` (H3, H4)
-- `test8_ScreenHookRowAndNotice` (C4, E7; launch with `-HQDebugScreenRow YES`)
+- `test8_ScreenHookRowAndNotice` (C4, E7; launch with `-InkBotDebugScreenRow YES`)
 
 The 90 s fall-back (A3) and the 8 s leave (E8) are timed once by hand on the simulator and recorded in
 `docs/briefs/m9/presence-report.md`; the unit tests cover the arithmetic.
@@ -1558,7 +1558,7 @@ change — Talk's shipped feature already carries all three.
 - **DECISION D41:** when the scene resigns active (`sceneWillResignActive`), each turn that has run at least 20 s
   gets an activity: the bot's name, "Working…", a system timer from the turn's start (it moves while the app is
   suspended). iOS starts one only while the app is in front, so this is the last moment. Debug builds shorten the
-  20 s with `-HQDebugLiveThreshold <s>`.
+  20 s with `-InkBotDebugLiveThreshold <s>`.
 - **DECISION D42:** at most 4, the longest-running first.
 - [live-chats] (a tester, 2026-11-05) Every chat counts, not only a bot's Bot Chat: a turn in one of its other
   chats (a New Chat, one opened from Sessions, a project's) gets a card of its own, "Otto · Day check" (the bot's name
@@ -1660,7 +1660,7 @@ Talk's — use `lockScreenGlass()` (TalkActivityWidget/LockScreenGlass.swift):
   plain text: the island is as wide as the digits and no wider. A finished one says its
   time in short words ("16m", "1h 5m"). Talk's clock is the same. `scripts/island-shots.sh` photographs every shape
   (each timer length, over, Talk, and beside another app's activity — `TestSupport/IslandTwin`) from
-  `-HQDebugIsland` (App/Debug/IslandDebugHook.swift): look at the sheet after any change to these views — the island's width as well as its words.
+  `-InkBotDebugIsland` (App/Debug/IslandDebugHook.swift): look at the sheet after any change to these views — the island's width as well as its words.
 
 ### 17.5 Builds
 

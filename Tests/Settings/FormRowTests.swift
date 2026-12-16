@@ -8,14 +8,14 @@ struct FormRowTests {
     @Test func onlyRowsWithValuesSetTheGroupWidth() {
         let font = UIFont.preferredFont(forTextStyle: .body)
         let short = [("Model", "Sonnet" as String?)]
-        let measured = HQFormMeasure.inlineWidth(short, font: font, gap: 12)
+        let measured = InkBotFormMeasure.inlineWidth(short, font: font, gap: 12)
         let noDetails: [(String, String?)] = [("A long heading with no value", nil), ("Another title without a value", "")]
-        #expect(HQFormMeasure.inlineWidth(short + noDetails, font: font, gap: 12) == measured)
+        #expect(InkBotFormMeasure.inlineWidth(short + noDetails, font: font, gap: 12) == measured)
         let longer = [("Utility Model", "Auto · Claude Haiku 4" as String?)]
-        #expect(HQFormMeasure.inlineWidth(short + longer, font: font, gap: 12) > measured)
-        #expect(HQFormMeasure.inlineWidth(longer + short, font: font, gap: 12)
-                == HQFormMeasure.inlineWidth(short + longer, font: font, gap: 12))
-        #expect(HQFormMeasure.inlineWidth(short, font: font, gap: 12, minimum: 520) == 520)
+        #expect(InkBotFormMeasure.inlineWidth(short + longer, font: font, gap: 12) > measured)
+        #expect(InkBotFormMeasure.inlineWidth(longer + short, font: font, gap: 12)
+                == InkBotFormMeasure.inlineWidth(short + longer, font: font, gap: 12))
+        #expect(InkBotFormMeasure.inlineWidth(short, font: font, gap: 12, minimum: 520) == 520)
     }
 
     /// A short value must follow its longer neighbor, even though the short pair could fit.
@@ -35,8 +35,8 @@ struct FormRowTests {
         let sound = "Two-Note Comfort"
         func rowHeight(_ title: String, _ value: String?, size: DynamicTypeSize = .large) -> CGFloat {
             let row = NavRow(title: title, systemImage: "speaker.wave.2", value: value) {}
-                .environment(\.hqSourceListRows, true)
-                .hqFormGroup([("Sounds & Haptics", sound), ("Notifications", "On")])
+                .environment(\.inkBotSourceListRows, true)
+                .inkBotFormGroup([("Sounds & Haptics", sound), ("Notifications", "On")])
                 .environment(\.dynamicTypeSize, size)
             let host = UIHostingController(rootView: row)
             let measured = host.sizeThatFits(in: CGSize(width: 300, height: 2_000))
@@ -76,8 +76,8 @@ struct FormRowTests {
 
     private func height(value: String?, width: CGFloat, neighbor: String? = nil,
                         size: DynamicTypeSize = .large, direction: LayoutDirection = .leftToRight) -> CGFloat {
-        let row = HQFormRow(value: value) { Text("Chat").font(Font.hq(.body)) }
-            .hqFormGroup([("Chat", value), ("Provider", neighbor)])
+        let row = InkBotFormRow(value: value) { Text("Chat").font(Font.inkBot(.body)) }
+            .inkBotFormGroup([("Chat", value), ("Provider", neighbor)])
             .environment(\.dynamicTypeSize, size)
             .environment(\.layoutDirection, direction)
         let host = UIHostingController(rootView: row)

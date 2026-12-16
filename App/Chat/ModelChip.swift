@@ -34,7 +34,7 @@ final class ModelChip: UIControl {
     var plain = false { didSet { if plain != oldValue { setNeedsLayout() } } }
     private let plainFill = UIView()
     private static let size: CGFloat = 15
-    private var wordsFont: UIFont { HQFont.system(ofSize: Self.size) }
+    private var wordsFont: UIFont { InkBotFont.system(ofSize: Self.size) }
     /// Room either side of the words in a bubble fitted to them (its label sits 12 pt in, so the words get 10 more).
     private static let fittedPad: CGFloat = MacIdiom.pt(22)
     private var horizontalPad: CGFloat { Self.fittedPad }
@@ -103,7 +103,7 @@ final class ModelChip: UIControl {
     override var isSelected: Bool { didSet { if isSelected != oldValue { recolor() } } }
 
     private func recolor() {
-        UIView.transition(with: label, duration: HQMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) {   // motion-ok: a cross-fade
+        UIView.transition(with: label, duration: InkBotMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) {   // motion-ok: a cross-fade
             self.relabel()
         }
     }
@@ -116,9 +116,9 @@ final class ModelChip: UIControl {
         plainFill.isHidden = !plain || DeviceWord.isMac
         if !plainFill.isHidden {
             plainFill.frame = bounds
-            // [Mac AAA 2026-11-17] Q21, owner: the Desktop Look's box corner, not a round pill (`HQShape.radius`), as
+            // [Mac AAA 2026-11-17] Q21, owner: the Desktop Look's box corner, not a round pill (`InkBotShape.radius`), as
             // its hover.
-            plainFill.layer.cornerRadius = HQShape.radius(bounds.height / 2, .pill)
+            plainFill.layer.cornerRadius = InkBotShape.radius(bounds.height / 2, .pill)
             plainFill.layer.cornerCurve = .continuous
             plainFill.backgroundColor = ChatPalette.fill3
         }
@@ -155,12 +155,12 @@ final class ModelChip: UIControl {
     /// Tests: the words as drawn.
     var debugLabel: FitLabel { label }
 
-    /// [Mac AAA 2026-11-17] `-HQDebugHoverModelChip YES`: the chip drawn hovered once it has been on screen 5 s (tours
+    /// [Mac AAA 2026-11-17] `-InkBotDebugHoverModelChip YES`: the chip drawn hovered once it has been on screen 5 s (tours
     /// can't move the pointer), to photograph its hover's shape.
     override func didMoveToWindow() {
         super.didMoveToWindow()
         #if targetEnvironment(macCatalyst)
-        guard window != nil, UserDefaults.standard.bool(forKey: "HQDebugHoverModelChip") else { return }
+        guard window != nil, UserDefaults.standard.bool(forKey: "InkBotDebugHoverModelChip") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             guard let self, self.window != nil else { return }
             MacHover.debugHoverSurface(self)

@@ -27,7 +27,7 @@ import UIKit
             composer.attachmentHandoffInProgress = true
             let tile = stage()
             tile?.alpha = 0
-            let reduced = HQMotion.reduced
+            let reduced = InkBotMotion.reduced
             UIView.animate(withDuration: duration(reduced: reduced), delay: 0,
                            usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
                            options: [.curveEaseInOut]) {

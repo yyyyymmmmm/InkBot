@@ -90,11 +90,11 @@ struct ProviderAccountsSection: View {
                 if let account = row.account, account.connected {
                     singleAccountFallbackRow(account)
                 } else if !model.poolsLoaded {
-                    HQDelayedProgressView(label: String(localized: "Loading…"), labelFont: Font.hq(.body))
+                    InkBotDelayedProgressView(label: String(localized: "Loading…"), labelFont: Font.inkBot(.body))
                 } else if model.poolsError == nil, DeviceWord.isMac || !row.hasKey || model.readOnly {
                     Text("No accounts added yet.")
-                        .foregroundStyle(Color.hqLabel2)
-                        .hqRowPadding(4)
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("provider-accounts.empty")
                 }
             } else {
@@ -116,7 +116,7 @@ struct ProviderAccountsSection: View {
                 } label: {
                     Label(ProviderServerWords.label(account.effectiveSignInLabel), systemImage: "safari")
                 }
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-accounts.pkce-signin")
             }
 
@@ -128,7 +128,7 @@ struct ProviderAccountsSection: View {
                         Label(addButtonTitle(count: views.count), systemImage: "plus")
                     }
                 }
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-accounts.add")
             }
 
@@ -140,24 +140,24 @@ struct ProviderAccountsSection: View {
                 strategyRow(store: configStore)
             }
         } header: {
-            HQSectionLabel {
+            InkBotSectionLabel {
                 HStack(spacing: dp(8)) {
                     Text("Accounts")
                     if pooled {
                         Text("Auto-Switch")
-                            .font(Font.hq(.caption2, weight: .semibold))
+                            .font(Font.inkBot(.caption2, weight: .semibold))
                             .textCase(nil)
                             .tracking(0)
-                            .foregroundStyle(Color.hqTint)
+                            .foregroundStyle(Color.inkBotTint)
                             .padding(.horizontal, dp(8))
                             .padding(.vertical, dp(2))
-                            .background(Capsule().fill(Color.hqTint.opacity(0.12)))
+                            .background(Capsule().fill(Color.inkBotTint.opacity(0.12)))
                             .accessibilityIdentifier("provider-accounts.auto-switch-badge")
                     }
                 }
             }
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 Text(CredentialPoolSupport.sectionFooter(providerName: providerTitle, count: views.count, hostPhrase: HostWord.localizedPhrase))
                     .accessibilityIdentifier("provider-accounts.footer")
             }
@@ -184,26 +184,26 @@ struct ProviderAccountsSection: View {
             VStack(alignment: .leading, spacing: dp(2)) {
                 HStack(spacing: dp(6)) {
                     Text(account.detail.map(ProviderServerWords.label) ?? String(localized: "Signed In"))
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                     if account.inherited {
                         Text("Inherited")
-                            .font(Font.hq(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption2, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .padding(.horizontal, dp(6))
                             .padding(.vertical, dp(2))
-                            .background(Capsule().fill(Color.hqTint.opacity(0.12)))
+                            .background(Capsule().fill(Color.inkBotTint.opacity(0.12)))
                             .accessibilityIdentifier("provider-page.account.inherited")
                     }
                 }
                 Text(account.inherited
                      ? String(localized: "Inherited from the default profile on \(HostWord.localizedPhrase)")
                      : (account.subtitle.map(ProviderServerWords.label) ?? String(localized: "Connected on \(HostWord.localizedPhrase)")))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             Spacer(minLength: 8)
         }
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .accessibilityIdentifier("provider-page.account")
     }
 
@@ -211,23 +211,23 @@ struct ProviderAccountsSection: View {
     private func oauthCardMetadataRows(_ account: OAuthProviderRow) -> some View {
         if let notice = account.planNotice {
             Text(ProviderServerWords.label(notice))
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
-                .hqRowPadding(4)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-accounts.plan-notice")
         }
         if account.isSavedModelCompletion {
             Text("OAuth sign-in for \(account.name) has been discontinued. Your saved model configuration remains available via API key.")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
-                .hqRowPadding(4)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-accounts.saved-model-notice")
         }
         if !account.canSignOut, account.connected, let hint = account.disconnectHint {
             Text(ProviderServerWords.label(hint))
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
-                .hqRowPadding(4)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-accounts.disconnect-hint")
         }
         if let url = OAuthURLPolicy.validatedURL(account.connectionsURL) {
@@ -237,7 +237,7 @@ struct ProviderAccountsSection: View {
             } label: {
                 Label(ProviderServerWords.label(account.connectionsLabel ?? "Manage Connections"), systemImage: "arrow.up.right.square")
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
             .accessibilityIdentifier("provider-accounts.connections-url")
         }
         ForEach(account.links) { link in
@@ -248,7 +248,7 @@ struct ProviderAccountsSection: View {
                 } label: {
                     Label(ProviderServerWords.label(link.label), systemImage: "link")
                 }
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
             }
         }
         if !model.readOnly, account.connected, account.canSignOut, account.splitSignOut {
@@ -259,9 +259,9 @@ struct ProviderAccountsSection: View {
                                        action: ProviderServerWords.label(account.effectiveSignOutLabel))
             } label: {
                 Text(ProviderServerWords.label(account.effectiveSignOutLabel))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
             .accessibilityIdentifier("provider-accounts.split-sign-out")
 
             Button(role: .destructive) {
@@ -272,7 +272,7 @@ struct ProviderAccountsSection: View {
             } label: {
                 Text(ProviderServerWords.label(account.effectiveDisconnectLabel))
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
             .accessibilityIdentifier("provider-accounts.split-disconnect")
         }
     }
@@ -379,8 +379,8 @@ private struct ProviderAccountRow: View {
     private var dotColor: Color {
         switch item.tone {
         case .ready: Color(uiColor: .systemGreen)
-        case .warning, .limited: Color.hqOrange
-        case .expired: Color.hqRed
+        case .warning, .limited: Color.inkBotOrange
+        case .expired: Color.inkBotRed
         }
     }
 
@@ -393,17 +393,17 @@ private struct ProviderAccountRow: View {
                         .frame(width: dp(8), height: dp(8))
                         .accessibilityHidden(true)
                     Text(item.displayName)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                     Text(item.kindBadge)
-                        .font(Font.hq(.caption2, weight: .medium))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2, weight: .medium))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(6))
                         .padding(.vertical, dp(2))
-                        .background(Capsule().fill(Color.hqFill3))
+                        .background(Capsule().fill(Color.inkBotFill3))
                     if showActiveBadge && item.isPrimary {
                         Text("Active")
-                            .font(Font.hq(.caption2, weight: .semibold))
+                            .font(Font.inkBot(.caption2, weight: .semibold))
                             .foregroundStyle(Color(uiColor: .systemGreen))
                             .padding(.horizontal, dp(6))
                             .padding(.vertical, dp(2))
@@ -413,9 +413,9 @@ private struct ProviderAccountRow: View {
                 }
 
                 Text(removing ? String(localized: "Removing…") : item.detailLine)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(item.tone == .limited || item.tone == .expired ? dotColor : Color.hqLabel2)
+                    .foregroundStyle(item.tone == .limited || item.tone == .expired ? dotColor : Color.inkBotLabel2)
                     .lineLimit(2)
                     .padding(.leading, dp(16))
 
@@ -431,7 +431,7 @@ private struct ProviderAccountRow: View {
                 MacRemoveButton(identifier: "provider-account.remove.\(item.entry.id)", action: onRemove)
             }
         }
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .springSwipeActions() {
             if !readOnly, !removing {
                 Button("Remove", action: onRemove).tint(.red)
@@ -472,10 +472,10 @@ struct ProviderPoolStrategyPicker: View {
                             store.set(CredentialPoolSupport.strategyConfigKey(for: providerId), .string(option.rawValue))
                         } label: {
                             VStack(alignment: .leading, spacing: dp(4)) {
-                                HQOptionRowLabel(title: option.title, selected: option == selected)
+                                InkBotOptionRowLabel(title: option.title, selected: option == selected)
                                 Text(option.detail)
-                                    .font(Font.hq(.footnote))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.footnote))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(.vertical, dp(4))
@@ -486,11 +486,11 @@ struct ProviderPoolStrategyPicker: View {
                         .accessibilityIdentifier("provider-strategy.\(option.rawValue)")
                     }
                 } footer: {
-                    HQSectionFooter {
+                    InkBotSectionFooter {
                         Text("Hermes uses this rule whenever \(providerName) has two or more accounts. Saved on \(HostWord.localizedPhrase).")
                     }
                 }
-            }.hqMacSettingsRowInsets()
+            }.inkBotMacSettingsRowInsets()
         }
         .inkBotSettingsList()
         .onDisappear { store.flush() }
@@ -520,9 +520,9 @@ enum AddProviderAccountSheet {
         )
         let host = SettingsPageController(title: title, view)
         let nav = UINavigationController(rootViewController: host)
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
         close.accessibilityIdentifier = "add-account.close"
-        host.navigationItem.hqPlaceClose(close)
+        host.navigationItem.inkBotPlaceClose(close)
         host.navigationItem.largeTitleDisplayMode = .never
         SheetStyle.apply(nav, from: nil)
         dismissAndRun = { [weak nav] next in
@@ -593,11 +593,11 @@ private struct AddProviderAccountView: View {
 
                 if canOAuth && canApiKey {
                     Section {
-                        HQSegmentedPicker(String(localized: "Account Type"), options: [
+                        InkBotSegmentedPicker(String(localized: "Account Type"), options: [
                             (title: CredentialPoolSupport.oauthAccountTitle(for: providerId), value: Mode.oauth),
                             (title: String(localized: "API Key"), value: Mode.apiKey),
                         ], selection: $mode)
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("add-account.mode")
                     }
                 }
@@ -607,7 +607,7 @@ private struct AddProviderAccountView: View {
                 } else {
                     apiKeySections
                 }
-            }.hqMacSettingsRowInsets()
+            }.inkBotMacSettingsRowInsets()
         }
         .inkBotSettingsList()
         .accessibilityIdentifier("add-account.page")
@@ -619,12 +619,12 @@ private struct AddProviderAccountView: View {
             TextField("Nickname (e.g. Work, Personal)", text: $label)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("add-account.label")
         } header: {
-            HQSectionLabel { Text("Account Name") }
+            InkBotSectionLabel { Text("Account Name") }
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 Text(CredentialPoolSupport.oauthSignInDetail(for: providerId))
             }
         }
@@ -632,20 +632,20 @@ private struct AddProviderAccountView: View {
         Section {
             HStack(spacing: dp(10)) {
                 Text(oauthCommand)
-                    .font(Font.hqSystem(.footnote, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.footnote, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Copy") {
                     UIPasteboard.general.string = oauthCommand
                     Haptics.play(.success)
-                    HQToast.copied()   // [toast] the one "Copied"
+                    InkBotToast.copied()   // [toast] the one "Copied"
                 }
-                .hqBorderedButtonStyle(prominent: false)
+                .inkBotBorderedButtonStyle(prominent: false)
                 .controlSize(.small)
                 .accessibilityIdentifier("add-account.copy-command")
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
 
             if let onOpenTerminal {
                 Button {
@@ -655,18 +655,18 @@ private struct AddProviderAccountView: View {
                     HStack(spacing: dp(8)) {
                         Image(systemName: "apple.terminal")
                         Text("Sign In in Terminal")
-                            .hqWeight(.semibold)
+                            .inkBotWeight(.semibold)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, dp(6))
                 }
-                .hqProminentButtonStyle()
+                .inkBotProminentButtonStyle()
                 .accessibilityIdentifier("add-account.run-terminal")
             }
         } header: {
-            HQSectionLabel { Text("Sign In via Terminal") }
+            InkBotSectionLabel { Text("Sign In via Terminal") }
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 Text(onOpenTerminal != nil
                      ? String(localized: "Opens InkBot’s Terminal and runs the sign-in flow automatically. When you finish and close Terminal, the new account appears here right away.")
                      : String(localized: "Run this command on \(HostWord.localizedPhrase), complete the browser sign-in, then pull to refresh."))
@@ -679,18 +679,18 @@ private struct AddProviderAccountView: View {
         Section {
             TextField("Label (e.g. Backup API Key)", text: $label)
                 .autocorrectionDisabled()
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("add-account.label")
             SecureField(keyPlaceholder, text: $apiKey)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .font(Font.hqSystem(.body, design: .monospaced))
-                .hqRowPadding(4)
+                .font(Font.inkBotSystem(.body, design: .monospaced))
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("add-account.api-key")
         } header: {
-            HQSectionLabel { Text("\(providerName) API Key") }
+            InkBotSectionLabel { Text("\(providerName) API Key") }
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 Text("Saved directly in \(providerName)’s rotation on \(HostWord.localizedPhrase), never stored in InkBot.")
             }
         }
@@ -702,12 +702,12 @@ private struct AddProviderAccountView: View {
                 HStack(spacing: dp(8)) {
                     if saving { ProgressView().controlSize(.small) }
                     Text(saving ? String(localized: "Adding Key…") : String(localized: "Add API Key"))
-                        .hqWeight(.semibold)
+                        .inkBotWeight(.semibold)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, dp(6))
             }
-            .hqProminentButtonStyle()
+            .inkBotProminentButtonStyle()
             .disabled(saving || apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("add-account.save-key")
         }
@@ -742,9 +742,9 @@ enum OAuthPKCESignInSheet {
         }
         let host = SettingsPageController(title: String(localized: "\(ProviderServerWords.label(account.effectiveSignInLabel)) — \(account.name)"), view)
         let nav = UINavigationController(rootViewController: host)
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
         close.accessibilityIdentifier = "pkce-signin.close"
-        host.navigationItem.hqPlaceClose(close)
+        host.navigationItem.inkBotPlaceClose(close)
         host.navigationItem.largeTitleDisplayMode = .never
         SheetStyle.apply(nav, from: nil)
         dismissAndRun = { [weak nav] next in
@@ -775,7 +775,7 @@ private struct OAuthPKCESignInView: View {
             if let failure {
                 Section {
                     Text(failure)
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color(uiColor: .systemRed))
                         .accessibilityIdentifier("pkce-signin.error")
                 }
@@ -786,9 +786,9 @@ private struct OAuthPKCESignInView: View {
                     HStack(spacing: dp(10)) {
                         ProgressView().controlSize(.small)
                         Text("Starting sign-in…")
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                 }
             } else if let session {
                 Section {
@@ -798,33 +798,33 @@ private struct OAuthPKCESignInView: View {
                             UIApplication.shared.open(safe)
                         } label: {
                             Label("Open Sign-In Page in Browser", systemImage: "safari")
-                                .hqWeight(.semibold)
+                                .inkBotWeight(.semibold)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, dp(6))
                         }
-                        .hqProminentButtonStyle()
+                        .inkBotProminentButtonStyle()
                         .accessibilityIdentifier("pkce-signin.open-browser")
                     }
                     if let userCode = session.userCode, !userCode.isEmpty {
                         HStack {
                             Text("Verification Code")
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                             Spacer()
                             Text(userCode)
-                                .font(Font.hqMono(.body))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBotMono(.body))
+                                .foregroundStyle(Color.inkBotLabel)
                         }
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                     }
                 } header: {
-                    HQSectionLabel { Text("Step 1 · Authorize in Browser") }
+                    InkBotSectionLabel { Text("Step 1 · Authorize in Browser") }
                 }
 
                 Section {
                     TextField("Paste callback URL or code", text: $code)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .font(Font.hqMono(.body))
+                        .font(Font.inkBotMono(.body))
                         .accessibilityIdentifier("pkce-signin.code")
                     Button {
                         submitCode(session)
@@ -832,18 +832,18 @@ private struct OAuthPKCESignInView: View {
                         HStack(spacing: dp(8)) {
                             if submitting { ProgressView().controlSize(.small) }
                             Text(submitting ? String(localized: "Completing Sign-In…") : String(localized: "Complete Sign-In"))
-                                .hqWeight(.semibold)
+                                .inkBotWeight(.semibold)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(6))
                     }
-                    .hqProminentButtonStyle()
+                    .inkBotProminentButtonStyle()
                     .disabled(submitting || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("pkce-signin.submit")
                 } header: {
-                    HQSectionLabel { Text("Step 2 · Finish Sign-In") }
+                    InkBotSectionLabel { Text("Step 2 · Finish Sign-In") }
                 } footer: {
-                    HQSectionFooter {
+                    InkBotSectionFooter {
                         Text("If the browser redirects back to \(HostWord.localizedPhrase) automatically, this sheet finishes on its own. Otherwise paste the callback URL or authorization code above.")
                     }
                 }

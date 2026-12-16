@@ -123,7 +123,7 @@ final class ActivityEndToEndTests: XCTestCase {
     @MainActor func launch(_ account: FixtureAccount, args: [String] = [], reset accounts: Bool = false, pinsStyle: Bool = true) -> XCUIApplication {
         if !Self.signedInThisRun && !accounts {
             let first = XCUIApplication()
-            first.launchArguments = ["-HQDebugResetAccounts", "YES"]
+            first.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
             first.launch()
             signIn(first, account)
             XCTAssertTrue(first.cells[Self.botRow].waitForExistence(timeout: 20), "signed in to the fixture")
@@ -136,7 +136,7 @@ final class ActivityEndToEndTests: XCTestCase {
         // These tests were written for Rows and every timestamp; One Line and Fewer Timestamps became the defaults later.
         // `pinsStyle: false` for a test that switches the style: a launch argument outranks the switch's stored value.
         let look = !pinsStyle || args.contains("-hq.chat.toolCallStyle") ? [] : ["-hq.chat.toolCallStyle", "rows"]
-        app.launchArguments = (accounts ? ["-HQDebugResetAccounts", "YES"] : []) + look + args
+        app.launchArguments = (accounts ? ["-InkBotDebugResetAccounts", "YES"] : []) + look + args
         app.launch()
         let row = app.cells[Self.botRow]
         let chat = app.tables["chat.table"]
@@ -201,7 +201,7 @@ final class ActivityEndToEndTests: XCTestCase {
     @MainActor func launchAndSend(_ account: FixtureAccount, _ text: String, args: [String] = []) -> XCUIApplication {
         let attempts = { ((try? account.control("/__fixture/state"))?["promptAttempts"] as? Int) ?? 0 }
         let before = attempts()
-        let app = launch(account, args: ["-HQDebugOpenBot", "default", "-HQDebugSend", text] + args)
+        let app = launch(account, args: ["-InkBotDebugOpenBot", "default", "-InkBotDebugSend", text] + args)
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 10), "the chat opens")
         if !waitUntil(timeout: 8, { attempts() > before }) {
             // Signed in through the form: the launch hooks ran before the Bots list; send by hand.
@@ -237,7 +237,7 @@ final class ActivityEndToEndTests: XCTestCase {
 
     @MainActor func element(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }
 
-    /// The app's per-frame motion sampler (`-HQDebugMotionProbe YES`, App/Chat/Activity/ActivityMotionProbe.swift): what
+    /// The app's per-frame motion sampler (`-InkBotDebugMotionProbe YES`, App/Chat/Activity/ActivityMotionProbe.swift): what
     /// every rendered frame since its last reset measured (largest move of any row, of its height, one-frame step, the
     /// newest row's distance to the dock, and the watched rows of a fold).
     @MainActor func motion(_ app: XCUIApplication) -> [String: Any] {
@@ -320,7 +320,7 @@ final class ActivityEndToEndTests: XCTestCase {
         try account.control("/__fixture/subagents", ["delegations": [Any](), "subagents": [[
             "subagent_id": "sa_open", "goal": "Index the docs", "status": "running", "started_at": Date().timeIntervalSince1970 - 30,
             "model": "fixture-model", "depth": 0, "tool_count": 2, "last_tool": "read_file", "accepting_steer": true]]])
-        let app = launch(account, args: ["-HQDebugMotionProbe", "YES", "-HQDebugMotionTrace", "YES"])
+        let app = launch(account, args: ["-InkBotDebugMotionProbe", "YES", "-InkBotDebugMotionTrace", "YES"])
         openChat(app)
         let previous = element(app, "chat.shelf.summary")
         XCTAssertTrue(previous.waitForExistence(timeout: 5), "Previous tasks shows")
@@ -576,7 +576,7 @@ final class ActivityEndToEndTests: XCTestCase {
         try reset(account)
         let desktop = ProcessInfo.processInfo.environment["HQN_DESKTOP_LOOK"] == "1"
         let dark = ProcessInfo.processInfo.environment["HQN_SHOTS_SUFFIX"] == "dark"
-        let app = launch(account, args: ["-HQDebugDesktopLook", desktop ? "YES" : "NO"] + (dark ? ["-hqn.appearance", "dark"] : []))
+        let app = launch(account, args: ["-InkBotDebugDesktopLook", desktop ? "YES" : "NO"] + (dark ? ["-hqn.appearance", "dark"] : []))
         let shot: (String) -> Void = { name in self.shot((desktop ? "dl-" : "") + name) }
         openChat(app)
         let goals = ["Read the changelog since 2.3 and list the user-facing changes", "Check open issues tagged for the release",
@@ -908,7 +908,7 @@ final class ActivityEndToEndTests: XCTestCase {
         events[completion]["waitTimeout"] = 45
         plan["events"] = events
         try account.control("/__fixture/plan", ["plans": [plan]])
-        let app = launchAndSend(account, "Write the release notes", args: ["-hq.chat.toolCallStyle", "rows", "-hq.chat.toolCallsAfterReply", "hide", "-HQDebugMotionProbe", "YES"])
+        let app = launchAndSend(account, "Write the release notes", args: ["-hq.chat.toolCallStyle", "rows", "-hq.chat.toolCallsAfterReply", "hide", "-InkBotDebugMotionProbe", "YES"])
         let card = app.tables["chat.table"].buttons.matching(NSPredicate(format: "label CONTAINS 'helper'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 8), "the request-scoped helper line shows")
         app.openActivityOverview()
@@ -1165,7 +1165,7 @@ final class ActivityEndToEndTests: XCTestCase {
     @MainActor func test15b_RowsNameTheRunningStep() throws { try rowsNameTheRunningStep("") }
 
     @MainActor func test15c_RowsNameTheRunningStepInTheDesktopLook() throws {
-        try rowsNameTheRunningStep("-desktop", args: ["-HQDebugDesktopLook", "YES"])
+        try rowsNameTheRunningStep("-desktop", args: ["-InkBotDebugDesktopLook", "YES"])
     }
 
     @MainActor private func rowsNameTheRunningStep(_ look: String, args: [String] = []) throws {
@@ -1206,7 +1206,7 @@ final class ActivityEndToEndTests: XCTestCase {
         let account = try FixtureAccount.load()
         try reset(account)
         try account.control("/__fixture/history", ["profile": "default", "count": 200, "non_dense": true])
-        let app = launch(account, args: ["-HQDebugMotionProbe", "YES"])
+        let app = launch(account, args: ["-InkBotDebugMotionProbe", "YES"])
         let table = openChat(app)
         let newest = labelled(app, containing: "Synthetic history row 199.")
         XCTAssertTrue(newest.waitForExistence(timeout: 10))
@@ -1252,7 +1252,7 @@ final class ActivityEndToEndTests: XCTestCase {
         let account = try FixtureAccount.load()
         try reset(account)
         try account.control("/__fixture/history", ["profile": "default", "count": 40])
-        let app = launch(account, args: ["-HQDebugMotionProbe", "YES"])
+        let app = launch(account, args: ["-InkBotDebugMotionProbe", "YES"])
         openChat(app)
         XCTAssertTrue(labelled(app, containing: "Synthetic history row 39.").waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1.5)
@@ -1291,7 +1291,7 @@ final class ActivityEndToEndTests: XCTestCase {
         // The bot's config turns reasoning off: reopened, no thought rows at all.
         try account.control("/__fixture/config", ["profile": "default", "display": ["show_reasoning": false]])
         app.terminate()
-        let reopened = launch(account, args: ["-HQDebugOpenBot", "default"])
+        let reopened = launch(account, args: ["-InkBotDebugOpenBot", "default"])
         XCTAssertTrue(labelled(reopened, containing: "Option B is simpler").waitForExistence(timeout: 10), "the chat reopens")
         XCTAssertTrue(waitUntil(timeout: 4) { !reopened.tables["chat.table"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thought'")).firstMatch.exists },
                       "no thought rows when show_reasoning is off")

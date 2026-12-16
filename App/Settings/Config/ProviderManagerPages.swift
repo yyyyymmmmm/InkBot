@@ -427,11 +427,11 @@ struct ModelProviderSections: View {
                 Label {
                     Text(model.readOnly ? String(localized: "No providers are configured for this agent.")
                                         : String(localized: "Connect a provider, then choose the default model for this agent."))
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: "cpu").foregroundStyle(Color.hqTint)
+                    Image(systemName: "cpu").foregroundStyle(Color.inkBotTint)
                 }
                 .accessibilityIdentifier("models.providers-empty")
             }
@@ -439,7 +439,7 @@ struct ModelProviderSections: View {
         if !model.readOnly {
             Section {
                 ForEach(overview.suggestions) { choice in
-                    ModelSettingsRow(title: choice.name, provider: choice.id, value: setupLabel(choice), valueColor: .hqTint) {
+                    ModelSettingsRow(title: choice.name, provider: choice.id, value: setupLabel(choice), valueColor: .inkBotTint) {
                         switch choice.action {
                         case .signIn(let account):
                             ProviderAdd.openSignIn(account, model: model, router: router)
@@ -488,7 +488,7 @@ struct ModelProviderSections: View {
                 ForEach(rows) { row in
                     let status = status(for: row)
                     ModelSettingsRow(title: row.name(model.prefs), provider: row.id,
-                                     value: status.value, valueColor: status.warning ? Color.hqOrange : nil,
+                                     value: status.value, valueColor: status.warning ? Color.inkBotOrange : nil,
                                      detail: connectionMethod(row)) {
                         ProviderPages.open(row.id, model: model, router: router)
                     }
@@ -502,8 +502,8 @@ struct ModelProviderSections: View {
                             router.push(String(localized: "Manage Providers"), ProvidersPageView(router: router))
                         } label: {
                             Text("Manage")
-                                .font(Font.hq(.subheadline, weight: .medium))
-                                .foregroundStyle(Color.hqTint)
+                                .font(Font.inkBot(.subheadline, weight: .medium))
+                                .foregroundStyle(Color.inkBotTint)
                                 .frame(minWidth: dp(44), minHeight: dp(44), alignment: .trailing)
                                 .contentShape(Rectangle())
                         }
@@ -566,8 +566,8 @@ struct ProvidersPageView: View {
                 Section {
                     if rows.isEmpty {
                         Text("No providers yet. \(DeviceWord.Tap) + to add one.")
-                            .foregroundStyle(Color.hqLabel2)
-                            .hqRowPadding(4)
+                            .foregroundStyle(Color.inkBotLabel2)
+                            .inkBotRowPadding(4)
                             .accessibilityIdentifier("providers.empty")
                     }
                     ForEach(rows) { row in
@@ -582,10 +582,10 @@ struct ProvidersPageView: View {
                             model.askRemove(row, router: router)
                         } select: {
                             picked = [row.id]
-                            HQMotion.withAnimation { selecting = true }
+                            InkBotMotion.withAnimation { selecting = true }
                         }
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(footer(rows)).accessibilityIdentifier("providers.footer")
                 } }
                 // Keep Add Provider… in its own action card so the Providers card holds only uniform 2-line provider rows.
@@ -598,7 +598,7 @@ struct ProvidersPageView: View {
                                 Label("Add Provider…", systemImage: "plus")
                             }
                         }
-                        .hqMacFormRowHeight()
+                        .inkBotMacFormRowHeight()
                         .accessibilityIdentifier("custom-providers.add")
                     }
                 }
@@ -607,7 +607,7 @@ struct ProvidersPageView: View {
                     LoadFailureSection(title: String(localized: "Couldn’t Load Your Sign-Ins"), text: error) { Task { await model.loadAccounts() } }
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .task { await model.load() }
@@ -631,7 +631,7 @@ struct ProvidersPageView: View {
                         Button("Select") {
                             Haptics.play(.selection)
                             picked = []
-                            HQMotion.withAnimation { selecting = true }
+                            InkBotMotion.withAnimation { selecting = true }
                         }
                         .accessibilityIdentifier("providers.select")
                     }
@@ -692,7 +692,7 @@ struct ProvidersPageView: View {
     }
 
     private func endSelecting() {
-        HQMotion.withAnimation { selecting = false }
+        InkBotMotion.withAnimation { selecting = false }
         picked = []
     }
 
@@ -752,20 +752,20 @@ private struct ProviderListRow: View {
                 HStack(spacing: dp(12)) {
                     if let picked {
                         Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                            .font(Font.hq(.title3))
-                            .foregroundStyle(picked ? Color.hqTint : Color.hqLabel3)
+                            .font(Font.inkBot(.title3))
+                            .foregroundStyle(picked ? Color.inkBotTint : Color.inkBotLabel3)
                             .accessibilityHidden(true)
                     } else if !DeviceWord.isMac {
                         ModelSettingsIcon(provider: row.id)
                     }
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text(name)
-                            .foregroundStyle(line.off ? Color.hqLabel2 : Color.hqLabel)
+                            .foregroundStyle(line.off ? Color.inkBotLabel2 : Color.inkBotLabel)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .truncationMode(.tail)
                         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                             if DeviceWord.isMac {
-                                Circle().fill(line.off ? Color.hqLabel3 : line.none ? Color.hqOrange : Color(uiColor: .systemGreen))
+                                Circle().fill(line.off ? Color.inkBotLabel3 : line.none ? Color.inkBotOrange : Color(uiColor: .systemGreen))
                                     .frame(width: dp(7), height: dp(7))
                                     .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
                                     .accessibilityHidden(true)
@@ -773,9 +773,9 @@ private struct ProviderListRow: View {
                             // Only the count is orange when there is nothing to pick; what the provider is stays grey.
                             // Uniform 2-line provider rows at standard sizes (long sign-in emails truncate cleanly instead of wrapping to 3 lines).
                             (removing ? Text("Removing…")
-                                : Text(line.count).foregroundStyle(line.none ? Color.hqOrange : Color.hqLabel2) + Text(" · \(line.source)"))
-                                .font(Font.hq(.footnote)).monospacedDigit()
-                                .foregroundStyle(Color.hqLabel2)
+                                : Text(line.count).foregroundStyle(line.none ? Color.inkBotOrange : Color.inkBotLabel2) + Text(" · \(line.source)"))
+                                .font(Font.inkBot(.footnote)).monospacedDigit()
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                 .truncationMode(.tail)
                                 .multilineTextAlignment(.leading)
@@ -801,7 +801,7 @@ private struct ProviderListRow: View {
                     .accessibilityIdentifier("provider.on.\(row.id)")
             }
         }
-        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
         // Red, not the destructive role, which animates the row out before the confirm (GatewayPageView's rows). A row
         // that can't be removed still offers Remove, which says why.
         .springSwipeActions() {
@@ -845,28 +845,28 @@ private struct ProviderSelectBar: View {
         VStack(spacing: dp(10)) {
             HStack(alignment: .firstTextBaseline) {
                 Text(chosen.isEmpty ? String(localized: "Select Providers") : String(localized: "\(chosen.count) Selected"))
-                    .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel).monospacedDigit()
+                    .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel).monospacedDigit()
                     .accessibilityIdentifier("providers.select-count")
                 Spacer(minLength: 8)
                 Button(all ? String(localized: "Deselect All") : String(localized: "Select All")) {
                     Haptics.play(.selection)
                     picked = all ? [] : Set(rows.map(\.id))
                 }
-                .font(Font.hq(.subheadline))
+                .font(Font.inkBot(.subheadline))
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("providers.select-all")
             }
             HStack(spacing: dp(8)) {
                 Button { act(.off) } label: { label(String(localized: "Turn Off")) }
-                    .hqProminentButtonStyle()
+                    .inkBotProminentButtonStyle()
                     .disabled(!anyOn || busy)
                     .accessibilityIdentifier("providers.select-off")
                 Button { act(.on) } label: { label(String(localized: "Turn On")) }
-                    .hqBorderedButtonStyle(prominent: false)
+                    .inkBotBorderedButtonStyle(prominent: false)
                     .disabled(!anyOff || busy)
                     .accessibilityIdentifier("providers.select-on")
                 Button(role: .destructive) { act(.remove) } label: { label(busy ? String(localized: "Removing…") : String(localized: "Remove…")) }
-                    .hqBorderedButtonStyle(prominent: false)
+                    .inkBotBorderedButtonStyle(prominent: false)
                     .disabled(chosen.isEmpty || busy)
                     .accessibilityIdentifier("providers.select-remove")
             }
@@ -875,7 +875,7 @@ private struct ProviderSelectBar: View {
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(12))
         .frame(maxWidth: dp(520))
-        .hqGlassEffect(in: RoundedRectangle(cornerRadius: dp(24), style: .continuous))
+        .inkBotGlassEffect(in: RoundedRectangle(cornerRadius: dp(24), style: .continuous))
         .padding(.horizontal, dp(12))
         .padding(.top, dp(6))
         .padding(.bottom, dp(8))
@@ -883,8 +883,8 @@ private struct ProviderSelectBar: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).font(Font.hq(.subheadline, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: HQFont.scaled(30))
+        Text(text).font(Font.inkBot(.subheadline, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: InkBotFont.scaled(30))
     }
 }
 
@@ -1029,9 +1029,9 @@ struct ProviderPageView: View {
                 modelsSection(row)
                 removeSection(row)
             } else {
-                Section { Text("This provider was removed.").foregroundStyle(Color.hqLabel2) }
+                Section { Text("This provider was removed.").foregroundStyle(Color.inkBotLabel2) }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(failure)
         .onChange(of: row?.endpoint) { _, _ in
@@ -1070,22 +1070,22 @@ struct ProviderPageView: View {
                     ModelSettingsIcon(provider: row.id, prominent: true)
                     VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                         Text(row.name(prefs))
-                            .font(DeviceWord.isMac ? Font.hq(.body) : Font.hq(.title3, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(DeviceWord.isMac ? Font.inkBot(.body) : Font.inkBot(.title3, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(row.endpoint?.shortAddress ?? row.sourceLine)
-                            .font(Font.hqDetail)
-                            .foregroundStyle(Color.hqDetail)
+                            .font(Font.inkBotDetail)
+                            .foregroundStyle(Color.inkBotDetail)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     if !model.readOnly {
                         Image(systemName: "pencil")
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityHidden(true)
                     }
                 }
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .contentShape(Rectangle())
             }
             .disabled(locked)
@@ -1097,7 +1097,7 @@ struct ProviderPageView: View {
                 .accessibilityIdentifier("provider-page.on")
         } footer: {
             if off || (row.endpoint == nil && prefs.providerName(row.id) != nil) {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     if row.endpoint == nil, prefs.providerName(row.id) != nil {
                         Text("Hermes calls it \(row.originalName).")
                     }
@@ -1125,7 +1125,7 @@ struct ProviderPageView: View {
                 TextField("Search Models", text: $query)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("provider-models.search")
             }
             // [provider-models] Owner 2026-11-10 (design pick 20): on the iPhone and iPad, Show All and Hide All sit on
@@ -1141,15 +1141,15 @@ struct ProviderPageView: View {
                     Spacer()
                 }
                 .buttonStyle(.borderless)
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
             }
             if all.isEmpty, model.catalog.loading {
-                HQDelayedProgressView(label: String(localized: "Loading…"), labelFont: Font.hq(.body))
+                InkBotDelayedProgressView(label: String(localized: "Loading…"), labelFont: Font.inkBot(.body))
             } else if all.isEmpty, model.catalog.loadError == nil {
                 Text(row.endpoint != nil ? String(localized: "No models available") : String(localized: "Hermes lists no models for this provider yet."))
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
             }
             ForEach(shown, id: \.self) { id in modelRow(id, row).disabled(off).opacity(off ? 0.5 : 1) }
             if !model.readOnly, !off {
@@ -1157,7 +1157,7 @@ struct ProviderPageView: View {
                     if DeviceWord.isMac { MacAddRowLabel(title: String(localized: "Add Model…")) } else { Label("Add Model…", systemImage: "plus") }
                 }
                 .disabled(locked)
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-models.add")
             }
             if row.endpoint == nil {
@@ -1168,10 +1168,10 @@ struct ProviderPageView: View {
                           systemImage: "arrow.clockwise")
                 }
                 .disabled(model.catalog.loading || model.api == nil)
-                .hqMacPushButton(leading: true)
+                .inkBotMacPushButton(leading: true)
                 .accessibilityIdentifier("provider-models.refresh")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             if all.count > 1, !DeviceWord.isMac, !off {
                 HStack(alignment: .firstTextBaseline, spacing: dp(16)) {
                     Text("Models")
@@ -1184,12 +1184,12 @@ struct ProviderPageView: View {
                         .accessibilityIdentifier("provider-models.hide-all")
                 }
                 .buttonStyle(.borderless)
-                .font(Font.hq(.subheadline))
+                .font(Font.inkBot(.subheadline))
                 .textCase(nil)
             } else {
                 Text("Models")
             }
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if !words.isEmpty, shown.isEmpty {
                 Text("No model matches “\(query)”.")
             } else if off {
@@ -1216,16 +1216,16 @@ struct ProviderPageView: View {
                 // the id under the name as before.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                        Text(name(id, row)).foregroundStyle(hidden ? Color.hqLabel2 : Color.hqLabel).lineLimit(1).fixedSize()
+                        Text(name(id, row)).foregroundStyle(hidden ? Color.inkBotLabel2 : Color.inkBotLabel).lineLimit(1).fixedSize()
                         if !note.isEmpty {
-                            Text(note).font(Font.hqDetail).foregroundStyle(Color.hqDetail).lineLimit(1).fixedSize()
+                            Text(note).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).lineLimit(1).fixedSize()
                         }
                     }
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(name(id, row)).foregroundStyle(hidden ? Color.hqLabel2 : Color.hqLabel)
+                        Text(name(id, row)).foregroundStyle(hidden ? Color.inkBotLabel2 : Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                         if !note.isEmpty {
-                            Text(note).font(Font.hqDetail).foregroundStyle(Color.hqDetail).lineLimit(2)
+                            Text(note).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).lineLimit(2)
                         }
                     }
                 }
@@ -1247,7 +1247,7 @@ struct ProviderPageView: View {
             .accessibilityLabel("Show \(name(id, row))")
             .accessibilityIdentifier("provider-model.show.\(id)")
         }
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .contextMenu {
             if !model.readOnly {
                 Button("Rename…", systemImage: "pencil") { ProviderPages.renameModel(id, provider: row, model: model, router: router) }
@@ -1314,7 +1314,7 @@ struct ProviderPageView: View {
                 }
                 .disabled(locked)
                 .accessibilityIdentifier("provider-page.default-model")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("The model this provider starts with when a bot switches to it.")
             } }
         } else if let catalogRow = model.catalogRow(row.id), !catalogRow.models.isEmpty {
@@ -1332,7 +1332,7 @@ struct ProviderPageView: View {
                 }
                 .disabled(locked)
                 .accessibilityIdentifier("provider-page.default-model")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(DeviceWord.isMac ? SettingsWords.mainModelFooter(defaultBot: router.defaultBotName, otherBots: router.hasOtherBots)
                      : SettingsWords.appliesOnly(to: router.defaultBotName))
             } }
@@ -1404,18 +1404,18 @@ struct ProviderPageView: View {
                 ForEach(row.keys, id: \.key) { info in
                     EnvKeyRow(info: info, model: model.env, router: router)
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text(row.keys.count == 1 ? String(localized: "Key") : String(localized: "Keys"))
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text("Saved on \(HostWord.localizedPhrase), never in InkBot.")
             } }
         }
         if let account = row.account, !ProviderAccountsSection.shouldShow(for: row, model: model) {
             Section {
                 LabeledContent("Account", value: account.connected ? (account.detail.map(ProviderServerWords.label) ?? String(localized: "Signed In")) : String(localized: "Not Signed In"))
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("provider-page.account")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("You sign in to \(row.originalName) on \(HostWord.localizedPhrase).")
             } }
         }
@@ -1450,17 +1450,17 @@ struct ProviderPageView: View {
                 if case .cannot = row.removal {
                     Button("Remove Provider", role: .destructive) {}
                         .disabled(true)
-                        .hqMacFormButton(destructive: true)
+                        .inkBotMacFormButton(destructive: true)
                         .accessibilityIdentifier("provider-page.remove")
                 } else {
                     Button(model.removing == row.id ? String(localized: "Removing…") : row.removal == .signOut ? String(localized: "Sign Out") : String(localized: "Remove Provider"), role: .destructive) {
                         model.askRemove(row, router: router) { router.navigation?.popViewController(animated: true) }
                     }
                     .disabled(model.removing != nil)
-                    .hqMacFormButton(destructive: true)
+                    .inkBotMacFormButton(destructive: true)
                     .accessibilityIdentifier("provider-page.remove")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(removeFooter(row)).accessibilityIdentifier("provider-page.remove-footer")
             } }
         }

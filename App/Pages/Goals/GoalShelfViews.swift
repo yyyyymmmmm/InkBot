@@ -10,7 +10,7 @@ import UIKit
 
 /// Folded or not, kept on this device.
 enum GoalShelfFold {
-    private static let key = "HQGoalShelfFolded"
+    private static let key = "InkBotGoalShelfFolded"
     static var folded: Bool {
         get { UserDefaults.standard.bool(forKey: key) }
         set { UserDefaults.standard.set(newValue, forKey: key) }
@@ -82,7 +82,7 @@ struct GoalShelfView: View {
 
     @ScaledMetric(relativeTo: .subheadline) private var textCardWidth: CGFloat = 214
     /// [ui-sizing] × UI Scale too; never wider than a phone's row of one and a half cards.
-    private var cardWidth: CGFloat { min(300, HQFont.scaled(textCardWidth)) }
+    private var cardWidth: CGFloat { min(300, InkBotFont.scaled(textCardWidth)) }
 
     /// "Goals" (a button that folds and opens the shelf; "Goals 3" folded) and "All 3 ›" at its end.
     private var heading: some View {
@@ -111,11 +111,11 @@ struct GoalShelfView: View {
         Button(action: all) {
             HStack(spacing: dp(4)) {
                 Text(GoalShelf.allWords(cards.count))
-                Image(systemName: "chevron.right").font(Font.hq(.caption, weight: .semibold)).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold)).accessibilityHidden(true)
             }
-            .font(Font.hq(.footnote))   // board 1: smaller than the heading, as a group's date is
+            .font(Font.inkBot(.footnote))   // board 1: smaller than the heading, as a group's date is
             .monospacedDigit()
-            .foregroundStyle(Color.hqLabel2)
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.vertical, dp(10)).padding(.leading, dp(12))
             .contentShape(Rectangle())
         }
@@ -139,7 +139,7 @@ struct GoalShelfCardView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var textRing: CGFloat = 28
     @ScaledMetric(relativeTo: .subheadline) private var textFace: CGFloat = 18
-    private var ringSize: CGFloat { HQFont.scaled(textRing) }
+    private var ringSize: CGFloat { InkBotFont.scaled(textRing) }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: EditorialCard.Tier.card.radius, style: .continuous)
@@ -152,27 +152,27 @@ struct GoalShelfCardView: View {
                     GoalRing(fraction: card.fraction, color: card.color, size: ringSize)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(card.title)
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(wraps ? nil : 1)
                             .fixedSize(horizontal: false, vertical: wraps)
                         // The line keeps its room when empty, so the cards in a row stand the same height. [goals step 4]
                         // A stalled goal says so in orange in its place.
                         Text(card.stall ?? (card.line.isEmpty ? " " : card.line))
-                            .font(Font.hq(.caption))
+                            .font(Font.inkBot(.caption))
                             .monospacedDigit()
-                            .foregroundStyle(card.stall == nil ? Color.hqLabel2 : Color.hqOrange)
+                            .foregroundStyle(card.stall == nil ? Color.inkBotLabel2 : Color.inkBotOrange)
                             .lineLimit(wraps ? nil : 1)
                             .fixedSize(horizontal: false, vertical: wraps)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // [goals step 3] The bots on the goal at the card's end.
                     if !card.team.isEmpty {
-                        GoalTeamFaces(team: card.team, look: look, waits: card.waits, size: HQFont.scaled(textFace))
+                        GoalTeamFaces(team: card.team, look: look, waits: card.waits, size: InkBotFont.scaled(textFace))
                     }
                 }
                 next
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .lineLimit(wraps ? 3 : 1)
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: wraps)
@@ -182,11 +182,11 @@ struct GoalShelfCardView: View {
             .padding(.vertical, dp(12))
             .frame(width: width, alignment: .leading)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
-            .hqEditorialCard(.card, softOverBackdrop: true)
-            .hqPointerFill(shape)
+            .inkBotEditorialCard(.card, softOverBackdrop: true)
+            .inkBotPointerFill(shape)
             .contentShape(shape)
         }
-        .buttonStyle(HQPressStyle.dims(0.56, offMac: true))
+        .buttonStyle(InkBotPressStyle.dims(0.56, offMac: true))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(GoalCardWords.label(card.spoken, stall: card.stall,
                                                   team: look.spoken(team: card.team, led: card.led, waits: card.waits)))
@@ -200,11 +200,11 @@ struct GoalShelfCardView: View {
     private var next: Text {
         switch card.next {
         case .task(_, let title):
-            return Text("\(Text("Next: ").foregroundStyle(Color.hqLabel2))\(Text(title).foregroundStyle(Color.hqLabel))")
+            return Text("\(Text("Next: ").foregroundStyle(Color.inkBotLabel2))\(Text(title).foregroundStyle(Color.inkBotLabel))")
         case .noPlan, .nothing:
-            return Text(card.next.words).foregroundStyle(Color.hqLabel2)
+            return Text(card.next.words).foregroundStyle(Color.inkBotLabel2)
         case .planWaits:   // [goals set-up] something to do: in the label's ink, as a next task is
-            return Text(card.next.words).foregroundStyle(Color.hqLabel)
+            return Text(card.next.words).foregroundStyle(Color.inkBotLabel)
         }
     }
 }
@@ -217,7 +217,7 @@ struct GoalShelfRowView: View {
     @ScaledMetric(relativeTo: .callout) private var textCircle: CGFloat = 22
 
     var body: some View {
-        let lead = min(30, HQFont.scaled(textCircle)).rounded()
+        let lead = min(30, InkBotFont.scaled(textCircle)).rounded()
         Button(action: open) {
             HStack(alignment: .center, spacing: dp(12)) {
                 GoalRing(fraction: card.fraction, color: card.color, size: (lead * 0.82).rounded())
@@ -229,8 +229,8 @@ struct GoalShelfRowView: View {
                         name.fixedSize()
                         Spacer(minLength: 0)
                         Text(card.stall ?? card.line)
-                            .font(Font.hq(.footnote)).monospacedDigit()
-                            .foregroundStyle(card.stall == nil ? Color.hqLabel2 : Color.hqOrange)
+                            .font(Font.inkBot(.footnote)).monospacedDigit()
+                            .foregroundStyle(card.stall == nil ? Color.inkBotLabel2 : Color.inkBotOrange)
                             .lineLimit(1)
                             .fixedSize()
                     }
@@ -241,7 +241,7 @@ struct GoalShelfRowView: View {
             .padding(.horizontal, max(0, 20 - MacSelection.insets.leading))
             .padding(.vertical, dp(8))
             .contentShape(Rectangle())
-            .hqPointerFill(RoundedRectangle(cornerRadius: MacSelection.radius, style: .continuous))
+            .inkBotPointerFill(RoundedRectangle(cornerRadius: MacSelection.radius, style: .continuous))
             .padding(.horizontal, MacSelection.insets.leading)
             #else
             .padding(.horizontal, dp(20))
@@ -249,7 +249,7 @@ struct GoalShelfRowView: View {
             .contentShape(Rectangle())
             #endif
         }
-        .buttonStyle(HQPressStyle.dims(0.56, offMac: true))
+        .buttonStyle(InkBotPressStyle.dims(0.56, offMac: true))
         .help(card.next.helpWords)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(GoalCardWords.label(card.spoken, stall: card.stall,
@@ -262,8 +262,8 @@ struct GoalShelfRowView: View {
 
     private var name: some View {
         Text(card.title)
-            .font(Font.hq(.callout))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.callout))
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(1)
     }
 }

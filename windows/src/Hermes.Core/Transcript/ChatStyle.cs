@@ -1,6 +1,6 @@
 // [WIN-THINKING-TEXT-STYLE] The chat's notice font (`style.notice`) as numbers, from the shipping Mac at 93f984bb1:
 //   - App/Chat/ChatStyle.swift: `notice = font(.footnote)` (regular; Bold Text's semibold step is not on Windows).
-//   - App/Theme/ThemeFonts.swift `HQFont.preferred`: the Desktop Look draws `desktopSpec(.footnote)` (12.5) ×
+//   - App/Theme/ThemeFonts.swift `InkBotFont.preferred`: the Desktop Look draws `desktopSpec(.footnote)` (12.5) ×
 //     `factor` (Dynamic Type's body ratio × UI Scale, capped at iOS's largest text, `ratioCap` 53/17) on a half point,
 //     never under `legible`'s 15 (`macSmallest`); the iOS look draws iOS's own footnote for the text size × `iosFactor`
 //     (UI Scale, capped the same way) on a half point, or the system's footnote untouched when that factor is 1.
@@ -9,7 +9,7 @@
 //   - App/Theme/MacTypeSteps.swift: Catalyst draws the window at 77 %, so app points × 0.77 are the screen's points
 //     (the type-steps trial is off in Release, so no snapping).
 //   - App/Chat/Cells/ChatCells.swift `ChatWaitingCell.configure`: the words in `notice`, the timer in
-//     `HQFont.monoDigitFace(ofSize: notice.pointSize)` (steady-width digits, owner 2026-10-27), which is the skin's own
+//     `InkBotFont.monoDigitFace(ofSize: notice.pointSize)` (steady-width digits, owner 2026-10-27), which is the skin's own
 //     face (no steady digits) when the Desktop Look draws a skin's typeface.
 //   - `UIFont.lineHeight` of the system font, measured on Catalyst on this Mac (macOS 27): round(ascender) +
 //     round(−descender), the ascender 0.966796875 and descender 0.2109375 of the size (15 → 18, 16.5 → 19, 13 → 16,
@@ -34,7 +34,7 @@ public static class ChatStyle
     public const double Catalyst = 0.77;
     /// iOS's largest text over its default (AX5 body 53 pt / 17 pt): Dynamic Type × UI Scale never goes past it.
     public const double RatioCap = 53.0 / 17.0;
-    /// The Mac's smallest text style size in app points (`HQFont.macSmallest`, 11.55 on the screen).
+    /// The Mac's smallest text style size in app points (`InkBotFont.macSmallest`, 11.55 on the screen).
     public const double MacSmallest = 15;
     /// The desktop's footnote (`desktopSpec(.footnote)`): 12.5, regular.
     public const double DesktopFootnote = 12.5;
@@ -102,12 +102,12 @@ public static class ChatStyle
         return new NoticeFont(atDefault * Catalyst / ui, line * Catalyst / ui, NoticeWeight, now, line);
     }
 
-    /// The typeface the words take: the skin's in the Desktop Look (`HQFont.face` with `skin.sansFamily`), else the
+    /// The typeface the words take: the skin's in the Desktop Look (`InkBotFont.face` with `skin.sansFamily`), else the
     /// system's (null: the window's own).
     public static string? NoticeFamily(bool desktopLook, string? skinSansFamily) =>
         desktopLook && !string.IsNullOrEmpty(skinSansFamily) ? skinSansFamily : null;
 
-    /// Whether the timer's digits keep one width (`HQFont.monoDigitFace`): the system font's monospaced digits, except
+    /// Whether the timer's digits keep one width (`InkBotFont.monoDigitFace`): the system font's monospaced digits, except
     /// when the Desktop Look draws a skin's typeface, where the Mac makes the skin's plain face.
     public static bool TimerTabular(bool desktopLook, string? skinSansFamily) => NoticeFamily(desktopLook, skinSansFamily) == null;
 }

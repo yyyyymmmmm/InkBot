@@ -91,7 +91,7 @@ internal sealed class SettingsFileUi(FrameworkElement host, Action<string, strin
 
     public void Done(string title, string detail) => hud(title, detail);
 
-    /// The status line under the buttons, read out when it changes (the Mac's `HQAnnounce.say`).
+    /// The status line under the buttons, read out when it changes (the Mac's `InkBotAnnounce.say`).
     public static void Announce(FrameworkElement element, string text) =>
         FrameworkElementAutomationPeer.FromElement(element)?.RaiseNotificationEvent(AutomationNotificationKind.ActionCompleted,
             AutomationNotificationProcessing.ImportantMostRecent, text, "settings.file-status");

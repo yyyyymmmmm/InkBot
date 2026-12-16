@@ -12,7 +12,7 @@ import UIKit
 /// (`UIApplicationSupportsMultipleScenes` is on for the Mac only) and isn't reopened at the next launch.
 @MainActor enum MacFileWindow {
     static let activityType = "com.hermeshq.file-window"
-    private static let userInfoKey = "HQFileWindow"
+    private static let userInfoKey = "InkBotFileWindow"
     private static let pathKey = "path"
     private static let startTimeKey = "startTime"
 
@@ -22,7 +22,7 @@ import UIKit
     }
 
     /// The file window in front, if one is (⌘W and Escape close it, not the main window's chat).
-    static var keyScene: UIWindowScene? { scenes.first { $0.keyWindow?.hqIsAppKitKey == true } }   // [Mac AAA 2026-11-16] AppKit's key
+    static var keyScene: UIWindowScene? { scenes.first { $0.keyWindow?.inkBotIsAppKitKey == true } }   // [Mac AAA 2026-11-16] AppKit's key
     static var isKey: Bool { keyScene != nil }
 
     /// Opens `url` in a window of its own, or brings forward the one already showing it. False when the window can't
@@ -278,11 +278,11 @@ import UIKit
     }
 
     #if DEBUG
-    /// `-HQDebugOpenFiles <path>,<path>…`: each file in a window of its own, 2 s apart, once the main page is up
+    /// `-InkBotDebugOpenFiles <path>,<path>…`: each file in a window of its own, 2 s apart, once the main page is up
     /// (where a second and a third file window open, without a chat that holds those files).
     private static var openAsked = false
     static func openIfAsked() {
-        guard !openAsked, let paths = UserDefaults.standard.string(forKey: "HQDebugOpenFiles"), !paths.isEmpty else { return }
+        guard !openAsked, let paths = UserDefaults.standard.string(forKey: "InkBotDebugOpenFiles"), !paths.isEmpty else { return }
         openAsked = true
         Task { @MainActor in
             for _ in 0..<80 where MainTabController.current?.view.window == nil { try? await Task.sleep(for: .seconds(0.5)) }
@@ -312,16 +312,16 @@ import UIKit
         }
     }
 
-    /// `-HQDebugFileWindowTap <file name>` (with `-HQDebugOpenBot <id>` and `-HQDebugMacShotsPost`): the chat's row for
-    /// that file is clicked as a person would (`chatCellOpenFile`), then `-HQDebugFileWindow <name>` photographs the
+    /// `-InkBotDebugFileWindowTap <file name>` (with `-InkBotDebugOpenBot <id>` and `-InkBotDebugMacShotsPost`): the chat's row for
+    /// that file is clicked as a person would (`chatCellOpenFile`), then `-InkBotDebugFileWindow <name>` photographs the
     /// window that opens; then the main window as `<name>-main.png`; the same row clicked again (one window, brought
-    /// forward), ⌘W, and `<name>-filewin.txt` says what each step left. `-HQDebugFileWindowOpenIn YES` also presses
+    /// forward), ⌘W, and `<name>-filewin.txt` says what each step left. `-InkBotDebugFileWindowOpenIn YES` also presses
     /// Open in <app>. The app quits at the end.
     private static var tapAsked = false
     static func tapIfAsked() {
-        guard !tapAsked, let name = UserDefaults.standard.string(forKey: "HQDebugFileWindowTap"), !name.isEmpty else { return }
+        guard !tapAsked, let name = UserDefaults.standard.string(forKey: "InkBotDebugFileWindowTap"), !name.isEmpty else { return }
         tapAsked = true
-        let shot = UserDefaults.standard.string(forKey: "HQDebugFileWindow") ?? "filewin"
+        let shot = UserDefaults.standard.string(forKey: "InkBotDebugFileWindow") ?? "filewin"
         let folder = URL(fileURLWithPath: NSTemporaryDirectory())
         Task { @MainActor in
             var log: [String] = []
@@ -355,7 +355,7 @@ import UIKit
             chat.chatCellOpenFile(messageId: "", row: file)   // the same file again: brought forward, not a second window
             try? await Task.sleep(for: .seconds(2))
             log.append("clicked again: \(scenes.count) file window(s), key \(isKey)")
-            if UserDefaults.standard.bool(forKey: "HQDebugFileWindowOpenIn"), let url = (scenes.first?.delegate as? FileSceneDelegate)?.url {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugFileWindowOpenIn"), let url = (scenes.first?.delegate as? FileSceneDelegate)?.url {
                 log.append("open in \(defaultApp(for: url) ?? "no app"): \(openInDefaultApp(url))")
                 try? await Task.sleep(for: .seconds(4))
                 if let scene = scenes.first {   // the other app took the front: bring this window back for ⌘W
@@ -365,7 +365,7 @@ import UIKit
             }
             let command = UIApplication.shared.delegate as? AppDelegate
             log.append("⌘W with the file window key \(isKey)")
-            command?.hqCloseChat(nil)
+            command?.inkBotCloseChat(nil)
             try? await Task.sleep(for: .seconds(2))
             log.append("after ⌘W: \(scenes.count) file window(s); main window \(MainTabController.current?.view.window != nil)")
             finish(log, shot: shot, folder: folder)
@@ -472,7 +472,7 @@ private final class SpreadsheetGrid: UICollectionViewController, UISearchResults
         var config = UIListContentConfiguration.cell()
         config.text = String(value.prefix(512)) + (header && path.item == sortedColumn ? (ascending ? " ↑" : " ↓") : "")
         config.textProperties.numberOfLines = 2
-        config.textProperties.font = HQFont.preferred(header ? .headline : .body)
+        config.textProperties.font = InkBotFont.preferred(header ? .headline : .body)
         cell.contentConfiguration = config
         cell.backgroundColor = header ? .secondarySystemBackground : (path.section.isMultiple(of: 2) ? .tertiarySystemBackground : .systemBackground)
         cell.isAccessibilityElement = true
@@ -561,7 +561,7 @@ final class FileSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        session.userInfo = (session.userInfo ?? [:]).merging(["HQFileWindow": true]) { $1 }
+        session.userInfo = (session.userInfo ?? [:]).merging(["InkBotFileWindow": true]) { $1 }
         guard let windowScene = scene as? UIWindowScene else {
             UIApplication.shared.requestSceneSessionDestruction(session, options: nil)
             return
@@ -602,7 +602,7 @@ final class FileSceneDelegate: UIResponder, UIWindowSceneDelegate {
             // swapped the file): each one sits a step down and right of the file windows already there.
             var taken = MacFileWindow.scenes.filter { $0 !== windowScene }.map(\.effectiveGeometry.systemFrame.origin)
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "HQDebugFileWindowsStack") { taken = [] }   // the old placing, for a "before" picture
+            if UserDefaults.standard.bool(forKey: "InkBotDebugFileWindowsStack") { taken = [] }   // the old placing, for a "before" picture
             #endif
             let frame = WindowFit.cascaded(CGRect(x: main.minX + dp(40), y: main.minY + dp(30), width: width, height: height), taken: taken, visible: visible)
             // [macpass tools 2026-11-14] Asked for a moment after the window is up, not while it connects: asked then
@@ -639,7 +639,7 @@ final class FileSceneDelegate: UIResponder, UIWindowSceneDelegate {
         // [Mac AAA 2026-11-16] Its worded buttons (Open in Numbers, Copy as Text) in the label colour, as the glyphs
         // beside them are drawn: with the system's tint they came out a dim grey (99 of 255 in dark) that read as
         // switched off. The Desktop Look still sets its own grey ink on the bar (`ThemeChrome`) and puts this back.
-        navigation.navigationBar.tintColor = HQPalette.label
+        navigation.navigationBar.tintColor = InkBotPalette.label
         window.rootViewController = navigation
         window.makeKeyAndVisible()
         self.window = window
@@ -652,8 +652,8 @@ final class FileSceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
         }
         #if DEBUG
-        // `-HQDebugFileWindow <name>`: the window as <name>.png (POSTed with -HQDebugMacShotsPost) once it has drawn.
-        if let name = UserDefaults.standard.string(forKey: "HQDebugFileWindow"), !name.isEmpty {
+        // `-InkBotDebugFileWindow <name>`: the window as <name>.png (POSTed with -InkBotDebugMacShotsPost) once it has drawn.
+        if let name = UserDefaults.standard.string(forKey: "InkBotDebugFileWindow"), !name.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak window] in
                 guard let window else { return }
                 MacShots.shoot(window, to: URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "\(name).png"))

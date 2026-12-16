@@ -11,16 +11,16 @@ import UIKit
     /// The panel's side margin, which every tab's rows start and end at.
     static let margin: CGFloat = MacIdiom.pt(16)
     /// A row's words.
-    static var textFont: UIFont { HQFont.preferred(.subheadline) }
+    static var textFont: UIFont { InkBotFont.preferred(.subheadline) }
     /// A label beside a value: the row's size, in the secondary colour.
-    static var labelFont: UIFont { HQFont.preferred(.subheadline) }
+    static var labelFont: UIFont { InkBotFont.preferred(.subheadline) }
     /// The grey line under a row's words, a time at its end, the summary above a list.
-    static var detailFont: UIFont { HQFont.preferred(.footnote) }
+    static var detailFont: UIFont { InkBotFont.preferred(.footnote) }
 
     /// The hairline between rows: the panes' own line on the Mac (the panel is the Mac's; the rest only compiles it).
     static var rule: UIColor {
         #if targetEnvironment(macCatalyst)
-        HQPalette.paneLine
+        InkBotPalette.paneLine
         #else
         ChatPalette.separator
         #endif
@@ -41,7 +41,7 @@ import UIKit
     static func summary(_ text: NSAttributedString) -> UIView {
         let label = UILabel()
         label.font = detailFont
-        label.textColor = HQPalette.label2
+        label.textColor = InkBotPalette.label2
         label.attributedText = text
         label.lineBreakMode = .byTruncatingMiddle
         label.adjustsFontForContentSizeCategory = true

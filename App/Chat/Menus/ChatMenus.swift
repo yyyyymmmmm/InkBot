@@ -80,10 +80,10 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                 // The model's name (a "provider/model" id shows its model part); its effort is only spoken.
                 screen.composer.modelChipTitle = { [weak context] in
                     #if DEBUG
-                    if let name = UserDefaults.standard.string(forKey: "HQDebugModelChipName") {   // screenshots of long names
-                        let effort = UserDefaults.standard.string(forKey: "HQDebugModelChipEffort") ?? "xhigh"
+                    if let name = UserDefaults.standard.string(forKey: "InkBotDebugModelChipName") {   // screenshots of long names
+                        let effort = UserDefaults.standard.string(forKey: "InkBotDebugModelChipEffort") ?? "xhigh"
                         return ModelChip.Title(name: name, effort: ModelNames.effortLabel(effort),
-                                               bareName: UserDefaults.standard.string(forKey: "HQDebugModelChipBare"))
+                                               bareName: UserDefaults.standard.string(forKey: "InkBotDebugModelChipBare"))
                     }
                     #endif
                     guard let input = context?.input() else { return nil }
@@ -271,7 +271,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             #if targetEnvironment(macCatalyst)
             info["quote"] = ChatTextSelector.selectedText(in: screen?.viewIfLoaded)
             #endif
-            NotificationCenter.default.post(name: .hqOpenClawOpenSideChat, object: live.client, userInfo: info)
+            NotificationCenter.default.post(name: .inkBotOpenClawOpenSideChat, object: live.client, userInfo: info)
         }
         side.accessibilityHint = String(localized: "Ask without interrupting (/btw)")
         side.accessibilityIdentifier = "chat.more.sideChat"
@@ -489,8 +489,8 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// What the panel shows now: the ⋯ › Model input with this chat's context window, the price and what is left.
     private func modelPanelState() -> ModelPanelState? {
         #if DEBUG
-        let sample = UserDefaults.standard.string(forKey: "HQDebugModelPanelCase").flatMap(ModelPanelModel.debugCase)
-            ?? (UserDefaults.standard.bool(forKey: "HQDebugModelPanelSample") ? ModelPanelModel.debugSample : nil)
+        let sample = UserDefaults.standard.string(forKey: "InkBotDebugModelPanelCase").flatMap(ModelPanelModel.debugCase)
+            ?? (UserDefaults.standard.bool(forKey: "InkBotDebugModelPanelSample") ? ModelPanelModel.debugSample : nil)
         if var sample {
             // The approvals the stand-in gateway reports once one is picked, so a pick shows.
             if let state = live?.modelState, !state.approvalMode.isEmpty {
@@ -694,10 +694,10 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     }
     #endif
 
-    /// [Mac model selector] Screenshots of a long bot name (`-HQDebugModelPanelBotName <name>`); otherwise as given.
+    /// [Mac model selector] Screenshots of a long bot name (`-InkBotDebugModelPanelBotName <name>`); otherwise as given.
     private static func debugBot(_ bot: (name: String, open: () -> Void)?) -> (name: String, open: () -> Void)? {
         #if DEBUG
-        if let name = UserDefaults.standard.string(forKey: "HQDebugModelPanelBotName"), let bot { return (name, bot.open) }
+        if let name = UserDefaults.standard.string(forKey: "InkBotDebugModelPanelBotName"), let bot { return (name, bot.open) }
         #endif
         return bot
     }
@@ -725,7 +725,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         let circle = screen.composer.macTrailingAnchor
         var atEnd = circle.window != nil && !circle.isHidden
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugModelAnchorOld") { atEnd = false }   // the 1081 placing, for a before picture
+        if UserDefaults.standard.bool(forKey: "InkBotDebugModelAnchorOld") { atEnd = false }   // the 1081 placing, for a before picture
         #endif
         let plus = screen.composer.plusAnchor
         let anchor = onChip ? chip : (plus ?? (atEnd ? circle : Self.composerAnchor(screen)))
@@ -934,7 +934,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             PanePopover.hangNext(on: screen.composer.leadingAccessories.first, arrow: .down, from: screen, bar: false)
         } else {
             let bar = screen.navigationController?.navigationBar
-            PanePopover.hangNext(on: bar, rect: bar?.hqTrailingButtonRect, arrow: .up, from: screen)
+            PanePopover.hangNext(on: bar, rect: bar?.inkBotTrailingButtonRect, arrow: .up, from: screen)
         }
         let sheet = PromptsSheet.make(draft: draft) { [weak screen] text in
             screen?.composer.insertPrompt(text)
@@ -1352,7 +1352,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
            let key = live.readSessionId ?? live.storedSessionId ?? live.runtimeSessionId, !key.isEmpty {
             let side = UIAction(title: String(localized: "Ask in Side Chat"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { [weak live] _ in
                 guard let live else { return }
-                NotificationCenter.default.post(name: .hqOpenClawOpenSideChat, object: live.client,
+                NotificationCenter.default.post(name: .inkBotOpenClawOpenSideChat, object: live.client,
                     userInfo: ["sessionKey": key, "title": live.title, "quote": markdown])
             }
             side.accessibilityIdentifier = "message.sideChat"
@@ -1451,7 +1451,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             DebugHooks.recordText(UIPasteboard.general.string ?? "", as: "copy.txt")
             #endif
             Haptics.play(.success)
-            HQToast.copied(over: screen?.view)
+            InkBotToast.copied(over: screen?.view)
         case .share: shareMessage(markdown, from: source)
         case .selectText: selectText(markdown)
         case .steps: break   // the [activity] stream's own item
@@ -1539,7 +1539,7 @@ extension ChatViewController {
             let action = UIAction(title: title, image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
                 UIPasteboard.general.string = text
                 Haptics.play(.success)
-                HQToast.copied(over: self?.view)
+                InkBotToast.copied(over: self?.view)
             }
             action.accessibilityIdentifier = id
             return action
@@ -1620,7 +1620,7 @@ extension ChatViewController {
             let copy = UIAction(title: String(localized: "Copy Path"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
                 UIPasteboard.general.string = path
                 Haptics.play(.success)
-                HQToast.copied(over: self?.view)
+                InkBotToast.copied(over: self?.view)
             }
             copy.accessibilityIdentifier = "link.copy-path"
             let pin = pinAction(path: path, name: (path as NSString).lastPathComponent)   // [pins]
@@ -1644,7 +1644,7 @@ extension ChatViewController {
         let copy = UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
             UIPasteboard.general.url = url
             Haptics.play(.success)
-            HQToast.copied(over: self?.view)
+            InkBotToast.copied(over: self?.view)
         }
         copy.accessibilityIdentifier = "link.copy"
         let share = UIAction(title: String(localized: "Share…"), image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak source] _ in

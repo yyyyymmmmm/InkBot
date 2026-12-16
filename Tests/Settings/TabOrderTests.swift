@@ -122,8 +122,8 @@ import Testing
     @Test func theMacSidebarHoldsEveryPlace() {
         // [mac-sidebar] Owner 2026-10-31: no cap of four in the Mac's sidebar. The iPhone's and iPad's bar keep it.
         #expect(TabOrder.barLimit == 4)
-        #expect(TabOrder.sidebarLimit == HQTab.movable.count + TabChoice.pageIDs.count)
-        let every = HQTab.movable.map(TabChoice.main) + TabChoice.pageIDs.map(TabChoice.page)
+        #expect(TabOrder.sidebarLimit == InkBotTab.movable.count + TabChoice.pageIDs.count)
+        let every = InkBotTab.movable.map(TabChoice.main) + TabChoice.pageIDs.map(TabChoice.page)
         #expect(TabOrder.normalized(every, limit: TabOrder.sidebarLimit) == every)
         #expect(TabOrder.normalized(every, limit: TabOrder.barLimit) == Array(every.prefix(4)))
         // Repeats still go, and with neither list Bots still leads, with every page kept.
@@ -149,9 +149,9 @@ import Testing
         #expect(KeyCommands.tabIndex(forShortcut: 4, among: Array(five.prefix(3))) == nil)
         #expect(KeyCommands.shortcut(forTab: 1, among: five) == 2)
         #if targetEnvironment(macCatalyst)
-        let places = Array(100..<113) + [HQTab.more.rawValue]   // thirteen places, then More
+        let places = Array(100..<113) + [InkBotTab.more.rawValue]   // thirteen places, then More
         #expect(KeyCommands.tabIndex(forShortcut: 7, among: places) == 7)
-        #expect(KeyCommands.tabIndex(forShortcut: 8, among: Array(100..<109) + [HQTab.more.rawValue]) == 8)
+        #expect(KeyCommands.tabIndex(forShortcut: 8, among: Array(100..<109) + [InkBotTab.more.rawValue]) == 8)
         #expect(KeyCommands.tabIndex(forShortcut: 8, among: places) == 12)
         #expect(KeyCommands.tabIndex(forShortcut: 8, among: Array(100..<106)) == nil)
         #expect(KeyCommands.shortcut(forTab: 12, among: places) == 9)
@@ -159,7 +159,7 @@ import Testing
         #expect(KeyCommands.shortcut(forTab: 8, among: places) == nil)
         #expect(KeyCommands.shortcut(forTab: 8, among: Array(100..<109)) == 9)
         #else
-        #expect(KeyCommands.tabIndex(forShortcut: 4, among: HQTab.allCases.map(\.rawValue)) == 4)   // More is ⌘5 there
+        #expect(KeyCommands.tabIndex(forShortcut: 4, among: InkBotTab.allCases.map(\.rawValue)) == 4)   // More is ⌘5 there
         #expect(KeyCommands.shortcut(forTab: 5, among: Array(100..<106)) == nil)
         #endif
     }
@@ -184,15 +184,15 @@ import Testing
 
     @Test func tagsMatchTheOldPlacesAndPagesSitAbove() {
         // A tab saved by an older build was its place in the default order; it must read as the same tab.
-        #expect(HQTab.allCases.map(\.rawValue) == [0, 1, 2, 3, 4])
-        #expect(HQTab.allCases.allSatisfy { HQTab(key: $0.key) == $0 })
+        #expect(InkBotTab.allCases.map(\.rawValue) == [0, 1, 2, 3, 4])
+        #expect(InkBotTab.allCases.allSatisfy { InkBotTab(key: $0.key) == $0 })
         #expect(files.tag == 100 && settings.tag == 111)
         for id in TabChoice.pageIDs {
             let page = TabChoice.page(id)
             #expect(TabChoice(tag: page.tag) == page && TabChoice(key: page.key) == page)
         }
-        #expect(TabChoice(tag: HQTab.more.rawValue) == nil && TabChoice(key: "more") == nil)
-        #expect(HQTab.bots.otherList == .sessions && HQTab.sessions.otherList == .bots && HQTab.jobs.otherList == nil)
+        #expect(TabChoice(tag: InkBotTab.more.rawValue) == nil && TabChoice(key: "more") == nil)
+        #expect(InkBotTab.bots.otherList == .sessions && InkBotTab.sessions.otherList == .bots && InkBotTab.jobs.otherList == nil)
     }
 
     @Test func eachGatewayKeepsItsOwnTabLayout() {

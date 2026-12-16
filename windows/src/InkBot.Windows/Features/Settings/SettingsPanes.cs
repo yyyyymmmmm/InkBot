@@ -402,7 +402,7 @@ internal static class SettingsPanes
             previewContent.Children.Add(new Border
             {
                 Width = 48, Height = 11, CornerRadius = new CornerRadius(miniBubble), HorizontalAlignment = HorizontalAlignment.Right,
-                Background = Kit.B("HQMeBubbleBrush"), BorderBrush = Kit.B("AccentTextFillColorPrimaryBrush"), BorderThickness = new Thickness(1),
+                Background = Kit.B("InkBotMeBubbleBrush"), BorderBrush = Kit.B("AccentTextFillColorPrimaryBrush"), BorderThickness = new Thickness(1),
             });
         }
         else
@@ -410,7 +410,7 @@ internal static class SettingsPanes
             previewContent.Children.Add(new Border
             {
                 Width = 62, Height = 10, CornerRadius = new CornerRadius(5), HorizontalAlignment = HorizontalAlignment.Left,
-                Background = Kit.B("HQBotBubbleBrush"),
+                Background = Kit.B("InkBotBotBubbleBrush"),
             });
             previewContent.Children.Add(new Border
             {
@@ -425,7 +425,7 @@ internal static class SettingsPanes
             Padding = new Thickness(8),
             MinHeight = 46,
             CornerRadius = new CornerRadius(miniCorner),
-            Background = Kit.B("HQPageBrush"),
+            Background = Kit.B("InkBotPageBrush"),
             BorderBrush = Kit.B("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
         };
@@ -457,7 +457,7 @@ internal static class SettingsPanes
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(outerCorner),
-            Background = Kit.B("HQGroupedBrush"),
+            Background = Kit.B("InkBotGroupedBrush"),
             BorderBrush = Kit.B(selected ? "AccentTextFillColorPrimaryBrush" : "CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(selected ? 2 : 1),
         };
@@ -525,17 +525,17 @@ internal static class SettingsPanes
         var tagChip = new Border
         {
             Padding = new Thickness(8, 3, 8, 3),
-            Background = Kit.B("HQSettingsFieldBrush"),
+            Background = Kit.B("InkBotSettingsFieldBrush"),
             Child = new TextBlock { Text = "Tag", FontSize = 10, FontWeight = FontWeights.Medium, Foreground = Kit.B("TextFillColorSecondaryBrush") },
         };
         var hiBubble = new Border
         {
             Padding = new Thickness(9, 3, 9, 3),
             HorizontalAlignment = HorizontalAlignment.Right,
-            Background = Kit.B("HQMeBubbleBrush"),
-            BorderBrush = Kit.B("HQMeBorderBrush"),
+            Background = Kit.B("InkBotMeBubbleBrush"),
+            BorderBrush = Kit.B("InkBotMeBorderBrush"),
             BorderThickness = new Thickness(1),
-            Child = new TextBlock { Text = "Hi!", FontSize = 11, Foreground = Kit.B("HQMeTextBrush") },
+            Child = new TextBlock { Text = "Hi!", FontSize = 11, Foreground = Kit.B("InkBotMeTextBrush") },
         };
         var previewGrid = new Grid { ColumnSpacing = 8 };
         previewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -551,7 +551,7 @@ internal static class SettingsPanes
         {
             Child = previewGrid,
             Padding = new Thickness(10),
-            Background = Kit.B("HQEditorBrush"),
+            Background = Kit.B("InkBotEditorBrush"),
             BorderBrush = Kit.B("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
         };
@@ -700,16 +700,16 @@ internal static class SettingsPanes
                 Padding = new Thickness(12, 8, 12, 8),
                 CornerRadius = new CornerRadius(stored),
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Background = Kit.B("HQBotBubbleBrush"),
+                Background = Kit.B("InkBotBotBubbleBrush"),
             });
         }
-        var thanks = new TextBlock { Text = "Thanks!", Foreground = Kit.B("HQMeTextBrush") };
+        var thanks = new TextBlock { Text = "Thanks!", Foreground = Kit.B("InkBotMeTextBrush") };
         ThemeService.ContrastWords(thanks);   // [WIN-CONTRAST-BUBBLE] your bubble's Highlight pair, no backplate
         var mine = new Border
         {
             Child = thanks,
             Padding = new Thickness(12, 8, 12, 8), CornerRadius = new CornerRadius(stored), HorizontalAlignment = HorizontalAlignment.Right,
-            Background = Kit.B("HQMeBubbleBrush"), BorderBrush = Kit.B("HQMeBorderBrush"), BorderThickness = new Thickness(1),
+            Background = Kit.B("InkBotMeBubbleBrush"), BorderBrush = Kit.B("InkBotMeBorderBrush"), BorderThickness = new Thickness(1),
         };
         preview.Children.Add(mine);
         AutomationProperties.SetAccessibilityView(preview, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
@@ -896,7 +896,7 @@ internal static class SettingsPanes
         name.Children.Add(new TextBlock { Text = skin.Label, FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         if (skin.OnlyModeTag is { } tag)
         {
-            var pill = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 1, 8, 2), Background = Kit.B("HQPressedBrush") };
+            var pill = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 1, 8, 2), Background = Kit.B("InkBotPressedBrush") };
             var tagRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             tagRow.Children.Add(new FontIcon { Glyph = tag == "Dark Only" ? "" : "", FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
             tagRow.Children.Add(new TextBlock { Text = tag, FontSize = 12, FontWeight = FontWeights.SemiBold });
@@ -1613,7 +1613,7 @@ internal static class SettingsPanes
                     LinkRow("User Agreement", CommunityInvite.TermsUrl)),
                 Kit.Section("Open-Source Acknowledgements", SettingsWords.AboutFooter,
                     LinkRow("Hermes Agent", CommunityInvite.AgentUrl),
-                    LinkRow("Hermes HQ", CommunityInvite.HQUrl),
+                    LinkRow("Hermes HQ", CommunityInvite.InkBotUrl),
                     Kit.Nav(null, LicenseNotices.PageTitle, null, () => Go(page, "licenses"), "about.licenses")),
                 Kit.Section("Troubleshooting", null,
                     Kit.Nav(null, "Diagnostics", null, () => Go(page, "diagnostics"), "about.diagnostics"),

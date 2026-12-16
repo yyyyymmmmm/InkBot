@@ -14,7 +14,7 @@ enum SignInScreen {
         model.username = initialUsername
         if let notice { model.showNotice(notice) }
         let controller = SignInHostController(rootView: SignInView(model: model))
-        controller.view.backgroundColor = HQPalette.page
+        controller.view.backgroundColor = InkBotPalette.page
         return controller
     }
 
@@ -129,7 +129,7 @@ final class SignInModel {
     /// OIDC), not Nous; nil for Nous.
     private(set) var ownLoginTitle: String?
     var browserTitle: String { ownLoginTitle ?? String(localized: "Sign in with Nous") }
-    private(set) var checking = false { didSet { if checking && !oldValue { HQAnnounce.say(String(localized: "Checking the address"), priority: .low, coalesce: true) } } }   // [a11y]
+    private(set) var checking = false { didSet { if checking && !oldValue { InkBotAnnounce.say(String(localized: "Checking the address"), priority: .low, coalesce: true) } } }   // [a11y]
     /// The probe could not reach the address: the form stays (the probe can be wrong) and this says so under the field.
     private(set) var note: String?
     /// [first-run] The latest probe found Hermes answering at the address (`SignInOptions.reachable`): the first run's
@@ -138,13 +138,13 @@ final class SignInModel {
     /// Why the form is here (an ended session, a sign-in needed before a switch): information, not a failure, so it is
     /// drawn calmly and marks no field (UX study #127). Cleared by the next attempt.
     private(set) var notice: String? {
-        didSet { if notice != oldValue, !viewMovesVoiceOverFocus { HQAnnounce.say(notice, priority: .high, coalesce: true) } }
+        didSet { if notice != oldValue, !viewMovesVoiceOverFocus { InkBotAnnounce.say(notice, priority: .high, coalesce: true) } }
     }
     /// [a11y] Spoken once when it appears or changes (the web's role="alert" line, main.ts:187). When the form is on
     /// screen it moves VoiceOver to the field at fault instead, whose hint carries the same words: announcing as well
     /// would say it twice, and the focus move would cut the announcement off.
     private(set) var error: String? {
-        didSet { if error != oldValue, !viewMovesVoiceOverFocus { HQAnnounce.say(error, priority: .high, coalesce: true) } }
+        didSet { if error != oldValue, !viewMovesVoiceOverFocus { InkBotAnnounce.say(error, priority: .high, coalesce: true) } }
     }
     /// Set by `SignInView` while it is on screen.
     @ObservationIgnored var viewMovesVoiceOverFocus = false
@@ -803,13 +803,13 @@ struct SignInView: View {
     /// `LoginWebFields` page whose base URL is the gateway's own origin, so iOS shares that exact URL with Bitwarden,
     /// 1Password and Passwords even for self-hosted hosts. Mac Catalyst keeps native fields (for Tab navigation), and
     /// the Simulator keeps native fields by default so existing UI tests can type into `sign-in-username` and
-    /// `sign-in-password` (`-HQDebugSignInWebFields YES` turns them on in Simulator for visual checks).
+    /// `sign-in-password` (`-InkBotDebugSignInWebFields YES` turns them on in Simulator for visual checks).
     static var gatewayWebFieldsEnabled: Bool {
         #if targetEnvironment(macCatalyst)
         false
         #elseif targetEnvironment(simulator)
         #if DEBUG
-        UserDefaults.standard.bool(forKey: "HQDebugSignInWebFields")
+        UserDefaults.standard.bool(forKey: "InkBotDebugSignInWebFields")
         #else
         false
         #endif
@@ -835,7 +835,7 @@ struct SignInView: View {
                 proxy.scrollTo("login-credentials", anchor: .center)
             }
         }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented: $showOpenClawQRScanner) {
             OpenClawQRScannerSheet(
@@ -881,12 +881,12 @@ struct SignInView: View {
         .onChange(of: model.openClawAuthMode) { _, _ in showOpenClawSecret = false }
         .onChange(of: model.address) { _, _ in showOpenClawSecret = false }
         .onChange(of: model.openClawSetupCodeError) { _, message in
-            if let message { HQAnnounce.say(message, priority: .high, coalesce: true) }
+            if let message { InkBotAnnounce.say(message, priority: .high, coalesce: true) }
         }
         .onChange(of: model.pendingPairing) { old, new in
             if old == nil, new != nil {
                 focus = nil
-                HQAnnounce.say(SignInCopy.OpenClaw.pairingTitle, priority: .high, coalesce: true)
+                InkBotAnnounce.say(SignInCopy.OpenClaw.pairingTitle, priority: .high, coalesce: true)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -924,13 +924,13 @@ struct SignInView: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(350))
                 guard model.error == error else { return }
-                if spoken != nil || errorSpoken { HQAnnounce.noteFocusSpoke(error) }
-                else { HQAnnounce.say(error, priority: .high, coalesce: true) }
+                if spoken != nil || errorSpoken { InkBotAnnounce.noteFocusSpoke(error) }
+                else { InkBotAnnounce.say(error, priority: .high, coalesce: true) }
             }
         }
         .onAppear { model.viewMovesVoiceOverFocus = true }
         .onDisappear { model.viewMovesVoiceOverFocus = false }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
         .onChange(of: focus) { old, new in
             if old == .address, new != .address { model.ask() }
         }
@@ -944,8 +944,8 @@ struct SignInView: View {
     private func errorLine(_ error: String) -> some View {
         // Selectable: some errors name a setting to type on the computer running Hermes.
         Label { Text(error).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.circle.fill") }
-            .font(Font.hq(.callout))
-            .foregroundStyle(Color.hqRed)
+            .font(Font.inkBot(.callout))
+            .foregroundStyle(Color.inkBotRed)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)   // the field's width (it wrapped at two-thirds of it)
             .accessibilityElement(children: .combine)
@@ -972,9 +972,9 @@ struct SignInView: View {
                 // failure at the field): "Can't reach this address" twice, in two colours.
                 if model.engine == .hermes || model.behindAccess, let note = model.note, !(errorAtField && model.addressInvalid) {
                     // UX study #130: said where it is seen, before a password is typed for a host that isn't there.
-                    Label { Text(note) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.hqOrange) }
-                        .font(Font.hq(.callout))
-                        .foregroundStyle(Color.hqLabel)
+                    Label { Text(note) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.inkBotOrange) }
+                        .font(Font.inkBot(.callout))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("sign-in-note")
@@ -982,15 +982,15 @@ struct SignInView: View {
                 }
                 if (accessPage || model.accessOpen) && !confirming {
                     accessFields
-                        .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
+                        .transition(.inkBotMotion(.opacity.combined(with: .move(edge: .top))))
                 }
                 // [cf-access] Until Cloudflare Access lets the address through there is nothing to sign in to yet.
                 if model.engine == .openclaw, !model.behindAccess {
                     openClawSection
-                        .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
+                        .transition(.inkBotMotion(.opacity.combined(with: .move(edge: .top))))
                 } else if confirming, let ways = model.ways {
                     options(ways)
-                        .transition(.hqMotion(.opacity.combined(with: .move(edge: .top))))
+                        .transition(.inkBotMotion(.opacity.combined(with: .move(edge: .top))))
                 } else {
                     continueButton
                     if model.reviewing && model.waysAreCurrent && !model.reachable && !model.behindAccess {
@@ -1002,8 +1002,8 @@ struct SignInView: View {
                 }
                 if let notice = model.notice, !notice.isEmpty {
                     Label { Text(notice) } icon: { Image(systemName: "info.circle") }
-                        .font(Font.hq(.callout))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.callout))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("sign-in-notice")
@@ -1024,8 +1024,8 @@ struct SignInView: View {
                 if let help = model.onHelp {
                     // [onboarding] §5.12: always there, also before the address has been asked about.
                     Button(String(localized: "Where can I find connection details?")) { focus = nil; help() }
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotTint)
                         .frame(maxWidth: .infinity, minHeight: dp(44))
                         .disabled(model.busy != nil)
                         .accessibilityIdentifier("sign-in-help")
@@ -1058,14 +1058,14 @@ struct SignInView: View {
         .padding(.horizontal, dp(20))
         .firstRunVerticalPadding(top: 0, bottom: 32, centred: centred)
         .frame(maxWidth: .infinity)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.ways)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.engine)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.pendingPairing)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.openClawEntry)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: model.accessOpen)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.error)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.note)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.notice)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: model.ways)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: model.engine)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: model.pendingPairing)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: model.openClawEntry)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: model.accessOpen)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: model.error)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: model.note)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: model.notice)
     }
 
     private var confirming: Bool {
@@ -1078,14 +1078,14 @@ struct SignInView: View {
                 .background { FeatherHalo(compact: true) }
                 .padding(.bottom, dp(12))
             Text(confirming ? String(localized: "Sign in to Hermes") : (accessPage ? "Cloudflare Access" : String(localized: "Connect an agent")))
-                .font(Font.hq(.title, weight: .hqBold)).accessibilityAddTraits(.isHeader)
+                .font(Font.inkBot(.title, weight: .inkBotBold)).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("sign-in-heading")
             if model.pendingPairing != nil {
                 Text(model.address)
             } else if !accessPage || confirming {
                 Text(confirming ? String(localized: "Check the server address before signing in.") :
                         String(localized: "Choose where your agent runs"))
-                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
         }
         .multilineTextAlignment(.center)
@@ -1095,8 +1095,8 @@ struct SignInView: View {
     private var serverSummary: some View {
         HStack {
             VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                Text(verbatim: model.engine == .openclaw ? "OpenClaw" : "Hermes").font(Font.hq(.headline))
-                Text(model.address).font(Font.hq(.subheadline)).textSelection(.enabled)
+                Text(verbatim: model.engine == .openclaw ? "OpenClaw" : "Hermes").font(Font.inkBot(.headline))
+                Text(model.address).font(Font.inkBot(.subheadline)).textSelection(.enabled)
             }
             Spacer()
             Button(String(localized: "Change")) {
@@ -1110,17 +1110,17 @@ struct SignInView: View {
             if model.engine == .hermes, model.ways?.showsNous == true, model.ownLoginTitle == nil, !showPasswordLogin {
                 NousAccountMenu(id: "sign-in-nous-other") { focus = nil; model.signInWithOtherNousAccount() }
             }
-        }.padding(14).background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: 16))
+        }.padding(14).background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: 16))
         .disabled(model.busy != nil)
     }
 
     private func method(_ title: String, _ symbol: String, _ id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: symbol).foregroundStyle(Color.hqTintText).frame(width: 24)
-                Text(title).foregroundStyle(Color.hqLabel).multilineTextAlignment(.leading)
+                Image(systemName: symbol).foregroundStyle(Color.inkBotTintText).frame(width: 24)
+                Text(title).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.leading)
                 Spacer()
-                Image(systemName: "chevron.right").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Image(systemName: "chevron.right").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }.frame(minHeight: 52).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
@@ -1140,18 +1140,18 @@ struct SignInView: View {
                 }
                 if let ssh = model.onSSH { method("SSH", "terminal", "sign-in-ssh", action: ssh) }
             } label: {
-                Label(String(localized: "Advanced connection"), systemImage: "slider.horizontal.3").foregroundStyle(Color.hqLabel)
+                Label(String(localized: "Advanced connection"), systemImage: "slider.horizontal.3").foregroundStyle(Color.inkBotLabel)
                     .frame(minHeight: 52)
                     .accessibilityIdentifier("sign-in-advanced")
             }
         }
         .padding(.horizontal, 16)
-        .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: 18))
+        .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: 18))
         .disabled(model.busy != nil)
     }
 
     private var enginePicker: some View {
-        HQSegmentedPicker(
+        InkBotSegmentedPicker(
             String(localized: "Gateway Type"),
             options: [
                 (GatewayEngine.hermes.displayName, GatewayEngine.hermes),
@@ -1172,14 +1172,14 @@ struct SignInView: View {
         let label = isOpenClaw ? SignInCopy.OpenClaw.addressLabel : String(localized: "Server address")
         let placeholder = isOpenClaw ? SignInCopy.OpenClaw.addressPlaceholder : "https://"
         return VStack(alignment: .leading, spacing: dp(6)) {
-            Text(label).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+            Text(label).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
             HStack(spacing: dp(12)) {
                 Image(systemName: "globe")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityHidden(true)
                 TextField(placeholder, text: Binding(get: { model.address }, set: { model.editAddress($0) }),
-                          prompt: Text(verbatim: placeholder).foregroundColor(.hqLabel2))
+                          prompt: Text(verbatim: placeholder).foregroundColor(.inkBotLabel2))
                     .keyboardType(.URL)
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)
@@ -1188,7 +1188,7 @@ struct SignInView: View {
                     .focused($focus, equals: .address)
                     .onSubmit(addressSubmitted)
                     .accessibilityLabel(label)
-                    .hqFieldValidity(invalid: model.addressInvalid, message: model.error)
+                    .inkBotFieldValidity(invalid: model.addressInvalid, message: model.error)
                     .accessibilityFocused($spoken, equals: .address)
                     .accessibilityIdentifier("sign-in-address")
                 if model.checking {
@@ -1205,15 +1205,15 @@ struct SignInView: View {
                     }
                     .labelStyle(.titleOnly)
                     .buttonBorderShape(.capsule)
-                    .hqGlassButtonStyle()
-                    .tint(Color.hqLabel)
+                    .inkBotGlassButtonStyle()
+                    .tint(Color.inkBotLabel)
                     .accessibilityIdentifier("sign-in-paste")
                 }
             }
             .fieldStyle(height: max(fieldHeight, dp(56)), invalid: model.addressInvalid)
             if !isOpenClaw && !model.addressInvalid {
                 Text(String(localized: "Use the remote access address from Hermes on your computer."))
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).padding(.top, 4)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).padding(.top, 4)
             }
             if model.addressInvalid, let error = model.error, !error.isEmpty {
                 errorLine(error).padding(.top, dp(4))
@@ -1230,7 +1230,7 @@ struct SignInView: View {
                     .frame(minHeight: 44).accessibilityIdentifier("sign-in-access-close")
             }
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text("\(SignInCopy.Access.title) \(SignInCopy.Access.clientId)").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+                Text("\(SignInCopy.Access.title) \(SignInCopy.Access.clientId)").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                 TextField(SignInCopy.Access.clientId, text: Binding(get: { model.accessId }, set: { model.editAccess($0, secret: false) }))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -1241,7 +1241,7 @@ struct SignInView: View {
                     .accessibilityIdentifier("sign-in-access-id")
             }
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text(SignInCopy.Access.clientSecret).font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+                Text(SignInCopy.Access.clientSecret).font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                 SecureField(SignInCopy.Access.clientSecret, text: Binding(get: { model.accessSecret }, set: { model.editAccess($0, secret: true) }))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -1253,8 +1253,8 @@ struct SignInView: View {
                     .accessibilityIdentifier("sign-in-access-secret")
             }
             Text(SignInCopy.Access.footnote)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .disabled(model.busy != nil)
@@ -1282,7 +1282,7 @@ struct SignInView: View {
             if ways.showsNous && (ways != .both || !showPasswordLogin) {
                 Button(action: { focus = nil; model.signInWithNous() }) {
                     HStack(spacing: dp(8)) {
-                        if model.busy == .nous { ProgressView().tint(Color.hqOnTintFill) }
+                        if model.busy == .nous { ProgressView().tint(Color.inkBotOnTintFill) }
                         Text(model.busy == .nous ? String(localized: "Signing In…") : model.browserTitle)
                     }
                 }
@@ -1304,7 +1304,7 @@ struct SignInView: View {
                 Button(action: { focus = nil; model.signInWithPassword() }) {
                     HStack(spacing: dp(8)) {
                         if model.busy == .password { ProgressView() }
-                        Text(model.busy == .password ? String(localized: "Signing In…") : String(localized: "Sign In")).font(Font.hq(.headline))
+                        Text(model.busy == .password ? String(localized: "Signing In…") : String(localized: "Sign In")).font(Font.inkBot(.headline))
                     }
                     .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
                 }
@@ -1328,7 +1328,7 @@ struct SignInView: View {
     @ViewBuilder private var passwordFields: some View {
         if let webOrigin = model.webFieldsOrigin() {
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text("Username & Password").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+                Text("Username & Password").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                 SignInWebFieldsRepresentable(
                     origin: webOrigin,
                     username: model.username,
@@ -1347,11 +1347,11 @@ struct SignInView: View {
                     }
                 )
                 .frame(height: LoginWebFields.totalHeight(rowHeight: fieldHeight))
-                .background(RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous).fill(Color(uiColor: HQPalette.searchFill)))
-                .clipShape(RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous)
-                    .strokeBorder(Color.hqRed, lineWidth: model.passwordInvalid ? 1.5 : 0))
-                .hqFieldValidity(invalid: model.passwordInvalid, message: model.error)
+                .background(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous).fill(Color(uiColor: InkBotPalette.searchFill)))
+                .clipShape(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous)
+                    .strokeBorder(Color.inkBotRed, lineWidth: model.passwordInvalid ? 1.5 : 0))
+                .inkBotFieldValidity(invalid: model.passwordInvalid, message: model.error)
                 .accessibilityFocused($spoken, equals: .password)
                 .opacity(model.busy != nil ? 0.5 : 1)
                 if model.passwordInvalid, !model.addressInvalid, let error = model.error, !error.isEmpty {
@@ -1361,7 +1361,7 @@ struct SignInView: View {
         } else {
             VStack(alignment: .leading, spacing: dp(12)) {
                 VStack(alignment: .leading, spacing: dp(6)) {
-                    Text("Username").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+                    Text("Username").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                     TextField(String(localized: "Username"), text: $model.username)
                         .textContentType(.username)
                         .textInputAutocapitalization(.never)
@@ -1373,14 +1373,14 @@ struct SignInView: View {
                         .accessibilityIdentifier("sign-in-username")
                 }
                 VStack(alignment: .leading, spacing: dp(6)) {
-                    Text("Password").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+                    Text("Password").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                     SecureField(String(localized: "Password"), text: $model.password)
                         .textContentType(.password)
                         .submitLabel(.go)
                         .focused($focus, equals: .password)
                         .onSubmit { focus = nil; model.signInWithPassword() }
                         .fieldStyle(height: fieldHeight, invalid: model.passwordInvalid)
-                        .hqFieldValidity(invalid: model.passwordInvalid, message: model.error)
+                        .inkBotFieldValidity(invalid: model.passwordInvalid, message: model.error)
                         .accessibilityFocused($spoken, equals: .password)
                         .accessibilityIdentifier("sign-in-password")
                     if errorAtField, model.passwordInvalid, !model.addressInvalid, let error = model.error, !error.isEmpty {
@@ -1399,7 +1399,7 @@ struct SignInView: View {
 
     private var nameField: some View {
         VStack(alignment: .leading, spacing: dp(6)) {
-            Text(OnboardingCopy.nameLabel).font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+            Text(OnboardingCopy.nameLabel).font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
             // The field keeps its own text: a binding that shortens what was just typed leaves the extra characters on
             // show, so the cap is applied here, a turn later, and the model gets the capped text.
             TextField(OnboardingCopy.namePlaceholder, text: $nameText)
@@ -1455,7 +1455,7 @@ struct SignInView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: 18))
+                    .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: 18))
                     .disabled(model.busy != nil)
                 case .setupCode:
                     openClawPasteCodeCard
@@ -1479,31 +1479,31 @@ struct SignInView: View {
 
                 if nearby, !openClawDiscovery.localNetworkDenied, openClawDiscovery.gateways.isEmpty {
                     Text(String(localized: "Searching on this network. If nothing appears, check Wi-Fi or paste a setup code."))
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if nearby, !openClawDiscovery.gateways.isEmpty { openClawNearbyCard }
                 if nearby, openClawDiscovery.localNetworkDenied {
                     VStack(alignment: .leading, spacing: dp(6)) {
                         Label("Nearby discovery is off", systemImage: "wifi.slash")
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         Text(String(localized: "Allow Local Network access in \(DeviceWord.isMac ? DeviceWord.settingsApp : String(localized: "Settings")) to find gateways on this network."))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                         Button(PrivacySettingsLink.openTitle) { PrivacySettingsLink.open(.privacy) }
-                            .font(Font.hq(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.subheadline, weight: .medium))
+                            .foregroundStyle(Color.inkBotTintText)
                             .frame(minHeight: dp(44))
                             .accessibilityIdentifier("sign-in-openclaw-local-settings")
                     }
                 }
                 if model.openClawEntry != .manual {
                     DisclosureGroup(SignInCopy.OpenClaw.howToPairTitle) { openClawHowToPairCard }
-                        .font(Font.hq(.subheadline, weight: .medium))
-                        .tint(Color.hqTintText)
+                        .font(Font.inkBot(.subheadline, weight: .medium))
+                        .tint(Color.inkBotTintText)
                         .accessibilityIdentifier("sign-in-openclaw-instructions")
                 }
             }
@@ -1539,12 +1539,12 @@ struct SignInView: View {
     private func openClawAction(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(Font.hq(.subheadline, weight: .semibold))
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: dp(32))
         }
-        .hqGlassButtonStyle()
+        .inkBotGlassButtonStyle()
         .controlSize(.large)
         .accessibilityIdentifier(id)
     }
@@ -1552,23 +1552,23 @@ struct SignInView: View {
     private var openClawHowToPairCard: some View {
         VStack(alignment: .leading, spacing: dp(10)) {
             Text(SignInCopy.OpenClaw.pairChatLead)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
             openClawCommandRow(SignInCopy.OpenClaw.pairChatCommand, id: "sign-in-openclaw-copy-pair-qr")
             Text(SignInCopy.OpenClaw.pairTerminalLead)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
             openClawCommandRow(SignInCopy.OpenClaw.pairTerminalCommand, id: "sign-in-openclaw-copy-cli-qr")
             Text(SignInCopy.OpenClaw.pairHint)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(dp(16))
         .background(
-            RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous)
-                .fill(Color(uiColor: HQPalette.card))
+            RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous)
+                .fill(Color(uiColor: InkBotPalette.card))
         )
         .accessibilityIdentifier("sign-in-openclaw-how-to-pair")
     }
@@ -1577,8 +1577,8 @@ struct SignInView: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             HStack {
                 Text(SignInCopy.OpenClaw.pasteCodeTitle)
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                 Spacer()
                 PasteButton(payloadType: String.self) { strings in
                     guard let text = strings.first else { return }
@@ -1590,7 +1590,7 @@ struct SignInView: View {
                 }
                 .labelStyle(.titleOnly)
                 .buttonBorderShape(.capsule)
-                .tint(Color.hqTint)
+                .tint(Color.inkBotTint)
                 .controlSize(.small)
                 .disabled(model.busy != nil)
                 .accessibilityIdentifier("sign-in-openclaw-paste-clipboard")
@@ -1604,12 +1604,12 @@ struct SignInView: View {
                 .privacySensitive()
                 .disabled(model.busy != nil)
                 .accessibilityLabel(SignInCopy.OpenClaw.pasteCodeTitle)
-                .hqFieldValidity(invalid: model.openClawSetupCodeError != nil, message: model.openClawSetupCodeError)
+                .inkBotFieldValidity(invalid: model.openClawSetupCodeError != nil, message: model.openClawSetupCodeError)
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(10))
                 .background(
-                    RoundedRectangle(cornerRadius: HQShape.radius(10, .control), style: .continuous)
-                        .fill(Color(uiColor: HQPalette.searchFill))
+                    RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous)
+                        .fill(Color(uiColor: InkBotPalette.searchFill))
                 )
                 .accessibilityIdentifier("sign-in-openclaw-setup-code")
 
@@ -1622,22 +1622,22 @@ struct SignInView: View {
                 model.applyOpenClawSetupCodeInput(connectImmediately: false)
             } label: {
                 HStack(spacing: dp(8)) {
-                    if model.busy == .openclaw { ProgressView().tint(Color.hqOnTintFill) }
+                    if model.busy == .openclaw { ProgressView().tint(Color.inkBotOnTintFill) }
                     Text(model.busy == .openclaw ? SignInCopy.OpenClaw.connecting : String(localized: "Continue"))
-                        .font(Font.hq(.headline))
+                        .font(Font.inkBot(.headline))
                 }
                 .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
             }
-            .hqGlassProminentButtonStyle()
-            .tint(Color.hqTint)
+            .inkBotGlassProminentButtonStyle()
+            .tint(Color.inkBotTint)
             .controlSize(.large)
             .disabled(model.busy != nil || model.openClawSetupCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("sign-in-openclaw-apply-code")
         }
         .padding(dp(16))
         .background(
-            RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous)
-                .fill(Color(uiColor: HQPalette.card))
+            RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous)
+                .fill(Color(uiColor: InkBotPalette.card))
         )
         .accessibilityIdentifier("sign-in-openclaw-paste-card")
     }
@@ -1645,27 +1645,27 @@ struct SignInView: View {
     private var openClawNearbyCard: some View {
         VStack(alignment: .leading, spacing: dp(10)) {
             Text(SignInCopy.OpenClaw.nearbyTitle)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
             ForEach(openClawDiscovery.gateways) { gateway in
                 HStack(spacing: dp(10)) {
                     Image(systemName: gateway.isLocalMachine ? "laptopcomputer" : "bolt.horizontal.circle")
-                        .font(Font.hq(.title3))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.title3))
+                        .foregroundStyle(Color.inkBotTint)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text(gateway.name)
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         HStack(spacing: dp(6)) {
                             Text(gateway.detail)
-                                .font(Font.hqMono(.caption))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBotMono(.caption))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                             if gateway.isCleartext {
                                 Text("Unencrypted")
-                                    .font(Font.hq(.caption2, weight: .semibold))
-                                    .foregroundStyle(Color.hqOrange)
+                                    .font(Font.inkBot(.caption2, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotOrange)
                             }
                         }
                     }
@@ -1674,8 +1674,8 @@ struct SignInView: View {
                         focus = nil
                         model.connectDiscoveredOpenClaw(gateway)
                     }
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .hqGlassButtonStyle()
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .inkBotGlassButtonStyle()
                     .controlSize(.small)
                     .disabled(model.busy != nil)
                     .accessibilityIdentifier("sign-in-openclaw-discovered-\(gateway.id)")
@@ -1685,8 +1685,8 @@ struct SignInView: View {
         }
         .padding(dp(16))
         .background(
-            RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous)
-                .fill(Color(uiColor: HQPalette.card))
+            RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous)
+                .fill(Color(uiColor: InkBotPalette.card))
         )
         .accessibilityIdentifier("sign-in-openclaw-nearby")
     }
@@ -1700,15 +1700,15 @@ struct SignInView: View {
 
                 if model.openClawDetected {
                     Label { Text(SignInCopy.OpenClaw.detectedNote) } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.hqGreen)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.inkBotGreen)
                     }
-                    .font(Font.hq(.callout))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.callout))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityIdentifier("sign-in-openclaw-detected")
                     .transition(.opacity)
                 }
 
-                HQSegmentedPicker(
+                InkBotSegmentedPicker(
                     String(localized: "OpenClaw Auth"),
                     options: [
                         (String(localized: "Token"), SignInModel.OpenClawAuthMode.token),
@@ -1724,7 +1724,7 @@ struct SignInView: View {
                     let label = isToken ? SignInCopy.OpenClaw.tokenLabel : SignInCopy.OpenClaw.passwordLabel
                     let placeholder = model.openClawBootstrapToken != nil ? "Using setup code"
                         : (isToken ? SignInCopy.OpenClaw.tokenPlaceholder : SignInCopy.OpenClaw.passwordPlaceholder)
-                    Text(label).font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+                    Text(label).font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                     HStack(spacing: dp(8)) {
                         Group {
                             if showOpenClawSecret {
@@ -1739,7 +1739,7 @@ struct SignInView: View {
                         .focused($focus, equals: .openClawSecret)
                         .onSubmit { focus = nil; model.signInWithOpenClaw() }
                         .fieldStyle(height: fieldHeight, invalid: model.passwordInvalid)
-                        .hqFieldValidity(invalid: model.passwordInvalid, message: model.error)
+                        .inkBotFieldValidity(invalid: model.passwordInvalid, message: model.error)
                         .accessibilityLabel(label)
                         .accessibilityFocused($spoken, equals: .openClawSecret)
                         .accessibilityIdentifier("sign-in-openclaw-secret")
@@ -1748,8 +1748,8 @@ struct SignInView: View {
                             showOpenClawSecret.toggle()
                         } label: {
                             Image(systemName: showOpenClawSecret ? "eye.slash" : "eye")
-                                .font(Font.hq(.body))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.body))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .frame(minWidth: dp(40), minHeight: dp(40))
                                 .contentShape(Rectangle())
                         }
@@ -1767,22 +1767,22 @@ struct SignInView: View {
 
             Button(action: { focus = nil; model.signInWithOpenClaw() }) {
                 HStack(spacing: dp(8)) {
-                    if model.busy == .openclaw { ProgressView().tint(Color.hqOnTintFill) }
+                    if model.busy == .openclaw { ProgressView().tint(Color.inkBotOnTintFill) }
                     Text(model.busy == .openclaw ? SignInCopy.OpenClaw.connecting : SignInCopy.OpenClaw.connectButton)
-                        .font(Font.hq(.headline))
+                        .font(Font.inkBot(.headline))
                 }
                 .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
             }
-            .hqGlassProminentButtonStyle()
-            .tint(Color.hqTint)
+            .inkBotGlassProminentButtonStyle()
+            .tint(Color.inkBotTint)
             .controlSize(.large)
             .disabled(model.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy != nil)
             .accessibilityIdentifier("sign-in-openclaw-button")
         }
         .padding(dp(16))
         .background(
-            RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous)
-                .fill(Color(uiColor: HQPalette.card))
+            RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous)
+                .fill(Color(uiColor: InkBotPalette.card))
         )
         .accessibilityIdentifier("sign-in-openclaw-manual")
     }
@@ -1791,8 +1791,8 @@ struct SignInView: View {
         let copied = copiedCommandText == command
         return HStack(spacing: dp(8)) {
             Text(command)
-                .font(Font.hqMono(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBotMono(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -1805,9 +1805,9 @@ struct SignInView: View {
                 }
             } label: {
                 Label(copied ? String(localized: "Copied") : String(localized: "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .font(Font.hq(.caption, weight: .semibold))
+                    .font(Font.inkBot(.caption, weight: .semibold))
             }
-            .hqGlassButtonStyle()
+            .inkBotGlassButtonStyle()
             .controlSize(.small)
             .accessibilityLabel(copied ? String(localized: "Copied \(command)") : String(localized: "Copy \(command)"))
             .accessibilityIdentifier(id)
@@ -1815,8 +1815,8 @@ struct SignInView: View {
         .padding(.horizontal, dp(12))
         .padding(.vertical, dp(8))
         .background(
-            RoundedRectangle(cornerRadius: HQShape.radius(10, .control), style: .continuous)
-                .fill(Color(uiColor: HQPalette.searchFill))
+            RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous)
+                .fill(Color(uiColor: InkBotPalette.searchFill))
         )
     }
 
@@ -1824,42 +1824,42 @@ struct SignInView: View {
         VStack(alignment: .leading, spacing: dp(14)) {
             Label {
                 Text(SignInCopy.OpenClaw.pairingTitle)
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
             } icon: {
                 Image(systemName: "lock.shield.fill")
-                    .foregroundStyle(Color.hqTint)
+                    .foregroundStyle(Color.inkBotTint)
             }
             Text(SignInCopy.OpenClaw.pairingBody)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
 
             openClawCommandRow(SignInCopy.OpenClaw.pairingChatCommand(requestId: pairing.requestId), id: "sign-in-openclaw-copy-pair-approve")
             openClawCommandRow(pairing.command, id: "sign-in-openclaw-copy-approve")
             if pairing.requestId == nil {
                 Text(String(localized: "In OpenClaw Settings → Devices, match this device and approve its pending request."))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let error = model.error { errorLine(error) }
 
             Text(SignInCopy.OpenClaw.pairingAutoNote)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
 
             Button(action: { focus = nil; model.signInWithOpenClaw() }) {
                 HStack(spacing: dp(8)) {
-                    if model.busy == .openclaw { ProgressView().tint(Color.hqOnTintFill) }
+                    if model.busy == .openclaw { ProgressView().tint(Color.inkBotOnTintFill) }
                     Text(model.busy == .openclaw ? SignInCopy.OpenClaw.connecting : SignInCopy.OpenClaw.pairingConfirm)
-                        .font(Font.hq(.headline))
+                        .font(Font.inkBot(.headline))
                 }
                 .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
             }
-            .hqGlassProminentButtonStyle()
-            .tint(Color.hqTint)
+            .inkBotGlassProminentButtonStyle()
+            .tint(Color.inkBotTint)
             .controlSize(.large)
             .disabled(model.busy != nil)
             .accessibilityIdentifier("sign-in-openclaw-approved")
@@ -1868,15 +1868,15 @@ struct SignInView: View {
                 Button(SignInCopy.OpenClaw.scanAgain) {
                     showOpenClawQRScanner = true
                 }
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotTintText)
                 .frame(maxWidth: .infinity, minHeight: dp(36))
                 .disabled(model.busy != nil)
                 .accessibilityIdentifier("sign-in-openclaw-scan-again")
 
                 Button("Back") { model.dismissPairingPrompt() }
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotTintText)
                     .frame(maxWidth: .infinity, minHeight: dp(36))
                     .disabled(model.busy != nil)
                     .accessibilityIdentifier("sign-in-openclaw-edit")
@@ -1884,8 +1884,8 @@ struct SignInView: View {
         }
         .padding(dp(16))
         .background(
-            RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous)
-                .fill(Color(uiColor: HQPalette.card))
+            RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous)
+                .fill(Color(uiColor: InkBotPalette.card))
         )
         .accessibilityIdentifier("sign-in-openclaw-pairing")
     }
@@ -2026,14 +2026,14 @@ private extension View {
     /// A calm, native field: the search-fill rounded rectangle, a red edge only on a wrong address.
     func fieldStyle(height: CGFloat, invalid: Bool) -> some View {
         self
-            .font(Font.hq(.body))
-            .foregroundStyle(Color.hqLabel)
-            .tint(Color.hqTint)
+            .font(Font.inkBot(.body))
+            .foregroundStyle(Color.inkBotLabel)
+            .tint(Color.inkBotTint)
             .padding(.horizontal, dp(14))
             .frame(minHeight: height)
-            .background(RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous).fill(Color(uiColor: HQPalette.searchFill)))
-            .overlay(RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous)
-                .strokeBorder(Color.hqRed, lineWidth: invalid ? 1.5 : 0))
+            .background(RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous).fill(Color(uiColor: InkBotPalette.searchFill)))
+            .overlay(RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous)
+                .strokeBorder(Color.inkBotRed, lineWidth: invalid ? 1.5 : 0))
     }
 }
 
@@ -2047,13 +2047,13 @@ struct NousOtherAccountLink: View {
     var body: some View {
         Button(action: action) {
             Text(SignInCopy.otherNousAccount)
-                .font(Font.hq(.subheadline))
+                .font(Font.inkBot(.subheadline))
                 .frame(maxWidth: .infinity, minHeight: dp(44))   // [ui-sizing] iOS's 44 pt touch (was 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         // [Mac AAA 2026-11-16] Dimmed with the button above it while a sign-in runs (it stayed full blue, looking live).
-        .foregroundStyle(isEnabled ? Color.hqTintText : Color.hqLabel3)
+        .foregroundStyle(isEnabled ? Color.inkBotTintText : Color.inkBotLabel3)
         .accessibilityHint("Signs in to Nous without the login your browser remembers.")
         .accessibilityIdentifier(id)
     }
@@ -2069,8 +2069,8 @@ struct NousOtherAccountLink: View {
 
     static let commands: [UIKeyCommand] = [false, true].map { back in
         let command = UIKeyCommand(input: "\t", modifierFlags: back ? .shift : [],
-                                   action: back ? #selector(OnboardingStepController.hqSignInTabBack)
-                                                : #selector(OnboardingStepController.hqSignInTab))
+                                   action: back ? #selector(OnboardingStepController.inkBotSignInTabBack)
+                                                : #selector(OnboardingStepController.inkBotSignInTab))
         command.wantsPriorityOverSystemBehavior = true
         return command
     }
@@ -2080,7 +2080,7 @@ struct NousOtherAccountLink: View {
     /// The field being typed in, from the first responder's placeholder (the fields' words are all different).
     static func currentField() -> SignInModel.Field? {
         FirstResponderFinder.found = nil
-        UIApplication.shared.sendAction(#selector(UIResponder.hqSignInFindFirstResponder), to: nil, from: nil, for: nil)
+        UIApplication.shared.sendAction(#selector(UIResponder.inkBotSignInFindFirstResponder), to: nil, from: nil, for: nil)
         guard let field = FirstResponderFinder.found as? UITextField, let placeholder = field.placeholder else { return nil }
         switch placeholder {
         case SignInCopy.Access.clientId: return .accessId
@@ -2098,14 +2098,14 @@ struct NousOtherAccountLink: View {
 @MainActor private enum FirstResponderFinder { static weak var found: UIResponder? }
 
 extension UIResponder {
-    @objc fileprivate func hqSignInFindFirstResponder() { FirstResponderFinder.found = self }
+    @objc fileprivate func inkBotSignInFindFirstResponder() { FirstResponderFinder.found = self }
 }
 
 /// The standalone sign-in screen's host, with the form's Tab keys.
 final class SignInHostController<Content: View>: UIHostingController<Content> {
     override var keyCommands: [UIKeyCommand]? { SignInTabKeys.commands }
-    @objc func hqSignInTab() { SignInTabKeys.move(back: false) }
-    @objc func hqSignInTabBack() { SignInTabKeys.move(back: true) }
+    @objc func inkBotSignInTab() { SignInTabKeys.move(back: false) }
+    @objc func inkBotSignInTabBack() { SignInTabKeys.move(back: true) }
 }
 #else
 final class SignInHostController<Content: View>: UIHostingController<Content> {}

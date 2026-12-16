@@ -16,12 +16,12 @@ enum DesktopFrost {
     static var barTintAlpha: CGFloat {
         #if targetEnvironment(macCatalyst)
         // [mac-polish-1209] Owner, after build 1630: the bar stays see-through (1630 made it opaque with choice A's grey
-        // lines; the owner wanted the frost back). Its colour is still A's neutral page (`HQPalette.barSurface`).
+        // lines; the owner wanted the frost back). Its colour is still A's neutral page (`InkBotPalette.barSurface`).
         return 0.55
         #else
         #if DEBUG
-        // `-HQDebugBarTintAlpha <0…1>`: the iPhone's and iPad's bar veil for a picture (choosing its value).
-        if let debug = UserDefaults.standard.string(forKey: "HQDebugBarTintAlpha"), let value = Double(debug) {
+        // `-InkBotDebugBarTintAlpha <0…1>`: the iPhone's and iPad's bar veil for a picture (choosing its value).
+        if let debug = UserDefaults.standard.string(forKey: "InkBotDebugBarTintAlpha"), let value = Double(debug) {
             return CGFloat(value)
         }
         #endif
@@ -33,13 +33,13 @@ enum DesktopFrost {
     static let tabBarTintAlpha: CGFloat = 0.76
     /// Whisper hairline framing frosted top and bottom bars (falls back to full `separator` under high contrast).
     nonisolated static let whisperLine = UIColor { @Sendable traits in
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             || ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { $0.state.highContrast }
         if high {
-            return HQPalette.separator.resolvedColor(with: traits)
+            return InkBotPalette.separator.resolvedColor(with: traits)
         }
         let alpha: CGFloat = traits.userInterfaceStyle == .dark ? 0.09 : 0.07
-        return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
+        return InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
     }
     /// The blur under the tint (the system's plain blur, light and dark by itself; not glass).
     static func blur() -> UIBlurEffect {
@@ -68,7 +68,7 @@ enum DesktopFrost {
     static func barAppearance(_ appearance: UINavigationBarAppearance, color: UIColor, hairline: UIColor? = nil) {
         // Opaque's configuration, then made see-through: on iOS 26 the default configuration leaves the background to
         // the scroll edge effect and draws neither the effect nor the colour set here.
-        let solid = HQAccessibility.reduceTransparency
+        let solid = InkBotAccessibility.reduceTransparency
         appearance.configureWithOpaqueBackground()
         appearance.backgroundEffect = solid ? nil : blur()
         appearance.backgroundColor = solid ? color : barVeil(color, alpha: barTintAlpha)

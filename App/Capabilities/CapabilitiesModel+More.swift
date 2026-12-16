@@ -119,7 +119,7 @@ extension CapabilitiesModel {
     func flash(_ text: String, set: @escaping (CapabilitiesModel, String?) -> Void, read: @escaping (CapabilitiesModel) -> String?) {
         let scope = marketScope
         set(self, text)
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
         Task {
             try? await Task.sleep(for: .seconds(4))
             if marketScope == scope, read(self) == text { set(self, nil) }

@@ -44,8 +44,8 @@ public static class OrderCardView
             Margin = new Thickness(16, 6, 16, 6),
             MaxWidth = MaxCardWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetAutomationId(card, "shopping.order");
@@ -105,7 +105,7 @@ public static class OrderCardView
                 {
                     Text = $"{item.Qty} × {item.Title}",
                     FontSize = 13.5,
-                    Foreground = openable && !settled ? ThemeBrushes.Get("HQTintTextBrush") : ink,
+                    Foreground = openable && !settled ? ThemeBrushes.Get("InkBotTintTextBrush") : ink,
                     TextWrapping = TextWrapping.Wrap,
                 });
                 if (item.Detail.Length > 0)
@@ -294,7 +294,7 @@ public static class OrderCardView
                 {
                     Glyph = state == OrderState.Approved ? "\uE73E" : state == OrderState.Replaced ? "\uE8AB" : "\uE738",
                     FontSize = 13,
-                    Foreground = ThemeBrushes.Get(state == OrderState.Approved ? "HQTintTextBrush" : "TextFillColorTertiaryBrush"),
+                    Foreground = ThemeBrushes.Get(state == OrderState.Approved ? "InkBotTintTextBrush" : "TextFillColorTertiaryBrush"),
                 });
                 statusRow.Children.Add(new TextBlock
                 {

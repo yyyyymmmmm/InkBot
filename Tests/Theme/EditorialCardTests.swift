@@ -28,7 +28,7 @@ import UIKit
                                 t.userInterfaceStyle = style
                                 t.accessibilityContrast = contrast
                             }
-                            let expected = Self.rgba(HQPalette.card, traits: traits)
+                            let expected = Self.rgba(InkBotPalette.card, traits: traits)
                             #expect(Self.rgba(EditorialCard.surface, traits: traits) == expected,
                                     "\(skin.id) desktop=\(desktop) style=\(style.rawValue) contrast=\(contrast.rawValue)")
                         }
@@ -46,7 +46,7 @@ import UIKit
                     t.accessibilityContrast = contrast
                     t[ThemeGenerationTrait.self] = ThemeTable.generation
                 }
-                let page = Self.rgba(HQPalette.page, traits: traits).over(.white)
+                let page = Self.rgba(InkBotPalette.page, traits: traits).over(.white)
                 let card = Self.rgba(EditorialCard.surface, traits: traits).over(page)
                 let well = Self.rgba(EditorialCard.wellFill, traits: traits).over(card)
                 let goal = contrast == .high ? 4.4 : 3.0
@@ -65,8 +65,8 @@ import UIKit
             EditorialCard.styleCell(cell, radius: QuickTileCell.radius, inSheet: sheet, dimmed: false, softOverBackdrop: false)
             let config = try #require(cell.backgroundConfiguration)
             #expect(config.cornerRadius == QuickTileCell.radius)
-            #expect(config.backgroundColor === (sheet ? HQPalette.sheetCard : HQPalette.paneCard))
-            #expect(config.strokeColor === (sheet ? HQPalette.glassEdge : EditorialCard.edge))
+            #expect(config.backgroundColor === (sheet ? InkBotPalette.sheetCard : InkBotPalette.paneCard))
+            #expect(config.strokeColor === (sheet ? InkBotPalette.glassEdge : EditorialCard.edge))
             #expect(cell.layer.shadowOpacity == 0)
         }
     }
@@ -80,7 +80,7 @@ import UIKit
                 t.userInterfaceStyle = style
                 t[GlassSheetTrait.self] = true
             }
-            let base = HQPalette.sheetCard.resolvedColor(with: traits).cgColor.alpha
+            let base = InkBotPalette.sheetCard.resolvedColor(with: traits).cgColor.alpha
             let alpha = dimmed.resolvedColor(with: traits).cgColor.alpha
             #expect(base < 1 && abs(alpha - base * 0.56) < 0.001)
         }

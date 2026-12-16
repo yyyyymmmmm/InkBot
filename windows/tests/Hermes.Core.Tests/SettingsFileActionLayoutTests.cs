@@ -156,7 +156,7 @@ public class SettingsFileActionLayoutTests
     }
 
     [Theory]
-    // Mac 1245 HQFont.body (UIKit points), obtained at the default Dynamic Type size in an offscreen Catalyst host.
+    // Mac 1245 InkBotFont.body (UIKit points), obtained at the default Dynamic Type size in an offscreen Catalyst host.
     [InlineData(80, 15.5, 15.5)] [InlineData(90, 17.5, 17.5)] [InlineData(100, 19.5, 19.5)]
     [InlineData(110, 21.5, 21.5)] [InlineData(125, 24.5, 24.5)] [InlineData(150, 29.5, 29.5)] [InlineData(160, 31.5, 31)]
     public void OnlyTheBodyScalesAndTheHostTransformIsCountedOnce(int scale, double ordinary, double desktop)

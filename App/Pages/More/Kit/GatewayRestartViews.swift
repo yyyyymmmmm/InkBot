@@ -41,9 +41,9 @@ struct GatewayRestartNotice: View {
         Section {
             VStack(alignment: .leading, spacing: dp(8)) {
                 Label {
-                    Text(text).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                    Text(text).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: "arrow.clockwise.circle.fill").foregroundStyle(Color.hqOrange)
+                    Image(systemName: "arrow.clockwise.circle.fill").foregroundStyle(Color.inkBotOrange)
                 }
                 GatewayRestartProgress(run: run)
             }
@@ -54,7 +54,7 @@ struct GatewayRestartNotice: View {
                 // [mac] Stress test 2026-10-28 #51: a push button at the row's trailing edge on the Mac.
                 Button(DeviceWord.isMac ? String(localized: "Restart Gateway…") : String(localized: "Restart Gateway"), action: restart)
                     .accessibilityIdentifier("gateway-restart.button")
-                    .hqMacPushButton()
+                    .inkBotMacPushButton()
             }
         }
     }
@@ -69,9 +69,9 @@ struct GatewayRestartProgress: View {
             HStack(spacing: dp(8)) {
                 if words.isBusy { ProgressView().controlSize(.small) }
                 Text(words.text)
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     // Green is for "Gateway Restarted" only: a restart that can't be followed isn't known to have worked.
-                    .foregroundStyle(words.isError ? Color.hqRed : (words.isBusy || run.phase == .untracked ? Color.hqLabel2 : Color.hqGreen))
+                    .foregroundStyle(words.isError ? Color.inkBotRed : (words.isBusy || run.phase == .untracked ? Color.inkBotLabel2 : Color.inkBotGreen))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)

@@ -258,12 +258,12 @@ final class BrowserStageView: UIView {
     }
 
     private func flashClick() {
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         clickRing.center = pointerPoint
         clickRing.backgroundColor = tintColor
         clickRing.alpha = 0.45
         clickRing.transform = CGAffineTransform(scaleX: 0.3, y: 0.3)
-        UIView.animate(withDuration: HQMotion.move, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+        UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
             self.clickRing.alpha = 0
             self.clickRing.transform = .identity
         }
@@ -275,11 +275,11 @@ final class BrowserStageView: UIView {
         let cursorTo: CGAffineTransform = on ? CGAffineTransform(scaleX: 0.85, y: 0.85) : .identity
         if on {
             dragRing.center = pointerPoint
-            if dragRing.alpha == 0, !HQMotion.reduced {
+            if dragRing.alpha == 0, !InkBotMotion.reduced {
                 dragRing.transform = CGAffineTransform(scaleX: 0.55, y: 0.55)
             }
         }
-        HQMotion.animate(HQMotion.quick, changes: {
+        InkBotMotion.animate(InkBotMotion.quick, changes: {
             self.cursor.transform = cursorTo
             self.dragRing.alpha = on ? 1 : 0
             self.dragRing.transform = on ? .identity : CGAffineTransform(scaleX: 0.7, y: 0.7)
@@ -311,7 +311,7 @@ final class BrowserStageView: UIView {
     private func schedule() {
         guard link == nil else { return }
         let link = CADisplayLink(target: DisplayTarget { [weak self] in self?.flush() }, selector: #selector(DisplayTarget.tick))   // motion-ok: batches pointer events per frame; nothing on screen moves by itself
-        link.preferredFrameRateRange = HQMotion.smoothFrameRate
+        link.preferredFrameRateRange = InkBotMotion.smoothFrameRate
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -544,7 +544,7 @@ final class BrowserStageView: UIView {
         flingVelocity = velocity
         flingLast = CACurrentMediaTime()
         let link = CADisplayLink(target: DisplayTarget { [weak self] in self?.flingStep() }, selector: #selector(DisplayTarget.tick))   // motion-ok: scroll momentum from the user's own flick, as a system scroll view keeps
-        link.preferredFrameRateRange = HQMotion.smoothFrameRate
+        link.preferredFrameRateRange = InkBotMotion.smoothFrameRate
         link.add(to: .main, forMode: .common)
         fling = link
     }

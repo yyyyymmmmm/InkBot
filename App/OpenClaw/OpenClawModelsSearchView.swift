@@ -911,14 +911,14 @@ private struct OpenClawSettingRow<Control: View>: View {
         VStack(alignment: .leading, spacing: dp(2)) {
             HStack(spacing: dp(6)) {
                 if let symbol { OCRowIcon(systemName: symbol).frame(width: dp(28)).padding(.trailing, dp(6)) }
-                Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 if help != nil {
                     Button {
-                        if HQMotion.reduced { showsHelp.toggle() } else {
-                            withAnimation(.easeOut(duration: HQMotion.fade)) { showsHelp.toggle() }
+                        if InkBotMotion.reduced { showsHelp.toggle() } else {
+                            withAnimation(.easeOut(duration: InkBotMotion.fade)) { showsHelp.toggle() }
                         }
                     } label: {
-                        Image(systemName: "info.circle").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "info.circle").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             .frame(minWidth: DeviceWord.isMac ? dp(28) : 44, minHeight: dp(20))
                             .contentShape(Rectangle())
                             .ocTapRoom(drawn: dp(20))
@@ -928,11 +928,11 @@ private struct OpenClawSettingRow<Control: View>: View {
                 }
             }
             if let subtitle, !subtitle.isEmpty {
-                Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if showsHelp, let help {
-                Text(help).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                Text(help).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -961,8 +961,8 @@ private struct OpenClawWideMenuLabel: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Image(systemName: OCLook.on ? "chevron.down" : "chevron.up.chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -981,8 +981,8 @@ private struct OpenClawInlineError: View {
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
         }
-        .font(Font.hq(.footnote))
-        .foregroundStyle(Color.hqRed)
+        .font(Font.inkBot(.footnote))
+        .foregroundStyle(Color.inkBotRed)
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(10))
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1101,9 +1101,9 @@ struct OpenClawModelsView: View {
 
     private var setupWords: some View {
         VStack(alignment: .leading, spacing: dp(2)) {
-            Text("Connect a verified AI model").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+            Text("Connect a verified AI model").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
             Text("Choose a provider and verify the model OpenClaw will use.").font(OCLook.rowNote)
-                .foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1198,11 +1198,11 @@ private struct OpenClawModelChoice<Control: View>: View {
             }
             .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: dp(4)) {
-                HQFormRow(value: value, valueFont: OCLook.rowTitle, controlSuppliesValue: true) {
+                InkBotFormRow(value: value, valueFont: OCLook.rowTitle, controlSuppliesValue: true) {
                     HStack(spacing: 0) {
                         Text(title)
                             .font(OCLook.rowTitle.weight(.medium))
-                            .foregroundStyle(Color.hqLabel)
+                            .foregroundStyle(Color.inkBotLabel)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                         if help != nil {
@@ -1211,7 +1211,7 @@ private struct OpenClawModelChoice<Control: View>: View {
                             } label: {
                                 Image(systemName: "info.circle")
                                     .font(OCLook.rowNote)
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .frame(minWidth: DeviceWord.isMac ? dp(28) : 44, minHeight: dp(20))
                                     .contentShape(Rectangle())
                                     .ocTapRoom(drawn: dp(20))
@@ -1225,14 +1225,14 @@ private struct OpenClawModelChoice<Control: View>: View {
                 if showsHelp, let explanation = help {
                     Text(explanation)
                         .font(OCLook.rowNote)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                         .allowsHitTesting(false)
                 }
             }
             Image(systemName: opensEditor ? "chevron.forward" : "chevron.up.chevron.down")
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: dp(20))
                 .fixedSize()
                 .accessibilityHidden(true)
@@ -1300,11 +1300,11 @@ private struct OpenClawModelsDefaultsCard: View {
                     thinkingRow
                     fastRow
                 }
-                .hqFormGroup([
+                .inkBotFormGroup([
                     (String(localized: "Utility Model"), utilityLabel),
                     (String(localized: "Decision Model"), decisionLabel),
                     (String(localized: "Fallback Model"), model.fallbackSummary)
-                ], minimum: HQContainerWidth.medium)
+                ], minimum: InkBotContainerWidth.medium)
                 .disabled(!model.isAdmin || model.savingDefaults || model.defaultsLoading || model.defaultsError != nil)
             }
             .accessibilityElement(children: .contain)
@@ -1314,13 +1314,13 @@ private struct OpenClawModelsDefaultsCard: View {
 
     private var noModels: some View {
         Text("Configure a chat provider to select a primary, utility, or fallback model.")
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqOrange)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotOrange)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, dp(16))
             .padding(.vertical, dp(10))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.hqOrange.opacity(0.1))
+            .background(Color.inkBotOrange.opacity(0.1))
     }
 
     private var primaryRow: some View {
@@ -1453,7 +1453,7 @@ private struct OpenClawModelsDefaultsCard: View {
         if OCLook.on {
             OCSeg(label, options: options, selection: selection, fills: true)
         } else {
-            HQSegmentedPicker(label, options: options, selection: selection, keepsLabelsWhole: true)
+            InkBotSegmentedPicker(label, options: options, selection: selection, keepsLabelsWhole: true)
         }
     }
 
@@ -1546,7 +1546,7 @@ private struct OpenClawModelsAccess: View {
                 OCCard {
                     HStack(spacing: dp(10)) {
                         ProgressView()
-                        Text("Loading provider credentials…").font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                        Text("Loading provider credentials…").font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             } else if available.isEmpty, model.unavailableBanner == nil, model.errorMessage == nil {
@@ -1598,7 +1598,7 @@ private struct OpenClawModelsAccess: View {
             OCRow(String(localized: "Agent"), value: model.agentLabel, leading: {
                 OCRowIcon(systemName: "person.crop.circle").frame(width: dp(28))
             }, trailing: {
-                Image(systemName: "chevron.up.chevron.down").font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                Image(systemName: "chevron.up.chevron.down").font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
             })
             .frame(minHeight: dp(DeviceWord.isMac ? 36 : 56))
             .ocCardBack()
@@ -1750,12 +1750,12 @@ private struct OpenClawProviderCard: View {
         HStack(alignment: .center, spacing: dp(10)) {
             OpenClawProviderLogo(id: provider.id)
             VStack(alignment: .leading, spacing: dp(1)) {
-                Text(provider.displayName).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                Text(subline).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                Text(provider.displayName).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                Text(subline).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if wide, let plan = provider.plan {
-                Text(plan).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                Text(plan).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             OpenClawStateWords(text: Self.statusWords(provider.status), tone: Self.statusTone(provider.status))
         }
@@ -1796,9 +1796,9 @@ private struct OpenClawProviderCard: View {
 
     private var credentials: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
-            Text("Credentials for \(model.agentLabel)").font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+            Text("Credentials for \(model.agentLabel)").font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
             Spacer(minLength: 0)
-            Text(credentialWords).font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel)
+            Text(credentialWords).font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
@@ -1817,8 +1817,8 @@ private struct OpenClawProviderCard: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             HStack(alignment: .top, spacing: dp(8)) {
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text("Provider profiles").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                    Text(profilesNote).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                    Text("Provider profiles").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                    Text(profilesNote).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1895,7 +1895,7 @@ private struct OpenClawProviderCard: View {
 
     private func toggleDetails(_ id: String) {
         let flip = { if openDetails.contains(id) { openDetails.remove(id) } else { openDetails.insert(id) } }
-        if HQMotion.reduced { flip() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { flip() } }
+        if InkBotMotion.reduced { flip() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { flip() } }
     }
 
     private func accountRow(_ profile: Profile, at index: Int) -> some View {
@@ -1904,31 +1904,31 @@ private struct OpenClawProviderCard: View {
             HStack(alignment: .center, spacing: dp(10)) {
                 if reorderable {
                     Image(systemName: "line.3.horizontal")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .frame(width: dp(18), height: dp(30))
                         .contentShape(Rectangle())
                         .draggable(profile.id)
                         .accessibilityHidden(true)
                 }
                 Text(initials(profile))
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(width: dp(26), height: dp(26))
                     .background(OCColor.inset, in: RoundedRectangle(cornerRadius: OCLook.radius(.small), style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(1)) {
-                    Text(name(profile)).font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text(name(profile)).font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1).truncationMode(.middle)
-                    Text("\(typeWords(profile)) · \(sourceWords(profile))").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                    Text("\(typeWords(profile)) · \(sourceWords(profile))").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                     Button { toggleDetails(profile.id) } label: {
                         HStack(spacing: dp(4)) {
-                            Image(systemName: "chevron.right").font(Font.hq(.caption2, weight: .semibold))
+                            Image(systemName: "chevron.right").font(Font.inkBot(.caption2, weight: .semibold))
                                 .rotationEffect(.degrees(open ? 90 : 0))
-                            Text("Details").font(Font.hq(.caption))
+                            Text("Details").font(Font.inkBot(.caption))
                         }
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(2))
                         .contentShape(Rectangle())
                     }
@@ -1940,8 +1940,8 @@ private struct OpenClawProviderCard: View {
                 OpenClawStateWords(text: stateWords(profile), tone: Self.statusTone(profile.status))
                 if canLogOut(profile) {
                     Button { Task { await model.logout(provider: provider, profileId: profile.id) } } label: {
-                        Image(systemName: "rectangle.portrait.and.arrow.right").font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "rectangle.portrait.and.arrow.right").font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .frame(width: dp(28), height: dp(28))
                             .contentShape(Rectangle())
                     }
@@ -2041,7 +2041,7 @@ private struct OpenClawProviderCard: View {
                 OCHint(String(localized: "No live usage data reported by this provider."))
             }
             if let summary = provider.usageSummary {
-                Text(summary).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                Text(summary).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(provider.windows) { window in usageWindow(window) }
         }
@@ -2049,12 +2049,12 @@ private struct OpenClawProviderCard: View {
 
     private func usageWindow(_ window: OpenClawModelsModel.UsageWindow) -> some View {
         let left = min(max(100 - window.usedPercent, 0), 100)
-        let tone: Color = left > 25 ? Color.hqGreen : (left > 10 ? Color.hqOrange : Color.hqRed)
+        let tone: Color = left > 25 ? Color.inkBotGreen : (left > 10 ? Color.inkBotOrange : Color.inkBotRed)
         return VStack(alignment: .leading, spacing: dp(4)) {
             HStack {
-                Text(window.label).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                Text(window.label).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: 0)
-                Text("\(Int(left.rounded()))% left").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text("\(Int(left.rounded()))% left").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
             }
             Capsule().fill(OCColor.inset).frame(height: dp(4))
                 .overlay(alignment: .leading) {
@@ -2064,8 +2064,8 @@ private struct OpenClawProviderCard: View {
                 }
                 .accessibilityHidden(true)
             if let reset = window.resetAt {
-                Text("Resets \(reset.formatted(date: .abbreviated, time: .shortened))").font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                Text("Resets \(reset.formatted(date: .abbreviated, time: .shortened))").font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .accessibilityElement(children: .combine)
@@ -2109,8 +2109,8 @@ private struct OpenClawProviderCard: View {
             if !probe.results.isEmpty {
                 Text(probe.results.map { "\($0.label): \(Self.probeLine(status: $0.status, latencyMs: $0.latencyMs, error: $0.error))" }
                     .joined(separator: "\n"))
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -2159,7 +2159,7 @@ private struct OpenClawStateWords: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
             OCDot(tone)
-            Text(text).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+            Text(text).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(wraps ? nil : 1)
                 .fixedSize(horizontal: !wraps, vertical: wraps)
         }
@@ -2186,7 +2186,7 @@ private struct OpenClawModelsKeySheet: View {
                 VStack(alignment: .leading, spacing: dp(8)) {
                     HStack(spacing: dp(12)) {
                         OpenClawProviderLogo(id: model.editingProviderId ?? "")
-                        Text(model.editingProviderLabel).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                        Text(model.editingProviderLabel).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     }
                     SecureField("Enter provider API key", text: $model.apiKeyDraft)
                         .textInputAutocapitalization(.never)
@@ -2253,8 +2253,8 @@ private struct OpenClawModelsFallbackSheet: View {
                                 }
                             } label: {
                                 Image(systemName: "list.bullet")
-                                    .font(Font.hq(.subheadline))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font.inkBot(.subheadline))
+                                    .foregroundStyle(Color.inkBotLabel)
                                     .frame(minWidth: target, minHeight: target)
                                     .ocFieldBack()
                             }
@@ -2295,7 +2295,7 @@ private struct OpenClawModelsFallbackSheet: View {
         return HStack(spacing: dp(8)) {
             Text(name)
                 .font(name == ref ? OCLook.mono : OCLook.rowTitle)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2304,7 +2304,7 @@ private struct OpenClawModelsFallbackSheet: View {
             if model.fallbackDraft.count > 1 {
                 Image(systemName: "line.3.horizontal")
                     .font(OCLook.rowNote)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minWidth: target, minHeight: target)
                     .contentShape(Rectangle())
                     .draggable(ref)
@@ -2313,7 +2313,7 @@ private struct OpenClawModelsFallbackSheet: View {
             Button {
                 if model.fallbackDraft.indices.contains(index) { model.fallbackDraft.remove(at: index) }
             } label: {
-                Image(systemName: "trash").font(OCLook.rowNote).foregroundStyle(Color.hqRed)
+                Image(systemName: "trash").font(OCLook.rowNote).foregroundStyle(Color.inkBotRed)
                     .frame(minWidth: target, minHeight: target)
                     .contentShape(Rectangle())
             }
@@ -3215,7 +3215,7 @@ private struct OpenClawSearchHealthCard: View {
         if let answer = model.testContent, !answer.isEmpty {
             VStack(alignment: .leading, spacing: dp(6)) {
                 OCLabel(String(localized: "Answer"))
-                Text(answer).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                Text(answer).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
@@ -3226,7 +3226,7 @@ private struct OpenClawSearchHealthCard: View {
         if model.testSources.isEmpty {
             if (model.testContent ?? "").isEmpty {
                 Text("The provider returned no results for this query.")
-                    .font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                    .font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     .padding(.horizontal, dp(16))
                     .padding(.vertical, dp(12))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -3245,11 +3245,11 @@ private struct OpenClawSearchHealthCard: View {
     private func source(_ hit: OpenClawWebSearchModel.SearchHit) -> some View {
         Button { model.openExternalURL(hit.url) } label: {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(hit.title).font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(OCColor.accentText)
+                Text(hit.title).font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(OCColor.accentText)
                     .multilineTextAlignment(.leading)
-                Text(hit.url).font(OCLook.mono).foregroundStyle(Color.hqLabel2).lineLimit(1).truncationMode(.middle)
+                Text(hit.url).font(OCLook.mono).foregroundStyle(Color.inkBotLabel2).lineLimit(1).truncationMode(.middle)
                 if !hit.snippet.isEmpty {
-                    Text(hit.snippet).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2).lineLimit(3)
+                    Text(hit.snippet).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2).lineLimit(3)
                         .multilineTextAlignment(.leading)
                 }
             }
@@ -3411,7 +3411,7 @@ private struct OpenClawSearchAdvancedCard: View {
                 number("Cache TTL minutes", text: $model.cacheTtlMinutesDraft, id: "cachettl")
                 OCDivider()
                 HStack(spacing: dp(10)) {
-                    Text("Blank = default").font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                    Text("Blank = default").font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button(model.busy ? String(localized: "Saving…") : String(localized: "Save search options")) { Task { await model.saveAdvancedSearchOptions() } }
                         .ocButton(.primary)

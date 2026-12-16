@@ -9,7 +9,7 @@
 // scripts/fixtures/push-gateway.py). The ActivityKit SDK itself has no `@available` restriction that marks `Activity`,
 // `.activities`, `.update` or `.end` unavailable to an app extension (checked: ActivityKit.swiftinterface in the
 // installed iOS SDK carries only macOS/macCatalyst/tvOS/watchOS platform exclusions, same as the main app). If iOS
-// does not share the activity with this process, `Activity<HQLiveAttributes>.activities` is simply empty here and
+// does not share the activity with this process, `Activity<InkBotLiveAttributes>.activities` is simply empty here and
 // nothing happens — the 30-minute staleness rule (LiveActivityPlanner.staleAfter) is the fallback either way, exactly
 // as if this file had never tried.
 
@@ -97,13 +97,13 @@ final class NotificationService: UNNotificationServiceExtension {
 
     #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
     /// Marks a finished turn Done on whichever Live Activity is showing it — either the grouped card
-    /// (`HQGroupedLiveAttributes`) or an individual card (`HQLiveAttributes`, matching main bot chat or side chat).
+    /// (`InkBotGroupedLiveAttributes`) or an individual card (`InkBotLiveAttributes`, matching main bot chat or side chat).
     private nonisolated static func endLiveActivity(profile: String, session: String?) async {
         let now = Date()
         var handled = false
 
         // 1. Grouped Live Activity: flip the matching row to Done; end the card only when no active rows remain.
-        for group in Activity<HQGroupedLiveAttributes>.activities where group.activityState != .ended {
+        for group in Activity<InkBotGroupedLiveAttributes>.activities where group.activityState != .ended {
             guard let updated = group.content.state.markingTurnDone(profile: profile, session: session, now: now) else { continue }
             handled = true
             PushAlertDiagnostics.record("liveEnd.ended")
@@ -117,11 +117,11 @@ final class NotificationService: UNNotificationServiceExtension {
 
         // 2. Individual Live Activity (ungrouped mode): match side chat (`profile/session`) first, then main bot chat (`profile`)
         // only when it has no session id or matches `session` (never clobbering an active main chat on an untracked side-chat push).
-        let cards = Activity<HQLiveAttributes>.activities
+        let cards = Activity<InkBotLiveAttributes>.activities
         let nonEmptySession = session.flatMap { $0.isEmpty ? nil : $0 }
         let sideSubject = nonEmptySession.map { LiveActivitySubject(kind: .turn, id: "\(profile)/\($0)") }
         let mainSubject = LiveActivitySubject(kind: .turn, id: profile)
-        let activity: Activity<HQLiveAttributes>? = if let nonEmptySession {
+        let activity: Activity<InkBotLiveAttributes>? = if let nonEmptySession {
             sideSubject.flatMap { s in cards.first { $0.attributes.subject == s } }
                 ?? cards.first { card in
                     guard card.attributes.subject == mainSubject else { return false }
@@ -146,7 +146,7 @@ final class NotificationService: UNNotificationServiceExtension {
         }
 
         if !handled {
-            let anyShown = !cards.isEmpty || !Activity<HQGroupedLiveAttributes>.activities.isEmpty
+            let anyShown = !cards.isEmpty || !Activity<InkBotGroupedLiveAttributes>.activities.isEmpty
             PushAlertDiagnostics.record(anyShown ? "liveEnd.other" : "liveEnd.none")
         }
     }

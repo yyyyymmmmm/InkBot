@@ -1,4 +1,4 @@
-// [mac-switch] DEBUG: `-HQDebugMacShotsSessions YES` photographs Sessions' pill row on the Mac (the Bots | Projects
+// [mac-switch] DEBUG: `-InkBotDebugMacShotsSessions YES` photographs Sessions' pill row on the Mac (the Bots | Projects
 // switch, New and Working, the pills): the Bots side, a bot picked, the Projects side, a project's page, back to Bots,
 // a project's row on the Bots side opening its page, and the same in a narrow window (the list at its narrowest).
 
@@ -22,9 +22,9 @@ extension MacShots {
             log += "no Sessions list\n"
             return
         }
-        // With the folders seed, pass -HQDebugMacShotsFolder /home/hermes/Books/field-guide
-        // and -HQDebugMacShotsChat map to check the directory, sidebar route and selected conversation.
-        if let key = UserDefaults.standard.string(forKey: "HQDebugMacShotsFolder") {
+        // With the folders seed, pass -InkBotDebugMacShotsFolder /home/hermes/Books/field-guide
+        // and -InkBotDebugMacShotsChat map to check the directory, sidebar route and selected conversation.
+        if let key = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsFolder") {
             let windowFrame = CGRect(x: 40, y: 40, width: 1420, height: 900)
             window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: windowFrame)) { _ in }
             list.pickPills(.projects)
@@ -41,7 +41,7 @@ extension MacShots {
             assert(trailing?.accessibilityIdentifier == "sessions.compose" && trailing?.isEnabled == true,
                    "An available project must keep New Chat at the top right")
             snap("folder")
-            if let chat = UserDefaults.standard.string(forKey: "HQDebugMacShotsChat"),
+            if let chat = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsChat"),
                let row = list.paneOrder.first(where: { $0.hasSuffix("\u{1F}" + chat) }) {
                 list.open(row)
                 await wait(3)
@@ -238,7 +238,7 @@ extension MacShots {
                 let h: CGFloat = row.subtitle == nil ? 24 : 36
                 if row.check {
                     ("✓" as NSString).draw(at: CGPoint(x: 9, y: y + (row.subtitle == nil ? 4 : 10)),
-                                           withAttributes: [.font: HQFont.face(ofSize: 13, weight: .semibold), .foregroundColor: ink])
+                                           withAttributes: [.font: InkBotFont.face(ofSize: 13, weight: .semibold), .foregroundColor: ink])
                 }
                 if let picture = row.image {
                     let drawn = picture.renderingMode == .alwaysOriginal ? picture : picture.withTintColor(ink, renderingMode: .alwaysOriginal)
@@ -248,14 +248,14 @@ extension MacShots {
                     drawn.draw(in: CGRect(x: 26 + (side - size.width) / 2, y: y + (h - size.height) / 2, width: size.width, height: size.height))
                 }
                 (row.title as NSString).draw(at: CGPoint(x: 52, y: y + (row.subtitle == nil ? 4 : 3)),
-                                             withAttributes: [.font: HQFont.face(ofSize: 13), .foregroundColor: ink])
+                                             withAttributes: [.font: InkBotFont.face(ofSize: 13), .foregroundColor: ink])
                 if let subtitle = row.subtitle {
                     (subtitle as NSString).draw(at: CGPoint(x: 52, y: y + 19),
-                                                withAttributes: [.font: HQFont.face(ofSize: 11), .foregroundColor: grey])
+                                                withAttributes: [.font: InkBotFont.face(ofSize: 11), .foregroundColor: grey])
                 }
                 if row.sub {
                     ("›" as NSString).draw(at: CGPoint(x: width - 20, y: y + 2),
-                                           withAttributes: [.font: HQFont.face(ofSize: 15, weight: .semibold), .foregroundColor: grey])
+                                           withAttributes: [.font: InkBotFont.face(ofSize: 15, weight: .semibold), .foregroundColor: grey])
                 }
                 y += h
             }

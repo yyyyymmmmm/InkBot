@@ -174,10 +174,10 @@ import UIKit
         let layout: [SidebarEntry] = [tasks, .separator(0), jobs, files, .separator(1), sessions]
         SidebarLayout.set(layout, in: defaults)
         let order = TabOrder.tabs(in: defaults)
-        let built = [HQTab.sessions.rawValue, HQTab.jobs.rawValue, HQTab.more.rawValue, TabChoice.page("tasks").tag]
+        let built = [InkBotTab.sessions.rawValue, InkBotTab.jobs.rawValue, InkBotTab.more.rawValue, TabChoice.page("tasks").tag]
         let tags = TabOrder.arranged(built, tabs: order) { $0 }
         let targets = (0..<9).compactMap { TabShortcut.place(forShortcut: $0, keys: 9, tags: tags, numbersMore: false) }
-        #expect(targets.map { tags[$0] } == [TabChoice.page("tasks").tag, HQTab.jobs.rawValue, HQTab.sessions.rawValue])
+        #expect(targets.map { tags[$0] } == [TabChoice.page("tasks").tag, InkBotTab.jobs.rawValue, InkBotTab.sessions.rawValue])
         #expect(SidebarLayout.entries(in: defaults) == layout)
         let openClaw = SidebarLayout.displayed(TabOrder.defaultTabs.map(SidebarEntry.place), openClaw: true)
         #expect(openClaw == [sessions, jobs])

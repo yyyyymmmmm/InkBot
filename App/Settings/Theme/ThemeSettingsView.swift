@@ -4,15 +4,15 @@
 import SwiftUI
 import UIKit
 
-final class ThemeSettingsController: UIHostingController<HQScaledRoot<ThemeSettingsView>> {
+final class ThemeSettingsController: UIHostingController<InkBotScaledRoot<ThemeSettingsView>> {
     init(services: (any AppServices)?) {
-        super.init(rootView: HQScaledRoot(ThemeSettingsView(
+        super.init(rootView: InkBotScaledRoot(ThemeSettingsView(
             openClawThemeSync: OpenClawThemeSyncViewModel(services: services)
         )))
         title = String(localized: "Theme")
         navigationItem.largeTitleDisplayMode = .never
         view.accessibilityIdentifier = "settings.theme"
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -53,7 +53,7 @@ struct ThemeSettingsView: View {
     var body: some View {
         page(theme.state)
             #if DEBUG
-            .onReceive(NotificationCenter.default.publisher(for: .init("HQDebugFlipLook"))) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .init("InkBotDebugFlipLook"))) { _ in
                 theme.setDesktopLook(!theme.state.desktopLook)
             }
             #endif
@@ -69,20 +69,20 @@ struct ThemeSettingsView: View {
                     VStack(alignment: .leading, spacing: dp(24)) {
                         VStack(alignment: .leading, spacing: dp(8)) {
                             grid(state)
-                            gridFooter(state).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                            gridFooter(state).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                         }
                         if state.side == .openClaw {
                             OpenClawThemeSyncSection(model: openClawThemeSync)
                         }
                     }
-                    // [mac] Stress test 2026-10-28 round 6: the Mac form's readable width and inset (`hqMacForm`), as on
+                    // [mac] Stress test 2026-10-28 round 6: the Mac form's readable width and inset (`inkBotMacForm`), as on
                     // every other Settings page; the grid spanned the whole pane.
-                    .padding(.horizontal, DeviceWord.isMac ? 0 : HQShape.gutter(16))
+                    .padding(.horizontal, DeviceWord.isMac ? 0 : InkBotShape.gutter(16))
                     .padding(.top, DeviceWord.isMac ? 0 : dp(InkBotSpacing.itemGap))
                     .padding(.bottom, dp(16))
                 }
-                .hqMacForm(settings: true)
-                .font(Font.hq(.body))
+                .inkBotMacForm(settings: true)
+                .font(Font.inkBot(.body))
             } else {
                 List { Group {
                     Section {
@@ -90,20 +90,20 @@ struct ThemeSettingsView: View {
                             .padding(.bottom, dp(4))
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
-                            .hqDesktopBareRow()
-                    } footer: { HQSectionFooter {
+                            .inkBotDesktopBareRow()
+                    } footer: { InkBotSectionFooter {
                         gridFooter(state)
                     } }
                     if state.side == .openClaw {
                         OpenClawThemeSyncSection(model: openClawThemeSync)
                     }
-                }.hqMacSettingsRowInsets() }
+                }.inkBotMacSettingsRowInsets() }
                 .inkBotSettingsList()
             }
         }
         // The look's page is drawn by hand on the page colour; the iOS look is an ordinary grouped Settings page
         // (iOS's cards on the grouped page, which follows the skin like every other Settings page).
-        .background(state.desktopLook ? Color.hqPage : Color.clear)
+        .background(state.desktopLook ? Color.inkBotPage : Color.clear)
         // [compact] The body font is the look's page only: on the List it also made iOS's footers and headers body-sized.
         .task(id: openClawThemeSync.connectionID) { await openClawThemeSync.observe() }
     }
@@ -132,7 +132,7 @@ struct ThemeSettingsView: View {
     }
 
     /// [a11y] iOS Increase Contrast (the debug override too) turns High Contrast on: the switch shows it, and is held.
-    private var increaseContrast: Bool { systemContrast == .increased || HQAccessibility.overrides.contrast }
+    private var increaseContrast: Bool { systemContrast == .increased || InkBotAccessibility.overrides.contrast }
 
     private func grid(_ state: ThemeState) -> some View {
         InkBotThemeGrid(state: state, identifierPrefix: "theme.skin.") { id in
@@ -198,13 +198,13 @@ struct ChatGroundPanel<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .background {
                     ZStack {
-                        Color.hqPage
+                        Color.inkBotPage
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
                             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                             .clipped()
-                        Color.hqPage.opacity(Double(Backdrop.chats.dim) / 100)
+                        Color.inkBotPage.opacity(Double(Backdrop.chats.dim) / 100)
                     }
                     .accessibilityHidden(true)
                 }
@@ -241,7 +241,7 @@ struct BubbleCornersPreview: View {
     /// Resolved user bubble & ink colors for the preview (showing Otto's real face color when `previewBotFace` is true).
     private var meColors: (uiFill: UIColor, fill: Color, uiInk: UIColor, ink: Color) {
         guard previewBotFace else {
-            return (ChatPalette.meBubble, Color.hqMeBubble, ChatPalette.meText, Color.hqMeText)
+            return (ChatPalette.meBubble, Color.inkBotMeBubble, ChatPalette.meText, Color.inkBotMeText)
         }
         var probe = Theme.shared.state
         probe.desktopLook = false
@@ -258,12 +258,12 @@ struct BubbleCornersPreview: View {
                 HStack(spacing: dp(6)) {
                     HeadImage(head: Self.sampleHead, size: dp(18))
                     Text("Previewing Otto’s face color")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.horizontal, dp(10))
                 .padding(.vertical, dp(4))
-                .background(Color.hqFill3, in: Capsule())
+                .background(Color.inkBotFill3, in: Capsule())
                 .frame(maxWidth: .infinity, alignment: .center)
             }
             if compactSample {
@@ -283,11 +283,11 @@ struct BubbleCornersPreview: View {
         if plainReply && !mine {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(text)
-                    .font(Font.hq(.body))
+                    .font(Font.inkBot(.body))
                     .foregroundStyle(Color(uiColor: ChatPalette.replyText))
                 Text(time)
-                    .font(Font.hq(.caption2))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption2))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.vertical, ChatMetrics.bubblePadV)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -302,9 +302,9 @@ struct BubbleCornersPreview: View {
         let cardy = style == .card && !mine && !Theme.isDesktop && ground != nil
         let outline = BubbleOutline(radius: radius, mine: mine, joinsAbove: joinsAbove, joinsBelow: joinsBelow, tail: false)
         let me = meColors
-        let colour = mine ? me.fill : Color.hqBotBubble
+        let colour = mine ? me.fill : Color.inkBotBotBubble
         let ink = mine ? me.ink : Color(uiColor: ChatPalette.replyText)
-        let timeInk = mine ? me.ink.opacity(0.8) : Color.hqLabel2
+        let timeInk = mine ? me.ink.opacity(0.8) : Color.inkBotLabel2
         let uiBubble = mine ? me.uiFill : ChatPalette.botBubble
         let uiInk = mine ? me.uiInk : ChatPalette.replyText
         let increased = contrast == .increased, overPicture = ground != nil
@@ -312,15 +312,15 @@ struct BubbleCornersPreview: View {
             GlassBubbles.tint(uiBubble.resolvedColor(with: traits), mine: mine,
                               increaseContrast: increased,
                               ink: uiInk.resolvedColor(with: traits),
-                              page: HQPalette.page.resolvedColor(with: traits), overPicture: overPicture)
+                              page: InkBotPalette.page.resolvedColor(with: traits), overPicture: overPicture)
         })
         let shift = ChatMetrics.timeShift(corner: radius)
-        return Text("\(Text(text).font(Font.hq(.body)).foregroundStyle(ink))  \(Text(time).font(Font.hq(.caption2)).foregroundStyle(timeInk))")
+        return Text("\(Text(text).font(Font.inkBot(.body)).foregroundStyle(ink))  \(Text(time).font(Font.inkBot(.caption2)).foregroundStyle(timeInk))")
             .padding(.leading, ChatMetrics.bubblePadH)
             .padding(.trailing, ChatMetrics.bubblePadH + shift)
             .padding(.vertical, ChatMetrics.bubblePadV)
             .background { if cardy { SoftCardBackground(bubbleRadius: radius) } else { tinted(mine: mine, uiBubble: uiBubble, in: outline) } }
-            .hqChatBubble(glassy ? glassColour : nil, solid: cardy || tint(mine: mine, uiBubble: uiBubble) != nil ? .clear : colour, in: outline)
+            .inkBotChatBubble(glassy ? glassColour : nil, solid: cardy || tint(mine: mine, uiBubble: uiBubble) != nil ? .clear : colour, in: outline)
             // As wide as the chat lets each side go (`TextLayout.maxBubbleWidth`): a reply the row, yours a short column.
             .frame(maxWidth: mine ? ChatMetrics.userMaxWidth : ChatMetrics.replyMaxWidth, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
@@ -380,9 +380,9 @@ struct DesktopLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(Font.hqSystem(size: HQFont.legibleLiteral(12 * HQFont.dynamicRatio(nil)), weight: .semibold))
+            .font(Font.inkBotSystem(size: InkBotFont.legibleLiteral(12 * InkBotFont.dynamicRatio(nil)), weight: .semibold))
             .tracking(12 * 0.08)
-            .foregroundStyle(Color.hqLabel2)
+            .foregroundStyle(Color.inkBotLabel2)
             .accessibilityLabel(text)
             .accessibilityAddTraits(.isHeader)
     }
@@ -402,10 +402,10 @@ struct DesktopGroup<Content: View>: View {
                 .padding(.horizontal, DeviceWord.isMac ? MacInset.side : 14)
                 .padding(.vertical, dp(12))
                 .frame(maxWidth: .infinity, minHeight: DeviceWord.isMac ? MacForm.settingsRowHeight : nil, alignment: .leading)
-                .background(Color.hqPage, in: RoundedRectangle(cornerRadius: DesktopRows.groupRadius))
-                .overlay(RoundedRectangle(cornerRadius: DesktopRows.groupRadius).strokeBorder(Color.hqGroupStroke, lineWidth: HQShape.hairline))
+                .background(Color.inkBotPage, in: RoundedRectangle(cornerRadius: DesktopRows.groupRadius))
+                .overlay(RoundedRectangle(cornerRadius: DesktopRows.groupRadius).strokeBorder(Color.inkBotGroupStroke, lineWidth: InkBotShape.hairline))
             if let footer {
-                Text(footer).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                Text(footer).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, DeviceWord.isMac ? MacInset.side : 0)
             }
@@ -440,9 +440,9 @@ struct InkBotThemeGrid: View {
         let colors = skin.seeds(dark: scheme == .dark)
         let bubble = colors.userBubble ?? colors.secondary
         // The miniature uses half the chat bubble radius for both its inset and corners.
-        let inset = dp(HQRadius.bubble / 2)
+        let inset = dp(InkBotRadius.bubble / 2)
         let shape = RoundedRectangle(cornerRadius: inset, style: .continuous)
-        let bubbleHeight = HQSpace.s10
+        let bubbleHeight = InkBotSpace.s10
         return Button {
             guard !selected, state.side == Theme.shared.state.side else { return }
             Haptics.play(.selection)
@@ -460,19 +460,19 @@ struct InkBotThemeGrid: View {
                 .padding(inset)
                 .background(Color(uiColor: colors.background.uiColor), in: shape)
                 .overlay {
-                    shape.strokeBorder(selected ? Color.hqTint : Color(uiColor: .separator),
+                    shape.strokeBorder(selected ? Color.inkBotTint : Color(uiColor: .separator),
                                        lineWidth: selected ? 2 : 0.5)
                 }
                 HStack(spacing: dp(InkBotSpacing.fieldGap / 2)) {
                     Text(title)
-                        .font(Font.hq(.footnote, weight: selected ? .semibold : .regular))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(Color.inkBotLabel)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if selected {
                         Image(systemName: "checkmark")
-                            .font(Font.hq(.caption, weight: .bold))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.caption, weight: .bold))
+                            .foregroundStyle(Color.inkBotTint)
                             .accessibilityHidden(true)
                     }
                 }

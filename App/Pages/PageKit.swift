@@ -12,17 +12,17 @@ extension Color {
     /// a folded group's "3"): the owner's softer project tally (label 2 at three-quarters, full under Increase
     /// Contrast; ProjectCard, owner 2026-11-01). Jobs drew theirs in label 2, Tasks too, Sessions' folded groups in
     /// label 3: three greys for one thing. iPhone and iPad keep `phone`.
-    static func hqHeadCount(_ contrast: ColorSchemeContrast, phone: Color = .hqLabel2) -> Color {
+    static func inkBotHeadCount(_ contrast: ColorSchemeContrast, phone: Color = .inkBotLabel2) -> Color {
         guard DeviceWord.isMac else { return phone }
-        return Color.hqLabel2.opacity(contrast == .increased ? 1 : 0.75)
+        return Color.inkBotLabel2.opacity(contrast == .increased ? 1 : 0.75)
     }
 }
 
-extension HQPalette {
-    /// [Mac AAA 2026-11-16] `Color.hqHeadCount` for UIKit heads (Kanban's columns, Artifacts' Unavailable).
-    @MainActor static func headCount(phone: UIColor = HQPalette.label2) -> UIColor {
+extension InkBotPalette {
+    /// [Mac AAA 2026-11-16] `Color.inkBotHeadCount` for UIKit heads (Kanban's columns, Artifacts' Unavailable).
+    @MainActor static func headCount(phone: UIColor = InkBotPalette.label2) -> UIColor {
         guard DeviceWord.isMac else { return phone }
-        return HQAccessibility.increaseContrast ? label2 : label2.withAlphaComponent(0.8)
+        return InkBotAccessibility.increaseContrast ? label2 : label2.withAlphaComponent(0.8)
     }
 }
 
@@ -193,13 +193,13 @@ enum PagesHaptics {
 
 // MARK: - HUD, Undo pill, notice
 
-/// A short result out of sight ("Run Started"): the app's one toast (`HQToast`) over the tab bar, a thin forwarder
+/// A short result out of sight ("Run Started"): the app's one toast (`InkBotToast`) over the tab bar, a thin forwarder
 /// kept for its callers. `lift`: points more above the foot (a sheet's own button row, which it would sit on).
 enum PagesHUD {
     @discardableResult
     static func show(_ text: String, detail: String? = nil, symbol: String? = nil, from controller: UIViewController,
-                     duration: TimeInterval? = nil, lift: CGFloat = 0) -> HQToast? {
-        HQToast.show(text, symbol: symbol, detail: detail, duration: duration.map { .seconds($0) } ?? .auto, in: controller,
+                     duration: TimeInterval? = nil, lift: CGFloat = 0) -> InkBotToast? {
+        InkBotToast.show(text, symbol: symbol, detail: detail, duration: duration.map { .seconds($0) } ?? .auto, in: controller,
                      lift: lift, identifier: "pages.hud")
     }
 }
@@ -215,13 +215,13 @@ final class PageNoticeHost {
     }
 
     func show(_ text: String, seconds: TimeInterval? = nil) {
-        HQToast.show(text, duration: seconds.map { .seconds(max($0, HQToast.seconds(for: text, action: false))) } ?? .auto,
+        InkBotToast.show(text, duration: seconds.map { .seconds(max($0, InkBotToast.seconds(for: text, action: false))) } ?? .auto,
                      over: view, identifier: "pages.notice")
     }
 
     /// [task-ideas] With a move ("Added … · Show"): tappable, held while touched, as every toast with an action.
     func show(_ text: String, seconds: TimeInterval = 5, action: (title: String, handler: () -> Void)) {
-        HQToast.show(text, action: (action.title, action.handler), duration: .seconds(max(seconds, 5)), over: view,
+        InkBotToast.show(text, action: (action.title, action.handler), duration: .seconds(max(seconds, 5)), over: view,
                      identifier: "pages.notice")
     }
 }
@@ -242,9 +242,9 @@ enum PageStates {
         return words.isEmpty ? .empty : .searchMiss(words)
     }
 
-    /// Load failed with nothing cached: the reason in words, Try Again and Copy Details (`HQEmptyState.error`).
+    /// Load failed with nothing cached: the reason in words, Try Again and Copy Details (`InkBotEmptyState.error`).
     static func error(title: String, reason: String, retry: @escaping () -> Void) -> UIContentUnavailableConfiguration {
-        HQEmptyState.error(title: title, reason: reason, retry: retry)
+        InkBotEmptyState.error(title: title, reason: reason, retry: retry)
     }
 
     /// Details never carry a token or cookie.
@@ -254,16 +254,16 @@ enum PageStates {
         return RX.c(#"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}"#).replace(pairs, with: "Bearer …")
     }
 
-    /// [design-study step 2] The one empty state (`HQEmptyState.configuration`). `titleFont`: a lighter title for a
+    /// [design-study step 2] The one empty state (`InkBotEmptyState.configuration`). `titleFont`: a lighter title for a
     /// sheet that asks for one (item 10: Commands beside Capabilities).
     static func empty(symbol: String, title: String, text: String, titleFont: UIFont? = nil) -> UIContentUnavailableConfiguration {
-        var config = HQEmptyState.configuration(symbol: symbol, title: title, text: text)
+        var config = InkBotEmptyState.configuration(symbol: symbol, title: title, text: text)
         if let titleFont { config.textProperties.font = titleFont }
         return config
     }
 
     static func searchMiss(_ words: String, text: String = String(localized: "Check the spelling, or try another word.")) -> UIContentUnavailableConfiguration {
-        HQEmptyState.search(words, text: text)
+        InkBotEmptyState.search(words, text: text)
     }
 }
 
@@ -271,8 +271,8 @@ enum PageStates {
 /// (MoreSkeleton's line). `update` on every reload: while loading it arms once; otherwise it resets.
 @MainActor
 final class SlowLoadClock {
-    private lazy var delay = HQDelayedShow(after: RosterStateCopy.slowAfter, onShow: { [weak self] in
-        HQAnnounce.say(RosterStateCopy.slowPage)
+    private lazy var delay = InkBotDelayedShow(after: RosterStateCopy.slowAfter, onShow: { [weak self] in
+        InkBotAnnounce.say(RosterStateCopy.slowPage)
         self?.onSlow?()
     })
     var slow: Bool { delay.isShown }
@@ -293,16 +293,16 @@ struct PageSlowNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(10)) {
             Text(RosterStateCopy.slowPage)
-                .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if let retry {
                 Button(RosterStateCopy.tryAgain, action: retry)
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .accessibilityIdentifier(identifier + ".retry")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .hqPictureBacking()   // [backdrop-cards]
+        .inkBotPictureBacking()   // [backdrop-cards]
         .padding(.horizontal, Backdrop.app.cards && Backdrop.app.shows ? BackdropCards.side : ListGutter.side)   // [backdrop-cards] as wide as a card
         .padding(.vertical, dp(12))
         .accessibilityElement(children: .contain)
@@ -311,17 +311,17 @@ struct PageSlowNote: View {
 }
 
 /// Skeleton rows shaped like the page's rows (title bar + shorter subtitle bar; a leading tile on Artifacts), drawn
-/// with the one placeholder (`HQSkeleton`) and its light, which every row shows in step.
+/// with the one placeholder (`InkBotSkeleton`) and its light, which every row shows in step.
 struct PageSkeletonRow: View {
     var tile: Bool = false
 
     var body: some View {
         HStack(spacing: dp(14)) {
-            if tile { HQSkeletonBar(width: dp(36), height: dp(36), radius: HQSkeleton.blockRadius) }
+            if tile { InkBotSkeletonBar(width: dp(36), height: dp(36), radius: InkBotSkeleton.blockRadius) }
             GeometryReader { geo in
                 VStack(alignment: .leading, spacing: dp(6)) {
-                    HQSkeletonBar(width: geo.size.width * 0.55, height: dp(15))
-                    HQSkeletonBar(width: geo.size.width * 0.8, height: dp(12))
+                    InkBotSkeletonBar(width: geo.size.width * 0.55, height: dp(15))
+                    InkBotSkeletonBar(width: geo.size.width * 0.8, height: dp(12))
                 }
                 .frame(maxHeight: .infinity)
             }
@@ -331,7 +331,7 @@ struct PageSkeletonRow: View {
         .frame(height: tile ? dp(36) : dp(33))
         .padding(.vertical, dp(10))
         .padding(.horizontal, ListGutter.side)
-        .hqSkeletonShine()
+        .inkBotSkeletonShine()
     }
 }
 
@@ -342,11 +342,11 @@ struct RowMoreButton<Items: View>: View {
     var body: some View {
         Menu(content: items) {
             Image(systemName: "ellipsis")
-                .hqSymbolFont(20, weight: .semibold, cap: 28)
+                .inkBotSymbolFont(20, weight: .semibold, cap: 28)
                 .frame(width: dp(44), height: dp(44))
                 .contentShape(Circle())
         }
-        .foregroundStyle(Color.hqLabel2)
+        .foregroundStyle(Color.inkBotLabel2)
         .accessibilityLabel(label)
     }
 }
@@ -370,8 +370,8 @@ struct HeaderMoreButton<Items: View>: View {
     var body: some View {
         Menu(content: items) {
             Image(systemName: "ellipsis")
-                .hqSymbolFont(glyph, weight: .semibold, cap: cap)
-                .foregroundStyle(Color.hqLabel2)
+                .inkBotSymbolFont(glyph, weight: .semibold, cap: cap)
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: width, height: height)
                 .contentShape(.interaction, RaisedHitShape(above: above))
         }

@@ -398,7 +398,7 @@ final class ProductCardsView: UIView, UIScrollViewDelegate {
     private var arrows: ChatCarouselArrows?
     private var carouselMetrics: ChatCarouselMetrics?
     private let listCard = UIView()
-    private let seeAll = UIButton(type: .system).hqPad()
+    private let seeAll = UIButton(type: .system).inkBotPad()
     private let seeAllRule = UIView()
     private var cards: [ProductCardView] = []
     private var chips: [UIButton] = []
@@ -450,8 +450,8 @@ final class ProductCardsView: UIView, UIScrollViewDelegate {
     private func stepStrip(forward: Bool) {
         guard let metrics = carouselMetrics else { return }
         let targetX = metrics.steppedOffset(from: strip.contentOffset.x, forward: forward)
-        strip.setContentOffset(CGPoint(x: targetX, y: 0), animated: !HQMotion.reduced)
-        if HQMotion.reduced { arrows?.update() }
+        strip.setContentOffset(CGPoint(x: targetX, y: 0), animated: !InkBotMotion.reduced)
+        if InkBotMotion.reduced { arrows?.update() }
     }
 
     private func styleListCard() {
@@ -459,7 +459,7 @@ final class ProductCardsView: UIView, UIScrollViewDelegate {
         listCard.backgroundColor = ChatPalette.promptCard
         let edge = ChatPalette.promptEdge.resolvedColor(with: traitCollection)
         listCard.layer.borderColor = edge.cgColor
-        listCard.layer.borderWidth = edge.cgColor.alpha > 0 ? max(HQShape.pixel(traitCollection.displayScale), 1) : 0
+        listCard.layer.borderWidth = edge.cgColor.alpha > 0 ? max(InkBotShape.pixel(traitCollection.displayScale), 1) : 0
     }
 
     func configure(_ row: ProductsCardRow, _ g: ProductCardsGeometry) {
@@ -529,11 +529,11 @@ final class ProductCardsView: UIView, UIScrollViewDelegate {
             seeAll.accessibilityLabel = row.expanded ? String(localized: "Show Less") : String(localized: "Show \(row.count - ProductCardsLayout.listFirst) more")
             seeAllRule.backgroundColor = ChatPalette.separator
             seeAllRule.frame = CGRect(x: column, y: s.frame.minY, width: s.frame.width - column,
-                                      height: HQShape.pixel(traitCollection.displayScale))
+                                      height: InkBotShape.pixel(traitCollection.displayScale))
             listCard.bringSubviewToFront(seeAll)
         }
         while chips.count < g.followUps.count {
-            let chip = UIButton(type: .system).hqPad()
+            let chip = UIButton(type: .system).inkBotPad()
             chip.accessibilityIdentifier = "shopping.followUp"
             chip.addAction(UIAction { [weak self, weak chip] _ in
                 guard let text = chip?.configuration?.title else { return }
@@ -600,7 +600,7 @@ final class ProductCardsView: UIView, UIScrollViewDelegate {
         guard scrollView === strip, let metrics = carouselMetrics, metrics.wholeTiles, metrics.isScrollable else { return }
         let snapped = metrics.snappedOffset(for: scrollView.contentOffset.x)
         if abs(snapped - scrollView.contentOffset.x) > 0.5 {
-            scrollView.setContentOffset(CGPoint(x: snapped, y: 0), animated: !HQMotion.reduced)
+            scrollView.setContentOffset(CGPoint(x: snapped, y: 0), animated: !InkBotMotion.reduced)
         }
     }
 }
@@ -617,7 +617,7 @@ final class ProductCardView: UIControl {
     private let accessory = UILabel()
     private let badge = UILabel()
     private let rule = UIView()
-    private let button = UIButton(type: .system).hqPad()
+    private let button = UIButton(type: .system).inkBotPad()
     private var ask: ShoppingCards.Ask = .buy
     private var mode: ProductCardsGeometry.Mode = .pair
     private lazy var linkMenu = CardLinkMenu(attachedTo: self)
@@ -669,7 +669,7 @@ final class ProductCardView: UIControl {
         } else {
             let edge = ChatPalette.promptEdge.resolvedColor(with: traitCollection)
             layer.borderColor = edge.cgColor
-            layer.borderWidth = edge.cgColor.alpha > 0 ? max(HQShape.pixel(traitCollection.displayScale), 1) : 0
+            layer.borderWidth = edge.cgColor.alpha > 0 ? max(InkBotShape.pixel(traitCollection.displayScale), 1) : 0
         }
     }
 
@@ -720,7 +720,7 @@ final class ProductCardView: UIControl {
         }
         rule.isHidden = !list || first
         rule.backgroundColor = ChatPalette.separator
-        let hair = HQShape.pixel(traitCollection.displayScale)
+        let hair = InkBotShape.pixel(traitCollection.displayScale)
         rule.frame = CGRect(x: parts.name.minX, y: 0, width: bounds.width - parts.name.minX, height: hair)
         // The one product's own button (spec §1: it is the whole answer).
         button.isHidden = parts.button == nil
@@ -789,14 +789,14 @@ final class CardLinkMenu: NSObject, UIContextMenuInteractionDelegate {
         guard let url else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             let open = UIAction(title: String(localized: "Open \(LinkPreviewParsing.displayHost(url))"), image: UIImage(systemName: "safari")) { _ in
-                guard let host = HQToast.controller(for: self?.view) ?? HQToast.frontController() else { return }
+                guard let host = InkBotToast.controller(for: self?.view) ?? InkBotToast.frontController() else { return }
                 LinkOpener.open(url, from: host)
             }
             open.accessibilityIdentifier = "card.link.open"
             let copy = UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "doc.on.doc")) { _ in
                 UIPasteboard.general.url = url
                 Haptics.play(.success)
-                HQToast.copied(over: self?.view)
+                InkBotToast.copied(over: self?.view)
             }
             copy.accessibilityIdentifier = "card.link.copy"
             return UIMenu(children: [open, copy])

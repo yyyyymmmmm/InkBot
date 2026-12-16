@@ -172,8 +172,8 @@ import UIKit
         guard account != self.account else { return }
         self.account = account
         #if DEBUG
-        // UI tests (`-HQDebugResetAccounts YES`) start with nothing kept from the run before.
-        if !account.isEmpty, defaults.bool(forKey: "HQDebugResetAccounts") { defaults.removeObject(forKey: key(account)) }
+        // UI tests (`-InkBotDebugResetAccounts YES`) start with nothing kept from the run before.
+        if !account.isEmpty, defaults.bool(forKey: "InkBotDebugResetAccounts") { defaults.removeObject(forKey: key(account)) }
         #endif
         show(account.isEmpty ? Saved() : load(account))
     }
@@ -774,7 +774,7 @@ nonisolated enum PluginUpdateWords {
             let rawTo = copies.first?.plugin.newVersion
             let note = several ? String(localized: "For \(AddOnReminder.names(copies.map(\.bot)))") : nil
             let description = copies.first?.plugin.description
-            if AddOnChanges.isHQPlugin(name) {
+            if AddOnChanges.isInkBotPlugin(name) {
                 let builtIn = AddOnChanges.builtInChanges(plugin: name, after: from, limit: 25)
                 let bestTo = AddOnChanges.bestTargetVersion(liveNewest: AddOnChanges.newest(builtIn), fallbackTo: rawTo, plugin: name)
                 return AddOnUpdate.Changing(
@@ -800,7 +800,7 @@ nonisolated enum PluginUpdateWords {
         }
         let titles = plugins.map(AddOnChanges.displayTitle)   // [tiles] friendly names ("Web Clipper", "Proactivity (Beta)")
         update.foundPlugins(titles, why: PluginUpdateWords.why(titles), bot: mainBot?.name ?? "the main bot", installNote: nil, cards: cards)
-        for name in plugins where AddOnChanges.isHQPlugin(name) {
+        for name in plugins where AddOnChanges.isInkBotPlugin(name) {
             let copies = items.filter { $0.plugin.name == name }
             let rawFrom = copies.first?.plugin.version ?? ""
             update.loadPluginChanges(

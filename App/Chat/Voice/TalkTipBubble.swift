@@ -33,7 +33,7 @@ final class TalkTipBubble: UIView {
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(13), weight: .semibold))
         config.baseForegroundColor = ChatPalette.label2
-        close = UIButton(configuration: config).hqPad()
+        close = UIButton(configuration: config).inkBotPad()
         super.init(frame: .zero)
         close.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .primaryActionTriggered)
         accessibilityIdentifier = "memo.tip"
@@ -118,8 +118,8 @@ final class TalkTipBubble: UIView {
     /// The look's Subheadline: 15 pt in the iOS look, 13.5 in the Desktop Look (Mac polish #83: it was 15 there too, as
     /// big as a reply).
     private static func subheadline(_ weight: UIFont.Weight, max: CGFloat) -> UIFont {
-        let size = ThemeTable.current.state.desktopLook ? HQFont.desktopSpec(.subheadline).size : 15
-        return UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: size, weight: weight), maximumPointSize: max)
+        let size = ThemeTable.current.state.desktopLook ? InkBotFont.desktopSpec(.subheadline).size : 15
+        return UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: size, weight: weight), maximumPointSize: max)
     }
 
     /// [mac] Stress test 2026-10-28 #12: the title in its own weight and colour, then the message, in one label.

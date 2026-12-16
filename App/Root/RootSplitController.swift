@@ -99,7 +99,7 @@ final class RootSplitController: UIViewController {
 
     private func installTabletBar() {
         tabletBar.accessibilityIdentifier = "pane.toolbar"
-        tabletBar.backgroundColor = HQPalette.page
+        tabletBar.backgroundColor = InkBotPalette.page
         navigationToggle.accessibilityIdentifier = "pane.navigationToggle"
         navigationToggle.setImage(UIImage(systemName: "sidebar.leading"), for: .normal)
         navigationToggle.addAction(UIAction { [weak self] _ in self?.toggleInkBotNavigation() }, for: .touchUpInside)
@@ -120,11 +120,11 @@ final class RootSplitController: UIViewController {
                 var configuration = button.configuration
                 configuration?.background.backgroundColor = button.isSelected ? button.tintColor.withAlphaComponent(0.10) : .clear
                 configuration?.background.cornerRadius = 12
-                configuration?.baseForegroundColor = button.isSelected ? button.tintColor : HQPalette.label2
+                configuration?.baseForegroundColor = button.isSelected ? button.tintColor : InkBotPalette.label2
                 button.configuration = configuration
             }
         }
-        tabletTitle.font = HQFont.preferred(.headline)
+        tabletTitle.font = InkBotFont.preferred(.headline)
         tabletTitle.adjustsFontForContentSizeCategory = true
         tabletTitle.textAlignment = .center
         for child in [navigationToggle, listToggleButton, focusToggle, tabletTitle] as [UIView] { tabletBar.addSubview(child) }
@@ -234,9 +234,9 @@ final class RootSplitController: UIViewController {
     #if targetEnvironment(macCatalyst)
     /// [mac] The list pane is wider on the Mac to start with (the Mac draws the app at 77 %, so the iPad's 375 pt was
     /// 289 pt on its screen), and the line between the panes drags it wider or narrower; the width is remembered.
-    static let listWidthKey = MacSavedWidth.key("HQListPaneWidth")
-    static let listHiddenKey = "HQMacListHidden"
-    static let boardPanelWidthKey = MacSavedWidth.key("HQMacKanbanPanelWidth")
+    static let listWidthKey = MacSavedWidth.key("InkBotListPaneWidth")
+    static let listHiddenKey = "InkBotMacListHidden"
+    static let boardPanelWidthKey = MacSavedWidth.key("InkBotMacKanbanPanelWidth")
     private let grip = UIView()
     private var gripHovered = false
     private var dragStart: CGFloat = 0
@@ -247,7 +247,7 @@ final class RootSplitController: UIViewController {
     /// list left the chat the smallest share, so the list starts at the narrowest (320) there, and a drag in a window
     /// that narrow is kept apart from the wide one's (`narrowListWidthKey`).
     static let narrowWindow: CGFloat = MacIdiom.pt(1400)
-    static let narrowListWidthKey = MacSavedWidth.key("HQListPaneWidthNarrow")
+    static let narrowListWidthKey = MacSavedWidth.key("InkBotListPaneWidthNarrow")
     /// [mac-tools] A task's panel beside Kanban's board: its narrowest and widest.
     static let boardNarrowest = MacIdiom.pt(400), boardWidest = MacIdiom.pt(640)
     private func preferredSidebar(window: CGFloat) -> CGFloat? {
@@ -309,24 +309,24 @@ final class RootSplitController: UIViewController {
         #endif
         let panes = panesSize(Self.debugSize(size))
         layout = decideLayout(for: panes, window: Self.debugSize(size).width)
-        noteOpeningSize(layout, panes: panes, window: Self.debugSize(size), pixel: HQShape.pixel(UITraitCollection.current.displayScale))
+        noteOpeningSize(layout, panes: panes, window: Self.debugSize(size), pixel: InkBotShape.pixel(UITraitCollection.current.displayScale))
         if layout.isDouble { sweepTabsIntoDetail() }
         _ = Self.keysWatch   // [ipad-polish] where the keyboard is, for `guideIsDead`
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(wentAway), name: UIScene.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(cameBack), name: UIScene.willEnterForegroundNotification, object: nil)
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugSnapshotResize") { replaySnapshotResizes() }
-        // [ipad-polish] `-HQDebugNarrowAt <seconds>` / `-HQDebugWidenAt <seconds>`: the stand-in window goes to the phone
+        if UserDefaults.standard.bool(forKey: "InkBotDebugSnapshotResize") { replaySnapshotResizes() }
+        // [ipad-polish] `-InkBotDebugNarrowAt <seconds>` / `-InkBotDebugWidenAt <seconds>`: the stand-in window goes to the phone
         // layout (420 pt) and back that long after launch, to watch a chat cross between the panes without a UI test.
-        for (key, width) in [("HQDebugNarrowAt", CGFloat(420) as CGFloat?), ("HQDebugWidenAt", nil)] {
+        for (key, width) in [("InkBotDebugNarrowAt", CGFloat(420) as CGFloat?), ("InkBotDebugWidenAt", nil)] {
             let at = UserDefaults.standard.double(forKey: key)
             guard at > 0 else { continue }
             DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in self?.setDebugSize(width: width, height: nil) }
         }
         #if !targetEnvironment(macCatalyst)
-        // [ipad-polish] `-HQDebugHideListAt <seconds>`: the list is put away that long after launch (pictures).
-        let hideAt = UserDefaults.standard.double(forKey: "HQDebugHideListAt")
+        // [ipad-polish] `-InkBotDebugHideListAt <seconds>`: the list is put away that long after launch (pictures).
+        let hideAt = UserDefaults.standard.double(forKey: "InkBotDebugHideListAt")
         if hideAt > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + hideAt) { [weak self] in self?.setListHidden(true) } }
         #endif
         #endif
@@ -336,11 +336,11 @@ final class RootSplitController: UIViewController {
 
     var isDouble: Bool { layout.isDouble }
 
-    /// [duo] An iPhone that unfolds (`AppRoot.foldable`). DEBUG `-HQDebugDuoUpright YES` pretends so on an iPad, for
-    /// pictures of the open Duo held upright (a stand-in window from `-HQDebugPaneWidth`).
+    /// [duo] An iPhone that unfolds (`AppRoot.foldable`). DEBUG `-InkBotDebugDuoUpright YES` pretends so on an iPad, for
+    /// pictures of the open Duo held upright (a stand-in window from `-InkBotDebugPaneWidth`).
     private static var foldable: Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugDuoUpright") { return true }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugDuoUpright") { return true }
         #endif
         return AppRoot.foldable
     }
@@ -374,7 +374,7 @@ final class RootSplitController: UIViewController {
         macCanvas.addSubview(listShade)
         macCanvas.addSubview(tabs.view)
         hairline.autoresizingMask = []
-        hairline.backgroundColor = HQPalette.paneLine
+        hairline.backgroundColor = InkBotPalette.paneLine
         hairline.isUserInteractionEnabled = false
         macCanvas.addSubview(hairline)
         macSidebar.autoresizingMask = []
@@ -390,12 +390,12 @@ final class RootSplitController: UIViewController {
         grip.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:))))
         macCanvas.addSubview(grip)
         #else
-        view.backgroundColor = Self.debugWidth != nil || Self.debugHeight != nil ? .black : HQPalette.page
+        view.backgroundColor = Self.debugWidth != nil || Self.debugHeight != nil ? .black : InkBotPalette.page
         view.addSubview(detail.view)
         view.addSubview(listShade)
         view.addSubview(tabs.view)
         installTabletBar()
-        hairline.backgroundColor = HQPalette.separator   // the theme's line, as the lists' own hairlines
+        hairline.backgroundColor = InkBotPalette.separator   // the theme's line, as the lists' own hairlines
         hairline.isUserInteractionEnabled = false
         view.addSubview(hairline)
         #endif
@@ -453,14 +453,14 @@ final class RootSplitController: UIViewController {
             self.view.setNeedsLayout()
             // Mac polish #1: a chat a layout moved never forces another from inside it; the next pass places the panel.
             guard !self.applyingLayout else { return }
-            guard self.view.window != nil, !HQMotion.reduced else { self.view.layoutIfNeeded(); return }
+            guard self.view.window != nil, !InkBotMotion.reduced else { self.view.layoutIfNeeded(); return }
             self.slideInspector()
         }
         #endif
         detail.view.accessibilityIdentifier = "pane.detail"
         #if DEBUG
-        // [duo] -HQDebugDuoUpright: the Duo's 84 pt status column down the right edge, kept clear as on the device.
-        if UserDefaults.standard.bool(forKey: "HQDebugDuoUpright") { detail.additionalSafeAreaInsets.right = 84 }
+        // [duo] -InkBotDebugDuoUpright: the Duo's 84 pt status column down the right edge, kept clear as on the device.
+        if UserDefaults.standard.bool(forKey: "InkBotDebugDuoUpright") { detail.additionalSafeAreaInsets.right = 84 }
         #endif
         placePanes()
     }
@@ -540,7 +540,7 @@ final class RootSplitController: UIViewController {
         macCanvas.traitOverrides[MacGlassCanvasTrait.self] = glass
         macCanvas.isOpaque = !glass
         macCanvas.backgroundColor = MacGlassShell.canvasSurfaceColor
-        macCanvas.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+        macCanvas.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
         macCanvas.layer.borderColor = MacGlassShell.canvasBorderColor.resolvedColor(with: traitCollection).cgColor
         hairline.backgroundColor = dark ? UIColor(white: 1, alpha: 0.08) : UIColor(white: 0, alpha: 0.06)
         macBackdrop.refresh()
@@ -682,7 +682,7 @@ final class RootSplitController: UIViewController {
             if AppRoot.foldable, lastSize != .zero { setNeedsUpdateOfSupportedInterfaceOrientations() }
             lastSize = rect.size
         }
-        noteOpeningSize(next, panes: rect.size, window: windowRect.size, pixel: HQShape.pixel(traitCollection.displayScale))
+        noteOpeningSize(next, panes: rect.size, window: windowRect.size, pixel: InkBotShape.pixel(traitCollection.displayScale))
         if next != layout {
             let was = layout
             layout = next
@@ -712,7 +712,7 @@ final class RootSplitController: UIViewController {
     private func placePanes() {
         guard isViewLoaded else { return }
         let rect = contentRect
-        let pixel = HQShape.pixel(traitCollection.displayScale)
+        let pixel = InkBotShape.pixel(traitCollection.displayScale)
         var tabsFrame = rect, detailFrame = rect, lineFrame = CGRect.zero
         if case .double(0) = layout {
             // [bots-rail] The Bots list folded into the sidebar's heads: the chat takes the whole room. The list keeps a
@@ -776,7 +776,7 @@ final class RootSplitController: UIViewController {
         if macCanvas.frame != shell.canvas { macCanvas.frame = shell.canvas }
         let canvasBounds = CGRect(origin: .zero, size: shell.canvas.size)   // the panes' own space, inside the card
         macSidebar.isHidden = !inkBotNavigationVisible
-        macSidebar.backgroundColor = overlayNavigation ? HQPalette.page : .clear
+        macSidebar.backgroundColor = overlayNavigation ? InkBotPalette.page : .clear
         navigationShade.frame = windowRect
         navigationShade.isHidden = !overlayNavigation
         macCanvas.accessibilityElementsHidden = overlayNavigation
@@ -904,7 +904,7 @@ final class RootSplitController: UIViewController {
             UserDefaults.standard.removeObject(forKey: key)
         }
         view.setNeedsLayout()
-        HQMotion.animate(HQMotion.pane, options: [.curveEaseOut, .beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
+        InkBotMotion.animate(InkBotMotion.pane, options: [.curveEaseOut, .beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
     }
 
     /// The Mac's left-right arrows over the line, so it reads as something to drag.
@@ -974,8 +974,8 @@ final class RootSplitController: UIViewController {
         first.navigationItem.largeTitleDisplayMode = .never
         settleMoves()
         let swap = { self.detail.setViewControllers(screens, animated: false) }
-        if animated, detail.viewIfLoaded?.window != nil, !HQMotion.reduced {
-            UIView.transition(with: detail.view, duration: HQMotion.quick, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+        if animated, detail.viewIfLoaded?.window != nil, !InkBotMotion.reduced {
+            UIView.transition(with: detail.view, duration: InkBotMotion.quick, options: [.transitionCrossDissolve, .allowUserInteraction]) {
                 UIView.performWithoutAnimation(swap)
             }
         } else {
@@ -1002,8 +1002,8 @@ final class RootSplitController: UIViewController {
         }
         #endif
         let swap = { self.detail.setViewControllers([empty], animated: false) }
-        if animated, isDouble, detail.viewIfLoaded?.window != nil, !HQMotion.reduced {
-            UIView.transition(with: detail.view, duration: HQMotion.quick, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+        if animated, isDouble, detail.viewIfLoaded?.window != nil, !InkBotMotion.reduced {
+            UIView.transition(with: detail.view, duration: InkBotMotion.quick, options: [.transitionCrossDissolve, .allowUserInteraction]) {
                 UIView.performWithoutAnimation(swap)
             }
         } else {
@@ -1081,7 +1081,7 @@ final class RootSplitController: UIViewController {
             let moved = Array(screens[index...])
             // Only what goes to the right pane stays attached; another tab's chat really closes.
             if stack === selected, detailIsEmpty { moved.forEach { ($0 as? ChatViewController)?.movingBetweenPanes = true } }
-            let focused = stack === selected ? moved.last?.viewIfLoaded?.hqFirstResponder : nil
+            let focused = stack === selected ? moved.last?.viewIfLoaded?.inkBotFirstResponder : nil
             Self.lowerKeyboard(focused)
             PaneNavigationController.passThrough { stack.setViewControllers(Array(screens[..<index]), animated: false) }
             guard stack === selected, detailIsEmpty else { continue }
@@ -1121,7 +1121,7 @@ final class RootSplitController: UIViewController {
     // MARK: Hiding the list (Mac)
 
     /// Manual list collapse on Mac (workspace bar list toggle, ⇧⌘L, or clicking the active Sessions/Bots rail icon),
-    /// persisted across launches via `HQMacListHidden`.
+    /// persisted across launches via `InkBotMacListHidden`.
     private(set) var macListHidden: Bool = {
         MacSidebar.ensureSlimRailDefaults()
         return UserDefaults.standard.bool(forKey: RootSplitController.listHiddenKey)
@@ -1235,9 +1235,9 @@ final class RootSplitController: UIViewController {
         guard isViewLoaded else { return }
         if hidden, edgeSwipe.view == nil { detail.view.addGestureRecognizer(edgeSwipe) }
         view.setNeedsLayout()
-        guard animated, view.window != nil, !HQMotion.reduced else { view.layoutIfNeeded(); return }
+        guard animated, view.window != nil, !InkBotMotion.reduced else { view.layoutIfNeeded(); return }
         slidingList = hidden
-        HQMotion.animate(HQMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState], changes: { self.view.layoutIfNeeded() }, completion: { _ in
+        InkBotMotion.animate(InkBotMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState], changes: { self.view.layoutIfNeeded() }, completion: { _ in
             self.slidingList = false
             let folded = self.layout == .double(sidebar: 0) && !self.overlayList
             if self.tabs.view.isHidden != folded { self.tabs.view.isHidden = folded }
@@ -1344,7 +1344,7 @@ final class RootSplitController: UIViewController {
     /// cut off by an edge that had not arrived yet, and a place switch cut hard where a chat picked from a list fades.
     /// The picture sits under the sidebar and the inspector and takes no clicks. Nothing under Reduce Motion.
     private func fadePanes() {
-        guard panesGhost == nil, isViewLoaded, view.window != nil, !HQMotion.reduced else { return }
+        guard panesGhost == nil, isViewLoaded, view.window != nil, !InkBotMotion.reduced else { return }
         var rect = macCanvas.bounds
         // Not the inspector's own picture: the panel slides, and a still copy of it fading in place would blur that.
         let panel = inspector.view.isHidden ? .null : inspector.view.frame.intersection(rect)
@@ -1359,7 +1359,7 @@ final class RootSplitController: UIViewController {
         old.accessibilityElementsHidden = true
         macCanvas.insertSubview(old, belowSubview: inspector.view)
         panesGhost = old
-        HQMotion.animate(HQMotion.quick, options: [.curveEaseOut, .allowUserInteraction], changes: { old.alpha = 0 },   // motion-ok: opacity only
+        InkBotMotion.animate(InkBotMotion.quick, options: [.curveEaseOut, .allowUserInteraction], changes: { old.alpha = 0 },   // motion-ok: opacity only
                          completion: { _ in old.removeFromSuperview() })
     }
 
@@ -1373,7 +1373,7 @@ final class RootSplitController: UIViewController {
         let to = inspector.view.frame
         guard from != to else { settleInspector(); return }
         UIView.performWithoutAnimation { inspector.view.frame = from }
-        HQMotion.animate(HQMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
+        InkBotMotion.animate(InkBotMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
                          changes: { self.inspector.view.frame = to }, completion: { _ in self.settleInspector() })
     }
 
@@ -1402,12 +1402,12 @@ final class RootSplitController: UIViewController {
         if fold { AppLog.note("mac", listFolded ? "bots list folded into the rail" : "list pane back beside the rail") }
         if listWide != placedWide { AppLog.note("mac", listWide ? "page takes the whole width" : "list pane back beside the right pane") }
         view.setNeedsLayout()
-        guard animated, view.window != nil, !HQMotion.reduced else { view.layoutIfNeeded(); return }
+        guard animated, view.window != nil, !InkBotMotion.reduced else { view.layoutIfNeeded(); return }
         #if targetEnvironment(macCatalyst)
         fadePanes()   // [mac-feel] one cross-fade: the list no longer pops out while the chat's edge glides over cut-off rows
         UIView.performWithoutAnimation { view.layoutIfNeeded() }
         #else
-        HQMotion.animate(HQMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
+        InkBotMotion.animate(InkBotMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
         #endif
     }
 
@@ -1436,7 +1436,7 @@ final class RootSplitController: UIViewController {
             let moved = detailScreens
             AppLog.trace("nav", "tab switch: \(moved.count) screen(s) back over their own tab's list")
             moved.forEach { ($0 as? ChatViewController)?.movingBetweenPanes = true }
-            Self.lowerKeyboard(moved.last?.viewIfLoaded?.hqFirstResponder)
+            Self.lowerKeyboard(moved.last?.viewIfLoaded?.inkBotFirstResponder)
             detail.setViewControllers([DetailPlaceholderViewController()], animated: false)
             moved.first?.hidesBottomBarWhenPushed = true
             PaneNavigationController.passThrough { origin.setViewControllers(origin.viewControllers + moved, animated: false) }
@@ -1515,7 +1515,7 @@ final class RootSplitController: UIViewController {
         }
         // Resign any active chat composer / search responder before opening the modal so keystrokes typed after ⌘,
         // never go to the chat composer behind Settings.
-        settingsPreviousResponder = view.hqFirstResponder
+        settingsPreviousResponder = view.inkBotFirstResponder
         view.endEditing(true)
 
         settingsTransitionID += 1
@@ -1542,12 +1542,12 @@ final class RootSplitController: UIViewController {
         }
         if let then { then(controller.router) }
 
-        let doAnimate = animated && !HQMotion.reduced && view.window != nil
+        let doAnimate = animated && !InkBotMotion.reduced && view.window != nil
         if doAnimate {
             modal.scrimView.alpha = 0
             modal.cardShadow.alpha = 0
             modal.cardShadow.transform = CGAffineTransform(scaleX: 0.96, y: 0.96)
-            HQMotion.animate(HQMotion.quick, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], changes: {
+            InkBotMotion.animate(InkBotMotion.quick, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], changes: {
                 modal.scrimView.alpha = 1
                 modal.cardShadow.alpha = 1
                 modal.cardShadow.transform = .identity
@@ -1578,10 +1578,10 @@ final class RootSplitController: UIViewController {
             modal.removeFromParent()
         }
 
-        let doAnimate = animated && !HQMotion.reduced && view.window != nil
+        let doAnimate = animated && !InkBotMotion.reduced && view.window != nil
         if doAnimate {
             modalView.isUserInteractionEnabled = false
-            HQMotion.animate(0.15, options: [.curveEaseIn, .beginFromCurrentState], changes: {
+            InkBotMotion.animate(0.15, options: [.curveEaseIn, .beginFromCurrentState], changes: {
                 modal.scrimView.alpha = 0
                 modal.cardShadow.alpha = 0
                 modal.cardShadow.transform = CGAffineTransform(scaleX: 0.97, y: 0.97)
@@ -1693,7 +1693,7 @@ final class RootSplitController: UIViewController {
         guard let target = origin.flatMap({ origin in stacks.first { $0 === origin } }) ?? (tabs.controller(for: .bots) as? UINavigationController)
                 ?? stacks.first else { return }
         moved.forEach { ($0 as? ChatViewController)?.movingBetweenPanes = true }
-        let focused = moved.last?.viewIfLoaded?.hqFirstResponder
+        let focused = moved.last?.viewIfLoaded?.inkBotFirstResponder
         Self.lowerKeyboard(focused)
         detail.setViewControllers([DetailPlaceholderViewController()], animated: false)
         syncListToggle()   // [ipad-polish] off the screen that is about to need its Back
@@ -1798,14 +1798,14 @@ final class RootSplitController: UIViewController {
         AppLog.note("screen", "keyboard guide set up again after a move between panes (\(guideIsDead(screen) ? "still dead" : "ok"))")
     }
 
-    // MARK: DEBUG: a smaller "window" for UI tests (`-HQDebugPaneWidth <points>`, `-HQDebugPaneHeight <points>`)
+    // MARK: DEBUG: a smaller "window" for UI tests (`-InkBotDebugPaneWidth <points>`, `-InkBotDebugPaneHeight <points>`)
 
     #if DEBUG
-    static var debugWidth: CGFloat? = UserDefaults.standard.object(forKey: "HQDebugPaneWidth").flatMap { _ in
-        CGFloat(UserDefaults.standard.double(forKey: "HQDebugPaneWidth"))
+    static var debugWidth: CGFloat? = UserDefaults.standard.object(forKey: "InkBotDebugPaneWidth").flatMap { _ in
+        CGFloat(UserDefaults.standard.double(forKey: "InkBotDebugPaneWidth"))
     }
-    static var debugHeight: CGFloat? = UserDefaults.standard.object(forKey: "HQDebugPaneHeight").flatMap { _ in
-        CGFloat(UserDefaults.standard.double(forKey: "HQDebugPaneHeight"))
+    static var debugHeight: CGFloat? = UserDefaults.standard.object(forKey: "InkBotDebugPaneHeight").flatMap { _ in
+        CGFloat(UserDefaults.standard.double(forKey: "InkBotDebugPaneHeight"))
     }
     /// Tests and the stress sweep change the stand-in window's size while the app runs.
     func setDebugSize(width: CGFloat?, height: CGFloat?) {
@@ -1815,13 +1815,13 @@ final class RootSplitController: UIViewController {
         #if targetEnvironment(macCatalyst)
         view.backgroundColor = width != nil || height != nil ? .black : .clear
         #else
-        view.backgroundColor = width != nil || height != nil ? .black : HQPalette.page
+        view.backgroundColor = width != nil || height != nil ? .black : InkBotPalette.page
         #endif
         view.setNeedsLayout()
         view.layoutIfNeeded()
     }
 
-    /// `-HQDebugSnapshotResize YES`: going to the background narrows the stand-in window to the phone layout and widens
+    /// `-InkBotDebugSnapshotResize YES`: going to the background narrows the stand-in window to the phone layout and widens
     /// it back, as a real iPad does for its app-switcher snapshots (the simulator doesn't).
     private func replaySnapshotResizes() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1844,7 +1844,7 @@ final class RootSplitController: UIViewController {
 
 extension UIView {
     /// The first responder inside this view, if any.
-    var hqFirstResponder: UIView? {
+    var inkBotFirstResponder: UIView? {
         #if targetEnvironment(macCatalyst)
         let hostWindow = (self as? UIWindow) ?? window
         if let hostWindow, hostWindow.isKeyWindow {
@@ -1854,7 +1854,7 @@ extension UIView {
         }
         #endif
         if isFirstResponder { return self }
-        for child in subviews { if let found = child.hqFirstResponder { return found } }
+        for child in subviews { if let found = child.inkBotFirstResponder { return found } }
         return nil
     }
 }
@@ -1865,7 +1865,7 @@ extension UIResponder {
     /// and its field only draws the caret, so asking `is UIKeyInput` read "nothing has the keyboard": the Mac's
     /// type-to-chat then moved every letter typed in the search into the chat's message box (tester report, Nov 20;
     /// seen in the running app: first responder `UISearchBar`, focused item its `UISearchBarTextField`).
-    var hqTypingInput: UIKeyInput? {
+    var inkBotTypingInput: UIKeyInput? {
         if let input = self as? UIKeyInput { return input }
         if let bar = self as? UISearchBar { return bar.searchTextField }
         return nil

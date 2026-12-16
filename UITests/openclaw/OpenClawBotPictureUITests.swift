@@ -19,8 +19,8 @@ final class OpenClawBotPictureUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment = ["HQN_SIGNIN_URL": url, "HQN_SIGNIN_OPENCLAW_TOKEN": "demo-token-123"]
         app.launchArguments = [
-            "-HQDebugResetAccounts", "YES", "-HQDebugThemeSide", "openclaw", "-HQDebugDesktopLook", "NO",
-            "-HQDebugTour", "editbot", "-HQDebugTourBot", "wren", "-HQDebugBotPhoto", file.path,
+            "-InkBotDebugResetAccounts", "YES", "-InkBotDebugThemeSide", "openclaw", "-InkBotDebugDesktopLook", "NO",
+            "-InkBotDebugTour", "editbot", "-InkBotDebugTourBot", "wren", "-InkBotDebugBotPhoto", file.path,
             "-dispatch.notifications.asked", "YES"
         ]
         let save = app.buttons["edit-bot.save"]

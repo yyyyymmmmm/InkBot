@@ -88,7 +88,7 @@ final class PromptsPageModel {
     func copy(_ prompt: SavedPrompt) {
         UIPasteboard.general.string = prompt.text
         Haptics.play(.success)
-        HQToast.copied(over: host?.view)
+        InkBotToast.copied(over: host?.view)
     }
 
     /// Edit is offered only while there are prompts.
@@ -126,19 +126,19 @@ struct PromptsView: View {
             if model.offersDraft && !model.editing {
                 Section {
                     Button { model.saveDraft() } label: {
-                        Label("Save Current Message", systemImage: "square.and.arrow.down").foregroundStyle(Color.hqTint)
+                        Label("Save Current Message", systemImage: "square.and.arrow.down").foregroundStyle(Color.inkBotTint)
                     }
                     .accessibilityIdentifier("prompts.saveDraft")
-                } footer: { HQSectionFooter {
-                    Text(model.draft).lineLimit(2).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                } footer: { InkBotSectionFooter {
+                    Text(model.draft).lineLimit(2).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
             if model.prompts.isEmpty {
                 if !centred {   // [mac] Stress test 2026-10-28 round 9: else drawn over the List, centred (below)
                     emptyState
-                    .hqMacEmptyPlacement()   // [mac] Stress test 2026-10-28 #9: the one lift, centred in the sheet, no box
-                    .hqMacListedEmptyState(above: model.offersDraft && !model.editing ? 140 : 40)
+                    .inkBotMacEmptyPlacement()   // [mac] Stress test 2026-10-28 #9: the one lift, centred in the sheet, no box
+                    .inkBotMacListedEmptyState(above: model.offersDraft && !model.editing ? 140 : 40)
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("prompts.empty")
                 }
@@ -153,18 +153,18 @@ struct PromptsView: View {
                                 Button(role: .destructive) { model.delete(prompt) } label: { Label("Delete", systemImage: "trash") }
                             }
                             .springSwipeActions(edge: .leading, onFullSwipe: { model.edit(prompt) }) {
-                                Button { model.edit(prompt) } label: { Label("Edit", systemImage: "pencil") }.tint(Color.hqTint)
+                                Button { model.edit(prompt) } label: { Label("Edit", systemImage: "pencil") }.tint(Color.inkBotTint)
                             }
                             .accessibilityIdentifier("prompts.row.\(prompt.displayTitle)")
                         .springDelete { model.delete(prompt) }
                     }
                     .onDelete { model.delete(at: $0) }
                     .onMove { model.move(from: $0, to: $1) }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("A \(DeviceWord.tap) puts the prompt in the message box. Kept on this \(DeviceWord.name), for every bot and chat.")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
         }
         .environment(\.editMode, Binding(get: { model.editing ? .active : .inactive },
@@ -172,10 +172,10 @@ struct PromptsView: View {
         // [mac] Stress test 2026-10-31: with no sections the iOS look's List drew white, where every other sheet is the
         // grouped page's grey; the page colour itself while it is empty (the closest scroll background wins).
         // [mac-audit] Owner 2026-11-02 #8: otherwise, on the Mac, nothing is said here. An `.automatic` here was the
-        // closest too, so it won over `hqGroupedPage`'s hidden one: the Desktop Look's sheet (and a dark or coloured
+        // closest too, so it won over `inkBotGroupedPage`'s hidden one: the Desktop Look's sheet (and a dark or coloured
         // page's) was iOS's grey under its bar. The iPhone keeps its `.automatic`.
         .modifier(MacEmptyPromptsPage(on: macEmptyPage))
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .overlay {
             // [mac] Stress test 2026-10-28 round 9: with nothing else in the sheet the state stands over the empty List,
@@ -201,14 +201,14 @@ struct PromptsView: View {
         String(localized: "Keep the prompts you use often here. A \(DeviceWord.tap) puts one in the message box.")
     }
 
-    /// [design-study step 2] The one empty state (`HQEmptyStateView`) in every look: symbol, title, line and New Prompt
+    /// [design-study step 2] The one empty state (`InkBotEmptyStateView`) in every look: symbol, title, line and New Prompt
     /// (the Mac's "New Prompt…" opens a form, as New Job… does). On the glass the button is the sheets' solid action.
     @ViewBuilder private var emptyState: some View {
-        HQEmptyStateView(symbol: "text.book.closed", title: String(localized: "No Prompts Yet"), text: emptyWords, placement: .row) {
+        InkBotEmptyStateView(symbol: "text.book.closed", title: String(localized: "No Prompts Yet"), text: emptyWords, placement: .row) {
             if GlassSheetKit.designed {
-                Button("New Prompt") { model.edit(nil) }.hqSheetActionButtonStyle()
+                Button("New Prompt") { model.edit(nil) }.inkBotSheetActionButtonStyle()
             } else {
-                Button(DeviceWord.isMac ? "New Prompt…" : "New Prompt") { model.edit(nil) }.hqBorderedButtonStyle()
+                Button(DeviceWord.isMac ? "New Prompt…" : "New Prompt") { model.edit(nil) }.inkBotBorderedButtonStyle()
             }
         }
     }
@@ -219,9 +219,9 @@ struct SavedPromptRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(prompt.displayTitle).foregroundStyle(Color.hqLabel).lineLimit(1)
+            Text(prompt.displayTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
             if !prompt.preview.isEmpty {
-                Text(prompt.preview).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(2)
+                Text(prompt.preview).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
             }
         }
         .padding(.vertical, dp(2))
@@ -252,9 +252,9 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = prompt == nil ? String(localized: "New Prompt") : String(localized: "Edit Prompt")
-        view.backgroundColor = HQPalette.sheetPage   // [glass-design] the glass shows around the card at half height
+        view.backgroundColor = InkBotPalette.sheetPage   // [glass-design] the glass shows around the card at half height
         navigationItem.hidesBackButton = true
-        let cancel = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in self?.cancel() })
+        let cancel = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in self?.cancel() })
         cancel.accessibilityIdentifier = "prompt.cancel"
         navigationItem.leftBarButtonItem = cancel
         // [Mac UI check 2026-11-13] L5: a titled Save, so the bar's disabled stand-in can say "Save" as Edit Bot's does
@@ -273,28 +273,28 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
         #else
         // [glass-design] The sheets' solid card in the iOS look (the grouped card it had matched the grouped page, so the
         // fields had no visible card at all); the Desktop Look keeps its card.
-        card.backgroundColor = GlassSheetKit.designed ? HQPalette.sheetCard : HQPalette.groupedCard
+        card.backgroundColor = GlassSheetKit.designed ? InkBotPalette.sheetCard : InkBotPalette.groupedCard
         card.layer.cornerRadius = GlassSheetKit.designed ? GlassSheetKit.cardRadius : 12
         card.layer.cornerCurve = .continuous
-        card.hqGlassEdge()
+        card.inkBotGlassEdge()
         #endif
         // [glass-design] Placeholders in the card's faintest readable ink (label 3 read 2.5:1 on the card).
-        titleField.attributedPlaceholder = NSAttributedString(string: String(localized: "Title (optional)"), attributes: [.foregroundColor: HQPalette.cardNote])
+        titleField.attributedPlaceholder = NSAttributedString(string: String(localized: "Title (optional)"), attributes: [.foregroundColor: InkBotPalette.cardNote])
         titleField.text = prompt?.title
-        titleField.font = HQFont.preferred(.body)
+        titleField.font = InkBotFont.preferred(.body)
         titleField.adjustsFontForContentSizeCategory = true
-        titleField.textColor = HQPalette.label
+        titleField.textColor = InkBotPalette.label
         titleField.clearButtonMode = .whileEditing
         titleField.returnKeyType = .next
         titleField.accessibilityIdentifier = "prompt.title"
         titleField.addAction(UIAction { [weak self] _ in self?.textView.becomeFirstResponder() }, for: .editingDidEndOnExit)
         titleField.addAction(UIAction { [weak self] _ in self?.textChanged() }, for: .editingChanged)
         let rule = UIView()
-        rule.backgroundColor = HQPalette.separator
+        rule.backgroundColor = InkBotPalette.separator
         textView.text = prompt?.text
-        textView.font = HQFont.preferred(.body)
+        textView.font = InkBotFont.preferred(.body)
         textView.adjustsFontForContentSizeCategory = true
-        textView.textColor = HQPalette.label
+        textView.textColor = InkBotPalette.label
         textView.backgroundColor = .clear
         textView.textContainerInset = UIEdgeInsets(top: dp(10), left: 0, bottom: dp(10), right: 0)
         textView.textContainer.lineFragmentPadding = 0
@@ -302,9 +302,9 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
         textView.accessibilityIdentifier = "prompt.text"
         textView.accessibilityLabel = String(localized: "Prompt")
         placeholder.text = String(localized: "Write the prompt…")
-        placeholder.font = HQFont.preferred(.body)
+        placeholder.font = InkBotFont.preferred(.body)
         placeholder.adjustsFontForContentSizeCategory = true
-        placeholder.textColor = HQPalette.cardNote
+        placeholder.textColor = InkBotPalette.cardNote
         placeholder.isAccessibilityElement = false     // the look of a placeholder; the text view says "Prompt"
 
         for v in [card, titleField, rule, textView, placeholder] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false }
@@ -326,7 +326,7 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
             rule.topAnchor.constraint(equalTo: titleField.bottomAnchor, constant: dp(2)),
             rule.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: dp(16)),
             rule.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            rule.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)),
+            rule.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)),
             textView.topAnchor.constraint(equalTo: rule.bottomAnchor),
             textView.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: dp(16)),
             textView.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -dp(16)),
@@ -341,11 +341,11 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
     #if targetEnvironment(macCatalyst)
     private func paintCard() {
         let desktop = Theme.isDesktop
-        card.backgroundColor = desktop ? .clear : HQPalette.sheetCard
+        card.backgroundColor = desktop ? .clear : InkBotPalette.sheetCard
         card.layer.cornerRadius = desktop ? DesktopRows.radius : GlassSheetKit.cardRadius
         card.layer.cornerCurve = .continuous
-        card.layer.borderWidth = desktop ? HQShape.hairline : 0
-        card.layer.borderColor = desktop ? HQPalette.stroke.resolvedColor(with: traitCollection).cgColor : nil
+        card.layer.borderWidth = desktop ? InkBotShape.hairline : 0
+        card.layer.borderColor = desktop ? InkBotPalette.stroke.resolvedColor(with: traitCollection).cgColor : nil
     }
     #endif
 
@@ -400,7 +400,7 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
 }
 
 /// [mac] The empty iOS-look sheet's page: the List's own background hidden and the sheet's page drawn (see the call);
-/// on the Mac otherwise `hqGroupedPage` decides.
+/// on the Mac otherwise `inkBotGroupedPage` decides.
 private struct MacEmptyPromptsPage: ViewModifier {
     let on: Bool
 
@@ -408,7 +408,7 @@ private struct MacEmptyPromptsPage: ViewModifier {
         if on {
             content
                 .scrollContentBackground(.hidden)
-                .background { Color(uiColor: HQPalette.sheetPage).ignoresSafeArea() }
+                .background { Color(uiColor: InkBotPalette.sheetPage).ignoresSafeArea() }
         } else if DeviceWord.isMac {
             content
         } else {

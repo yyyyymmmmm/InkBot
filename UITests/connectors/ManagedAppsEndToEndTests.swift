@@ -422,8 +422,8 @@ final class ManagedAppsEndToEndTests: XCTestCase {
         let app = XCUIApplication()
         let dark = ProcessInfo.processInfo.environment["HQN_SHOTS_DARK"] == "1"
         let desktop = ProcessInfo.processInfo.environment["HQN_DESKTOP_LOOK"] == "1"
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES"] + (dark ? ["-hqn.appearance", "dark"] : [])
-            + ["-HQDebugDesktopLook", desktop ? "YES" : "NO"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES"] + (dark ? ["-hqn.appearance", "dark"] : [])
+            + ["-InkBotDebugDesktopLook", desktop ? "YES" : "NO"]
         if let language {
             app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", "zh_CN"]
         }

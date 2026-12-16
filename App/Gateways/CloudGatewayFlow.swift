@@ -15,8 +15,8 @@ import UIKit
     /// A gateway Nous hosts (`<name>.agents.nousresearch.com`): its row and the title menu offer Manage on Hermes Cloud….
     static func isCloud(_ url: URL?) -> Bool {
         #if DEBUG
-        // Screenshots: the fixture gateway passes for a Nous one (`-HQDebugCloudHost YES`).
-        if url != nil, UserDefaults.standard.bool(forKey: "HQDebugCloudHost") { return true }
+        // Screenshots: the fixture gateway passes for a Nous one (`-InkBotDebugCloudHost YES`).
+        if url != nil, UserDefaults.standard.bool(forKey: "InkBotDebugCloudHost") { return true }
         #endif
         return url?.host?.lowercased().hasSuffix(".agents.nousresearch.com") == true
     }
@@ -32,11 +32,11 @@ import UIKit
         model.gateways = settings.gateways
         model.openHost = agent?.host?.lowercased()
         let root = page(CloudGatewayView(model: model), title: CloudCopy.title)
-        (root as? CloudPage<HQScaledRoot<CloudGatewayView>>)?.keyRefresh = { [weak model] in Task { await model?.refresh() } }   // ⌘R, as a pull (the Mac has no pull)
+        (root as? CloudPage<InkBotScaledRoot<CloudGatewayView>>)?.keyRefresh = { [weak model] in Task { await model?.refresh() } }   // ⌘R, as a pull (the Mac has no pull)
         let nav = UINavigationController(rootViewController: root)
         model.presenter = { [weak nav] in nav }
         // [macpass-settings2] The word Cancel on the Mac, as Add Gateway… has (it was a bare ✕ there).
-        let close = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak nav, weak model] _ in
+        let close = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak nav, weak model] _ in
             // Once signed in to the new agent its gateway is saved: closing switches to it, as Open does.
             // While Nous builds, closing only stops the phone waiting: the agent carries on, and Hermes Cloud picks it up.
             if model?.phase == .success { model?.finish() } else { model?.leave(); nav?.dismiss(animated: true) }
@@ -132,12 +132,12 @@ import UIKit
     static func page<V: View>(_ view: V, title: String) -> UIViewController {
         let controller: UIViewController
         if let agentPage = view as? CloudAgentPage {
-            controller = CloudAgentHost(rootView: HQScaledRoot(agentPage), agentId: agentPage.id)
+            controller = CloudAgentHost(rootView: InkBotScaledRoot(agentPage), agentId: agentPage.id)
         } else {
-            controller = CloudPage(rootView: HQScaledRoot(view))
+            controller = CloudPage(rootView: InkBotScaledRoot(view))
         }
         controller.title = title
-        controller.view.backgroundColor = HQPalette.groupedPage
+        controller.view.backgroundColor = InkBotPalette.groupedPage
         controller.navigationItem.largeTitleDisplayMode = .never
         return controller
     }
@@ -822,17 +822,17 @@ enum CloudCopy {
     }
 
     private static var keyWindow: UIWindow? {
-        UIApplication.shared.hqKeyWindow   // [mac] the Settings window when it's in front (Mac polish #36)
+        UIApplication.shared.inkBotKeyWindow   // [mac] the Settings window when it's in front (Mac polish #36)
     }
 
     #if DEBUG
-    /// Screenshots (`-HQDebugCloudShot start|home|first|compose|gathering|working|waking|success|failed`, and an agent's
+    /// Screenshots (`-InkBotDebugCloudShot start|home|first|compose|gathering|working|waking|success|failed`, and an agent's
     /// pages: `agent|agent-stopped|agent-busy|resize|variables|delete`; App/Debug/DebugHooks.swift):
     /// a state with made-up agents and fields, no Portal.
-    /// When the debug success screen's sign-in finishes: 5 s before it opens, or `-HQDebugCloudDoneIn <seconds>` after
+    /// When the debug success screen's sign-in finishes: 5 s before it opens, or `-InkBotDebugCloudDoneIn <seconds>` after
     /// (a video of the hop, blink and burst). Seconds, not a negative "ago": a launch argument's value may not start with "-".
     private var debugDoneAgo: TimeInterval {
-        UserDefaults.standard.object(forKey: "HQDebugCloudDoneIn") == nil ? -5 : UserDefaults.standard.double(forKey: "HQDebugCloudDoneIn")
+        UserDefaults.standard.object(forKey: "InkBotDebugCloudDoneIn") == nil ? -5 : UserDefaults.standard.double(forKey: "InkBotDebugCloudDoneIn")
     }
 
     /// Tests: agents as if Portal had listed them, with nothing else shown.
@@ -841,7 +841,7 @@ enum CloudCopy {
         phase = .home
     }
 
-    /// Screenshots of the Gateway page's panel (`-HQDebugCloudHost YES`): made-up agents, the first at `host` (the
+    /// Screenshots of the Gateway page's panel (`-InkBotDebugCloudHost YES`): made-up agents, the first at `host` (the
     /// gateway in use), the second at another saved one when there is one. `state`: "panel", "panel-stopped",
     /// "panel-busy", "panel-signin".
     func debugPanel(_ state: String, host: URL, other: URL?) {
@@ -882,7 +882,7 @@ enum CloudCopy {
         case "home": phase = .home
         case "first": phase = .home; name = "Research Bot"
         case "compose":
-            phase = .home; name = "Inbox Helper"; values["size"] = UserDefaults.standard.bool(forKey: "HQDebugCloudMax") ? "max" : "pro"
+            phase = .home; name = "Inbox Helper"; values["size"] = UserDefaults.standard.bool(forKey: "InkBotDebugCloudMax") ? "max" : "pro"
             DispatchQueue.main.async { self.onRoute?(.compose) }
         case "working", "gathering", "waking":
             agentName = "Research Bot"; building = true

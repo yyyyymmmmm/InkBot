@@ -7,11 +7,11 @@ import SwiftUI
 extension CloudCopy {
     /// The dot beside an agent's status.
     static func statusColor(_ agent: CloudAgent) -> Color {
-        if agent.isFailed { return Color.hqRed }
-        if agent.isSleeping { return Color.hqTint }
+        if agent.isFailed { return Color.inkBotRed }
+        if agent.isSleeping { return Color.inkBotTint }
         if agent.isReady { return Color.green }
-        if agent.isStopped { return Color.hqLabel3 }
-        return Color.hqOrange
+        if agent.isStopped { return Color.inkBotLabel3 }
+        return Color.inkBotOrange
     }
 
     /// "Running · Pro · Virginia, US".
@@ -67,13 +67,13 @@ struct CloudAgentMenu: View {
             CloudAgentActions(model: model, agent: agent)
         } label: {
             Image(systemName: "ellipsis")
-                .font(Font.hq(.body, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.body, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: min(side, 44), height: min(side, 44))
                 // [ui-sizing] A 44 pt touch around the drawn ⋯ (it was 30 pt at the default size).
                 .contentShape(Rectangle().inset(by: -max(0, 44 - min(side, 44)) / 2))
         }
-        .hqIconLabel(CloudCopy.moreWord)
+        .inkBotIconLabel(CloudCopy.moreWord)
         .accessibilityIdentifier("cloud-agent-more-\(agent.name)")
     }
 }
@@ -88,7 +88,7 @@ struct CloudAgentPage: View {
 
     var body: some View {
         ZStack {
-            Color.hqGroupedPage.ignoresSafeArea()
+            Color.inkBotGroupedPage.ignoresSafeArea()
             if let agent = model.agent(id) {
                 CloudAgentDetail(model: model, agent: agent, connectable: connectable)
             }
@@ -115,7 +115,7 @@ private struct CloudAgentDetail: View {
                 let webapp = model.webappStatus[agent.id]
                 if up, !agent.isFailed, CloudDesktopWeb.address(agent.dashboardURL, webapp: webapp) != nil {
                     let webappBlocked = webapp?.state == .notAvailable
-                    CloudActionRow(symbol: "macwindow", tint: webappBlocked ? Color.hqLabel2 : Color.hqTint,
+                    CloudActionRow(symbol: "macwindow", tint: webappBlocked ? Color.inkBotLabel2 : Color.inkBotTint,
                                    title: CloudDesktopWeb.menuTitle,
                                    detail: webapp?.rowDetail ?? CloudDesktopWeb.rowDetail,
                                    id: "cloud-agent.desktop") { model.onRoute?(.desktop(agent.id)) }
@@ -134,18 +134,18 @@ private struct CloudAgentDetail: View {
                                        id: "cloud-agent.start") { model.startOnly(agent) }
                             .disabled(!model.can(.start))
                     } else {
-                        CloudActionRow(symbol: "stop.fill", tint: Color.hqOrange, title: CloudCopy.stopWord, detail: CloudCopy.stopDetail(size),
+                        CloudActionRow(symbol: "stop.fill", tint: Color.inkBotOrange, title: CloudCopy.stopWord, detail: CloudCopy.stopDetail(size),
                                        id: "cloud-agent.stop") { model.askStop(agent) }
                             .disabled(!model.can(.stop) || agent.isFailed)
                     }
                     if up, model.can(.restart) {
                         SettingsHairline().padding(.leading, dp(64))
-                        CloudActionRow(symbol: "arrow.clockwise", tint: Color.hqTint, title: CloudCopy.restartWord, detail: CloudCopy.restartDetail,
+                        CloudActionRow(symbol: "arrow.clockwise", tint: Color.inkBotTint, title: CloudCopy.restartWord, detail: CloudCopy.restartDetail,
                                        id: "cloud-agent.restart") { model.askRestart(agent) }
                     }
                     if model.can(.updateImage) {
                         SettingsHairline().padding(.leading, dp(64))
-                        CloudActionRow(symbol: "arrow.down", tint: Color.hqTint, title: CloudCopy.updateWord, detail: CloudCopy.updateDetail(agent),
+                        CloudActionRow(symbol: "arrow.down", tint: Color.inkBotTint, title: CloudCopy.updateWord, detail: CloudCopy.updateDetail(agent),
                                        id: "cloud-agent.update") { model.askUpdate(agent) }
                     }
                 }
@@ -157,14 +157,14 @@ private struct CloudAgentDetail: View {
                     Button { model.askRename(agent) } label: {
                         CloudValueLabel(title: CloudCopy.name, value: agent.name)
                     }
-                    .buttonStyle(HQPressStyle.card)
+                    .buttonStyle(InkBotPressStyle.card)
                     .disabled(!model.can(.rename))
                     .accessibilityIdentifier("cloud-agent.rename")
                     SettingsHairline().padding(.leading, dp(16))
                     Button { model.onRoute?(.resize(agent.id)) } label: {
                         CloudValueLabel(title: CloudCopy.size, value: sizeValue, chevron: true)
                     }
-                    .buttonStyle(HQPressStyle.card)
+                    .buttonStyle(InkBotPressStyle.card)
                     .disabled(!model.can(.resize) || agent.canResize == false)
                     .accessibilityIdentifier("cloud-agent.size")
                     if let screen = CloudScreen.included(memoryMB: agent.memoryMB) {
@@ -179,7 +179,7 @@ private struct CloudAgentDetail: View {
                         let count = model.envNames(agent).count
                         CloudValueLabel(title: CloudCopy.variables, value: count == 0 ? "" : "\(count)", chevron: true)
                     }
-                    .buttonStyle(HQPressStyle.card)
+                    .buttonStyle(InkBotPressStyle.card)
                     .disabled(!model.can(.updateEnv))
                     .accessibilityIdentifier("cloud-agent.variables")
                     if model.can(.setFeature) {
@@ -205,12 +205,12 @@ private struct CloudAgentDetail: View {
                 if model.can(.destroy) {
                     Button { model.onRoute?(.delete(agent.id)) } label: {
                         Text(CloudCopy.deleteTitle)
-                            .font(Font.hq(.body))
-                            .foregroundStyle(Color.hqRed)
+                            .font(Font.inkBot(.body))
+                            .foregroundStyle(Color.inkBotRed)
                             .frame(maxWidth: .infinity, minHeight: dp(50))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(HQPressStyle.card)
+                    .buttonStyle(InkBotPressStyle.card)
                     .cloudCard()
                     .padding(.top, dp(28))
                     .disabled(busy != nil)
@@ -218,8 +218,8 @@ private struct CloudAgentDetail: View {
                 }
 
                 Link(CloudCopy.manage, destination: Portal.agentsPage)
-                    .font(Font.hq(.footnote, weight: .medium))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.footnote, weight: .medium))
+                    .foregroundStyle(Color.inkBotTintText)
                     .padding(.horizontal, dp(16))
                     .padding(.top, dp(14))
             }
@@ -235,9 +235,9 @@ private struct CloudAgentDetail: View {
             model.onTitleShown?(agent.id, past)
         }
         #if DEBUG
-        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "HQDebugCloudBottom") ? .bottom : .top)
+        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "InkBotDebugCloudBottom") ? .bottom : .top)
         #endif
-        .hqCloudActionBar {
+        .inkBotCloudActionBar {
             if !agent.isFailed, connectable {
                 CloudActionBar {
                     GuideActionButton(title: CloudCopy.connectTitle(agent, saved: model.isSaved(agent)), id: "cloud-agent.connect") {
@@ -247,8 +247,8 @@ private struct CloudAgentDetail: View {
                 }
             }
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: busy)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: agent)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: busy)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: agent)
     }
 
     private var sizeValue: String {
@@ -282,14 +282,14 @@ private struct CloudAgentDetail: View {
         let note = !platforms.isEmpty ? CloudCopy.teamGatewayLinked(platforms) : enabled ? CloudCopy.teamGatewayLink : CloudCopy.teamGatewayDetail
         return Toggle(isOn: on) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(CloudCopy.teamGateway).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                Text(CloudCopy.teamGateway).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                 Text(note)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tint(Color.hqTint)
+        .tint(Color.inkBotTint)
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(12))
         .accessibilityIdentifier("cloud-agent.team-gateway")
@@ -318,15 +318,15 @@ private struct CloudAgentHeader: View {
                 .padding(.bottom, dp(14))
                 .accessibilityHidden(true)
             Text(agent.name)
-                .font(Font.hq(.title2, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                 CloudStatusMark(color: CloudCopy.statusColor(agent), busy: busy != nil)
                 Text(busy?.words ?? CloudCopy.statusLine(agent))
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(busy != nil ? Color.hqTintText : Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(busy != nil ? Color.inkBotTintText : Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
                     .contentTransition(.opacity)
             }
@@ -336,17 +336,17 @@ private struct CloudAgentHeader: View {
             if let busy {
                 TimelineView(.periodic(from: busy.started, by: 1)) { context in
                     Text("\(CloudCopy.elapsed(max(0, Int(context.date.timeIntervalSince(busy.started))))) so far")
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .monospacedDigit()
-                        .foregroundStyle(Color.hqLabel3)
+                        .foregroundStyle(Color.inkBotLabel3)
                 }
                 .padding(.top, dp(4))
                 .accessibilityHidden(true)
             }
             if let failure, busy == nil {
                 Text(failure)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotRed)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, dp(8))
@@ -369,7 +369,7 @@ private struct CloudCostCard: View {
         // (Each branch repeats the trailing modifiers: chaining them after #endif breaks the ViewBuilder's inference.)
         #if APP_STORE
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(CloudCopy.costNote).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+            Text(CloudCopy.costNote).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
         }
         .padding(dp(16))
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -382,20 +382,20 @@ private struct CloudCostCard: View {
             if let size {
                 // One run of text, so the words wrap under the price at large sizes instead of in a column beside it.
                 let price = Text(CloudPrices.dollars(up ? size.perDay : size.stoppedPerDay))
-                    .font(Font.hq(.title2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .monospacedDigit()
                 Text("\(price) \(up ? String(localized: "a day while it runs") : String(localized: "a day while stopped"))")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                 if !up {
-                    Text("\(CloudPrices.dollars(size.perDay)) a day once it’s started.").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text("\(CloudPrices.dollars(size.perDay)) a day once it’s started.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             } else {
-                Text(CloudCopy.costUnknown).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                Text(CloudCopy.costUnknown).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
             if let line = CloudCopy.spendLine(spend) {
-                Text(line).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3).monospacedDigit()
+                Text(line).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3).monospacedDigit()
             }
         }
         .padding(dp(16))
@@ -422,8 +422,8 @@ private struct CloudActionRow: View {
             HStack(spacing: dp(14)) {
                 CloudTile(symbol: symbol, tint: tint)
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(title).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
-                    Text(detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                    Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -433,7 +433,7 @@ private struct CloudActionRow: View {
             .contentShape(Rectangle())
             .opacity(enabled ? 1 : 0.45)
         }
-        .buttonStyle(HQPressStyle.card)
+        .buttonStyle(InkBotPressStyle.card)
         .accessibilityIdentifier(id)
     }
 }
@@ -454,19 +454,19 @@ private struct CloudValueLabel: View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(2))) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(12)))
         HStack(spacing: dp(8)) {
             layout {
-                Text(title).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                 if !stacked { Spacer(minLength: 8) }
                 if !value.isEmpty {
-                    let text = Text(value).font(Font.hq(stacked && !typeSize.isAccessibilitySize ? .subheadline : .body)).foregroundStyle(Color.hqLabel2)
+                    let text = Text(value).font(Font.inkBot(stacked && !typeSize.isAccessibilitySize ? .subheadline : .body)).foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(stacked ? 2 : 1).truncationMode(.middle)
                     if selectable { text.textSelection(.enabled) } else { text }
                 }
             }
             if stacked { Spacer(minLength: 0) }
             if chevron {
-                Image(systemName: "chevron.right").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
             } else if menu {
-                Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -489,7 +489,7 @@ struct CloudResizePage: View {
 
     var body: some View {
         ZStack {
-            Color.hqGroupedPage.ignoresSafeArea()
+            Color.inkBotGroupedPage.ignoresSafeArea()
             if let agent = model.agent(id) { content(agent) }
         }
         .accessibilityIdentifier("cloud-resize")
@@ -505,8 +505,8 @@ struct CloudResizePage: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CloudCopy.resizeLead)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, dp(16))
                     .padding(.bottom, dp(16))
@@ -534,22 +534,22 @@ struct CloudResizePage: View {
                         #if !APP_STORE
                         if let change = CloudCopy.priceChange(from: CloudPrices.size(current), to: CloudPrices.size(chosen)) {
                             Label {
-                                Text(change).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                                Text(change).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                             } icon: {
-                                Image(systemName: "creditcard.fill").foregroundStyle(Color.hqTint)
+                                Image(systemName: "creditcard.fill").foregroundStyle(Color.inkBotTint)
                             }
                         }
                         #endif
                         Text(up ? String(localized: "It restarts to change, which takes a minute or two.") : String(localized: "It takes the new size when it next starts."))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(dp(16))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .cloudCard()
                     .padding(.top, dp(20))
-                    .transition(.hqMotion(.opacity))
+                    .transition(.inkBotMotion(.opacity))
                 }
             }
             .frame(maxWidth: CloudLayout.wide)
@@ -557,7 +557,7 @@ struct CloudResizePage: View {
             .padding(.vertical, dp(16))
             .frame(maxWidth: .infinity)
         }
-        .hqCloudActionBar {
+        .inkBotCloudActionBar {
             CloudActionBar {
                 GuideActionButton(title: chosen == current ? CloudCopy.changeSize : CloudCopy.changeTo(chosen), id: "cloud-resize.change") {
                     model.askResize(agent, to: chosen)
@@ -565,7 +565,7 @@ struct CloudResizePage: View {
                 .disabled(chosen == current || model.busy[agent.id] != nil)
             }
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.pane), fades: true), value: chosen)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.pane), fades: true), value: chosen)
     }
 }
 
@@ -582,7 +582,7 @@ struct CloudVariablesPage: View {
 
     var body: some View {
         ZStack {
-            Color.hqGroupedPage.ignoresSafeArea()
+            Color.inkBotGroupedPage.ignoresSafeArea()
             if let agent = model.agent(id) { content(agent) }
         }
         .accessibilityIdentifier("cloud-variables")
@@ -597,22 +597,22 @@ struct CloudVariablesPage: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CloudCopy.variablesLead)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, dp(16))
                     .padding(.bottom, dp(16))
                 if let busy {
                     HStack(spacing: dp(8)) {
                         ProgressView().controlSize(.small)
-                        Text(busy.words).font(Font.hq(.subheadline)).foregroundStyle(Color.hqTintText)
+                        Text(busy.words).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotTintText)
                     }
                     .padding(.horizontal, dp(16))
                     .padding(.bottom, dp(14))
                 } else if let failure = model.actionFailure[agent.id] {
                     Text(failure)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, dp(16))
                         .padding(.bottom, dp(14))
@@ -621,25 +621,25 @@ struct CloudVariablesPage: View {
                 VStack(spacing: 0) {
                     if names.isEmpty {
                         Text(CloudCopy.variablesNone)
-                            .font(Font.hq(.body))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.body))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .frame(maxWidth: .infinity, minHeight: dp(50), alignment: .leading)
                             .padding(.horizontal, dp(16))
                     }
                     ForEach(Array(names.enumerated()), id: \.element) { index, key in
                         if index > 0 { SettingsHairline().padding(.leading, dp(16)) }
                         HStack(spacing: dp(10)) {
-                            Text(key).font(Font.hqMono(.body)).foregroundStyle(Color.hqLabel).lineLimit(1).truncationMode(.middle)
+                            Text(key).font(Font.inkBotMono(.body)).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 8)
                             Button { model.askRemoveVariable(agent, name: key) } label: {
                                 Image(systemName: "minus.circle.fill")
-                                    .font(Font.hq(.title3))
+                                    .font(Font.inkBot(.title3))
                                     .symbolRenderingMode(.palette)
-                                    .foregroundStyle(Color.white, Color.hqRed)
+                                    .foregroundStyle(Color.white, Color.inkBotRed)
                                     .contentShape(Rectangle().inset(by: -10))   // [ui-sizing] a 44 pt touch (was ~22)
                             }
                             .buttonStyle(.plain)
-                            .hqIconLabel("Remove \(key)")
+                            .inkBotIconLabel("Remove \(key)")
                             .accessibilityIdentifier("cloud-variable-remove-\(key)")
                         }
                         .padding(.horizontal, dp(16))
@@ -649,8 +649,8 @@ struct CloudVariablesPage: View {
                 .cloudCard()
                 .disabled(busy != nil)
                 Text(CloudCopy.variablesFoot)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, dp(16))
                     .padding(.top, dp(8))
@@ -658,7 +658,7 @@ struct CloudVariablesPage: View {
                 CloudLabel(text: CloudCopy.addVariable).padding(.top, dp(24))
                 VStack(spacing: 0) {
                     TextField(CloudCopy.variableName, text: $name, prompt: Text(CloudCopy.variableNamePlaceholder))
-                        .font(Font.hqMono(.body))
+                        .font(Font.inkBotMono(.body))
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                         .submitLabel(.next)
@@ -669,7 +669,7 @@ struct CloudVariablesPage: View {
                         .accessibilityIdentifier("cloud-variable-name")
                     SettingsHairline().padding(.leading, dp(16))
                     TextField(CloudCopy.variableValue, text: $value, prompt: Text(CloudCopy.variableValuePlaceholder))
-                        .font(Font.hqMono(.body))
+                        .font(Font.inkBotMono(.body))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .privacySensitive()
@@ -682,8 +682,8 @@ struct CloudVariablesPage: View {
                 .cloudCard()
                 if !trimmedName.isEmpty, !nameOK {
                     Text(CloudCopy.variableBadName)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                         .padding(.horizontal, dp(16))
                         .padding(.top, dp(6))
                 }
@@ -694,7 +694,7 @@ struct CloudVariablesPage: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .hqCloudActionBar {
+        .inkBotCloudActionBar {
             CloudActionBar {
                 GuideActionButton(title: CloudCopy.setVariable, id: "cloud-variable.set") {
                     focus = nil
@@ -721,7 +721,7 @@ struct CloudDeletePage: View {
 
     var body: some View {
         ZStack {
-            Color.hqGroupedPage.ignoresSafeArea()
+            Color.inkBotGroupedPage.ignoresSafeArea()
             if let agent = model.agent(id) { content(agent) }
         }
         .accessibilityIdentifier("cloud-delete")
@@ -733,33 +733,33 @@ struct CloudDeletePage: View {
         let matches = typed.trimmingCharacters(in: .whitespacesAndNewlines) == agent.name
         return CloudCentered {
             ZStack {
-                Circle().fill(Color.hqRed.opacity(0.12))
-                Image(systemName: "trash.fill").font(.system(size: min(badge, 110) * 0.4, weight: .semibold)).foregroundStyle(Color.hqRed)   // a11y-font-ok: glyph sized to its scaled badge circle
+                Circle().fill(Color.inkBotRed.opacity(0.12))
+                Image(systemName: "trash.fill").font(.system(size: min(badge, 110) * 0.4, weight: .semibold)).foregroundStyle(Color.inkBotRed)   // a11y-font-ok: glyph sized to its scaled badge circle
             }
             .frame(width: min(badge, 110), height: min(badge, 110))
             .accessibilityHidden(true)
             Text(CloudCopy.deleteHeading(agent.name))
-                .font(Font.hq(.title2, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .padding(.top, dp(20))
                 .accessibilityAddTraits(.isHeader)
             Text(CloudCopy.deleteLead)
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, dp(8))
             if let saved {
                 Text(saved.isCurrent ? CloudCopy.deleteCurrent : CloudCopy.deleteAlsoGateway)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(saved.isCurrent ? Color.hqOrange : Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(saved.isCurrent ? Color.inkBotOrange : Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, dp(10))
             }
             TextField(CloudCopy.deleteType(agent.name), text: $typed, prompt: Text(CloudCopy.deleteType(agent.name)))
-                .font(Font.hq(.body))
+                .font(Font.inkBot(.body))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
@@ -772,24 +772,24 @@ struct CloudDeletePage: View {
             if let busy {
                 HStack(spacing: dp(8)) {
                     ProgressView().controlSize(.small)
-                    Text(busy.words).font(Font.hq(.subheadline)).foregroundStyle(Color.hqTintText)
+                    Text(busy.words).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotTintText)
                 }
                 .padding(.top, dp(14))
             } else if let failure = model.actionFailure[agent.id] {
                 Text(failure)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotRed)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, dp(10))
             }
         } bar: {
             Button(role: .destructive) { model.destroy(agent) } label: {
-                Text(CloudCopy.deleteTitle).font(Font.hq(.headline)).frame(maxWidth: .infinity, minHeight: height)
+                Text(CloudCopy.deleteTitle).font(Font.inkBot(.headline)).frame(maxWidth: .infinity, minHeight: height)
             }
             .controlSize(.large)
-            .hqGlassProminentButtonStyle()
-            .tint(Color.hqRed)
+            .inkBotGlassProminentButtonStyle()
+            .tint(Color.inkBotRed)
             .disabled(!matches || busy != nil)
             .accessibilityIdentifier("cloud-delete.confirm")
         }

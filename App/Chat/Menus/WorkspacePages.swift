@@ -87,7 +87,7 @@ final class WorkspacePage: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.accessibilityIdentifier = kind == .files ? "workspace.files" : "workspace.changes"
-        tableView.backgroundColor = HQPalette.sheetPage   // [desktoplook] the page follows the skin
+        tableView.backgroundColor = InkBotPalette.sheetPage   // [desktoplook] the page follows the skin
         if panel { InspectorLook.dress(tableView) }
         tableView.register(PadChangeCell.self, forCellReuseIdentifier: "pad-change")
         tableView.register(panel ? InspectorFileCell.self : UITableViewCell.self, forCellReuseIdentifier: "row")   // [Mac AAA 2026-11-16]
@@ -96,7 +96,7 @@ final class WorkspacePage: UITableViewController {
         }
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
-        tableView.hqInstallRefresh(refresh)
+        tableView.inkBotInstallRefresh(refresh)
         reload()
     }
 
@@ -142,7 +142,7 @@ final class WorkspacePage: UITableViewController {
     }
 
     private func render() {
-        if traitCollection.userInterfaceIdiom.hqPadLike, case .changes(let changes) = content {
+        if traitCollection.userInterfaceIdiom.inkBotPadLike, case .changes(let changes) = content {
             largestChangeCount = PadChangeCell.largestCount(in: changes)
         }
         var empty: UIContentUnavailableConfiguration?
@@ -150,23 +150,23 @@ final class WorkspacePage: UITableViewController {
         case .loading:
             empty = .loading()
         case .noFolder:
-            empty = HQEmptyState.configuration(symbol: "folder", title: String(localized: "No Folder Yet"), text: kind == .files
+            empty = InkBotEmptyState.configuration(symbol: "folder", title: String(localized: "No Folder Yet"), text: kind == .files
                 ? String(localized: "This chat has no folder on \(HostWord.phrase) yet. Its files show here once it has one.")
                 : String(localized: "This chat has no folder on \(HostWord.phrase) yet. Its changes show here once it has one."))
         case .failed(let reason):
-            var config = HQEmptyState.configuration(symbol: "exclamationmark.triangle", title: kind == .files ? String(localized: "Couldn’t Load Files") : String(localized: "Couldn’t Load Changes"), text: reason)
-            var retry = UIButton.Configuration.hqPush()
+            var config = InkBotEmptyState.configuration(symbol: "exclamationmark.triangle", title: kind == .files ? String(localized: "Couldn’t Load Files") : String(localized: "Couldn’t Load Changes"), text: reason)
+            var retry = UIButton.Configuration.inkBotPush()
             retry.title = String(localized: "Try Again")
             config.button = retry
             config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.reload() }
             empty = config
         case .entries(let entries) where entries.isEmpty:
-            var config = UIContentUnavailableConfiguration.empty().hqScaled()
+            var config = UIContentUnavailableConfiguration.empty().inkBotScaled()
             config.image = UIImage(systemName: "folder")
             config.text = String(localized: "Empty Folder")
             empty = config
         case .changes(let changes) where changes.isEmpty:
-            var config = HQEmptyState.configuration(symbol: "checkmark.circle", title: String(localized: "No Changes"), text: String(localized: "Nothing has changed in this chat’s folder since its last saved version."))
+            var config = InkBotEmptyState.configuration(symbol: "checkmark.circle", title: String(localized: "No Changes"), text: String(localized: "Nothing has changed in this chat’s folder since its last saved version."))
             empty = config
         default:
             break
@@ -245,14 +245,14 @@ final class WorkspacePage: UITableViewController {
         guard DeviceWord.isMac, let header = view as? UITableViewHeaderFooterView else { return }
         var config = (header.contentConfiguration as? UIListContentConfiguration) ?? header.defaultContentConfiguration()
         config.text = self.tableView(tableView, titleForHeaderInSection: section)
-        config.textProperties.font = HQFont.monoFace(ofSize: config.textProperties.font.pointSize, weight: .regular)
+        config.textProperties.font = InkBotFont.monoFace(ofSize: config.textProperties.font.pointSize, weight: .regular)
         config.textProperties.transform = .none
         config.textProperties.lineBreakMode = .byTruncatingMiddle
         config.textProperties.numberOfLines = 1
         header.contentConfiguration = config
     }
 
-    /// [mac] Mac polish 2026-11-06 #113: a Files row's kind and its chevron (or the chevron's room, `hqDisclosure`'s
+    /// [mac] Mac polish 2026-11-06 #113: a Files row's kind and its chevron (or the chevron's room, `inkBotDisclosure`'s
     /// `keepsRoom`), side by side at the row's trailing edge. As the row's secondary text the kind dropped under a name
     /// that left it no room (README.md in the narrow inspector), a row taller than the rest; beside the chevron it keeps
     /// its line and the name is cut short in the middle instead, as the Finder cuts one. Both sit where the value and
@@ -265,7 +265,7 @@ final class WorkspacePage: UITableViewController {
                                  keepsArrowRoom: Bool = true, font: UIFont? = nil, trailing: CGFloat = 8) -> UIView {
         let label = UILabel()
         label.text = kind
-        label.font = font ?? HQFont.preferred(.body)
+        label.font = font ?? InkBotFont.preferred(.body)
         label.textColor = ChatPalette.label2
         if room > 0 {
             if label.intrinsicContentSize.width > room, let first = kind.split(separator: " ").first, first.count < kind.count {
@@ -340,19 +340,19 @@ final class WorkspacePage: UITableViewController {
     }
 
     static func fileRow(_ entry: WorkspaceEntry, traits: UITraitCollection) -> UIListContentConfiguration {
-        var row = UIListContentConfiguration.subtitleCell().hqScaled()
+        var row = UIListContentConfiguration.subtitleCell().inkBotScaled()
         let lines = traits.preferredContentSizeCategory.isAccessibilityCategory ? 2 : 1
         row.text = entry.name
-        row.textProperties.font = HQFont.preferred(.callout)
-        row.textProperties.color = HQPalette.label
+        row.textProperties.font = InkBotFont.preferred(.callout)
+        row.textProperties.color = InkBotPalette.label
         row.textProperties.numberOfLines = lines
         row.textProperties.lineBreakMode = .byTruncatingMiddle
         row.secondaryText = MediaKinds.kindWord(entry.name, isDirectory: entry.isDirectory)
-        row.secondaryTextProperties.font = HQFont.preferred(.caption1)
-        row.secondaryTextProperties.color = HQPalette.label2
+        row.secondaryTextProperties.font = InkBotFont.preferred(.caption1)
+        row.secondaryTextProperties.color = InkBotPalette.label2
         row.secondaryTextProperties.numberOfLines = lines
         row.image = UIImage(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)))
-        row.imageProperties.tintColor = HQPalette.label
+        row.imageProperties.tintColor = InkBotPalette.label
         row.imageProperties.reservedLayoutSize = CGSize(width: dp(36), height: dp(36))
         row.imageProperties.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: dp(24), weight: .regular)
         row.imageToTextPadding = dp(10)
@@ -362,10 +362,10 @@ final class WorkspacePage: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let reuseID = kind == .changes && traitCollection.userInterfaceIdiom.hqPadLike && !panel ? "pad-change" : "row"
+        let reuseID = kind == .changes && traitCollection.userInterfaceIdiom.inkBotPadLike && !panel ? "pad-change" : "row"
         let cell = tableView.dequeueReusableCell(withIdentifier: reuseID, for: indexPath)
         cell.accessibilityLabel = nil   // [mac] Mac polish #113: only a Mac Files row names itself (its kind is an accessory)
-        var config = UIListContentConfiguration.subtitleCell().hqScaled()
+        var config = UIListContentConfiguration.subtitleCell().inkBotScaled()
         config.secondaryTextProperties.color = ChatPalette.label2
         config.textProperties.numberOfLines = 0
         switch content {
@@ -376,21 +376,21 @@ final class WorkspacePage: UITableViewController {
             // sizes or dates to show.
             let entry = entries[indexPath.row]
             let kind = MediaKinds.kindWord(entry.name, isDirectory: entry.isDirectory)   // [mac] Mac polish #141: "Log File", not "LOG"
-            var row = UIListContentConfiguration.cell().hqScaled()
+            var row = UIListContentConfiguration.cell().inkBotScaled()
             row.text = entry.name
             row.textProperties.color = ChatPalette.label
             row.textProperties.numberOfLines = 1                     // [mac] Mac polish #113: the kind beside it (`macKindAccessory`)
             row.textProperties.lineBreakMode = .byTruncatingMiddle
             // [mac] Stress test 2026-10-31: the look's body, as Chat Info's rows have; the system's value cell kept
             // 17 pt, so under the Desktop Look this sheet's rows were a size bigger than every other sheet's.
-            row.textProperties.font = panel ? InspectorLook.textFont : HQFont.preferred(.body)
+            row.textProperties.font = panel ? InspectorLook.textFont : InkBotFont.preferred(.body)
             row.image = UIImage(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)))
             row.imageProperties.tintColor = entry.isDirectory ? .tintColor : ChatPalette.label2
-            row.imageProperties.reservedLayoutSize = CGSize(width: HQFont.scaled(22), height: 0)
+            row.imageProperties.reservedLayoutSize = CGSize(width: InkBotFont.scaled(22), height: 0)
             row.directionalLayoutMargins.top = panel ? 8 : 6
             row.directionalLayoutMargins.bottom = panel ? 8 : 6
             if panel {
-                row.imageProperties.reservedLayoutSize = CGSize(width: HQFont.scaled(18), height: 0)
+                row.imageProperties.reservedLayoutSize = CGSize(width: InkBotFont.scaled(18), height: 0)
                 row.imageProperties.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: InspectorLook.textFont)
                 row.imageToTextPadding = dp(10)
                 cell.backgroundColor = .clear
@@ -407,7 +407,7 @@ final class WorkspacePage: UITableViewController {
         case .entries(let entries):
             let entry = entries[indexPath.row]
             config = Self.fileRow(entry, traits: traitCollection)
-            cell.hqDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
+            cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
             cell.accessibilityIdentifier = "workspace.entry.\(entry.name)"
         case .changes(let changes):
             let change = changes[indexPath.row]
@@ -417,7 +417,7 @@ final class WorkspacePage: UITableViewController {
             config.image = UIImage(systemName: change.status == "A" || change.status == "?" ? "plus.square"
                                    : change.status == "D" ? "minus.square" : "pencil.line")
             config.imageProperties.tintColor = change.status == "D" ? .systemRed : change.status == "A" || change.status == "?" ? .systemGreen : .tintColor
-            cell.hqDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
+            cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
             cell.accessibilityIdentifier = "workspace.change.\(change.path)"
             if let padCell = cell as? PadChangeCell {
                 padCell.set(change, compact: config, largestCount: largestChangeCount)
@@ -585,7 +585,7 @@ final class WorkspaceTextPage: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
         textView.isEditable = false
         textView.isSelectable = true
         textView.backgroundColor = .clear
@@ -612,7 +612,7 @@ final class WorkspaceTextPage: UIViewController {
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (page: WorkspaceTextPage, _) in
             if let text = page.text { page.textView.attributedText = page.styled(text) }
         }
-        contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading().hqScaled()
+        contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading().inkBotScaled()
         load = Task { [weak self] in
             guard let self else { return }
             do {
@@ -646,7 +646,7 @@ final class WorkspaceTextPage: UIViewController {
 
     /// Why there is no text: a file that isn't text (with Open File when it can open elsewhere), or the read's error.
     private func failed(_ error: Error) -> UIContentUnavailableConfiguration {
-        var config = UIContentUnavailableConfiguration.empty().hqScaled()
+        var config = UIContentUnavailableConfiguration.empty().inkBotScaled()
         guard error is NotText else {
             config.image = UIImage(systemName: "exclamationmark.triangle")
             config.text = String(localized: "Couldn’t Open")
@@ -660,7 +660,7 @@ final class WorkspaceTextPage: UIViewController {
             return config
         }
         config.secondaryText = String(localized: "This file can’t be shown as text. Open it in Quick Look or another app.")
-        var open = UIButton.Configuration.hqPush()
+        var open = UIButton.Configuration.inkBotPush()
         open.title = String(localized: "Open File")
         config.button = open
         config.buttonProperties.primaryAction = UIAction { _ in openElsewhere() }
@@ -670,8 +670,8 @@ final class WorkspaceTextPage: UIViewController {
     private func styled(_ text: String) -> NSAttributedString {
         // Owner 2026-11-17 (Mac calls Q14): on the Mac a file's text (and a diff) at the body's size, 15 pt on the screen
         // as the rest of the Mac, still monospaced; it was 13 pt in code, about 12 there. The iPhone keeps its 13.
-        let font = DeviceWord.isMac ? HQFont.monoFace(ofSize: MacType.row.pointSize)
-            : UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular), compatibleWith: traitCollection)
+        let font = DeviceWord.isMac ? InkBotFont.monoFace(ofSize: MacType.row.pointSize)
+            : UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular), compatibleWith: traitCollection)
         let out = NSMutableAttributedString()
         // Bounded: a huge file shows its first 400,000 characters (Share hands over the whole file).
         let shown = text.count > 400_000 ? String(text.prefix(400_000)) + "\n…" : text
@@ -682,7 +682,7 @@ final class WorkspaceTextPage: UIViewController {
                 if line.hasPrefix("+++") || line.hasPrefix("---") { color = ChatPalette.label2 }
                 else if line.hasPrefix("+") { background = ChatPalette.green.withAlphaComponent(0.18) }
                 else if line.hasPrefix("-") { background = ChatPalette.red.withAlphaComponent(0.18) }
-                else if line.hasPrefix("@@") { color = Theme.inkIcons != nil ? HQPalette.label2 : ChatPalette.tintText }   // [paper-ink]
+                else if line.hasPrefix("@@") { color = Theme.inkIcons != nil ? InkBotPalette.label2 : ChatPalette.tintText }   // [paper-ink]
             }
             var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
             if let background { attributes[.backgroundColor] = background; attributes[.lineWash] = true }
@@ -697,7 +697,7 @@ final class WorkspaceTextPage: UIViewController {
 /// [mac] Stress test 2026-10-28 #39: ⌘R refreshes Files and Changes as a pull does (`KeyCommands.sheetRefresh`).
 extension WorkspacePage: KeyRefreshing {
     var keyRefresh: (() -> Void)? {
-        guard let control = tableView.hqKeyRefresh else { return nil }
+        guard let control = tableView.inkBotKeyRefresh else { return nil }
         return { [weak self, weak control] in
             self?.announceRefresh = true
             control?.beginRefreshing()
@@ -745,7 +745,7 @@ final class PadChangeCell: UITableViewCell {
             widths.append(label.widthAnchor.constraint(equalToConstant: 0))
         }
         additions.textColor = ChatPalette.green
-        deletions.textColor = HQPalette.red
+        deletions.textColor = InkBotPalette.red
         contentView.addSubview(detail)
         contentView.addSubview(counts)
         NSLayoutConstraint.activate(widths + [
@@ -768,7 +768,7 @@ final class PadChangeCell: UITableViewCell {
         self.compact = compact
         status = change.statusName
         hasCounts = change.added > 0 || change.removed > 0
-        let font = HQFont.monoFace(ofSize: HQFont.preferred(.subheadline).pointSize)
+        let font = InkBotFont.monoFace(ofSize: InkBotFont.preferred(.subheadline).pointSize)
         columnWidth = ceil(("+\(largestCount)" as NSString).size(withAttributes: [.font: font]).width)
         for width in widths { width.constant = columnWidth }
         let trailing: NSTextAlignment = effectiveUserInterfaceLayoutDirection == .rightToLeft ? .left : .right

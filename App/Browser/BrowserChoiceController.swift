@@ -249,9 +249,9 @@ struct BrowserChoiceView: View {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
             } else if model.choice == nil, let reason = model.loadFailure {
                 Section {
-                    HQEmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn’t Load \(model.bot.name)’s Browser", text: reason, placement: .row) {
+                    InkBotEmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn’t Load \(model.bot.name)’s Browser", text: reason, placement: .row) {
                         Button("Try Again") { Task { await model.load() } }
-                            .hqProminentButtonStyle()
+                            .inkBotProminentButtonStyle()
                             .buttonBorderShape(.capsule)
                             .accessibilityIdentifier("browser.choice.retry")
                     }
@@ -266,18 +266,18 @@ struct BrowserChoiceView: View {
             } else {
                 Section {
                     Text("The browser add\u{2011}on on \(HostWord.phrase) doesn’t offer this yet. Once it’s updated you can choose a browser profile for each bot here.")
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .disabled(model.working != nil)
         .overlay(alignment: .bottom) {
             if let working = model.working {
-                HStack(spacing: dp(10)) { ProgressView(); Text(working).font(Font.hq(.subheadline)) }
+                HStack(spacing: dp(10)) { ProgressView(); Text(working).font(Font.inkBot(.subheadline)) }
                     .padding(.horizontal, dp(20)).padding(.vertical, dp(12))
-                    .hqGlassEffect(in: .capsule)
+                    .inkBotGlassEffect(in: .capsule)
                     .padding(.bottom, dp(24))
                     .accessibilityIdentifier("browser.choice.working")
             }
@@ -324,7 +324,7 @@ struct BrowserChoiceView: View {
             Label {
                 Text(explanation).padding(.vertical, dp(4))
             } icon: {
-                Image(systemName: choice.blocked == "starting" ? "hourglass" : "info.circle").foregroundStyle(Color.hqLabel2)
+                Image(systemName: choice.blocked == "starting" ? "hourglass" : "info.circle").foregroundStyle(Color.inkBotLabel2)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("browser.choice.blocked")
@@ -351,9 +351,9 @@ struct BrowserChoiceView: View {
                 Button("Refresh Sign-ins from My Chrome") { model.apply(.refresh) }
                     .accessibilityIdentifier("browser.choice.refresh")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Profile")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if choice.cloud {
                 Text("Its Own Profile brings back \(model.bot.name)’s Chrome on \(HostWord.phrase), with the sign-ins it had there.")
             } else if let profiles = model.profiles, !profiles.supported {
@@ -373,9 +373,9 @@ struct BrowserChoiceView: View {
         Section {
             row(title: String(localized: "Hermes Cloud’s Browser"), value: nil, hint: String(localized: "The cloud browser Hermes Cloud sets up"), selected: !choice.cloud,
                 enabled: choice.cloud, id: "browser.choice.hosted") { if choice.cloud { model.apply(.own) } }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Browser")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("\(model.bot.name) browses in the cloud browser that comes with Hermes Cloud. It can’t be watched or taken over here, and it starts signed out each time.")
         } }
         .disabled(!choice.cloud)
@@ -393,9 +393,9 @@ struct BrowserChoiceView: View {
                 model.askKey(thenSwitch: false)
             } label: {
                 HStack {
-                    Text("API Key").foregroundStyle(Color.hqLabel)
+                    Text("API Key").foregroundStyle(Color.inkBotLabel)
                     Spacer()
-                    Text(model.cloud?.keySet == true ? (model.cloud?.keyHint ?? String(localized: "Saved")) : String(localized: "Add")).foregroundStyle(Color.hqLabel2)
+                    Text(model.cloud?.keySet == true ? (model.cloud?.keyHint ?? String(localized: "Saved")) : String(localized: "Add")).foregroundStyle(Color.inkBotLabel2)
                 }
                 .contentShape(Rectangle())
             }
@@ -404,9 +404,9 @@ struct BrowserChoiceView: View {
                 Button("Remove API Key", role: .destructive) { model.confirmingForget = true }
                     .accessibilityIdentifier("browser.cloud.forget")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("In the Cloud")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if choice.cloud {
                 Text("\(model.bot.name) browses in a cloud browser that Browser Use bills to your account by the minute. Sites it signs in to stay signed in. You can watch it and take over here as before.")
             } else {
@@ -421,7 +421,7 @@ struct BrowserChoiceView: View {
         Section {
             Toggle("Show as Normal Chrome", isOn: Binding(get: { choice.normalWindow }, set: { model.setWindow(normal: $0) }))
                 .accessibilityIdentifier("browser.choice.window")
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text("Fewer “are you human?” checks: \(model.bot.name)’s Chrome runs as a regular Chrome window on \(HostWord.phrase) instead of a hidden one (it may come to the front once as it starts). You can still watch and take it over here.")
         } }
         .disabled(!choice.changeable)
@@ -434,14 +434,14 @@ struct BrowserChoiceView: View {
         Button(action: action) {
             HStack(spacing: dp(8)) {
                 Text(title)
-                    .foregroundStyle(enabled ? Color.hqLabel : Color.hqLabel2)
+                    .foregroundStyle(enabled ? Color.inkBotLabel : Color.inkBotLabel2)
                     .lineLimit(1)
                     .layoutPriority(1)
                 Spacer(minLength: 12)
                 if let value, !value.isEmpty {
                     Text(value)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -449,7 +449,7 @@ struct BrowserChoiceView: View {
             }
             .contentShape(Rectangle())
         }
-        .hqMacFormRowHeight()
+        .inkBotMacFormRowHeight()
         .accessibilityHint(hint ?? "")
         .help(hint ?? "")
         .accessibilityIdentifier(id)
@@ -457,10 +457,10 @@ struct BrowserChoiceView: View {
     }
 }
 
-final class BrowserChoiceController: UIHostingController<HQScaledRoot<BrowserChoiceView>> {
+final class BrowserChoiceController: UIHostingController<InkBotScaledRoot<BrowserChoiceView>> {
     init(service: BrowserService, bot: Bot) {
         let model = BrowserChoiceModel(service: service, bot: bot)
-        super.init(rootView: HQScaledRoot(BrowserChoiceView(model: model)))
+        super.init(rootView: InkBotScaledRoot(BrowserChoiceView(model: model)))
         model.presenter = self
         title = String(localized: "Browser")
         navigationItem.largeTitleDisplayMode = .never

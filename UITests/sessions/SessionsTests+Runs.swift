@@ -26,7 +26,7 @@ extension SessionsTests {
 
     @MainActor func runsRound(desktop: Bool, text: String? = nil) throws {
         addRuns()
-        let app = launch(extra: (desktop ? ["-HQDebugDesktopLook", "YES"] : [])
+        let app = launch(extra: (desktop ? ["-InkBotDebugDesktopLook", "YES"] : [])
                          + (text.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []))
         let look = (desktop ? "desktop" : "standard") + (text == nil ? "" : "-xl")
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))

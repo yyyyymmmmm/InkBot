@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// Scripted server requests for the DEBUG chat harness (spec 1x §3.6): `-HQDemoPrompts approval,ask,sudo` opens every
+/// Scripted server requests for the DEBUG chat harness (spec 1x §3.6): `-InkBotDemoPrompts approval,ask,sudo` opens every
 /// demo chat with those requests waiting, so previews and screenshots show the card, the dock and the sheets with no
 /// gateway. An answer takes 300 ms and removes its request (Send / Skip leave the sent-answers note). Keywords:
 /// `approval`, `stack` (two approvals), `long` (a 40-line command), `ask`, `asklong` (five questions of four long
@@ -21,9 +21,9 @@ extension FakeChatSession: ChatPrompting {
     private var demo: DemoPrompts {
         let key = ObjectIdentifier(self)
         if let state = Self.demoPrompts[key], state.owner === self { return state }
-        let state = DemoPrompts(owner: self, prompts: Self.scripted(ChatDemo.argument("-HQDemoPrompts") ?? ""))
-        // `-HQDemoPromptPage N`: the dock opens on page N (screenshots of a later page's height).
-        if let clarify = state.prompts.clarify, let page = ChatDemo.argument("-HQDemoPromptPage").flatMap(Int.init) {
+        let state = DemoPrompts(owner: self, prompts: Self.scripted(ChatDemo.argument("-InkBotDemoPrompts") ?? ""))
+        // `-InkBotDemoPromptPage N`: the dock opens on page N (screenshots of a later page's height).
+        if let clarify = state.prompts.clarify, let page = ChatDemo.argument("-InkBotDemoPromptPage").flatMap(Int.init) {
             state.drafts[clarify.id] = ClarifyDraft(page: page)
         }
         Self.demoPrompts = Self.demoPrompts.filter { $0.value.owner != nil }

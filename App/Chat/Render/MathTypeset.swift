@@ -77,9 +77,9 @@ nonisolated enum MathTypeset {
         let ascent: CGFloat
         let descent: CGFloat
         private let lock = NSLock()
-        private let line: HQMathLine
+        private let line: InkBotMathLine
 
-        init(_ line: HQMathLine) {
+        init(_ line: InkBotMathLine) {
             self.line = line
             self.width = line.width
             self.ascent = line.ascent
@@ -111,7 +111,7 @@ nonisolated enum MathTypeset {
     fileprivate static func line(_ latex: String, size: CGFloat, block: Bool) -> LineBox? {
         let key = LineKey(latex: latex, size: size, block: block)
         if let cached = lineCache.withLock({ $0[key] }) { return cached }
-        guard let line = HQMathLine(latex: latex, size: size, block: block),
+        guard let line = InkBotMathLine(latex: latex, size: size, block: block),
               line.width > 0, line.width.isFinite, line.ascent.isFinite, line.descent.isFinite else { return nil }
         let box = LineBox(line)
         lineCache.withLock { cache in

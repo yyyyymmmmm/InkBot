@@ -115,9 +115,9 @@ final class ChatCrumbWho: UIView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func updateFont() {
-        let ratio = HQFont.dynamicRatio(traitCollection)
-        me.font = HQFont.system(ofSize: 8 * ratio, weight: .semibold)
-        label.font = HQFont.system(ofSize: 12 * ratio, weight: .regular)
+        let ratio = InkBotFont.dynamicRatio(traitCollection)
+        me.font = InkBotFont.system(ofSize: 8 * ratio, weight: .semibold)
+        label.font = InkBotFont.system(ofSize: 12 * ratio, weight: .regular)
         invalidateIntrinsicContentSize()
         setNeedsLayout()
     }
@@ -137,7 +137,7 @@ final class ChatCrumbWho: UIView {
         // The bot's face laps your disc, a ring of the page's colour between them.
         faceRing.frame = CGRect(x: side - Self.lap, y: top - ring, width: side + ring * 2, height: side + ring * 2)
         faceRing.layer.cornerRadius = faceRing.bounds.height / 2
-        faceRing.backgroundColor = Theme.isDesktop ? HQPalette.barSurface : ChatPalette.page
+        faceRing.backgroundColor = Theme.isDesktop ? InkBotPalette.barSurface : ChatPalette.page
         face?.frame = faceRing.bounds.insetBy(dx: ring, dy: ring)
         let x = facesWidth + dp(7)
         label.frame = CGRect(x: x, y: 0, width: max(0, bounds.width - x), height: bounds.height)

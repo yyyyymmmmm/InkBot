@@ -33,14 +33,14 @@ nonisolated enum ScrollBarLane {
         // Hide indicators at init time so subclasses that override `didMoveToWindow` without calling
         // `UIScrollView.didMoveToWindow` (notably `UICollectionView`, which backs every primary list page and
         // SwiftUI `List`) never start with scroll bars enabled.
-        exchange(scrollType, #selector(UIScrollView.init(frame:)), #selector(UIScrollView.hqInitWithFrame(_:)))
-        exchange(scrollType, #selector(UIScrollView.init(coder:)), #selector(UIScrollView.hqInitWithCoder(_:)))
-        hookMoveToWindow(on: scrollType, hook: #selector(UIScrollView.hqScrollDidMoveToWindow))
-        hookMoveToWindow(on: UICollectionView.self, hook: #selector(UICollectionView.hqCollectionDidMoveToWindow))
-        hookMoveToWindow(on: UITableView.self, hook: #selector(UITableView.hqTableDidMoveToWindow))
-        exchange(scrollType, #selector(setter: UIScrollView.showsVerticalScrollIndicator), #selector(UIScrollView.hqSetShowsVerticalScrollIndicator(_:)))
-        exchange(scrollType, #selector(setter: UIScrollView.showsHorizontalScrollIndicator), #selector(UIScrollView.hqSetShowsHorizontalScrollIndicator(_:)))
-        exchange(scrollType, #selector(UIScrollView.flashScrollIndicators), #selector(UIScrollView.hqFlashScrollIndicators))
+        exchange(scrollType, #selector(UIScrollView.init(frame:)), #selector(UIScrollView.inkBotInitWithFrame(_:)))
+        exchange(scrollType, #selector(UIScrollView.init(coder:)), #selector(UIScrollView.inkBotInitWithCoder(_:)))
+        hookMoveToWindow(on: scrollType, hook: #selector(UIScrollView.inkBotScrollDidMoveToWindow))
+        hookMoveToWindow(on: UICollectionView.self, hook: #selector(UICollectionView.inkBotCollectionDidMoveToWindow))
+        hookMoveToWindow(on: UITableView.self, hook: #selector(UITableView.inkBotTableDidMoveToWindow))
+        exchange(scrollType, #selector(setter: UIScrollView.showsVerticalScrollIndicator), #selector(UIScrollView.inkBotSetShowsVerticalScrollIndicator(_:)))
+        exchange(scrollType, #selector(setter: UIScrollView.showsHorizontalScrollIndicator), #selector(UIScrollView.inkBotSetShowsHorizontalScrollIndicator(_:)))
+        exchange(scrollType, #selector(UIScrollView.flashScrollIndicators), #selector(UIScrollView.inkBotFlashScrollIndicators))
     }
 
     /// Add `didMoveToWindow` onto `type` itself first so `UIView`'s implementation is untouched for non-scroll views.
@@ -63,49 +63,49 @@ nonisolated enum ScrollBarLane {
 }
 
 private extension UIScrollView {
-    @objc dynamic func hqInitWithFrame(_ frame: CGRect) -> UIScrollView {
-        let view = hqInitWithFrame(frame)
-        view.hqSetShowsVerticalScrollIndicator(false)
-        view.hqSetShowsHorizontalScrollIndicator(false)
+    @objc dynamic func inkBotInitWithFrame(_ frame: CGRect) -> UIScrollView {
+        let view = inkBotInitWithFrame(frame)
+        view.inkBotSetShowsVerticalScrollIndicator(false)
+        view.inkBotSetShowsHorizontalScrollIndicator(false)
         return view
     }
 
-    @objc dynamic func hqInitWithCoder(_ coder: NSCoder) -> UIScrollView? {
-        guard let view = hqInitWithCoder(coder) else { return nil }
-        view.hqSetShowsVerticalScrollIndicator(false)
-        view.hqSetShowsHorizontalScrollIndicator(false)
+    @objc dynamic func inkBotInitWithCoder(_ coder: NSCoder) -> UIScrollView? {
+        guard let view = inkBotInitWithCoder(coder) else { return nil }
+        view.inkBotSetShowsVerticalScrollIndicator(false)
+        view.inkBotSetShowsHorizontalScrollIndicator(false)
         return view
     }
 
-    @objc dynamic func hqScrollDidMoveToWindow() {
-        hqScrollDidMoveToWindow()
-        hqSetShowsVerticalScrollIndicator(false)
-        hqSetShowsHorizontalScrollIndicator(false)
+    @objc dynamic func inkBotScrollDidMoveToWindow() {
+        inkBotScrollDidMoveToWindow()
+        inkBotSetShowsVerticalScrollIndicator(false)
+        inkBotSetShowsHorizontalScrollIndicator(false)
     }
 
-    @objc dynamic func hqSetShowsVerticalScrollIndicator(_ show: Bool) {
-        hqSetShowsVerticalScrollIndicator(false)
+    @objc dynamic func inkBotSetShowsVerticalScrollIndicator(_ show: Bool) {
+        inkBotSetShowsVerticalScrollIndicator(false)
     }
 
-    @objc dynamic func hqSetShowsHorizontalScrollIndicator(_ show: Bool) {
-        hqSetShowsHorizontalScrollIndicator(false)
+    @objc dynamic func inkBotSetShowsHorizontalScrollIndicator(_ show: Bool) {
+        inkBotSetShowsHorizontalScrollIndicator(false)
     }
 
-    @objc dynamic func hqFlashScrollIndicators() {}
+    @objc dynamic func inkBotFlashScrollIndicators() {}
 }
 
 private extension UICollectionView {
-    @objc dynamic func hqCollectionDidMoveToWindow() {
-        hqCollectionDidMoveToWindow()
-        hqSetShowsVerticalScrollIndicator(false)
-        hqSetShowsHorizontalScrollIndicator(false)
+    @objc dynamic func inkBotCollectionDidMoveToWindow() {
+        inkBotCollectionDidMoveToWindow()
+        inkBotSetShowsVerticalScrollIndicator(false)
+        inkBotSetShowsHorizontalScrollIndicator(false)
     }
 }
 
 private extension UITableView {
-    @objc dynamic func hqTableDidMoveToWindow() {
-        hqTableDidMoveToWindow()
-        hqSetShowsVerticalScrollIndicator(false)
-        hqSetShowsHorizontalScrollIndicator(false)
+    @objc dynamic func inkBotTableDidMoveToWindow() {
+        inkBotTableDidMoveToWindow()
+        inkBotSetShowsVerticalScrollIndicator(false)
+        inkBotSetShowsHorizontalScrollIndicator(false)
     }
 }

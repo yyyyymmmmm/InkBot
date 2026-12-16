@@ -52,7 +52,7 @@ enum ViewerReopen: Equatable {
     static func open(_ viewer: UIViewController & MacWindowPage, title: String, failed: @escaping () -> Void) -> Bool {
         #if targetEnvironment(macCatalyst)
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugViewersInPane") { return false }   // the old placing, for a "before" picture
+        if UserDefaults.standard.bool(forKey: "InkBotDebugViewersInPane") { return false }   // the old placing, for a "before" picture
         #endif
         waiting.add(viewer)
         // A key of its own: a window still closing for an earlier viewer is never handed this one.

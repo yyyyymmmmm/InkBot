@@ -2,26 +2,26 @@
 // there were six skeleton types (Pages, More, Capabilities, Bots, the Menus sheets, the page card), three shimmers
 // (the chat's, a rendering image's, a page card's) and two pulses, each with its own fill, corner and timing, and four
 // copies of "show the skeleton after a moment". Now:
-//   - one fill (the theme's Fill 3) and one bar corner (`HQRadius.chip`);
+//   - one fill (the theme's Fill 3) and one bar corner (`InkBotRadius.chip`);
 //   - one shine: a soft light that crosses every placeholder left to right on one clock, so all of them on screen
 //     shine together, as Grok Bot's do. It stops under Reduce Motion and while the phone saves power
-//     (`HQMotion.decorativeStill`), and starts again when saving ends;
-//   - one delayed show (`HQDelayedShow`): a quick read never flashes its placeholder.
+//     (`InkBotMotion.decorativeStill`), and starts again when saving ends;
+//   - one delayed show (`InkBotDelayedShow`): a quick read never flashes its placeholder.
 // Each page keeps its own row shapes; only the pieces they are drawn with are shared.
 //
-// UIKit: `HQSkeletonView` (bars added with `addBar`, placed by the owner or a subclass's `layoutBars`).
-// SwiftUI: `HQSkeletonBar`, `HQSkeletonCircle`, and `.hqSkeletonShine()` on the rows' container.
+// UIKit: `InkBotSkeletonView` (bars added with `addBar`, placed by the owner or a subclass's `layoutBars`).
+// SwiftUI: `InkBotSkeletonBar`, `InkBotSkeletonCircle`, and `.inkBotSkeletonShine()` on the rows' container.
 
 import SwiftUI
 import UIKit
 
-enum HQSkeleton {
+enum InkBotSkeleton {
     /// A text line's corner.
-    static let radius: CGFloat = HQRadius.chip
+    static let radius: CGFloat = InkBotRadius.chip
     /// A larger block's corner (a picture, a chart).
-    static let blockRadius: CGFloat = HQRadius.control
+    static let blockRadius: CGFloat = InkBotRadius.control
     /// The bars' fill: the theme's Fill 3 (it follows the skin).
-    static var fill: UIColor { HQPalette.fill3 }
+    static var fill: UIColor { InkBotPalette.fill3 }
     /// The light that crosses the bars: strong on the light look's grey, faint on the dark one's.
     static let shine = UIColor { @Sendable traits in
         UIColor(white: 1, alpha: traits.userInterfaceStyle == .dark ? 0.08 : 0.56)
@@ -42,7 +42,7 @@ enum HQSkeleton {
 
     /// Whether a loop may run on `view` now: not decoration-still, the app on show, the view in a window and drawn.
     @MainActor static func mayShine(_ view: UIView) -> Bool {
-        !HQMotion.decorativeStill && AppVisibility.shared.isVisible && view.window != nil && !view.isHidden && view.alpha > 0.01
+        !InkBotMotion.decorativeStill && AppVisibility.shared.isVisible && view.window != nil && !view.isHidden && view.alpha > 0.01
     }
 
     /// Runs (or stops) the light on `light`, a horizontal gradient the size of the placeholder, lined up with every
@@ -58,12 +58,12 @@ enum HQSkeleton {
         move.repeatCount = .infinity
         move.timeOffset = fmod(CACurrentMediaTime(), period)   // in step with the clock, not with when it was added
         move.isRemovedOnCompletion = false
-        move.preferredFrameRateRange = HQMotion.pulseFrameRate
+        move.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         light.add(move, forKey: key)
     }
 
     /// The light's colours over a placeholder (clear, the shine, clear), resolved for `traits`.
-    @MainActor static func shineColors(_ traits: UITraitCollection, shine: UIColor = HQSkeleton.shine) -> [CGColor] {
+    @MainActor static func shineColors(_ traits: UITraitCollection, shine: UIColor = InkBotSkeleton.shine) -> [CGColor] {
         let lit = shine.resolvedColor(with: traits)
         return [lit.withAlphaComponent(0).cgColor, lit.cgColor, lit.withAlphaComponent(0).cgColor]
     }
@@ -75,7 +75,7 @@ enum HQSkeleton {
 
 /// A placeholder of bars with the one fill and the one light. The owner adds bars (`addBar`, `addCircle`) and places
 /// them, in its own layout followed by `setNeedsLayout()` here, or in a subclass's `layoutBars()`.
-class HQSkeletonView: UIView {
+class InkBotSkeletonView: UIView {
     private(set) var bars: [UIView] = []
     private var circles: Set<ObjectIdentifier> = []
     private let barHost = UIView()
@@ -99,7 +99,7 @@ class HQSkeletonView: UIView {
         light.mask = lightMask
         layer.addSublayer(light)   // over the bars
         tone()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: HQSkeletonView, _) in view.tone() }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: InkBotSkeletonView, _) in view.tone() }
         // [settings] Saving power stops the light; it starts again when saving ends (3x-settings §3). [battery] And
         // while the app (the Mac's window) is out of sight.
         for name in [PowerState.changed, AppVisibility.didChange] {
@@ -115,7 +115,7 @@ class HQSkeletonView: UIView {
 
     /// A bar (a line of text, a block): placed by the owner.
     @discardableResult
-    func addBar(radius: CGFloat = HQSkeleton.radius) -> UIView {
+    func addBar(radius: CGFloat = InkBotSkeleton.radius) -> UIView {
         let bar = UIView()
         bar.layer.cornerRadius = radius
         bar.layer.cornerCurve = .continuous
@@ -171,11 +171,11 @@ class HQSkeletonView: UIView {
 
     /// Starts or stops the light for what is true now (shown, in a window, not decoration-still).
     func syncShine() {
-        HQSkeleton.shine(light, on: HQSkeleton.mayShine(self) && bounds.width > 0)
+        InkBotSkeleton.shine(light, on: InkBotSkeleton.mayShine(self) && bounds.width > 0)
     }
 
     private var barColor: UIColor {
-        guard let over else { return HQSkeleton.fill }
+        guard let over else { return InkBotSkeleton.fill }
         var white: CGFloat = traitCollection.userInterfaceStyle == .dark ? 0 : 1
         over.resolvedColor(with: traitCollection).getWhite(&white, alpha: nil)
         return white > 0.5 ? UIColor(white: 0, alpha: 0.06) : UIColor(white: 1, alpha: 0.08)
@@ -184,61 +184,61 @@ class HQSkeletonView: UIView {
     private func tone() {
         let color = barColor
         for bar in bars { bar.backgroundColor = color }
-        var shine = HQSkeleton.shine
+        var shine = InkBotSkeleton.shine
         if let over {
             var white: CGFloat = 1
             over.resolvedColor(with: traitCollection).getWhite(&white, alpha: nil)
             shine = white > 0.5 ? UIColor(white: 0, alpha: 0.04) : UIColor(white: 1, alpha: 0.08)
         }
-        light.colors = HQSkeleton.shineColors(traitCollection, shine: shine)
+        light.colors = InkBotSkeleton.shineColors(traitCollection, shine: shine)
     }
 }
 
 // MARK: - SwiftUI
 
-/// A placeholder bar: one line of text, or a block with `radius` `HQSkeleton.blockRadius`. A nil `width` fills.
-struct HQSkeletonBar: View {
+/// A placeholder bar: one line of text, or a block with `radius` `InkBotSkeleton.blockRadius`. A nil `width` fills.
+struct InkBotSkeletonBar: View {
     var width: CGFloat?
     var height: CGFloat
-    var radius: CGFloat = HQSkeleton.radius
+    var radius: CGFloat = InkBotSkeleton.radius
 
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.hqFill3)
+        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.inkBotFill3)
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
 }
 
 /// A placeholder circle (a face).
-struct HQSkeletonCircle: View {
+struct InkBotSkeletonCircle: View {
     var size: CGFloat
 
     var body: some View {
-        Circle().fill(Color.hqFill3).frame(width: size, height: size)
+        Circle().fill(Color.inkBotFill3).frame(width: size, height: size)
     }
 }
 
 extension View {
-    /// The one light across this placeholder's bars, on the app's one clock (`HQSkeleton`). Put it on the rows'
+    /// The one light across this placeholder's bars, on the app's one clock (`InkBotSkeleton`). Put it on the rows'
     /// container: the light crosses the container, drawn only where its bars are. Hidden from VoiceOver.
-    func hqSkeletonShine() -> some View { modifier(HQSkeletonShine()) }
+    func inkBotSkeletonShine() -> some View { modifier(InkBotSkeletonShine()) }
 }
 
-private struct HQSkeletonShine: ViewModifier {
-    @State private var still = HQMotion.decorativeStill
+private struct InkBotSkeletonShine: ViewModifier {
+    @State private var still = InkBotMotion.decorativeStill
 
     func body(content: Content) -> some View {
         content
             .overlay {
                 if !still {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in   // the pulse frame rate (HQMotion.pulseFrameRate)
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in   // the pulse frame rate (InkBotMotion.pulseFrameRate)
                         GeometryReader { geo in
-                            let width = geo.size.width, band = width * HQSkeleton.band
-                            LinearGradient(colors: [Color(uiColor: HQSkeleton.shine).opacity(0), Color(uiColor: HQSkeleton.shine),
-                                                    Color(uiColor: HQSkeleton.shine).opacity(0)],
+                            let width = geo.size.width, band = width * InkBotSkeleton.band
+                            LinearGradient(colors: [Color(uiColor: InkBotSkeleton.shine).opacity(0), Color(uiColor: InkBotSkeleton.shine),
+                                                    Color(uiColor: InkBotSkeleton.shine).opacity(0)],
                                            startPoint: .leading, endPoint: .trailing)
                                 .frame(width: band, height: geo.size.height)
-                                .offset(x: HQSkeleton.lead(at: HQSkeleton.phase()) * width)
+                                .offset(x: InkBotSkeleton.lead(at: InkBotSkeleton.phase()) * width)
                         }
                     }
                     .mask { content }
@@ -246,7 +246,7 @@ private struct HQSkeletonShine: ViewModifier {
                 }
             }
             .accessibilityHidden(true)
-            .onReceive(NotificationCenter.default.publisher(for: PowerState.changed)) { _ in still = HQMotion.decorativeStill }
+            .onReceive(NotificationCenter.default.publisher(for: PowerState.changed)) { _ in still = InkBotMotion.decorativeStill }
     }
 }
 
@@ -256,7 +256,7 @@ private struct HQSkeletonShine: ViewModifier {
 /// caller is `waiting` the clock runs once; when it runs out the thing shows (`isShown`) and `onShow` runs. Waiting
 /// ending resets it, so the next wait starts over. Also the "slow after 15 s" clocks (`SlowLoadClock`, the Bots list).
 @MainActor
-final class HQDelayedShow {
+final class InkBotDelayedShow {
     let delay: TimeInterval
     /// Shown: the clock ran out while waiting.
     private(set) var isShown = false

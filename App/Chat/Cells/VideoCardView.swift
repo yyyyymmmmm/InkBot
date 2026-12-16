@@ -115,7 +115,7 @@ final class VideoCardView: UIView {
     private let playerView = VideoPlayerLayerView()
     private let skeleton = PageSkeletonView()
 
-    private let badgeButton = UIButton(type: .custom).hqPad()
+    private let badgeButton = UIButton(type: .custom).inkBotPad()
     private let playBadge = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private let playGlyph = UIImageView()
     private let downloadRing = ProgressRingView()
@@ -126,11 +126,11 @@ final class VideoCardView: UIView {
 
     private let controlsBar = UIView()
     private let controlsGradient = CAGradientLayer()
-    private let playPauseButton = UIButton(type: .system).hqPad()
-    private let scrubber = UISlider().hqPad()
+    private let playPauseButton = UIButton(type: .system).inkBotPad()
+    private let scrubber = UISlider().inkBotPad()
     private let timeLabel = UILabel()
-    private let muteButton = UIButton(type: .system).hqPad()
-    private let expandStageButton = UIButton(type: .system).hqPad()
+    private let muteButton = UIButton(type: .system).inkBotPad()
+    private let expandStageButton = UIButton(type: .system).inkBotPad()
 
     private let rule = UIView()
     private let footerButton = UIControl()
@@ -172,7 +172,7 @@ final class VideoCardView: UIView {
         // Center play / progress badge
         playBadge.clipsToBounds = true
         playBadge.layer.borderWidth = 1
-        playBadge.layer.borderColor = UIColor.white.withAlphaComponent(HQAlpha.borderStrong).cgColor
+        playBadge.layer.borderColor = UIColor.white.withAlphaComponent(InkBotAlpha.borderStrong).cgColor
         playBadge.isUserInteractionEnabled = true
         stageView.addSubview(playBadge)
 
@@ -201,7 +201,7 @@ final class VideoCardView: UIView {
         stageView.addSubview(durationPill)
 
         durationLabel.textColor = .white
-        durationLabel.font = HQFont.digits(11, weight: .semibold, like: .caption2, cap: 15)
+        durationLabel.font = InkBotFont.digits(11, weight: .semibold, like: .caption2, cap: 15)
         durationLabel.textAlignment = .center
         durationPill.addSubview(durationLabel)
 
@@ -248,7 +248,7 @@ final class VideoCardView: UIView {
         controlsBar.addSubview(scrubber)
 
         timeLabel.textColor = .white
-        timeLabel.font = HQFont.digits(11, weight: .medium, like: .caption2, cap: 14)
+        timeLabel.font = InkBotFont.digits(11, weight: .medium, like: .caption2, cap: 14)
         timeLabel.textAlignment = .right
         timeLabel.text = "0:00"
         controlsBar.addSubview(timeLabel)
@@ -335,7 +335,7 @@ final class VideoCardView: UIView {
     // MARK: Configuration
 
     func configure(_ ref: MediaRef, context: MediaContext?, style: ChatStyle, building: Bool = false) {
-        layer.cornerRadius = HQShape.radius(12, .surface)
+        layer.cornerRadius = InkBotShape.radius(12, .surface)
         layer.cornerCurve = .continuous
         nameLabel.font = style.bodyBold
         detailLabel.font = style.time
@@ -764,11 +764,11 @@ final class VideoCardView: UIView {
             if state == .playing || state == .paused {
                 showControls(autoHide: false)
             } else {
-                HQMotion.animate(HQMotion.micro) { self.playBadge.transform = CGAffineTransform(scaleX: 1.07, y: 1.07) }
+                InkBotMotion.animate(InkBotMotion.micro) { self.playBadge.transform = CGAffineTransform(scaleX: 1.07, y: 1.07) }
             }
         case .ended, .cancelled:
             isHoveringStage = false
-            HQMotion.animate(HQMotion.micro) { self.playBadge.transform = .identity }
+            InkBotMotion.animate(InkBotMotion.micro) { self.playBadge.transform = .identity }
             if state == .playing { scheduleControlsAutoHide() }
         default:
             break
@@ -779,7 +779,7 @@ final class VideoCardView: UIView {
         hideControlsWork?.cancel()
         controlsBar.isHidden = false
         controlsVisible = true
-        HQMotion.animate(HQMotion.fade) { self.controlsBar.alpha = 1 }
+        InkBotMotion.animate(InkBotMotion.fade) { self.controlsBar.alpha = 1 }
         if autoHide && !isHoveringStage && !isScrubbing {
             scheduleControlsAutoHide()
         }
@@ -788,9 +788,9 @@ final class VideoCardView: UIView {
     private func scheduleControlsAutoHide() {
         hideControlsWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.state == .playing, !HQAccessibility.voiceOver, !self.isHoveringStage, !self.isScrubbing else { return }
+            guard let self, self.state == .playing, !InkBotAccessibility.voiceOver, !self.isHoveringStage, !self.isScrubbing else { return }
             self.controlsVisible = false
-            HQMotion.animate(HQMotion.fade, changes: { self.controlsBar.alpha = 0 }, completion: { _ in
+            InkBotMotion.animate(InkBotMotion.fade, changes: { self.controlsBar.alpha = 0 }, completion: { _ in
                 if !self.controlsVisible { self.controlsBar.isHidden = true }
             })
         }
@@ -962,7 +962,7 @@ final class VideoCardView: UIView {
         scrubber.frame = CGRect(x: scrubX, y: btnY, width: scrubW, height: btnH)
 
         // Footer
-        let px = HQShape.pixel(traitCollection.displayScale)
+        let px = InkBotShape.pixel(traitCollection.displayScale)
         rule.frame = CGRect(x: 0, y: stageH, width: w, height: px)
         footerButton.frame = CGRect(x: 0, y: stageH, width: w, height: max(0, bounds.height - stageH))
         let fb = footerButton.bounds

@@ -25,7 +25,7 @@ struct OpenClawMark: View {
                 ForEach([0.4, 0.6], id: \.self) { x in
                     Circle().fill(OCColor.page).frame(width: side * 0.13, height: side * 0.13)
                         .overlay(alignment: .topTrailing) {
-                            Circle().fill(Color.hqLabel).frame(width: side * 0.045, height: side * 0.045)
+                            Circle().fill(Color.inkBotLabel).frame(width: side * 0.045, height: side * 0.045)
                                 .offset(x: -side * 0.015, y: side * 0.015)
                         }
                         .position(x: side * x, y: side * 0.46)

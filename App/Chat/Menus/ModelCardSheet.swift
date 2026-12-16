@@ -17,10 +17,10 @@ import UIKit
     /// About the sheet's own top corners, for the sky's cut-out behind it.
     static let radius: CGFloat = MacIdiom.pt(38)
 
-    /// The cards' and tiles' fill: the sheets' frosted card (`HQPalette.sheetCard`), as Commands' rows have it, with
-    /// its thin edge (`hqGlassEdge`). [popup-consistency] Owner 2026-11-19, of + / the model sheet / Commands in Dark:
+    /// The cards' and tiles' fill: the sheets' frosted card (`InkBotPalette.sheetCard`), as Commands' rows have it, with
+    /// its thin edge (`inkBotGlassEdge`). [popup-consistency] Owner 2026-11-19, of + / the model sheet / Commands in Dark:
     /// every pop-up is the lighter grey glass of Commands, so the page-colour wash and its white-lift cards are gone.
-    static let cardFill = HQPalette.sheetCard
+    static let cardFill = InkBotPalette.sheetCard
 
     private let panel: ModelPanelView
     private var watchesStyle = false
@@ -77,7 +77,7 @@ import UIKit
         if !watchesStyle {
             watchesStyle = true
             registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, GlassSheetTrait.self]) { (page: ModelCardSheet, _) in
-                (page.navigationController?.sheetPresentationController ?? page.sheetPresentationController)?.hqGlassPage()
+                (page.navigationController?.sheetPresentationController ?? page.sheetPresentationController)?.inkBotGlassPage()
             }
             // Its height before it rises, so it comes up at its own size.
             let width = view.bounds.width > 0 ? view.bounds.width : (navigationController?.view.bounds.width ?? presentingViewController?.view.bounds.width ?? 390)
@@ -86,7 +86,7 @@ import UIKit
             panel.sheetAppearing()
         }
         // On the app's glass, plain as Commands' ([popup-consistency] owner 2026-11-19: no page-colour wash in Dark).
-        sheet.hqGlassPage()
+        sheet.inkBotGlassPage()
     }
 
     /// The drive's sky goes in the sheet's own container: over the dimmed chat, right behind the sheet, as it sat right
@@ -150,7 +150,7 @@ final class ThinkingCard: UIView {
         backgroundColor = ModelCardSheet.cardFill
         layer.cornerRadius = ModelCardSheet.cardRadius
         layer.cornerCurve = .continuous
-        hqGlassEdge()   // [popup-consistency] the cards' thin edge, as Commands' rows
+        inkBotGlassEdge()   // [popup-consistency] the cards' thin edge, as Commands' rows
         clipsToBounds = true
         sky.alpha = 0
         addSubview(sky)
@@ -187,7 +187,7 @@ final class ThinkingCard: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard window != nil, !HQMotion.decorativeStill, AppVisibility.shared.isVisible else {
+        guard window != nil, !InkBotMotion.decorativeStill, AppVisibility.shared.isVisible else {
             for star in stars { star.removeAnimation(forKey: "twinkle") }
             return
         }
@@ -200,7 +200,7 @@ final class ThinkingCard: UIView {
             twinkle.autoreverses = true
             twinkle.repeatCount = .infinity
             twinkle.isRemovedOnCompletion = false
-            twinkle.preferredFrameRateRange = HQMotion.pulseFrameRate
+            twinkle.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             star.add(twinkle, forKey: "twinkle")
         }
     }
@@ -210,7 +210,7 @@ final class ThinkingCard: UIView {
         let next: CGFloat = level == "none" ? 0.12 : 0.3 + 0.7 * fraction
         guard abs(next - strength) > 0.001 else { return }
         strength = next
-        guard window != nil, !HQMotion.reduced else { sky.alpha = next; return }
-        HQMotion.animate(HQMotion.quick) { self.sky.alpha = next }
+        guard window != nil, !InkBotMotion.reduced else { sky.alpha = next; return }
+        InkBotMotion.animate(InkBotMotion.quick) { self.sky.alpha = next }
     }
 }

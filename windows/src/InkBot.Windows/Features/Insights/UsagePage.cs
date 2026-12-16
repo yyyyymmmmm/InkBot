@@ -248,7 +248,7 @@ public sealed partial class UsagePage : InsightsPage, InkBot.Shell.IKeyRefreshin
         return g;
     }
 
-    /// A segmented switch (HQSegmentedPicker): equal segments in a rounded track, the chosen one raised.
+    /// A segmented switch (InkBotSegmentedPicker): equal segments in a rounded track, the chosen one raised.
     internal static FrameworkElement Segmented(string name, IReadOnlyList<(string Title, object Value)> options, object selected, Action<object> pick, double width)
     {
         var grid = new Grid { Width = width, Padding = new Thickness(2), ColumnSpacing = 2 };

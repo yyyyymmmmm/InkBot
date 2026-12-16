@@ -10,7 +10,7 @@ import XCTest
 extension PagesTests {
     @MainActor func testTasks_Goals() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         let pill = app.buttons["tasks.view.goals"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 20), "Goals heads the views")
@@ -117,7 +117,7 @@ extension PagesTests {
 
     @MainActor func testTasks_NewGoal() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesTasksView", "goals"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesTasksView", "goals"])
         let name = Self.lookName
         let newGoal = app.descendants(matching: .any)["goals.new"].firstMatch
         XCTAssertTrue(newGoal.waitForExistence(timeout: 20), "New Goal under the cards")
@@ -183,7 +183,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalsNeedTheAddOn() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true, "older_addon": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesTasksView", "goals"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesTasksView", "goals"])
         // [goals-addon] The Goals pill stays and says to update the add-on (a public tester, 2026-11-20: Goals hidden
         // without a word on an add-on from before Goals was published).
         let goals = app.buttons["tasks.view.goals"].firstMatch

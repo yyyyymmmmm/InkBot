@@ -11,7 +11,7 @@ import UIKit   // [diagnostics] only for the became-active notification's name
     static let shared = PowerState(observing: true)
     static let changed = Notification.Name("hqn.power.changed")
 
-    /// Tests and the DEBUG launch argument `-HQDebugPowerSaving YES|NO` set this; nil reads the phone.
+    /// Tests and the DEBUG launch argument `-InkBotDebugPowerSaving YES|NO` set this; nil reads the phone.
     var override: Bool? { didSet { if oldValue != override { publish() } } }
     /// Tests may override thermal state independently to exercise `.fair` early-throttle paths.
     var thermalOverride: ProcessInfo.ThermalState? { didSet { if oldValue != thermalOverride { publish() } } }

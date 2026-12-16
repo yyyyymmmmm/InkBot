@@ -43,7 +43,7 @@ struct OpenClawLookTests {
         #expect(reference.superview == nil)
         #expect(item.scrollEdgeAppearance?.backgroundColor != nil)
         OCLookBar.applyTabBar(to: item)
-        #expect(item.standardAppearance?.backgroundColor == HQPalette.page)
+        #expect(item.standardAppearance?.backgroundColor == InkBotPalette.page)
         #endif
         let pushed = try #require(row.make())
         #expect(!OCLookBar.isTab(pushed.navigationItem))

@@ -15,14 +15,14 @@ struct ProjectIconGuide: View {
                                 .foregroundStyle(Color(uiColor: SessionPRGlyph.color(state)))
                         }.accessibilityIdentifier("project.legend.\(state.rawValue)")
                     }
-                } header: { HQSectionLabel { Text("Code Changes") } }
-                  footer: { HQSectionFooter { Text("Counts include only available PR statuses.") } }
+                } header: { InkBotSectionLabel { Text("Code Changes") } }
+                  footer: { InkBotSectionFooter { Text("Counts include only available PR statuses.") } }
             }
             Section {
                 entry(String(localized: "Needs You"), String(localized: "The chat is waiting for your input.")) { ProjectStateMark(state: .needsYou) }
                 entry(String(localized: "New"), String(localized: "There’s an unread update in the chat.")) { ProjectStateMark(state: .ready) }
                 entry(String(localized: "Working"), String(localized: "The bot is working in the chat.")) { ProjectStateMark(state: .working) }
-            } header: { HQSectionLabel { Text("Chat Activity") } }
+            } header: { InkBotSectionLabel { Text("Chat Activity") } }
         }.settingsList()
     }
 
@@ -30,8 +30,8 @@ struct ProjectIconGuide: View {
         HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
             mark().frame(width: dp(22)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(title).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                Text(detail).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(title).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
         }.accessibilityElement(children: .combine)
     }

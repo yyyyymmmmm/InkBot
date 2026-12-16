@@ -11,7 +11,7 @@ extension SessionsTests {
     @MainActor func archivedReadRound(desktop: Bool) {
         let look = desktop ? "desktop" : "standard"
         setRow("s-old", ["unread": true])
-        let app = launch(extra: desktop ? ["-HQDebugDesktopLook", "YES"] : [])
+        let app = launch(extra: desktop ? ["-InkBotDebugDesktopLook", "YES"] : [])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         openFilter(app)
         tapFilter(app, "show", "archived")

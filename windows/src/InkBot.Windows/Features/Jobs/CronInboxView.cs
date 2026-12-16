@@ -185,8 +185,8 @@ internal sealed class CronInboxView : Grid
             Padding = new Thickness(12, 10, 12, 10),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            BorderBrush = JobsUi.Brush("HQSoftCardStrokeBrush"),
-            Background = JobsUi.Brush("HQSoftCardBrush"),
+            BorderBrush = JobsUi.Brush("InkBotSoftCardStrokeBrush"),
+            Background = JobsUi.Brush("InkBotSoftCardBrush"),
         };
         AutomationProperties.SetAutomationId(btn, "cron-inbox.row." + item.SessionId);
         AutomationProperties.SetName(btn, item.JobName + (item.Unread ? ", unread" : "") + (item.Running ? ", running" : ""));

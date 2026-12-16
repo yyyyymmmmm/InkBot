@@ -434,7 +434,7 @@ nonisolated struct LiveGroupedContent: Codable, Hashable, Sendable {
 #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
 /// The Live Activity's fixed part. `link` is the app's own link (`<scheme>://session/<id>`, `<scheme>://job/<key>`),
 /// built by the app so the widget never needs to know which identity it is in.
-nonisolated struct HQLiveAttributes: ActivityAttributes {
+nonisolated struct InkBotLiveAttributes: ActivityAttributes {
     typealias ContentState = LiveActivityContent
     var subject: LiveActivitySubject
     /// The bot's name ("Hermes", "Otto").
@@ -451,7 +451,7 @@ nonisolated struct HQLiveAttributes: ActivityAttributes {
 }
 
 /// [live-grouped] Fixed attributes for the single grouped Live Activity combining active turns and jobs.
-nonisolated struct HQGroupedLiveAttributes: ActivityAttributes {
+nonisolated struct InkBotGroupedLiveAttributes: ActivityAttributes {
     typealias ContentState = LiveGroupedContent
     /// Display name shown in the card header ("InkBot").
     var appName: String

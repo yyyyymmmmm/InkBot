@@ -1,11 +1,11 @@
-// [design-system] Unified form field wrapper (`HQField`) and container-width-adaptive row (`HQResponsiveRow`).
-// `HQField` standardizes label, required marker, helper description, and inline error styling.
-// `HQResponsiveRow` uses `ViewThatFits` (SwiftUI's native equivalent of CSS `@container` queries) so
+// [design-system] Unified form field wrapper (`InkBotField`) and container-width-adaptive row (`InkBotResponsiveRow`).
+// `InkBotField` standardizes label, required marker, helper description, and inline error styling.
+// `InkBotResponsiveRow` uses `ViewThatFits` (SwiftUI's native equivalent of CSS `@container` queries) so
 // label + trailing controls sit side-by-side when wide and stack vertically in narrow panes or AX text sizes.
 
 import SwiftUI
 
-struct HQField<Control: View>: View {
+struct InkBotField<Control: View>: View {
     var label: String
     var description: String? = nil
     var error: String? = nil
@@ -16,43 +16,43 @@ struct HQField<Control: View>: View {
 
     var body: some View {
         let _ = Theme.touch()
-        VStack(alignment: .leading, spacing: dp(HQSpace.s6)) {
+        VStack(alignment: .leading, spacing: dp(InkBotSpace.s6)) {
             if showsLabel {
-                HStack(spacing: dp(HQSpace.s4)) {
+                HStack(spacing: dp(InkBotSpace.s4)) {
                     Text(label)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     if required {
                         Text("*")
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqRed)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotRed)
                             .accessibilityLabel("required")
                     }
                 }
             }
 
             control()
-                .hqFieldValidity(invalid: error?.isEmpty == false, message: error)
+                .inkBotFieldValidity(invalid: error?.isEmpty == false, message: error)
                 .onChange(of: error) { _, message in
-                    HQAnnounce.say(message, priority: .high, coalesce: true)
+                    InkBotAnnounce.say(message, priority: .high, coalesce: true)
                 }
 
             if let error, !error.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: dp(HQSpace.s4)) {
-                    Image(systemName: HQTone.danger.defaultSymbolName)
-                        .font(Font.hq(.caption))
+                HStack(alignment: .firstTextBaseline, spacing: dp(InkBotSpace.s4)) {
+                    Image(systemName: InkBotTone.danger.defaultSymbolName)
+                        .font(Font.inkBot(.caption))
                         .accessibilityHidden(true)
                     Text(error)
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(Color.hqRed)
-                .padding(.horizontal, showsLabel ? 0 : dp(HQSpace.s16))
+                .foregroundStyle(Color.inkBotRed)
+                .padding(.horizontal, showsLabel ? 0 : dp(InkBotSpace.s16))
                 .accessibilityAddTraits(.isStaticText)
             } else if let description, !description.isEmpty {
                 Text(description)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -61,9 +61,9 @@ struct HQField<Control: View>: View {
 }
 
 /// Adapts between a horizontal leading/trailing row and a vertical stack based on actual available container width.
-struct HQResponsiveRow<Leading: View, Trailing: View>: View {
-    var spacing: CGFloat = dp(HQSpace.s12)
-    var verticalSpacing: CGFloat = dp(HQSpace.s8)
+struct InkBotResponsiveRow<Leading: View, Trailing: View>: View {
+    var spacing: CGFloat = dp(InkBotSpace.s12)
+    var verticalSpacing: CGFloat = dp(InkBotSpace.s8)
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var trailing: () -> Trailing
 

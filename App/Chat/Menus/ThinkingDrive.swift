@@ -523,7 +523,7 @@ final class ThinkingBackdrop: UIView {
         layer.addSublayer(veil)
         switch drive {
         case .lightspeed:
-            if !HQMotion.decorativeStill { LightspeedSky.prepare() }
+            if !InkBotMotion.decorativeStill { LightspeedSky.prepare() }
             stars = (0..<170).map { _ in Self.newStar(z: .random(in: 0.05...1)) }
             for (i, depth) in depths.enumerated() {
                 depth.fillColor = nil

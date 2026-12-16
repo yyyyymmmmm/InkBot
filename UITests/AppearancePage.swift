@@ -7,8 +7,8 @@ final class AppearanceInteractionTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-HQDebugUIScale", "100",
-                               "-HQDebugSkin", "ios", "-HQDebugAppearance", "dark", "-hqn.appearance", "light"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotDebugUIScale", "100",
+                               "-InkBotDebugSkin", "ios", "-InkBotDebugAppearance", "dark", "-hqn.appearance", "light"]
         app.launch()
         let menu = app.buttons["inkbot.navigation"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
@@ -21,7 +21,7 @@ final class AppearanceInteractionTests: XCTestCase {
         let settings = app.buttons["inkbot.drawer.settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 6))
         settings.tap()
-        XCTAssertTrue(app.hqOpenAppearance())
+        XCTAssertTrue(app.inkBotOpenAppearance())
         return app
         #else
         throw XCTSkip("Requires the simulator demo fixture.")
@@ -30,27 +30,27 @@ final class AppearanceInteractionTests: XCTestCase {
 
     @MainActor func testReturnToSessionsAfterPaletteOnly() throws {
         let app = try openAppearance(from: 1)
-        app.hqAppearance(app.buttons["appearance.theme.claude"].firstMatch).tap()
+        app.inkBotAppearance(app.buttons["appearance.theme.claude"].firstMatch).tap()
         try checkReturn(app, page: "sessions")
     }
 
     @MainActor func testChangePaletteAndDragTextSizeInPlace() throws {
         let app = try openAppearance(from: 0)
         for id in ["claude", "deepseek", "claude"] {
-            let choice = app.hqAppearance(app.buttons["appearance.theme." + id].firstMatch)
+            let choice = app.inkBotAppearance(app.buttons["appearance.theme." + id].firstMatch)
             XCTAssertTrue(choice.isHittable)
             choice.tap()
             XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 2))
         }
 
-        let slider = app.hqAppearance(app.sliders["theme.uiScale"].firstMatch)
+        let slider = app.inkBotAppearance(app.sliders["theme.uiScale"].firstMatch)
         let percent = app.staticTexts["appearance.scalePercent"].firstMatch
         for (position, expected) in [(1.0, "150%"), (0.0, "90%"), (0.25, "100%")] {
             XCTAssertTrue(slider.isHittable)
             slider.adjust(toNormalizedSliderPosition: CGFloat(position))
             XCTAssertTrue(percent.wait(for: \.label, toEqual: expected, timeout: 2))
         }
-        XCTAssertTrue(app.hqAppearance(app.buttons["appearance.theme.claude"].firstMatch).isSelected)
+        XCTAssertTrue(app.inkBotAppearance(app.buttons["appearance.theme.claude"].firstMatch).isSelected)
         try checkReturn(app, page: "agents")
     }
 
@@ -89,7 +89,7 @@ final class AppearanceInteractionTests: XCTestCase {
 
 extension XCUIApplication {
     /// Opens Appearance from the Settings list on show; does nothing when its page is already up.
-    @MainActor @discardableResult func hqOpenAppearance(timeout: TimeInterval = 20) -> Bool {
+    @MainActor @discardableResult func inkBotOpenAppearance(timeout: TimeInterval = 20) -> Bool {
         let list = descendants(matching: .any).matching(identifier: "settings.appearance-list").firstMatch
         let row = buttons["settings.appearance-row"]
         let deadline = Date().addingTimeInterval(timeout)
@@ -102,8 +102,8 @@ extension XCUIApplication {
     }
 
     /// A row or control of Appearance, scrolled into view on its page.
-    @MainActor func hqAppearance(_ element: XCUIElement) -> XCUIElement {
-        hqOpenAppearance()
+    @MainActor func inkBotAppearance(_ element: XCUIElement) -> XCUIElement {
+        inkBotOpenAppearance()
         let list = descendants(matching: .any).matching(identifier: "settings.appearance-list").firstMatch
         for _ in 0..<8 where !(element.exists && element.isHittable) {
             if element.exists, element.frame.midY < frame.midY { list.swipeDown() }

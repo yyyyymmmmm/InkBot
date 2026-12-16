@@ -10,7 +10,7 @@ extension PagesTests {
     @MainActor func testTasks_ColourShots() throws {
         try account.control("/__fixture/reset", [:])
         try account.control("/__fixture/tasks-mode", ["lists": true, "goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         let today = app.buttons["tasks.view.today"].firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 20), "the views sit under the bar")

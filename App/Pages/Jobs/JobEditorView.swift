@@ -7,7 +7,7 @@ struct JobEditorView: View {
     @Bindable var model: JobEditorModel
     @State private var showsIcons = false
     @State private var advanced = false
-    @Environment(\.hqGlassSheet) private var onGlass
+    @Environment(\.inkBotGlassSheet) private var onGlass
     @State private var pageWidth: CGFloat = 0
     @State private var sideInset: CGFloat = 0
     var pickModel: () -> Void
@@ -31,17 +31,17 @@ struct JobEditorView: View {
                 if model.isOpenClawReadOnly {
                     Section {
                         Label("Admin scope (`operator.admin`) is required to save OpenClaw cron changes.", systemImage: "lock.shield")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqOrange)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotOrange)
                     }
                     .jobCard(cardGutter)
                 }
                 if let blueprint = model.blueprint {
                     Section {
-                        Text(blueprint.displayTitle).font(Font.hq(.headline))
+                        Text(blueprint.displayTitle).font(Font.inkBot(.headline))
                             .accessibilityIdentifier("job.editor.top")
                         Text(blueprint.displayDescription)
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityIdentifier("job.editor.start.description")
                     }.jobCard(cardGutter)
                     ForEach(blueprint.fields) { field in slotSection(field) }
@@ -89,7 +89,7 @@ struct JobEditorView: View {
                     if let results { historySection(results) }
                 }
             }
-            .hqGroupedPage()   // [desktoplook] the page follows the skin
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let results, let title = results.actionTitle, focus == nil {
                     resultButton(title, results: results)
@@ -105,12 +105,12 @@ struct JobEditorView: View {
                 if model.modelsState == .failed { await model.reloadModels() }
             }
             .onChange(of: model.failureTick) {
-                HQMotion.withAnimation(.snappy) { proxy.scrollTo("job.editor.failure", anchor: .top) }
+                InkBotMotion.withAnimation(.snappy) { proxy.scrollTo("job.editor.failure", anchor: .top) }
             }
             #if DEBUG
             .task {
-                // Screenshots: -HQPagesJobScroll when|deliver|end (PagesDebug).
-                guard let place = UserDefaults.standard.string(forKey: "HQPagesJobScroll") else { return }
+                // Screenshots: -InkBotPagesJobScroll when|deliver|end (PagesDebug).
+                guard let place = UserDefaults.standard.string(forKey: "InkBotPagesJobScroll") else { return }
                 if place == "deliver" || place == "end" { advanced = true }
                 try? await Task.sleep(for: .seconds(1.5))
                 proxy.scrollTo("job.editor.\(place)", anchor: place == "end" ? .bottom : .top)
@@ -131,7 +131,7 @@ struct JobEditorView: View {
                 Text("Next Heartbeat").tag("next-heartbeat")
             }
             TextField("Timezone (IANA, e.g. America/Chicago)", text: $model.form.ocScheduleTz)
-                .font(Font.hq(.body))
+                .font(Font.inkBot(.body))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             if model.form.ocSessionTarget != "main" {
@@ -154,7 +154,7 @@ struct JobEditorView: View {
             Toggle("Best-effort delivery", isOn: $model.form.ocDeliveryBestEffort)
             Toggle("Delete job after run", isOn: $model.form.ocDeleteAfterRun)
         } header: {
-            HQSectionLabel { Text("OpenClaw Options") }
+            InkBotSectionLabel { Text("OpenClaw Options") }
         }
         .jobCard(cardGutter)
     }
@@ -173,21 +173,21 @@ struct JobEditorView: View {
         gutter
         #endif
     }
-    /// A field's placeholder: `HQPalette.cardNote`, label 2 on the solid card (the system's placeholder read 1.7:1).
-    private static var placeholderInk: Color { Color(uiColor: HQPalette.cardNote) }
+    /// A field's placeholder: `InkBotPalette.cardNote`, label 2 on the solid card (the system's placeholder read 1.7:1).
+    private static var placeholderInk: Color { Color(uiColor: InkBotPalette.cardNote) }
 
     private func historySection(_ results: JobEditorResults) -> some View {
         Section {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(results.lastRun)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("job.editor.lastRun")
                 if let failure = results.failure {
                     Label(failure, systemImage: "exclamationmark.triangle")
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .lineLimit(2)
-                        .foregroundStyle(Color.hqRed)
+                        .foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("job.editor.runFailure")
                 }
             }
@@ -197,7 +197,7 @@ struct JobEditorView: View {
                 results.showHistory()
             } label: {
                 HStack {
-                    Text("Run History").foregroundStyle(Color.hqLabel)
+                    Text("Run History").foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 8)
                     SettingsChevron()
                 }
@@ -214,12 +214,12 @@ struct JobEditorView: View {
             results.performAction()
         } label: {
             Text(title)
-                .font(Font.hq(.body, weight: .semibold))
-                .foregroundStyle(Color.hqOnTintFill)
+                .font(Font.inkBot(.body, weight: .semibold))
+                .foregroundStyle(Color.inkBotOnTintFill)
                 .padding(.horizontal, dp(16))
                 .padding(.vertical, dp(10))
                 .frame(maxWidth: .infinity, minHeight: max(44, dp(48)))
-                .background(Color.hqTintFill, in: Capsule())
+                .background(Color.inkBotTintFill, in: Capsule())
         }
         .buttonStyle(.plain)
         .disabled(!results.actionEnabled)
@@ -235,17 +235,17 @@ struct JobEditorView: View {
         Section {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Label("Couldn’t save the job", systemImage: "exclamationmark.triangle.fill")
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                 Text(failure)
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(Color.hqRed)
+            .foregroundStyle(Color.inkBotRed)
             .padding(.vertical, dp(4))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("job.editor.failure")
-            .listRowBackground(Color(uiColor: HQPalette.sheetCard).overlay(Color.hqRed.opacity(0.12)))
+            .listRowBackground(Color(uiColor: InkBotPalette.sheetCard).overlay(Color.inkBotRed.opacity(0.12)))
         }
         .jobCard(cardGutter)
         .id("job.editor.failure")
@@ -259,7 +259,7 @@ struct JobEditorView: View {
                     Text(bot.name).tag(bot.id)
                 }
             }
-            .hqMenuPicker()
+            .inkBotMenuPicker()
             .accessibilityIdentifier("job.editor.bot")
         }
         .jobCard(cardGutter)
@@ -269,14 +269,14 @@ struct JobEditorView: View {
         Section {
             Button {
                 focus = nil
-                HQMotion.withAnimation(.snappy) { advanced.toggle() }
+                InkBotMotion.withAnimation(.snappy) { advanced.toggle() }
             } label: {
                 HStack {
-                    Text("Advanced").foregroundStyle(Color.hqLabel)
+                    Text("Advanced").foregroundStyle(Color.inkBotLabel)
                     Spacer()
                     Image(systemName: advanced ? "chevron.up" : "chevron.down")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .contentShape(Rectangle())
             }
@@ -296,12 +296,12 @@ struct JobEditorView: View {
                 if model.taskEmoji.isEmpty, UIDevice.current.userInterfaceIdiom == .phone {
                     ScheduleMark(icon: model.scriptOnly ? .script : .subject(model.taskName), size: 36)
                 } else if model.taskEmoji.isEmpty {
-                    Image(systemName: "face.smiling").foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "face.smiling").foregroundStyle(Color.inkBotLabel2)
                 } else {
                     Text(model.taskEmoji)
                 }
             }
-            .font(Font.hq(.title2))
+            .font(Font.inkBot(.title2))
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -317,8 +317,8 @@ struct JobEditorView: View {
                             model.taskEmoji = icon
                             showsIcons = false
                         } label: {
-                            Text(icon).font(Font.hq(.title2)).frame(width: 48, height: 48)
-                                .background(icon == model.taskEmoji ? Color.hqFill3 : .clear, in: Circle())
+                            Text(icon).font(Font.inkBot(.title2)).frame(width: 48, height: 48)
+                                .background(icon == model.taskEmoji ? Color.inkBotFill3 : .clear, in: Circle())
                         }
                         .accessibilityAddTraits(icon == model.taskEmoji ? .isSelected : [])
                     }
@@ -352,7 +352,7 @@ struct JobEditorView: View {
         Section {
             if model.scriptOnly {
                 Text("This job runs a script on \(HostWord.localizedPhrase). It has no AI prompt.")
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .padding(.vertical, dp(4))
                     .accessibilityIdentifier("job.editor.script-note")
             } else {
@@ -376,7 +376,7 @@ struct JobEditorView: View {
                     } label: {
                         Label([String(localized: "Apply schedule"), bot?.name, summary].compactMap { $0 }.joined(separator: " · "),
                               systemImage: model.form.schedule == expr && (bot == nil || model.form.profile == bot?.id) ? "checkmark.circle" : "clock")
-                            .font(Font.hq(.subheadline))
+                            .font(Font.inkBot(.subheadline))
                     }
                     .accessibilityIdentifier("job.editor.interpret")
                 }
@@ -465,7 +465,7 @@ struct JobEditorView: View {
             })) {
                 ForEach(JobFrequency.allCases) { option in Text(option.title).tag(option) }
             }
-            .hqMenuPicker()
+            .inkBotMenuPicker()
             .accessibilityIdentifier("job.editor.frequency")
             switch frequency {
             case .weekly:
@@ -477,25 +477,25 @@ struct JobEditorView: View {
                 Picker("Day of the Month", selection: fieldBinding(\.day)) {
                     ForEach(1...31, id: \.self) { Text("\($0)").tag($0) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 .accessibilityIdentifier("job.editor.monthday")
             case .hourly:
                 Picker("Minutes Past the Hour", selection: fieldBinding(\.minute)) {
                     ForEach(JobSchedule.minuteChoices(current: fields.minute), id: \.self) { Text(String(format: ":%02d", $0)).tag($0) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 .accessibilityIdentifier("job.editor.minute")
             default:
                 EmptyView()
             }
             if frequency.isTimed && frequency != .hourly {
-                HQDatePicker(String(localized: "Time"), selection: timeBinding)
+                InkBotDatePicker(String(localized: "Time"), selection: timeBinding)
                     .accessibilityIdentifier("job.editor.time")
             }
             if frequency == .custom {
                 TextField("Custom Schedule", text: Binding(get: { model.form.schedule }, set: { model.setCustomSchedule($0) }),
                           prompt: Text(JobSchedule.customPlaceholder).foregroundStyle(Self.placeholderInk))
-                    .font(Font.hqSystem(.body, design: .monospaced))
+                    .font(Font.inkBotSystem(.body, design: .monospaced))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .keyboardType(.asciiCapable)
@@ -507,19 +507,19 @@ struct JobEditorView: View {
                     .accessibilityLabel(String(localized: "Custom Schedule"))
                     .accessibilityIdentifier("job.editor.custom")
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             VStack(alignment: .leading, spacing: dp(4)) {
                 if frequency == .custom {
                     if model.scheduleRejected, let failure = model.failure {
-                        Text(failure).foregroundStyle(Color.hqRed).accessibilityIdentifier("job.editor.custom.rejected")
+                        Text(failure).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("job.editor.custom.rejected")
                     } else if let preview = JobSchedule.customPreview(model.form.schedule), !preview.isEmpty {
-                        Text(preview).foregroundStyle(Color.hqLabel).accessibilityIdentifier("job.editor.summary")
+                        Text(preview).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("job.editor.summary")
                     }
                     if let next = model.nextRunWords() { Text(next).accessibilityIdentifier("job.editor.next-run") }
                     Text(JobSchedule.customHint)
                 } else {
                     Text(JobSchedule.summary(frequency, expr: model.form.schedule, uses24Hour: Self.uses24Hour))
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityIdentifier("job.editor.summary")
                     if let next = model.nextRunWords() { Text(next).accessibilityIdentifier("job.editor.next-run") }
                     if let skip = JobSchedule.skipNote(frequency, fields) {
@@ -572,7 +572,7 @@ struct JobEditorView: View {
             if model.targetsState == .loading { loadingRow }
         } header: { JobHeader {
             Text(String(localized: "Send Results To"))
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             VStack(alignment: .leading, spacing: dp(4)) {
                 if model.targetsState == .failed {
                     placesFailed.accessibilityIdentifier("job.editor.deliver.failed")
@@ -589,7 +589,7 @@ struct JobEditorView: View {
                 ForEach(groups.bots) { deliveryRow($0) }
             } header: { JobHeader {
                 Text(String(localized: "Bot Chats"))
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(String(localized: "The bot gets each result in its chat and can act on it."))
             }.jobGlassInk() }
             .jobCard(cardGutter)
@@ -611,7 +611,7 @@ struct JobEditorView: View {
     private var loadingRow: some View {
         HStack(spacing: dp(10)) {
             ProgressView().controlSize(.small)
-            Text("Loading other places…").foregroundStyle(Color.hqLabel2)
+            Text("Loading other places…").foregroundStyle(Color.inkBotLabel2)
         }
         .accessibilityElement(children: .combine)
     }
@@ -620,9 +620,9 @@ struct JobEditorView: View {
         Section {
             Button(action: pickModel) {
                 HStack(spacing: dp(8)) {
-                    Text("Model").foregroundStyle(Color.hqLabel)
+                    Text("Model").foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 8)
-                    Text(model.modelWords).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.trailing)
+                    Text(model.modelWords).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.trailing)
                     SettingsChevron()
                 }
                 .contentShape(Rectangle())
@@ -636,7 +636,7 @@ struct JobEditorView: View {
             // accessibility press on the Mac) did nothing. The default action opens the picker as a click does.
             .accessibilityAction { pickModel() }
             .accessibilityIdentifier("job.editor.model")
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             // [model-scope] Owner 2026-11-03: a job's model is its own; Default is its bot's.
             Text(JobWords.modelScope(bot: model.botNames[model.form.profile])).accessibilityIdentifier("job.editor.model-scope")
         }.jobGlassInk() }
@@ -651,7 +651,7 @@ struct JobEditorView: View {
                 model.form.runNow = on
             }))
                 .accessibilityIdentifier("job.editor.run-now")
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text("Runs it as soon as it’s created, so you can check the result.")
         }.jobGlassInk() }
         .jobCard(cardGutter)
@@ -665,8 +665,8 @@ struct JobEditorView: View {
             if optional {
                 Spacer(minLength: 8)
                 // On the glass in full ink, regular against the semibold title (label 3 read under 2:1 over the blur).
-                Text(String(localized: "Optional")).textCase(nil).hqWeight(.regular)
-                    .foregroundStyle(onGlass ? Color(uiColor: HQPalette.glassInk2) : Color.hqLabel3)
+                Text(String(localized: "Optional")).textCase(nil).inkBotWeight(.regular)
+                    .foregroundStyle(onGlass ? Color(uiColor: InkBotPalette.glassInk2) : Color.inkBotLabel3)
             }
         }
     }
@@ -682,7 +682,7 @@ struct JobEditorView: View {
         Section {
             switch control {
             case .time:
-                HQDatePicker(field.displayTitle, selection: Binding(get: {
+                InkBotDatePicker(field.displayTitle, selection: Binding(get: {
                     let time = JobBlueprints.time(value) ?? (hour: 9, minute: 0)
                     return Self.wheelDate(hour: time.hour, minute: time.minute)
                 }, set: { date in
@@ -702,7 +702,7 @@ struct JobEditorView: View {
                     }
                     ForEach(field.options, id: \.self) { Text(JobBlueprints.optionLabel(field, $0)).tag($0) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 .accessibilityIdentifier("job.editor.slot.\(field.name)")
             case .deliver:
                 ForEach(model.slotDeliveryRows(value).filter { $0.selectable || $0.checked }) { row in
@@ -727,9 +727,9 @@ struct JobEditorView: View {
             if control == .text || control == .deliver {
                 optionalHeader(field.displayTitle, optional: field.optional).textCase(nil)
             }
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if model.failedField == field.name, let failure = model.failure {
-                Text(failure).foregroundStyle(Color.hqRed).accessibilityIdentifier("job.editor.slot.\(field.name).error")
+                Text(failure).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("job.editor.slot.\(field.name).error")
             } else if control == .deliver, model.targetsState == .failed {
                 placesFailed
             } else if control == .deliver {
@@ -753,23 +753,23 @@ private struct JobHeader<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         if Theme.isDesktop {
-            HQSectionLabel { content }
+            InkBotSectionLabel { content }
         } else {
-            HQSectionLabel { content }.foregroundStyle(Color(uiColor: HQPalette.glassInk2)).fontWeight(.semibold)
+            InkBotSectionLabel { content }.foregroundStyle(Color(uiColor: InkBotPalette.glassInk2)).fontWeight(.semibold)
         }
     }
 }
 
 private extension View {
-    /// A section of rows people read: a solid card on the glass (`hqSheetRows`), `gutter` in from the sheet's edges.
+    /// A section of rows people read: a solid card on the glass (`inkBotSheetRows`), `gutter` in from the sheet's edges.
     func jobCard(_ gutter: CGFloat) -> some View {
-        listSectionMargins(.horizontal, gutter).hqSheetRows()
+        listSectionMargins(.horizontal, gutter).inkBotSheetRows()
     }
 
-    /// Words standing on the sheet's glass (a footer): `HQPalette.glassInk2`, the primary label there (the footer's grey
+    /// Words standing on the sheet's glass (a footer): `InkBotPalette.glassInk2`, the primary label there (the footer's grey
     /// read about 3:1 over the blur), the secondary label off the glass. Words that bring their own colour keep it.
     func jobGlassInk() -> some View {
-        foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+        foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
     }
 }
 
@@ -806,7 +806,7 @@ struct JobWeekdayPicker: View {
     /// The wider mobile row must fit all seven localized names and preserve their touch targets.
     private func weekdayRow(_ names: [String], fallback: [String]? = nil, wide: Bool = false) -> some View {
         let desk = Theme.isDesktop
-        let side = HQFont.scaled(min(size, 46)).rounded()
+        let side = InkBotFont.scaled(min(size, 46)).rounded()
         let shape = RoundedRectangle(cornerRadius: desk ? DesktopRows.radius : side / 2, style: .continuous)
         let accessibilityNames = Calendar.autoupdatingCurrent.standaloneWeekdaySymbols
         return HStack(spacing: 0) {
@@ -825,12 +825,12 @@ struct JobWeekdayPicker: View {
                                 .padding(.horizontal, wide ? dp(4) : 0)
                         }
                     }
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(on && !desk ? Color.hqOnTintFill : (on ? Color.hqLabel : Color.hqLabel2))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(on && !desk ? Color.inkBotOnTintFill : (on ? Color.inkBotLabel : Color.inkBotLabel2))
                     .frame(width: wide ? nil : side, height: side)
                     .frame(minWidth: side)
-                    .background(shape.fill(on ? (desk ? Color(uiColor: HQPalette.cellPressed) : Color.hqTintFill) : (desk ? Color.clear : Color.hqFill3)))
-                    .overlay(shape.strokeBorder(desk ? (on ? Color.hqLabel3 : Color.hqStroke) : Color.clear, lineWidth: HQShape.hairline))
+                    .background(shape.fill(on ? (desk ? Color(uiColor: InkBotPalette.cellPressed) : Color.inkBotTintFill) : (desk ? Color.clear : Color.inkBotFill3)))
+                    .overlay(shape.strokeBorder(desk ? (on ? Color.inkBotLabel3 : Color.inkBotStroke) : Color.clear, lineWidth: InkBotShape.hairline))
                     .frame(minWidth: wide ? 44 : nil, maxWidth: .infinity, minHeight: dp(44))
                     .contentShape(Rectangle())
                 }
@@ -847,7 +847,7 @@ struct JobWeekdayPicker: View {
 struct JobSymbolTile: View {
     var symbol: String
     var size: CGFloat = 28
-    var tint: Color = .hqLabel2
+    var tint: Color = .inkBotLabel2
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)

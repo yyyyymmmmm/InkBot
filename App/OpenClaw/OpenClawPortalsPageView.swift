@@ -100,10 +100,10 @@ private struct OCPortalsList: View {
             HStack(spacing: dp(10)) {
                 OCDot(.ok)
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(portal.title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel).lineLimit(1)
+                    Text(portal.title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                     Text(verbatim: "Port \(portal.port)")
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -194,7 +194,7 @@ private struct OCPortalPreview: View {
     private var head: some View {
         HStack(alignment: .top, spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(portal.title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text(portal.title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 OCHint(facts)
             }
             Spacer(minLength: 0)
@@ -237,8 +237,8 @@ private struct OCPortalPreview: View {
                     .truncationMode(.middle)
                 Spacer(minLength: 0)
             }
-            .font(Font.hqSystem(.caption, design: .monospaced))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBotSystem(.caption, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.horizontal, dp(10))
             .frame(minHeight: dp(30))
             .ocFieldBack()

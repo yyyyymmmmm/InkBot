@@ -300,7 +300,7 @@ public static class ReplyWords
     private static TextBlock Clock(string time) => new()
     {
         Text = time, FontSize = Type.Caption2.Size, HorizontalAlignment = HorizontalAlignment.Right,
-        Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+        Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
     };
     /// [page-cards] `page`: the reply's chat and message, when its lone pages draw as page cards (a bot's reply, settled
     /// or still arriving: the card is the same size either way, "Building page…" until it settles).
@@ -329,8 +329,8 @@ public static class ReplyWords
             switch (segments[i])
             {
                 case WordsSegment words:
-                    MarkdownRenderer.Render(words.Markdown, into, foreground: ThemeBrushes.Get("HQReplyTextBrush"),
-                        emphasisInk: ThemeBrushes.Get("HQLabelBrush"),
+                    MarkdownRenderer.Render(words.Markdown, into, foreground: ThemeBrushes.Get("InkBotReplyTextBrush"),
+                        emphasisInk: ThemeBrushes.Get("InkBotLabelBrush"),
                         trailing: last ? trailing : null, chatType: Type, phoneChat: settled ? phoneChat : null);
                     break;
                 case ChipSegment chip:

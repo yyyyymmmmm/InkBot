@@ -11,8 +11,8 @@ extension PagesTests {
     @MainActor func testTasks_TaskChat() throws {
         // A task with its own chat: where it stands and what's next in Inbox's words, and under it the chat so far, on
         // the one page (Pinned Task step 1, 2026-11-07: the brief).
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenTask", "Follow up with Ivy on the contract"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenTask", "Follow up with Ivy on the contract"])
         // The plain task view (owner 2026-11-09): the circle, Inbox's words whole, its answers as taps, when it looks again.
         let state = app.buttons["task.check"].firstMatch
         XCTAssertTrue(state.waitForExistence(timeout: 20), "the task opens")
@@ -54,7 +54,7 @@ extension PagesTests {
         // hidden, with Hermes, and its reply comes in under the task. [tasks-first] The task's view has one line to
         // write in; the chat's full box comes with the chat.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Mom’s birthday gift"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Mom’s birthday gift"])
         let field = app.textViews["composer.text"].firstMatch
         let message = app.buttons["task.message"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20), "the task opens with its one-line message box")
@@ -105,8 +105,8 @@ extension PagesTests {
     @MainActor func testTasks_TaskPage() throws {
         // Owner 2026-11-05: every task a bot works on has a page that shows everything about it and where it stands,
         // in one look the add-on draws (hermes-hq-push 0.9.38). Inbox wrote on this one; its chat can ask for more.
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenTask", "Follow up with Ivy on the contract"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenTask", "Follow up with Ivy on the contract"])
         // The organized task view (owner 2026-11-09): the Task Page opens from ⋯.
         XCTAssertTrue(app.buttons["task.check"].firstMatch.waitForExistence(timeout: 20), "the task opens")
         app.buttons["chat.more"].firstMatch.tap()
@@ -133,7 +133,7 @@ extension PagesTests {
 
         // A task with nothing written on it yet still has a page: what the task itself says.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Renew passport"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Renew passport"])
         // Nothing written on it: no "Page ›" on the brief, but ⋯ has it.
         XCTAssertTrue(app.buttons["task.check"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["task.page.open"].exists, "no Page › until the bot writes one")
@@ -148,7 +148,7 @@ extension PagesTests {
 
         // Your own task has no page (and, [tasks-first], no bot's conversation: it stands alone).
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Go through the open job applications"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Go through the open job applications"])
         XCTAssertTrue(app.buttons["task.check"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["task.page.open"].exists, "your own task has no Task Page")
         app.buttons["task.more"].firstMatch.tap()
@@ -160,7 +160,7 @@ extension PagesTests {
     /// session. And then also the Hermes name on the top is messed up." The chat's link takes the tapped alert's road
     /// (NotificationHub.open → openNotifiedChat): the task opens at the reply, the task above it, its name on top.
     @MainActor func testTasks_ChatAlertOpensTask() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         XCTAssertTrue(app.descendants(matching: .any)["tasks.views"].firstMatch.waitForExistence(timeout: 20), "the list is read")
         tab("Bots")
         openTaskChatLink()
@@ -185,7 +185,7 @@ extension PagesTests {
 
         // A cold launch onto Bots, signed in afresh (no task list on this device yet: the tap reads it): the same.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQDebugResetAccounts", "YES"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugResetAccounts", "YES"])
         openTaskChatLink()
         XCTAssertTrue(app.descendants(matching: .any)["task.bar"].firstMatch.waitForExistence(timeout: 25), "a cold launch opens the task too")
         let coldTitle = app.descendants(matching: .any)["chat.title"].firstMatch
@@ -204,7 +204,7 @@ extension PagesTests {
     /// from its task.
     @MainActor func testTasks_ChatBelongsToTheTask() throws {
         // [tasks-first] A task you share with a bot (a task of your own has no chat to write in).
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Renew passport"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Renew passport"])
         let message = app.buttons["task.message"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20), "the task opens with its one-line message box")
         let made: () -> Bool = {

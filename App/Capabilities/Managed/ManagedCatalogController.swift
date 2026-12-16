@@ -13,7 +13,7 @@ import UIKit
     func clear() { query = ""; category = nil; onClear?() }
 }
 
-final class ManagedCatalogController: SearchPageHost<HQScaledRoot<ManagedCatalogView>>, UISearchResultsUpdating {
+final class ManagedCatalogController: SearchPageHost<InkBotScaledRoot<ManagedCatalogView>>, UISearchResultsUpdating {
     let state: ManagedCatalogState
     private let model: CapabilitiesModel
 
@@ -21,7 +21,7 @@ final class ManagedCatalogController: SearchPageHost<HQScaledRoot<ManagedCatalog
         self.model = model
         let state = ManagedCatalogState(query: query)
         self.state = state
-        super.init(rootView: HQScaledRoot(ManagedCatalogView(model: model, state: state, router: router)))
+        super.init(rootView: InkBotScaledRoot(ManagedCatalogView(model: model, state: state, router: router)))
         title = String(localized: "Apps")
         navigationItem.largeTitleDisplayMode = .never
         let search = UISearchController(searchResultsController: nil)
@@ -86,13 +86,13 @@ struct ManagedCatalogView: View {
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(20))
         .contentMargins(.horizontal, DeviceWord.isMac ? nil : dp(20), for: .scrollContent)
         #endif
-        .hqMacForm(settings: model.settingsPage)
+        .inkBotMacForm(settings: model.settingsPage)
         .accessibilityIdentifier("managed.catalog")
         .refreshable { await model.managed?.reload() }
     }
@@ -108,7 +108,7 @@ struct ManagedCatalogView: View {
         if let category = state.category {
             Section {
                 HStack {
-                    Text(category).foregroundStyle(Color.hqLabel)
+                    Text(category).foregroundStyle(Color.inkBotLabel)
                     Spacer()
                     Button("All Categories") { state.category = nil }.accessibilityIdentifier("managed.catalog.clear-category")
                 }
@@ -125,7 +125,7 @@ struct ManagedCatalogView: View {
         } else if apps.isEmpty, managed.catalogFailure == nil, managed.refreshError == nil {
             Section {
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text("No Matching Apps").font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text("No Matching Apps").font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     if !state.query.isEmpty || state.category != nil {
                         Button("Clear the Search") { state.clear() }
                             .accessibilityIdentifier("managed.catalog.clear")
@@ -137,13 +137,13 @@ struct ManagedCatalogView: View {
             }
         }
         if !mine.isEmpty {
-            Section { rows(mine, managed) } header: { HQSectionLabel { Text("Connected") } } footer: { HQSectionFooter { Text("Broken connections first.") }}
+            Section { rows(mine, managed) } header: { InkBotSectionLabel { Text("Connected") } } footer: { InkBotSectionFooter { Text("Broken connections first.") }}
         }
         if !available.isEmpty {
-            Section { rows(available, managed) } header: { HQSectionLabel { Text("Available") } }
+            Section { rows(available, managed) } header: { InkBotSectionLabel { Text("Available") } }
         }
         if !off.isEmpty {
-            Section { rows(off, managed) } header: { HQSectionLabel { Text("Turned Off") } } footer: { HQSectionFooter { Text("Sign-ins are kept.") }}
+            Section { rows(off, managed) } header: { InkBotSectionLabel { Text("Turned Off") } } footer: { InkBotSectionFooter { Text("Sign-ins are kept.") }}
         }
     }
 

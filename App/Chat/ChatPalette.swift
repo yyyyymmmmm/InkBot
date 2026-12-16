@@ -15,10 +15,10 @@ nonisolated extension UIColor {
         UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? dark : light }
     }
 
-    /// [a11y] With Increase Contrast values (spec 3x-a11y §5.2, the same numbers as HQPalette).
+    /// [a11y] With Increase Contrast values (spec 3x-a11y §5.2, the same numbers as InkBotPalette).
     static func chatDynamic(light: UIColor, dark: UIColor, highLight: UIColor, highDark: UIColor) -> UIColor {
         UIColor { @Sendable traits in
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             if traits.userInterfaceStyle == .dark { return high ? highDark : dark }
             return high ? highLight : light
         }
@@ -30,7 +30,7 @@ nonisolated extension UIColor {
 nonisolated struct PillInkTrait: UITraitDefinition {
     static let defaultValue = false
     static let affectsColorAppearance = true
-    static let name = "hqPillInk"
+    static let name = "inkBotPillInk"
 }
 
 /// The chat's colours. [desktoplook] Each reads the live theme (App/Theme); with no skin picked and the Desktop Look
@@ -132,7 +132,7 @@ nonisolated enum ChatMetrics {
     /// The text box's corner: the bubbles'.
     static var composerRadius: CGFloat { dp(CGFloat(ThemeTable.composerCorners)) }
     /// Talk's bar where it stands in for the text box in the Desktop Look: the look's field corner.
-    static var talkBarRadius: CGFloat { HQShape.desktopRadius(.field) }
+    static var talkBarRadius: CGFloat { InkBotShape.desktopRadius(.field) }
     /// Sand prose bubble padding (7×12 pt on Mac, 10×14 pt on iOS for sleek pill proportions).
     static let bubblePadV: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 7 : 9) : 10
     /// Sand horizontal bubble padding (12 pt on Mac, 14 pt on iOS).
@@ -188,7 +188,7 @@ nonisolated enum ChatMetrics {
     static func timeShift(mine: Bool, joinsBelow: Bool, tail: Bool) -> CGFloat {
         timeShift(corner: timeCorner(mine: mine, joinsBelow: joinsBelow, tail: tail))
     }
-    static var codeRadius: CGFloat { HQShape.radius(10, .surface) }   // [desktoplook] a code card is a chat surface
+    static var codeRadius: CGFloat { InkBotShape.radius(10, .surface) }   // [desktoplook] a code card is a chat surface
     static let codeStrip: CGFloat = MacIdiom.pt(40)
     static var codePadH: CGFloat { MacIdiom.pt(12) }
     static var codePadV: CGFloat { MacIdiom.pt(10) }
@@ -222,7 +222,7 @@ nonisolated enum ChatMetrics {
     static let toolRowPadV: CGFloat = MacIdiom.pt(8)
     static let toolRowPadH: CGFloat = MacIdiom.half(2)
     static let toolGap: CGFloat = MacIdiom.pt(8)
-    static var insetCardRadius: CGFloat { HQShape.radius(14, .surface) }   // [desktoplook] as a card in the transcript
+    static var insetCardRadius: CGFloat { InkBotShape.radius(14, .surface) }   // [desktoplook] as a card in the transcript
     static let stepMinHeight: CGFloat = MacIdiom.pt(44)
     static let stepPadV: CGFloat = MacIdiom.pt(10)
     // Composer (spec 06 §4.3)
@@ -255,7 +255,7 @@ nonisolated enum ChatMetrics {
     @MainActor static var composerBottomUp: CGFloat { Theme.boxComposer ? 14 : 8 }
     static let composerGap: CGFloat = MacIdiom.on ? 6 : MacIdiom.pt(6)
     /// [mac] Exact Sand 18 pt composer radius.
-    static var fieldRadius: CGFloat { HQShape.radius(DeviceWord.isMac ? (MacIdiom.on ? 18 : 24) : 18, .field) }   // [desktoplook]
+    static var fieldRadius: CGFloat { InkBotShape.radius(DeviceWord.isMac ? (MacIdiom.on ? 18 : 24) : 18, .field) }   // [desktoplook]
     static let fieldPadH: CGFloat = MacIdiom.pt(14)
     static let fieldMaxLines = 6
     static let glassSpacing: CGFloat = MacIdiom.pt(6)

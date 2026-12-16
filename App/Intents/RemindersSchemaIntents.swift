@@ -83,7 +83,7 @@ nonisolated enum ReminderTaskBody {
 
 @available(iOS 27.0, *)
 @AppEnum(schema: .reminders.listType)
-nonisolated enum HQReminderListType: String {
+nonisolated enum InkBotReminderListType: String {
     case standard
 
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.standard: "Standard"]
@@ -92,17 +92,17 @@ nonisolated enum HQReminderListType: String {
 /// Tasks, as the reminders app's one list.
 @available(iOS 27.0, *)
 @AppEntity(schema: .reminders.list)
-struct HQReminderList {
-    static let defaultQuery = HQReminderListQuery()
-    static let tasks = HQReminderList(id: "tasks", name: String(localized: "Tasks"), type: .standard)
+struct InkBotReminderList {
+    static let defaultQuery = InkBotReminderListQuery()
+    static let tasks = InkBotReminderList(id: "tasks", name: String(localized: "Tasks"), type: .standard)
 
     let id: String
     var name: String
-    var type: HQReminderListType
+    var type: InkBotReminderListType
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
 
-    init(id: String, name: String, type: HQReminderListType) {
+    init(id: String, name: String, type: InkBotReminderListType) {
         self.id = id
         self.name = name
         self.type = type
@@ -110,14 +110,14 @@ struct HQReminderList {
 }
 
 @available(iOS 27.0, *)
-nonisolated struct HQReminderListQuery: EntityStringQuery {
-    func entities(for identifiers: [String]) async throws -> [HQReminderList] {
-        identifiers.contains(HQReminderList.tasks.id) ? [.tasks] : []
+nonisolated struct InkBotReminderListQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [InkBotReminderList] {
+        identifiers.contains(InkBotReminderList.tasks.id) ? [.tasks] : []
     }
 
-    func suggestedEntities() async throws -> [HQReminderList] { [.tasks] }
+    func suggestedEntities() async throws -> [InkBotReminderList] { [.tasks] }
 
-    func entities(matching string: String) async throws -> [HQReminderList] { [.tasks] }
+    func entities(matching string: String) async throws -> [InkBotReminderList] { [.tasks] }
 }
 
 // MARK: - Sections (your own lists inside Tasks)
@@ -125,12 +125,12 @@ nonisolated struct HQReminderListQuery: EntityStringQuery {
 /// One of your own lists on the Tasks page (`TodoUserSection`): the reminders app's sections of its one list.
 @available(iOS 27.0, *)
 @AppEntity(schema: .reminders.section)
-struct HQReminderSection {
-    static let defaultQuery = HQReminderSectionQuery()
+struct InkBotReminderSection {
+    static let defaultQuery = InkBotReminderSectionQuery()
 
     let id: String
     var name: String
-    var list: HQReminderList
+    var list: InkBotReminderList
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
 
@@ -143,7 +143,7 @@ struct HQReminderSection {
 
 /// Short-lived cache so rapid consecutive Siri/Shortcuts entity queries don't refetch `GET /tasks` on every lookup.
 @available(iOS 27.0, *)
-nonisolated enum HQReminderCache {
+nonisolated enum InkBotReminderCache {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var cached: (at: Date, answer: TodoListAnswer)?
     private static let ttl: TimeInterval = 30
@@ -164,21 +164,21 @@ nonisolated enum HQReminderCache {
 }
 
 @available(iOS 27.0, *)
-nonisolated struct HQReminderSectionQuery: EntityStringQuery {
-    func entities(for identifiers: [String]) async throws -> [HQReminderSection] {
+nonisolated struct InkBotReminderSectionQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [InkBotReminderSection] {
         let all = try await Self.all()
         return identifiers.compactMap { id in all.first { $0.id == id } }
     }
 
-    func suggestedEntities() async throws -> [HQReminderSection] { try await Self.all() }
+    func suggestedEntities() async throws -> [InkBotReminderSection] { try await Self.all() }
 
-    func entities(matching string: String) async throws -> [HQReminderSection] {
+    func entities(matching string: String) async throws -> [InkBotReminderSection] {
         try await Self.all().filter { $0.name.localizedCaseInsensitiveContains(string) }
     }
 
-    static func all() async throws -> [HQReminderSection] {
-        let sections = (try await HQReminderCache.list()).sections ?? []
-        return sections.map { HQReminderSection(id: $0.id, name: $0.name) }
+    static func all() async throws -> [InkBotReminderSection] {
+        let sections = (try await InkBotReminderCache.list()).sections ?? []
+        return sections.map { InkBotReminderSection(id: $0.id, name: $0.name) }
     }
 }
 
@@ -186,7 +186,7 @@ nonisolated struct HQReminderSectionQuery: EntityStringQuery {
 
 @available(iOS 27.0, *)
 @AppEnum(schema: .reminders.locationTriggerEvent)
-nonisolated enum HQReminderPlaceEvent: String {
+nonisolated enum InkBotReminderPlaceEvent: String {
     case arrive, depart
 
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.arrive: "Arrive", .depart: "Depart"]
@@ -196,16 +196,16 @@ nonisolated enum HQReminderPlaceEvent: String {
 /// the place in its notes (`ReminderTaskBody`).
 @available(iOS 27.0, *)
 @AppEntity(schema: .reminders.locationTrigger)
-struct HQReminderPlace {
-    static let defaultQuery = HQReminderPlaceQuery()
+struct InkBotReminderPlace {
+    static let defaultQuery = InkBotReminderPlaceQuery()
 
     let id: String
     var place: PlaceDescriptor
-    var event: HQReminderPlaceEvent
+    var event: InkBotReminderPlaceEvent
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(place.commonName ?? "Place")") }
 
-    init(id: String, place: PlaceDescriptor, event: HQReminderPlaceEvent) {
+    init(id: String, place: PlaceDescriptor, event: InkBotReminderPlaceEvent) {
         self.id = id
         self.place = place
         self.event = event
@@ -213,18 +213,18 @@ struct HQReminderPlace {
 }
 
 @available(iOS 27.0, *)
-nonisolated struct HQReminderPlaceQuery: EntityStringQuery {
-    func entities(for identifiers: [String]) async throws -> [HQReminderPlace] { [] }
+nonisolated struct InkBotReminderPlaceQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [InkBotReminderPlace] { [] }
 
-    func entities(matching string: String) async throws -> [HQReminderPlace] { [] }
+    func entities(matching string: String) async throws -> [InkBotReminderPlace] { [] }
 }
 
 // MARK: - The reminder (a task)
 
 @available(iOS 27.0, *)
 @AppEntity(schema: .reminders.reminder)
-struct HQReminder {
-    static let defaultQuery = HQReminderQuery()
+struct InkBotReminder {
+    static let defaultQuery = InkBotReminderQuery()
 
     let id: String
     var title: String
@@ -237,8 +237,8 @@ struct HQReminder {
     var isFlagged: Bool?
     var creationDate: Date?
     var completionDate: Date?
-    var list: HQReminderList
-    var locationTrigger: HQReminderPlace?
+    var list: InkBotReminderList
+    var locationTrigger: InkBotReminderPlace?
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
 
@@ -260,10 +260,10 @@ struct HQReminder {
 }
 
 @available(iOS 27.0, *)
-nonisolated struct HQReminderQuery: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [HQReminder] {
-        let tasks = (try await HQReminderCache.list()).tasks ?? []
-        return identifiers.compactMap { id in tasks.first { $0.id == id }.map(HQReminder.init) }
+nonisolated struct InkBotReminderQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [InkBotReminder] {
+        let tasks = (try await InkBotReminderCache.list()).tasks ?? []
+        return identifiers.compactMap { id in tasks.first { $0.id == id }.map(InkBotReminder.init) }
     }
 }
 
@@ -271,12 +271,12 @@ nonisolated struct HQReminderQuery: EntityQuery {
 
 @available(iOS 27.0, *)
 @AppIntent(schema: .reminders.createReminder)
-struct CreateHQReminderIntent {
+struct CreateInkBotReminderIntent {
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     var title: String
-    var list: HQReminderList?
+    var list: InkBotReminderList?
     var note: AttributedString?
     var isFlagged: Bool?
     var images: [IntentFile]
@@ -284,10 +284,10 @@ struct CreateHQReminderIntent {
     var urls: [URL]
     var dueDate: DateComponents?
     var recurrence: Calendar.RecurrenceRule?
-    var locationTrigger: HQReminderPlace?
-    var section: HQReminderSection?
+    var locationTrigger: InkBotReminderPlace?
+    var section: InkBotReminderSection?
 
-    func perform() async throws -> some ReturnsValue<HQReminder> {
+    func perform() async throws -> some ReturnsValue<InkBotReminder> {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AskBotError.message(String(localized: "Give the reminder a title.")) }
         let body = ReminderTaskBody.make(title: name, note: note.map { String($0.characters) }, flagged: isFlagged,
@@ -313,10 +313,10 @@ struct CreateHQReminderIntent {
                 made = updated
             }
         }
-        HQReminderCache.invalidate()
+        InkBotReminderCache.invalidate()
         await ShortcutTasksSync.refreshAfterWrite()
         AppLog.note("intents", "reminders schema: added a task\(images.isEmpty ? "" : " with \(images.count) image(s)")")
-        return .result(value: HQReminder(made))
+        return .result(value: InkBotReminder(made))
     }
 
     static func repeatRule(_ rule: Calendar.RecurrenceRule?) -> String? {

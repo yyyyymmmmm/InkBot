@@ -22,43 +22,43 @@ struct OpenClawImportPreviewActions: View {
         if let handle, (handle.canContinue == true || handle.canArchive == true || handle.canOpenTerminal == true) {
             VStack(alignment: .leading, spacing: dp(8)) {
                 Text("OPENCLAW ACTIONS")
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
 
                 HStack(spacing: dp(8)) {
                     if handle.canContinue == true {
                         Button(busy ? "Working…" : "Continue Session") {
                             Task { await continueSession(handle) }
                         }
-                        .hqBorderedButtonStyle()
+                        .inkBotBorderedButtonStyle()
                         .disabled(busy)
                     }
                     if handle.canOpenTerminal == true, let cwd = handle.cwd, !cwd.isEmpty {
                         Button("Start Terminal") {
                             Task { await startTerminal(handle, cwd: cwd) }
                         }
-                        .hqBorderedButtonStyle()
+                        .inkBotBorderedButtonStyle()
                         .disabled(busy)
                     }
                     if handle.canArchive == true {
                         Button("Archive", role: .destructive) {
                             confirmArchive = true
                         }
-                        .hqBorderedButtonStyle()
+                        .inkBotBorderedButtonStyle()
                         .disabled(busy)
                     }
                 }
 
                 if let notice {
-                    Text(notice).font(Font.hq(.caption)).foregroundStyle(Color.hqGreen)
+                    Text(notice).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotGreen)
                 }
                 if let err = errorMessage {
-                    Text(err).font(Font.hq(.caption)).foregroundStyle(Color.hqRed)
+                    Text(err).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotRed)
                 }
             }
             .padding(dp(12))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: HQPalette.lifted), in: RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous))
+            .background(Color(uiColor: InkBotPalette.lifted), in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous))
             .confirmationDialog(
                 "Archive External Session?",
                 isPresented: $confirmArchive,

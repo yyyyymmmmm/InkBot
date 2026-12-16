@@ -10,10 +10,10 @@ import SwiftUI
 import UIKit
 
 /// [mac] The form's measures. Design points (`MacIdiom`: × 0.77 on the screen), and they grow with the look's base and UI Scale
-/// as the text does (`HQFont.scaled`).
+/// as the text does (`InkBotFont.scaled`).
 @MainActor enum MacForm {
     /// The readable width a settings page is capped to: about 640 pt on the screen at 100 % in both looks, growing with
-    /// UI Scale. [mac] Stress test 2026-10-28 #8: it was `HQFont.scaled(720)`, which also takes the look's own Mac base
+    /// UI Scale. [mac] Stress test 2026-10-28 #8: it was `InkBotFont.scaled(720)`, which also takes the look's own Mac base
     /// (× 1.3 in the Desktop Look against × 1.15 in the iOS look), so the Desktop Look's cap was 936 pt: about the whole
     /// ~990 pt pane, and its pages never looked capped. Now the iOS look's base in both looks, so the column is one width
     /// on the screen whichever look is on.
@@ -43,7 +43,7 @@ import UIKit
     }
     /// The label column, at most this wide (and never more than 45 % of a narrow pane). [mac] #7 (review): wider, so
     /// "Automatic Repository Discovery" and the like stay on one line.
-    /// [mac] Stress test 2026-10-28 round 7: one column in window points in both looks. `HQFont.scaled(260)` took the
+    /// [mac] Stress test 2026-10-28 round 7: one column in window points in both looks. `InkBotFont.scaled(260)` took the
     /// look's own Mac base (× 1.3 Desktop Look, × 1.15 iOS look), so the control column stood at x 947 in one look and
     /// 915 in the other. Now the Desktop Look's base in both (its larger text needs the room), as `switchHeight` does.
     static var labelWidth: CGFloat {
@@ -55,15 +55,15 @@ import UIKit
     /// controls at the row's trailing edge, the fields of a card share one right edge whatever their unit ("%",
     /// "characters") or none.
     static var unitWidth: CGFloat {
-        ceil(("characters" as NSString).size(withAttributes: [.font: HQFont.preferred(.body)]).width) + 2
+        ceil(("characters" as NSString).size(withAttributes: [.font: InkBotFont.preferred(.body)]).width) + 2
     }
     /// [mac] Stress test 2026-10-28 round 7: the one gap between a radio and its title on every page (Voice Model's rows
     /// had 16 against the others' 8, so their titles started 7 px further right).
     static let radioGap: CGFloat = MacIdiom.pt(8)
     /// One height for every row, with or without a symbol or a switch (#93).
-    static var rowHeight: CGFloat { (HQFont.preferred(.body).lineHeight + MacIdiom.pt(22)).rounded() }
+    static var rowHeight: CGFloat { (InkBotFont.preferred(.body).lineHeight + MacIdiom.pt(22)).rounded() }
     /// [mac] Stress test 2026-10-28 round 8: the room above and under a row's content once the form takes the list's own
-    /// row insets away (`hqMacFormRowHeight`). A one-line row (a control as tall as `controlHeight` at most) stays inside
+    /// row insets away (`inkBotMacFormRowHeight`). A one-line row (a control as tall as `controlHeight` at most) stays inside
     /// `rowHeight`; a row with help under it grows by its lines and keeps about the room it had.
     static let rowPad: CGFloat = MacIdiom.pt(6)
     static let multilineRowPad: CGFloat = MacIdiom.pt(10)
@@ -85,23 +85,23 @@ import UIKit
     /// One gap between cards, whether or not the card above has a footer (#102).
     static let sectionGap: CGFloat = MacIdiom.pt(22)
     /// [mac] Stress test 2026-10-28 round 8: a size in window points that is the same in both looks: `value` at the
-    /// Desktop Look's Mac base and UI Scale, as `labelWidth` and `switchHeight` are. `HQFont.scaled` takes the look's own
+    /// Desktop Look's Mac base and UI Scale, as `labelWidth` and `switchHeight` are. `InkBotFont.scaled` takes the look's own
     /// base (× 1.3 Desktop Look, × 1.15 iOS look), so a box sized with it was about 12 % smaller in the iOS look.
     static func fixed(_ value: CGFloat) -> CGFloat {
         let state = ThemeTable.current.state
         return (value * CGFloat(state.uiScalePercent) / 100 * CGFloat(ThemeState.macBase(desktopLook: true))).rounded()
     }
     /// A number field's width (about eight digits). [mac] Round 8: one width in both looks (`fixed`); it was
-    /// `HQFont.scaled(96)`, 125 pt in the Desktop Look against 110 in the iOS look.
+    /// `InkBotFont.scaled(96)`, 125 pt in the Desktop Look against 110 in the iOS look.
     static var numberWidth: CGFloat { fixed(96) }
     /// [mac] Stress test 2026-10-28 round 8: one height for a field and a pop-up button (fields were 34 pt beside 32 pt
     /// pop-ups): a line of the form's text and 4 pt above and under it, as the pop-up's face has.
-    static var controlHeight: CGFloat { HQFont.preferred(.body).lineHeight.rounded(.up) + MacIdiom.pt(8) }
+    static var controlHeight: CGFloat { InkBotFont.preferred(.body).lineHeight.rounded(.up) + MacIdiom.pt(8) }
     /// [mac] Stress test 2026-10-28 round 9: how far a control (`controlHeight`) stands above and under a line of the
     /// form's text centred on it.
-    static var controlOverhang: CGFloat { ((controlHeight - HQFont.preferred(.body).lineHeight) / 2).rounded(.down) }
+    static var controlOverhang: CGFloat { ((controlHeight - InkBotFont.preferred(.body).lineHeight) / 2).rounded(.down) }
     /// A small switch: about 38 × 22 on the screen (the Mac's own) at 100 %, growing with UI Scale. [mac] Stress test
-    /// 2026-10-28 #51 (round 6): one size in both looks. It took the look's own Mac base (`HQFont.scaled`), so the
+    /// 2026-10-28 #51 (round 6): one size in both looks. It took the look's own Mac base (`InkBotFont.scaled`), so the
     /// iOS look's was 44 × 25 px against the Desktop Look's 49 × 28; now the Desktop Look's base in both, as
     /// `readableWidth` takes one base.
     static var switchHeight: CGFloat {
@@ -123,7 +123,7 @@ private struct MacFormLeastSideKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// [mac] Stress test 2026-10-28 round 9: this row is on a Settings page (`hqMacForm(settings: true)`).
+    /// [mac] Stress test 2026-10-28 round 9: this row is on a Settings page (`inkBotMacForm(settings: true)`).
     var macSettingsForm: Bool {
         get { self[MacSettingsFormKey.self] }
         set { self[MacSettingsFormKey.self] = newValue }
@@ -144,11 +144,11 @@ extension EnvironmentValues {
 
 extension View {
     /// [mac] #8, #93, #102, #51: a settings list as a Mac form (readable width centred in the pane, one row height,
-    /// equal gaps, small switches). Put it inside `hqGroupedPage()` so its section gap wins. Elsewhere nothing.
+    /// equal gaps, small switches). Put it inside `inkBotGroupedPage()` so its section gap wins. Elsewhere nothing.
     /// `settings`: [mac] Stress test 2026-10-28 round 9: a page of Settings (the root and the pages it opens), whose
-    /// rows keep the list's own insets and are at least `MacForm.settingsRowHeight` tall (`hqMacFormRowHeight` leaves
-    /// them be). More's pages keep the form's earlier rows. A `settingsList()` page says so with `hqMacSettingsRows()`.
-    @ViewBuilder func hqMacForm(settings: Bool = false) -> some View {
+    /// rows keep the list's own insets and are at least `MacForm.settingsRowHeight` tall (`inkBotMacFormRowHeight` leaves
+    /// them be). More's pages keep the form's earlier rows. A `settingsList()` page says so with `inkBotMacSettingsRows()`.
+    @ViewBuilder func inkBotMacForm(settings: Bool = false) -> some View {
         #if targetEnvironment(macCatalyst)
         modifier(MacFormPage(settings: settings))
         #else
@@ -160,7 +160,7 @@ extension View {
 extension View {
     /// [macpass-settings2] A form page pushed on `navigation`: inside a sheet (Bot Info) its cards keep the sheet's
     /// own side inset, as the sheet's first page does. Elsewhere, and off the Mac, nothing.
-    func hqMacFormSide(in navigation: UINavigationController?) -> some View {
+    func inkBotMacFormSide(in navigation: UINavigationController?) -> some View {
         environment(\.macFormLeastSide, DeviceWord.isMac && navigation?.presentingViewController != nil ? MacForm.sheetSide : MacInset.side)
     }
 
@@ -168,7 +168,7 @@ extension View {
     /// job's page) at the readable width, centred in the pane, as the pages beside More's rows are. It was the iPhone's
     /// page stretched across the pane: "Repeats" at one edge and its value 1,000 pt away, Run Now and Pause as two
     /// slabs half the window wide. Only the column: the rows, gaps and switches stay the page's own. Elsewhere nothing.
-    @ViewBuilder func hqMacReadableColumn() -> some View {
+    @ViewBuilder func inkBotMacReadableColumn() -> some View {
         #if targetEnvironment(macCatalyst)
         modifier(MacReadableColumn())
         #else
@@ -196,14 +196,14 @@ extension View {
     /// [mac-ui-issues] Every row of a Settings list takes the Mac's room above and under it (`MacForm.settingsRowInset`).
     /// On the list's content (a Group round its sections): set on the List itself it reaches no row. Nothing on the
     /// iPhone and iPad.
-    @ViewBuilder func hqMacSettingsRowInsets() -> some View {
+    @ViewBuilder func inkBotMacSettingsRowInsets() -> some View {
         #if targetEnvironment(macCatalyst)
         modifier(MacSettingsRowInsets())
         #else
         // SwiftUI grouped lists otherwise keep the system's white/gray row surface.
         let _ = Theme.touch()
         let themed = Theme.usesInkBotPalette && !Theme.isDesktop && !Backdrop.app.shows
-        self.listRowBackground(themed ? Color(uiColor: HQPalette.paneCard) : nil)
+        self.listRowBackground(themed ? Color(uiColor: InkBotPalette.paneCard) : nil)
         #endif
     }
 }
@@ -226,7 +226,7 @@ private struct MacSettingsRowInsets: ViewModifier {
 
 private struct MacFormPage: ViewModifier {
     var settings = false
-    /// [mac] Round 9: set round the page by `hqMacSettingsRows()` (a `settingsList()` page of Settings).
+    /// [mac] Round 9: set round the page by `inkBotMacSettingsRows()` (a `settingsList()` page of Settings).
     @Environment(\.macSettingsForm) private var settingsAround
     @Environment(\.macFormLeastSide) private var least
     @State private var width: CGFloat = 0
@@ -264,7 +264,7 @@ struct MacSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         // [mac] Stress test 2026-10-28 round 8: the switch sits on the title's line, as a form row's switch does (Detailed
         // Logging's was centred on its title and note, between the two lines). On a one-line row it is centred as before.
-        let line = HQFont.preferred(.body).lineHeight
+        let line = InkBotFont.preferred(.body).lineHeight
         HStack(alignment: .top, spacing: dp(12)) {
             MacSwitchLabel { configuration.label }
             // [mac] Stress test 2026-10-28 round 9: centred on the title's line and no taller than it, so a switch row
@@ -309,7 +309,7 @@ struct MacSwitch: View {
     @Binding var isOn: Bool
     @Environment(\.isEnabled) private var enabled
     /// The system's On/Off Labels (Accessibility › Display & Text Size), which the drawn switch has to draw itself.
-    @State private var marks = HQAccessibility.onOffLabels
+    @State private var marks = InkBotAccessibility.onOffLabels
 
     var body: some View {
         let _ = Theme.touch()
@@ -320,7 +320,7 @@ struct MacSwitch: View {
         let height = MacForm.switchHeight
         // [Mac AAA 2026-11-16] [theme-audit] Any bright accent (including in Desktop Look) uses `Theme.inkSwitch` so
         // the white knob never sits on a bright pastel or ivory track.
-        let on = Theme.inkSwitch.map { Color(uiColor: $0) } ?? (Theme.isDesktop ? Color.hqTintText : Color.hqTint)
+        let on = Theme.inkSwitch.map { Color(uiColor: $0) } ?? (Theme.isDesktop ? Color.inkBotTintText : Color.inkBotTint)
         // [mac] Stress test 2026-10-28 #51 (review): dimmed, the whole switch at 45 % was a grey knob on a navy track in
         // the Desktop Look dark, neither on nor off. Now a dimmed switch keeps its state's shape: on is a paler accent
         // track with the white knob at the trailing end, off an outlined empty track with a grey knob at the leading end.
@@ -328,18 +328,18 @@ struct MacSwitch: View {
         // card and almost vanished. Its off track is now a visible grey with a hairline edge, as a Mac's switch; the
         // Desktop Look's dark off track stays as it was (darker than on, which is the point there).
         let desktop = Theme.isDesktop
-        let offFill = desktop ? Color.hqLabel3.opacity(enabled ? 0.45 : 0.18) : Color.hqLabel3.opacity(enabled ? 0.75 : 0.35)
+        let offFill = desktop ? Color.inkBotLabel3.opacity(enabled ? 0.45 : 0.18) : Color.inkBotLabel3.opacity(enabled ? 0.75 : 0.35)
         let track: Color = isOn ? on.opacity(enabled ? 1 : 0.4) : offFill
         return ZStack(alignment: isOn ? .trailing : .leading) {
             Capsule()
                 .fill(track)
                 .overlay {
                     if !isOn, !enabled || !desktop {
-                        Capsule().strokeBorder(Color.hqLabel3.opacity(enabled ? 0.5 : 0.6), lineWidth: HQShape.hairline)
+                        Capsule().strokeBorder(Color.inkBotLabel3.opacity(enabled ? 0.5 : 0.6), lineWidth: InkBotShape.hairline)
                     }
                 }
             Circle()
-                .fill(enabled || isOn ? Color.white : Color.hqLabel3)
+                .fill(enabled || isOn ? Color.white : Color.inkBotLabel3)
                 .shadow(color: .black.opacity(enabled ? 0.25 : 0), radius: 0.5, y: 0.5)
                 .padding(enabled || isOn ? dp(2) : dp(4))
         }
@@ -347,7 +347,7 @@ struct MacSwitch: View {
         .contentShape(Capsule())
         .onTapGesture {
             guard enabled else { return }
-            HQMotion.withAnimation(.snappy(duration: HQMotion.fade)) { isOn.toggle() }
+            InkBotMotion.withAnimation(.snappy(duration: InkBotMotion.fade)) { isOn.toggle() }
         }
     }
 }
@@ -368,7 +368,7 @@ struct MacFormRow<Control: View>: View {
     /// [mac] Stress test 2026-10-28 round 7: a disabled row reads as disabled at a readable contrast: its label in the
     /// secondary label colour (Mixture of Agents faded whole rows to 45 %, about 1.5:1).
     @Environment(\.isEnabled) private var enabled
-    private var labelColor: Color { enabled ? Color.hqLabel : Color.hqLabel2 }
+    private var labelColor: Color { enabled ? Color.inkBotLabel : Color.inkBotLabel2 }
 
     var body: some View {
         let labelWidth = column > 0 ? column : MacForm.labelWidth
@@ -383,19 +383,19 @@ struct MacFormRow<Control: View>: View {
                         // [mac] Stress test 2026-10-28 round 10: the switch takes the title's line, as `MacSwitchStyle`'s
                         // does, so a config page's switch row with help under it is its lines and the list's room (it was
                         // 81 pt with its title 3 pt low against 76 for Settings' own two-line switch rows).
-                        .frame(height: HQFont.preferred(.body).lineHeight)
+                        .frame(height: InkBotFont.preferred(.body).lineHeight)
                 }
                 if let help, !help.isEmpty {
                     Text(help)
-                        .font(Font.hqDetail)
-                        .foregroundStyle(Color.hqDetail)
+                        .font(Font.inkBotDetail)
+                        .foregroundStyle(Color.inkBotDetail)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .hqMacFormRowHeight(multiline: hasHelp)
+            .inkBotMacFormRowHeight(multiline: hasHelp)
         } else {
             columns(labelWidth)
-                .hqMacFormRowHeight(multiline: hasHelp)
+                .inkBotMacFormRowHeight(multiline: hasHelp)
         }
     }
 
@@ -425,8 +425,8 @@ struct MacFormRow<Control: View>: View {
                 // [mac] Stress test 2026-10-28 round 6: help under the label, across the row, as a switch row's is (under
                 // the control column it wrapped early, "…scoped to the / current project.", and one card had help two ways).
                 Text(help)
-                    .font(Font.hqDetail)
-                    .foregroundStyle(Color.hqDetail)
+                    .font(Font.inkBotDetail)
+                    .foregroundStyle(Color.inkBotDetail)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -435,8 +435,8 @@ struct MacFormRow<Control: View>: View {
 
 extension View {
     /// [mac] Stress test 2026-10-28 round 9: a `settingsList()` page of Settings: its rows are Settings' rows
-    /// (`hqMacForm(settings: true)`). Put it after `settingsList()`. Elsewhere nothing.
-    @ViewBuilder func hqMacSettingsRows() -> some View {
+    /// (`inkBotMacForm(settings: true)`). Put it after `settingsList()`. Elsewhere nothing.
+    @ViewBuilder func inkBotMacSettingsRows() -> some View {
         if DeviceWord.isMac { environment(\.macSettingsForm, true) } else { self }
     }
 
@@ -446,10 +446,10 @@ extension View {
     /// row is at least `MacForm.rowHeight`, with `MacForm.rowPad` round its content: every one-line control fits inside
     /// it, so each such row is `rowHeight`. `multiline`: a row with help or a note under its title, which grows by its
     /// lines with a little more room. Elsewhere nothing.
-    /// [mac] Stress test 2026-10-28 round 9: on a Settings page (`hqMacForm(settings: true)`) nothing: every row there
+    /// [mac] Stress test 2026-10-28 round 9: on a Settings page (`inkBotMacForm(settings: true)`) nothing: every row there
     /// keeps the list's insets and the page's one row height (`MacForm.settingsRowHeight`), so a row this is on is
     /// the height of its neighbours that it isn't on (Tool Calls was 44 against the switches' 61 under it).
-    @ViewBuilder func hqMacFormRowHeight(multiline: Bool = false) -> some View {
+    @ViewBuilder func inkBotMacFormRowHeight(multiline: Bool = false) -> some View {
         if DeviceWord.isMac {
             modifier(MacFormRowHeight(multiline: multiline))
         } else {
@@ -462,19 +462,19 @@ extension View {
     /// value does, so its row is the page's one height (`MacForm.settingsRowHeight`): the list's room round a 32 pt
     /// pop-up made Light or Dark and Add Gateway… 61-62 pt beside 59 pt rows. The control draws at its own height.
     /// Elsewhere (More's forms, the iPhone) nothing.
-    @ViewBuilder func hqMacSettingsControl() -> some View {
+    @ViewBuilder func inkBotMacSettingsControl() -> some View {
         if DeviceWord.isMac { modifier(MacSettingsControl()) } else { self }
     }
 
     /// [mac] Stress test 2026-10-28 round 9: the iPhone's own room above and under a row's content (`.padding(.vertical,
     /// value)`); none on the Mac, where every Settings row has the list's one room and a row with more lines is taller
     /// only by its lines (Keys' rows that open a page were 83 pt against 67 for switch rows with the same two lines).
-    @ViewBuilder func hqRowPadding(_ value: CGFloat) -> some View {
+    @ViewBuilder func inkBotRowPadding(_ value: CGFloat) -> some View {
         padding(.vertical, DeviceWord.isMac ? 0 : value)
     }
 }
 
-/// [mac] Stress test 2026-10-28 round 10: `hqMacSettingsControl` on the Mac.
+/// [mac] Stress test 2026-10-28 round 10: `inkBotMacSettingsControl` on the Mac.
 private struct MacSettingsControl: ViewModifier {
     @Environment(\.macSettingsForm) private var settings
 
@@ -487,7 +487,7 @@ extension View {
     /// [Mac AAA 2026-11-16] A Settings row that opens a page answers the pointer: the Mac's soft row fill under it, a
     /// few points inside the card and clear of its lines, as the category column's rows do. On the row's content;
     /// the fill reaches out to the row's edges behind it and takes no clicks. Nothing off the Mac.
-    @ViewBuilder func hqMacRowHover() -> some View {
+    @ViewBuilder func inkBotMacRowHover() -> some View {
         #if targetEnvironment(macCatalyst)
         modifier(MacRowHover())
         #else
@@ -504,7 +504,7 @@ private struct MacRowHover: ViewModifier {
 
     func body(content: Content) -> some View {
         // A Settings row has the list's `settingsRowInset` above and under it (so the hover fill reaches out into the
-        // inset, leaving 2 pt clear of the row's edge). A non-Settings `hqMacFormRowHeight` row strips vertical list
+        // inset, leaving 2 pt clear of the row's edge). A non-Settings `inkBotMacFormRowHeight` row strips vertical list
         // insets and sets `minHeight: rowHeight`, so the fill insets 2 pt inside its full row bounds instead.
         let verticalPad: CGFloat = settings ? -(MacForm.settingsRowInset - dp(2)) : 2
         content
@@ -521,7 +521,7 @@ private struct MacRowHover: ViewModifier {
 }
 #endif
 
-/// [mac] `hqMacFormRowHeight` on the Mac: More's form rows (the list's insets off, `MacForm.rowPad` round the content,
+/// [mac] `inkBotMacFormRowHeight` on the Mac: More's form rows (the list's insets off, `MacForm.rowPad` round the content,
 /// `MacForm.rowHeight` at the least); on a Settings page the row as it is (round 9).
 private struct MacFormRowHeight: ViewModifier {
     var multiline: Bool
@@ -616,7 +616,7 @@ struct MacConfigFieldRow: View {
                 // Mac polish #91: the summary takes the column's room and the button the row's end, so the Edit… and
                 // Choose… buttons down a card stand in one column ("None Edit…" and "2 Items Edit…" started apart).
                 Text(ConfigUnits.summary(field))
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     // [Mac UI check 2026-11-13] Beside its button at the row's end, as the controls now are; leading,
@@ -668,7 +668,7 @@ struct MacNumberField: View {
                     .multilineTextAlignment(.leading)
                     .monospacedDigit()
                     .keyboardType(.decimalPad)
-                    .hqMacFieldBox()
+                    .inkBotMacFieldBox()
                     .frame(width: MacForm.numberWidth)
                     .opacity(enabled ? 1 : 0.45)
                     .focused($focused)
@@ -680,12 +680,12 @@ struct MacNumberField: View {
                     }
                     .accessibilityLabel(label)
                 Text(ConfigUnits.unitWord(key: key, value: ConfigUnits.value(key: key, text: text)?.double ?? value?.double) ?? "")
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minWidth: MacForm.unitWidth, alignment: .leading)   // [Mac UI check 2026-11-13] `unitWidth`
                     .accessibilityHidden(ConfigUnits.unitWord(key: key, value: value?.double) == nil)
             }
             if let problem {
-                Text(problem).font(MacType.footnoteFont).foregroundStyle(Color.hqRed)
+                Text(problem).font(MacType.footnoteFont).foregroundStyle(Color.inkBotRed)
             }
         }
         .onAppear { load() }
@@ -743,7 +743,7 @@ struct MacTextField: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .keyboardType(keyboard)
-            .hqMacFieldBox()
+            .inkBotMacFieldBox()
             .opacity(enabled ? 1 : 0.45)
             .focused($focused)
             .onSubmit { save(onDisappear: false) }
@@ -785,7 +785,7 @@ enum MacPushKind { case plain, prominent, destructive }
     static let radius: CGFloat = MacIdiom.half(7.5)
     /// [desktop-radius] The Desktop Look's push button corner, scaling from sharp 0 through 7.5 (at 4 pt) up to a capsule.
     static var desktopShapeRadius: CGFloat {
-        let base = HQShape.desktopRadius(.card)
+        let base = InkBotShape.desktopRadius(.card)
         if base <= 4 { return (base / 4) * radius }
         let pill = (MacForm.controlHeight / 2).rounded(.up)
         let t = min(1, (base - 4) / 12)
@@ -825,44 +825,44 @@ enum MacPushKind { case plain, prominent, destructive }
         config.contentInsets = insets
         config.titleLineBreakMode = .byTruncatingTail
         // [Mac full pass 2026-11-14] An icon beside the word is the word's size, not the system's large default.
-        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(font: HQFont.preferred(.body), scale: .small)
+        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(font: InkBotFont.preferred(.body), scale: .small)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var copy = attributes
-            copy.font = HQFont.preferred(.body)
+            copy.font = InkBotFont.preferred(.body)
             return copy
         }
         switch kind {
         case .prominent:
-            config.background.backgroundColor = HQPalette.tintFill
-            config.baseForegroundColor = HQPalette.onTintFill
+            config.background.backgroundColor = InkBotPalette.tintFill
+            config.baseForegroundColor = InkBotPalette.onTintFill
         case .plain, .destructive:
             config.background.backgroundColor = fill
             config.background.strokeColor = stroke
-            config.background.strokeWidth = HQShape.hairline
-            config.baseForegroundColor = kind == .destructive ? HQPalette.red : HQPalette.label
+            config.background.strokeWidth = InkBotShape.hairline
+            config.baseForegroundColor = kind == .destructive ? InkBotPalette.red : InkBotPalette.label
         }
         return config
     }
 }
 
-/// [mac] #55 (round 6): the push button in SwiftUI, in both looks: the button family's Mac drawing (`HQButtonStyle`).
+/// [mac] #55 (round 6): the push button in SwiftUI, in both looks: the button family's Mac drawing (`InkBotButtonStyle`).
 /// A `.destructive` role draws red words whatever the kind.
 struct MacPushButtonStyle: ButtonStyle {
     var kind: MacPushKind = .plain
     func makeBody(configuration: Configuration) -> some View {
-        HQButtonStyle(kind == .prominent ? .primary : kind == .destructive ? .destructive : .secondary, look: .mac)
+        InkBotButtonStyle(kind == .prominent ? .primary : kind == .destructive ? .destructive : .secondary, look: .mac)
             .makeBody(configuration: configuration)
     }
 }
 
 extension View {
     /// [mac] #55 (round 6): the Mac's push button; elsewhere `.buttonStyle(.bordered)`, as the call site drew before.
-    @ViewBuilder func hqMacBordered(_ kind: MacPushKind = .plain) -> some View {
+    @ViewBuilder func inkBotMacBordered(_ kind: MacPushKind = .plain) -> some View {
         if DeviceWord.isMac { self.buttonStyle(MacPushButtonStyle(kind: kind)) } else { self.buttonStyle(.bordered) }
     }
 
     /// [mac] #55 (round 6): the Mac's push button; elsewhere the button exactly as it was.
-    @ViewBuilder func hqMacPushOnly(_ kind: MacPushKind = .plain) -> some View {
+    @ViewBuilder func inkBotMacPushOnly(_ kind: MacPushKind = .plain) -> some View {
         if DeviceWord.isMac { self.buttonStyle(MacPushButtonStyle(kind: kind)) } else { self }
     }
 }
@@ -888,7 +888,7 @@ struct MacAddRemoveButtons: View {
 
     var body: some View {
         let _ = Theme.touch()
-        // [mac] Stress test 2026-10-28 round 8: one size in both looks (`MacForm.fixed`). `HQFont.scaled(22)` took the
+        // [mac] Stress test 2026-10-28 round 8: one size in both looks (`MacForm.fixed`). `InkBotFont.scaled(22)` took the
         // look's own Mac base, so the pair was 58 × 28 in the Desktop Look and 52 × 26 in the iOS look.
         let side = MacForm.fixed(dp(22))
         // [Mac UI check 2026-11-13] A pill in the iOS look, as the push buttons are (`MacPush.shapeRadius`).
@@ -898,7 +898,7 @@ struct MacAddRemoveButtons: View {
                 .help(addHelp)
                 .accessibilityLabel(addLabel)
                 .accessibilityIdentifier(addIdentifier)
-            HQHairline(axis: .vertical, color: MacPush.strokeColor, length: side)
+            InkBotHairline(axis: .vertical, color: MacPush.strokeColor, length: side)
             cell("minus", enabled: canRemove, side: side, action: remove)
                 .disabled(!canRemove)
                 .help(removeHelp)
@@ -906,7 +906,7 @@ struct MacAddRemoveButtons: View {
                 .accessibilityIdentifier(removeIdentifier)
         }
         .background(shape.fill(MacPush.fillColor))
-        .overlay(shape.strokeBorder(MacPush.strokeColor, lineWidth: HQShape.hairline))
+        .overlay(shape.strokeBorder(MacPush.strokeColor, lineWidth: InkBotShape.hairline))
         .clipShape(shape)
         .fixedSize()
     }
@@ -914,12 +914,12 @@ struct MacAddRemoveButtons: View {
     private func cell(_ symbol: String, enabled: Bool, side: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(Font.hq(.footnote, weight: .medium))
-                .foregroundStyle(enabled && sectionEnabled ? Color.hqLabel : Color.hqLabel3)
+                .font(Font.inkBot(.footnote, weight: .medium))
+                .foregroundStyle(enabled && sectionEnabled ? Color.inkBotLabel : Color.inkBotLabel3)
                 .frame(width: side, height: side)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle(pressedFill: Color.hqLabel.opacity(0.10)))   // [mac] Round 7: darkened while pressed
+        .buttonStyle(InkBotPressStyle(pressedFill: Color.inkBotLabel.opacity(0.10)))   // [mac] Round 7: darkened while pressed
     }
 }
 
@@ -953,7 +953,7 @@ extension View {
     /// trailing edge of its row on the Mac, not a full-width row in link colour. Elsewhere the row as it was.
     /// `leading`: the button is the row (Add Gateway… under a list's rows), at the form's leading edge as a Mac list's
     /// add button is, not alone at the trailing end of an empty row (review).
-    @ViewBuilder func hqMacPushButton(leading: Bool = false, destructive: Bool = false) -> some View {
+    @ViewBuilder func inkBotMacPushButton(leading: Bool = false, destructive: Bool = false) -> some View {
         if DeviceWord.isMac {
             HStack {
                 if !leading { Spacer(minLength: 0) }
@@ -969,7 +969,7 @@ extension View {
     /// Mac form draws it: a push button standing on the page under the card above, at the form's leading edge, with no
     /// card of its own (it was alone at the trailing end of an empty card). Put it alone in its section. A destructive
     /// one is red in both looks (the Desktop Look's page tint drew Sign Out blue). Elsewhere the row as it was.
-    @ViewBuilder func hqMacFormButton(destructive: Bool = false) -> some View {
+    @ViewBuilder func inkBotMacFormButton(destructive: Bool = false) -> some View {
         if DeviceWord.isMac {
             HStack {
                 self.buttonStyle(MacPushButtonStyle(kind: destructive ? .destructive : .plain))   // [mac] #55 (round 6)
@@ -980,7 +980,7 @@ extension View {
             // [mac] Stress test 2026-10-28 round 6: on the form's text column (the rows' and footers' 20 pt inset), not
             // at the cards' edge 20 pt left of the footer above it.
             .listRowInsets(EdgeInsets(top: 0, leading: MacInset.side, bottom: 0, trailing: 0))
-            .hqDesktopBareRow()
+            .inkBotDesktopBareRow()
         } else {
             self
         }
@@ -988,7 +988,7 @@ extension View {
 
     /// [mac] #7 (review): a text field with the Mac's field box: a visible border and fill in both looks (the Desktop
     /// Look dark drew `.roundedBorder` as pure black with almost no edge).
-    @ViewBuilder func hqMacFieldBox() -> some View {
+    @ViewBuilder func inkBotMacFieldBox() -> some View {
         let _ = Theme.touch()
         if !DeviceWord.isMac {
             self.textFieldStyle(.roundedBorder)
@@ -999,7 +999,7 @@ extension View {
             .padding(.horizontal, dp(8))
             .frame(minHeight: MacForm.controlHeight)
             .background(RoundedRectangle(cornerRadius: MacField.radius, style: .continuous).fill(MacField.fill))
-            .overlay(RoundedRectangle(cornerRadius: MacField.radius, style: .continuous).strokeBorder(MacField.stroke, lineWidth: HQShape.hairline))
+            .overlay(RoundedRectangle(cornerRadius: MacField.radius, style: .continuous).strokeBorder(MacField.stroke, lineWidth: InkBotShape.hairline))
         }
     }
 }
@@ -1009,18 +1009,18 @@ extension View {
     /// 5 pt in Native look (and at the Hermes Look's 4 pt default), scaling cleanly with Hermes Look's Corners.
     static var radius: CGFloat {
         guard Theme.isDesktop else { return 5 }
-        let base = HQShape.desktopRadius(.field)
+        let base = InkBotShape.desktopRadius(.field)
         return base == 0 ? 0 : min(14, base + 1)
     }
-    static var fill: Color { Theme.isDesktop ? Color.hqFill3 : Color.hqGroupedCard }
-    static var stroke: Color { Color.hqLabel3.opacity(Theme.isDesktop ? 0.7 : 0.5) }
+    static var fill: Color { Theme.isDesktop ? Color.inkBotFill3 : Color.inkBotGroupedCard }
+    static var stroke: Color { Color.inkBotLabel3.opacity(Theme.isDesktop ? 0.7 : 0.5) }
     /// A placeholder in the dimmed colour (the system's was too dim to read in the Desktop Look dark).
     static func prompt(_ text: String) -> Text { Text(text).foregroundStyle(dimmed) }
     /// [mac] Stress test 2026-10-28 round 8: a placeholder, a disabled value and a switched-off row's words: plainly dimmer
     /// than a value, and 3:1 or better on the card. The Desktop Look's third label colour reads at that already. The
     /// iOS look's (the ink at 36 %) was about 2.2:1 on the white card ("Main Model", "Not Signed In"); there it is the
-    /// label colour at 55 %, about 3.4:1 on white. HQPalette is unchanged, so the iPhone keeps its colours.
-    static var dimmed: Color { Theme.isDesktop ? Color.hqLabel3 : Color.hqLabel.opacity(0.56) }
+    /// label colour at 55 %, about 3.4:1 on white. InkBotPalette is unchanged, so the iPhone keeps its colours.
+    static var dimmed: Color { Theme.isDesktop ? Color.inkBotLabel3 : Color.inkBotLabel.opacity(0.56) }
 }
 
 /// [popup-room] Owner 2026-11-21 (a screenshot of the Sessions project menu: "the box needs to be properly sized. It has
@@ -1042,9 +1042,9 @@ extension View {
 
 /// [mac] Stress test 2026-10-28 round 8: a pop-up button's press. `.plain` faded a disabled pop-up as a whole on top of
 /// its face's own dimmed colours, to about 2.3:1 (Mixture of Agents' models); the face dims itself (`MacPopUpFace`), so
-/// the press only dims (`HQPressStyle`).
-extension HQPressStyle {
-    static let popUp = HQPressStyle.dims(HQAlpha.secondary)   // system-ink-ok: an opacity
+/// the press only dims (`InkBotPressStyle`).
+extension InkBotPressStyle {
+    static let popUp = InkBotPressStyle.dims(InkBotAlpha.secondary)   // system-ink-ok: an opacity
 }
 
 /// [mac] #51, #7 (review): a pop-up button's face: the value and the up-down chevrons in a bordered box, so it reads as
@@ -1066,12 +1066,12 @@ struct MacPopUpFace: View {
         let _ = Theme.touch()
         HStack(spacing: MacPopUpInsets.chevronGap) {
             Text(text)
-                .foregroundStyle(enabled ? Color.hqLabel : MacField.dimmed)
+                .foregroundStyle(enabled ? Color.inkBotLabel : MacField.dimmed)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Image(systemName: "chevron.up.chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(enabled ? Color.hqLabel2 : MacField.dimmed)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(enabled ? Color.inkBotLabel2 : MacField.dimmed)
                 .fixedSize()
                 .accessibilityHidden(true)
         }
@@ -1080,7 +1080,7 @@ struct MacPopUpFace: View {
         .padding(.vertical, dp(4))
         .frame(minHeight: MacForm.controlHeight)   // [mac] Stress test 2026-10-28 round 8: one height with the fields
         .background(RoundedRectangle(cornerRadius: MacField.radius, style: .continuous).fill(MacField.fill))
-        .overlay(RoundedRectangle(cornerRadius: MacField.radius, style: .continuous).strokeBorder(MacField.stroke, lineWidth: HQShape.hairline))
+        .overlay(RoundedRectangle(cornerRadius: MacField.radius, style: .continuous).strokeBorder(MacField.stroke, lineWidth: InkBotShape.hairline))
         .contentShape(Rectangle())
     }
 }
@@ -1104,7 +1104,7 @@ struct MacPopUp<Value: Hashable>: View {
             MacPopUpFace(text: title(selection), isEnabled: enabled)
         }
         .menuStyle(.button)
-        .buttonStyle(HQPressStyle.popUp)   // [mac] Stress test 2026-10-28 round 8
+        .buttonStyle(InkBotPressStyle.popUp)   // [mac] Stress test 2026-10-28 round 8
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityLabel(label)
         .accessibilityValue(title(selection))
@@ -1120,7 +1120,7 @@ struct MacChooserButton: View {
 
     var body: some View {
         Button(action: action) { MacPopUpFace(text: value, isEnabled: enabled) }
-            .buttonStyle(HQPressStyle.popUp)   // [mac] Stress test 2026-10-28 round 8
+            .buttonStyle(InkBotPressStyle.popUp)   // [mac] Stress test 2026-10-28 round 8
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(label)
             .accessibilityValue(value)
@@ -1139,8 +1139,8 @@ struct SettingsChevron: View {
             MacChevron()
         } else {
             Image(systemName: "chevron.forward")
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
     }
@@ -1151,22 +1151,22 @@ struct MacChevron: View {
     var body: some View {
         let _ = Theme.touch()
         Image(systemName: "chevron.forward")
-            .font(Font.hq(.caption2, weight: .semibold))
+            .font(Font.inkBot(.caption2, weight: .semibold))
             .imageScale(.small)
-            .foregroundStyle(Color.hqLabel3)
+            .foregroundStyle(Color.inkBotLabel3)
             .accessibilityHidden(true)
     }
 
-    /// The same chevron for a UIKit row (`UICellAccessory.hqDisclosure()`, `UITableViewCell.hqDisclosure()`).
+    /// The same chevron for a UIKit row (`UICellAccessory.inkBotDisclosure()`, `UITableViewCell.inkBotDisclosure()`).
     @MainActor static var image: UIImage? {
-        UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.caption2), scale: .small)
+        UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.caption2), scale: .small)
             .applying(UIImage.SymbolConfiguration(weight: .semibold)))
     }
 
     /// The chevron in a view of its own, in the third label colour.
     @MainActor static func view() -> UIImageView {
         let view = UIImageView(image: image)
-        view.tintColor = HQPalette.label3
+        view.tintColor = InkBotPalette.label3
         view.isAccessibilityElement = false
         return view
     }
@@ -1174,7 +1174,7 @@ struct MacChevron: View {
 
 extension UICellAccessory {
     /// A row that opens a page: iOS's disclosure chevron, [mac] #51 (round 6) the Mac's quiet one (`MacChevron`).
-    @MainActor static func hqDisclosure() -> UICellAccessory {
+    @MainActor static func inkBotDisclosure() -> UICellAccessory {
         guard DeviceWord.isMac else { return .disclosureIndicator() }
         return .customView(configuration: .init(customView: MacChevron.view(), placement: .trailing(), reservedLayoutWidth: .actual,
                                                 maintainsFixedSize: true))
@@ -1183,7 +1183,7 @@ extension UICellAccessory {
 
 extension UITableViewCell {
     /// A row that opens a page: iOS's disclosure chevron, [mac] #51 (round 6) the Mac's quiet one (`MacChevron`).
-    @MainActor func hqDisclosure(_ on: Bool = true, keepsRoom: Bool = false) {
+    @MainActor func inkBotDisclosure(_ on: Bool = true, keepsRoom: Bool = false) {
         guard DeviceWord.isMac else { accessoryType = on ? .disclosureIndicator : .none; return }
         accessoryType = .none
         // [mac] Stress test 2026-10-31: `keepsRoom` holds the chevron's place on a row without one, so a column of
@@ -1202,22 +1202,22 @@ extension UITableViewCell {
 
 /// [mac] #51: one choice in an option list. On the Mac a radio button leads and the name is in the label colour (the
 /// names were link blue and the choice a ✓ about 680 pt away); elsewhere the name and a trailing ✓, as before.
-struct HQOptionRowLabel: View {
+struct InkBotOptionRowLabel: View {
     var title: String
     var selected: Bool
 
     var body: some View {
         // [mac] Stress test 2026-10-28 #51 (round 6): one size on every page (the app's body, not the host's: a page
-        // hosted outside HQScaledRoot drew the system body, about 14 px against 16) and the radio on the first line.
+        // hosted outside InkBotScaledRoot drew the system body, about 14 px against 16) and the radio on the first line.
         HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
             if DeviceWord.isMac {
-                HQRadioMark(selected: selected)
+                InkBotRadioMark(selected: selected)
             }
-            Text(title).foregroundStyle(Color.hqLabel)
-                .font(Font.hq(.body))
+            Text(title).foregroundStyle(Color.inkBotLabel)
+                .font(Font.inkBot(.body))
             Spacer()
             if !DeviceWord.isMac, selected {
-                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.hqTint)
+                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.inkBotTint)
             }
         }
         .padding(.vertical, DeviceWord.isMac ? 0 : dp(4))
@@ -1241,13 +1241,13 @@ struct MacIntField: View {
                 .multilineTextAlignment(.leading)   // [mac] Stress test 2026-10-28 round 8: as the column's pop-ups
                 .monospacedDigit()
                 .keyboardType(.numberPad)
-                .hqMacFieldBox()
+                .inkBotMacFieldBox()
                 // [mac] Stress test 2026-10-28 round 9: every number field's one width (32 MB's was 88 against 125).
                 .frame(width: MacForm.numberWidth)
                 .focused($focused)
                 .onSubmit(save)
                 .accessibilityLabel(label)
-            Text(unit).foregroundStyle(Color.hqLabel2)
+            Text(unit).foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: MacForm.unitWidth, alignment: .leading)   // [Mac UI check 2026-11-13] `unitWidth`
         }
         .onAppear { text = String(value) }
@@ -1265,14 +1265,14 @@ struct MacIntField: View {
 }
 
 /// [mac] #51 (review): the leading radio of a choice row with more than a title (a hint under it, a model's ID): on the
-/// Mac only; elsewhere nothing (the row keeps its trailing ✓, `HQCheckMark`).
-struct HQRadioMark: View {
+/// Mac only; elsewhere nothing (the row keeps its trailing ✓, `InkBotCheckMark`).
+struct InkBotRadioMark: View {
     var selected: Bool
     var body: some View {
         if DeviceWord.isMac {
             Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                .font(Font.hq(.body))   // [mac] Stress test 2026-10-28 #51 (round 6): the title's size on every page
-                .foregroundStyle(selected ? Color.hqTint : Color.hqLabel3)
+                .font(Font.inkBot(.body))   // [mac] Stress test 2026-10-28 #51 (round 6): the title's size on every page
+                .foregroundStyle(selected ? Color.inkBotTint : Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
     }
@@ -1281,29 +1281,29 @@ struct HQRadioMark: View {
 extension View {
     /// [mac] Stress test 2026-10-28 #51 (round 6): a radio group's rows have no rules between them on the Mac (a Mac's
     /// radio group is one control); elsewhere unchanged.
-    @ViewBuilder func hqRadioRow() -> some View {
+    @ViewBuilder func inkBotRadioRow() -> some View {
         if DeviceWord.isMac { listRowSeparator(.hidden) } else { self }
     }
 }
 
-/// The trailing ✓ of a chosen row off the Mac; nothing on the Mac, where `HQRadioMark` leads the row.
-struct HQCheckMark: View {
+/// The trailing ✓ of a chosen row off the Mac; nothing on the Mac, where `InkBotRadioMark` leads the row.
+struct InkBotCheckMark: View {
     var selected: Bool
     var body: some View {
         if !DeviceWord.isMac, selected {
-            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.hqTint)
+            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.inkBotTint)
         }
     }
 }
 
-private struct HQSourceListRowsKey: EnvironmentKey {
+private struct InkBotSourceListRowsKey: EnvironmentKey {
     static let defaultValue = false
 }
 
 extension EnvironmentValues {
     /// [mac] #51: rows in a source list (the Settings root): no › chevron on the Mac.
-    var hqSourceListRows: Bool {
-        get { self[HQSourceListRowsKey.self] }
-        set { self[HQSourceListRowsKey.self] = newValue }
+    var inkBotSourceListRows: Bool {
+        get { self[InkBotSourceListRowsKey.self] }
+        set { self[InkBotSourceListRowsKey.self] = newValue }
     }
 }

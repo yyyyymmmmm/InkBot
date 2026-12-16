@@ -71,7 +71,7 @@ enum MacPlaceTitle {
         item.leftItemsSupplementBackButton = afterBack
         let label = PlaceTitleLabel()
         label.font = MacType.pageTitle
-        label.textColor = HQPalette.label
+        label.textColor = InkBotPalette.label
         label.adjustsFontForContentSizeCategory = true
         label.text = item.title ?? page.title
         label.accessibilityTraits = .header
@@ -120,7 +120,7 @@ private final class PlaceTitleLabel: UILabel {
 
     private func track() {
         guard let words = text, let font = self.font else { return }
-        attributedText = NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: textColor ?? HQPalette.label])
+        attributedText = NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: textColor ?? InkBotPalette.label])
     }
 
     private func refreshFont() {

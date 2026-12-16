@@ -221,7 +221,7 @@ struct LinkWalletSetupView: View {
             case .failed(let why, _):
                 failedSection(why)
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .onAppear { model.resume() }
         .onDisappear { model.stop() }
@@ -239,12 +239,12 @@ struct LinkWalletSetupView: View {
         Section {
             VStack(alignment: .leading, spacing: dp(10)) {
                 Text("Confirmation Phrase")
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
                 HStack(spacing: dp(12)) {
                     Text(phrase)
-                        .font(Font.hqMono(.title3, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotMono(.title3, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("link-wallet.phrase")
                     Spacer(minLength: 8)
@@ -254,7 +254,7 @@ struct LinkWalletSetupView: View {
                         copied = true
                     } label: {
                         Label(copied ? String(localized: "Copied") : String(localized: "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(Font.hq(.subheadline, weight: .medium))
+                            .font(Font.inkBot(.subheadline, weight: .medium))
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("link-wallet.copy-phrase")
@@ -268,13 +268,13 @@ struct LinkWalletSetupView: View {
                 HStack {
                     Image(systemName: "arrow.up.right.square")
                     Text("Open Link to Approve")
-                        .font(Font.hq(.body, weight: .semibold))
+                        .font(Font.inkBot(.body, weight: .semibold))
                 }
             }
             .accessibilityIdentifier("link-wallet.open-approve")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Approve in Stripe Link")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("Opens Link in your browser so passkeys and SMS codes work reliably. Confirm the phrase above matches, then return here.")
         } }
 
@@ -282,9 +282,9 @@ struct LinkWalletSetupView: View {
             HStack(spacing: dp(12)) {
                 ProgressView()
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text("Waiting for approval in Link…").font(Font.hq(.body, weight: .medium))
+                    Text("Waiting for approval in Link…").font(Font.inkBot(.body, weight: .medium))
                     Text("Your card numbers stay in Link and never enter chat.")
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .padding(.vertical, dp(4))
@@ -296,16 +296,16 @@ struct LinkWalletSetupView: View {
         Section {
             HStack(spacing: dp(12)) {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.hqGreen)
-                    .font(Font.hq(.title2))
+                    .foregroundStyle(Color.inkBotGreen)
+                    .font(Font.inkBot(.title2))
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text("Stripe Link Connected").font(Font.hq(.body, weight: .semibold))
+                    Text("Stripe Link Connected").font(Font.inkBot(.body, weight: .semibold))
                     if let first = cards.first(where: \.isDefault) ?? cards.first {
                         Text("Default: \(first.displayName)")
-                            .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     } else {
                         Text("Add a payment card in Link so your bots can request one-tap checkout approvals.")
-                            .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
@@ -318,15 +318,15 @@ struct LinkWalletSetupView: View {
                 }
                 .accessibilityIdentifier("link-wallet.add-card")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Ready for Shopping")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("When you ask a bot to buy a physical item or place an order, it sends a one-tap Link approval before anything is charged.")
         } }
 
         Section {
             Button("Done") { done(cards) }
-                .font(Font.hq(.body, weight: .semibold))
+                .font(Font.inkBot(.body, weight: .semibold))
                 .accessibilityIdentifier("link-wallet.done")
         }
     }
@@ -334,12 +334,12 @@ struct LinkWalletSetupView: View {
     @ViewBuilder private func failedSection(_ why: String) -> some View {
         Section {
             Text(why)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityIdentifier("link-wallet.failure")
             Button("Try Again") { model.start() }
-                .font(Font.hq(.body, weight: .semibold))
+                .font(Font.inkBot(.body, weight: .semibold))
                 .accessibilityIdentifier("link-wallet.retry")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Couldn’t Connect Link")
         } }
     }

@@ -602,8 +602,8 @@ struct OpenClawBrowserPane: View {
                 .accessibilityValue(model.selectedProfile)
             } else {
                 Text(words)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
             }
         }
@@ -613,8 +613,8 @@ struct OpenClawBrowserPane: View {
     private var controlSwitch: some View {
         HStack(spacing: dp(8)) {
             Text("Control")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityHidden(true)
             Toggle("Control", isOn: $model.interactiveControl)
                 .labelsHidden()

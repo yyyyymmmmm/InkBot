@@ -6,7 +6,7 @@
 //
 // UserDefaults is Hermes.Core's IKeyValueStore (strings), under the Mac's keys: the saved hold is the same JSON text
 // {"id","hash","at"}, the kind its raw value, the hint "true". The store holds ids only, never content; a viewer id can
-// do nothing but release its own hold. Not ported: the Mac's DEBUG-only `HQScreenHoldAge` launch argument (stress plan
+// do nothing but release its own hold. Not ported: the Mac's DEBUG-only `InkBotScreenHoldAge` launch argument (stress plan
 // R9) that ages a saved hold.
 //
 // Not thread-safe, as the Mac's @MainActor class: use it from the UI thread.

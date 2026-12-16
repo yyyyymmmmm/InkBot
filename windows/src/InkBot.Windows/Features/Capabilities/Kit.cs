@@ -14,7 +14,7 @@ using Windows.System;
 namespace InkBot.Features.Capabilities;
 
 /// The grouped-list look Capabilities draws with: sections of rows in a card with a small header and footer, as the
-/// Mac's inset-grouped lists (App/Capabilities/*, HQSectionLabel / HQSectionFooter). Built in code like the other
+/// Mac's inset-grouped lists (App/Capabilities/*, InkBotSectionLabel / InkBotSectionFooter). Built in code like the other
 /// features' screens; theme resources by their documented names only.
 internal static class Kit
 {
@@ -24,7 +24,7 @@ internal static class Kit
 
     public static T Res<T>(string key) => ThemeBrushes.Res<T>(key);
     public static Brush Brush(string key) => Res<Brush>(key);
-    public static Brush Primary => Brush("HQLabelBrush");
+    public static Brush Primary => Brush("InkBotLabelBrush");
     public static Brush Secondary => Brush("TextFillColorSecondaryBrush");
     public static Brush Tertiary => Brush("TextFillColorTertiaryBrush");
     public static Brush Accent => Brush("AccentTextFillColorPrimaryBrush");
@@ -63,8 +63,8 @@ internal static class Kit
             }
             s.Children.Add(new Border
             {
-                Child = card, CornerRadius = new CornerRadius(8), Background = Brush("HQSoftCardBrush"),
-                BorderBrush = Brush("HQSoftCardStrokeBrush"), BorderThickness = new Thickness(1),
+                Child = card, CornerRadius = new CornerRadius(8), Background = Brush("InkBotSoftCardBrush"),
+                BorderBrush = Brush("InkBotSoftCardStrokeBrush"), BorderThickness = new Thickness(1),
             });
         }
         if (footer is { Length: > 0 }) s.Children.Add(new TextBlock { Text = footer, FontSize = 12, Foreground = Secondary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 0) });

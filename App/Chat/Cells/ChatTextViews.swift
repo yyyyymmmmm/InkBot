@@ -133,11 +133,11 @@ final class BlockView: UIView, UIScrollViewDelegate {
     /// The screen's visible rect in this view's coordinates (nil = everything counts as visible).
     private var windowRect: CGRect?
     private let label = UILabel()
-    private let copyButton = UIButton(type: .system).hqPad()
+    private let copyButton = UIButton(type: .system).inkBotPad()
     private let bar = UIView()
     private let alertIcon = UIImageView()
     private let fadeView = GradientView()
-    private let toggleButton = UIButton(type: .system).hqPad()
+    private let toggleButton = UIButton(type: .system).inkBotPad()
     private let bottomMask = CAGradientLayer()
     private var block: MarkdownBlock?
     private var scrollRow: (scope: String, id: String)?
@@ -209,7 +209,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
         scroll.addSubview(content)
         grid.isHidden = true
         content.addSubview(grid)
-        label.font = HQFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
+        label.font = InkBotFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
         label.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
         label.textColor = ChatPalette.label2
         label.lineBreakMode = .byTruncatingTail
@@ -295,18 +295,18 @@ final class BlockView: UIView, UIScrollViewDelegate {
         #if targetEnvironment(macCatalyst)
         // [refine 2026-12-08] Mac: removed the accent ring and the pulsing accent glow under a streaming code card. They
         // said nothing the arriving code and the thinking row do not. The card keeps its one short entrance.
-        guard !HQMotion.decorativeStill, AppVisibility.shared.isVisible else { return }
+        guard !InkBotMotion.decorativeStill, AppVisibility.shared.isVisible else { return }
         enterOnce(key)
         #else
-        let ring = HQPalette.tint.resolvedColor(with: traitCollection)
+        let ring = InkBotPalette.tint.resolvedColor(with: traitCollection)
         layer.shadowColor = ring.cgColor
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
-        layer.borderWidth = HQShape.hairline
+        layer.borderWidth = InkBotShape.hairline
         layer.borderColor = ring.withAlphaComponent(0.1).cgColor
         layer.shadowOpacity = 0.08
         layer.shadowOffset = CGSize(width: 0, height: dp(10))
         layer.shadowRadius = dp(14)
-        guard !HQMotion.decorativeStill, AppVisibility.shared.isVisible else { layer.removeAnimation(forKey: "glow"); return }
+        guard !InkBotMotion.decorativeStill, AppVisibility.shared.isVisible else { layer.removeAnimation(forKey: "glow"); return }
         enterOnce(key)
         guard layer.animation(forKey: "glow") == nil else { return }
         func step(_ key: String, _ from: Any, _ to: Any) -> CABasicAnimation {
@@ -324,7 +324,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
         glow.autoreverses = true
         glow.repeatCount = .infinity
         glow.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        glow.preferredFrameRateRange = HQMotion.pulseFrameRate
+        glow.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         glow.beginTime = CACurrentMediaTime() + 0.18
         glow.fillMode = .backwards
         layer.add(glow, forKey: "glow")
@@ -334,7 +334,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
     /// The streaming code card's entrance, once per row and block: up 6 pt from 74 % over 180 ms.
     private func enterOnce(_ key: String) {
         if Self.entered.insert(key).inserted {
-            let rise = CABasicAnimation(keyPath: "transform.translation.y")   // motion-ok: callers check `HQMotion.decorativeStill`
+            let rise = CABasicAnimation(keyPath: "transform.translation.y")   // motion-ok: callers check `InkBotMotion.decorativeStill`
             rise.fromValue = 6
             rise.toValue = 0
             let fade = CABasicAnimation(keyPath: "opacity")
@@ -361,36 +361,36 @@ final class BlockView: UIView, UIScrollViewDelegate {
         if bubbleOutlined {
             #if targetEnvironment(macCatalyst)
             // [refine 2026-12-08] Mac, iOS look: a card inside a reply is its fill alone. Removed the drop shadow
-            // (`HQElevation` `.inline`) and, in light on the default skin with no Chat Background, the 1 px rim too:
+            // (`InkBotElevation` `.inline`) and, in light on the default skin with no Chat Background, the 1 px rim too:
             // fill or rim, not both. In dark the card's fill is the reply bubble's own tone (the code and its Copy
             // button floated in the bubble with no card), and on a skin or over a picture it may be; there the rim
             // stays as the card's one edge. Increase Contrast drew no rim here before and draws none now.
-            HQElevation.clear(self)
-            let high = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            InkBotElevation.clear(self)
+            let high = traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             let plainGround = traitCollection.userInterfaceStyle != .dark
                 && ThemeTable.set(generation: traitCollection[ThemeGenerationTrait.self]).usesDefaultNeutrals && !Backdrop.chats.shows
             if high || plainGround {
                 layer.borderWidth = 0
             } else {
-                layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+                layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
                 layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
             }
             #else
-            HQElevation.apply(.inline, to: self, radius: layer.cornerRadius, rim: ChatPalette.strokeSecondary)
+            InkBotElevation.apply(.inline, to: self, radius: layer.cornerRadius, rim: ChatPalette.strokeSecondary)
             #endif
         } else {
-            HQElevation.clear(self)
+            InkBotElevation.clear(self)
         }
         guard desktopOutlined else { return }
-        HQElevation.clear(self)
-        layer.borderWidth = HQShape.hairline
+        InkBotElevation.clear(self)
+        layer.borderWidth = InkBotShape.hairline
         layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
     }
 
     /// A standalone block keeps its own corners. In a reply bubble the smaller inset bounds the curve.
     private func blockRadius(mine: Bool) -> CGFloat {
-        guard !mine, !Theme.isDesktop, !HQShape.plainReplies else { return ChatMetrics.codeRadius }
-        return HQShape.concentric(outer: ChatMetrics.bubbleRadius, inset: min(ChatMetrics.bubblePadH, ChatMetrics.bubblePadV))
+        guard !mine, !Theme.isDesktop, !InkBotShape.plainReplies else { return ChatMetrics.codeRadius }
+        return InkBotShape.concentric(outer: ChatMetrics.bubbleRadius, inset: min(ChatMetrics.bubblePadH, ChatMetrics.bubblePadV))
     }
 
     /// `window`: the screen's visible rect in the bubble's coordinates, for a reply taller than the screen (nil: every
@@ -415,14 +415,14 @@ final class BlockView: UIView, UIScrollViewDelegate {
             if let alert {
                 isCard = true
                 let tone = alertColor(alert.title, mine: mine)
-                backgroundColor = HQSemanticTint.fill(tone)
-                layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
-                layer.borderColor = HQSemanticTint.border(tone).resolvedColor(with: traitCollection).cgColor
-                layer.cornerRadius = HQShape.radius(10, .surface)
+                backgroundColor = InkBotSemanticTint.fill(tone)
+                layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
+                layer.borderColor = InkBotSemanticTint.border(tone).resolvedColor(with: traitCollection).cgColor
+                layer.cornerRadius = InkBotShape.radius(10, .surface)
                 showsLabel = true
                 showsAlert = true
                 label.text = alert.title
-                label.font = HQFont.scaled(13, weight: .semibold, like: .footnote, cap: 22)
+                label.font = InkBotFont.scaled(13, weight: .semibold, like: .footnote, cap: 22)
                 label.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
                 label.textColor = tone
                 alertIcon.image = UIImage(systemName: alert.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(12), weight: .semibold))
@@ -442,7 +442,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
             showsCopy = true
             showsLabel = lang != nil
             label.text = lang
-            label.font = HQFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
+            label.font = InkBotFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
             label.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
             label.textColor = ChatPalette.label2   // [a11y] words to read: secondary ink, not the 36 % tertiary
             copyText = code
@@ -457,14 +457,14 @@ final class BlockView: UIView, UIScrollViewDelegate {
         case .linkChip:
             isCard = true
             backgroundColor = ChatPalette.fill4
-            layer.cornerRadius = HQShape.radius(12, .surface)   // [mac] 2026-10-31: the look's corners, as the other cards
+            layer.cornerRadius = InkBotShape.radius(12, .surface)   // [mac] 2026-10-31: the look's corners, as the other cards
             layer.borderWidth = 0
             desktopOutlined = Theme.isDesktop
             bubbleOutlined = !Theme.isDesktop && !mine
         case .pageCard, .videoCard:
             isCard = true
             backgroundColor = ChatPalette.fill4
-            layer.cornerRadius = HQShape.radius(12, .surface)
+            layer.cornerRadius = InkBotShape.radius(12, .surface)
             layer.borderWidth = 0
             desktopOutlined = Theme.isDesktop
             bubbleOutlined = !Theme.isDesktop && !mine
@@ -702,7 +702,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
     }
 
     private func configureCodeToggle(_ placed: PlacedBlock, open: Bool) {
-        let caption = HQFont.preferred(.caption2)
+        let caption = InkBotFont.preferred(.caption2)
         // Keep the mobile count on the opaque half of the fade when Larger Text increases its height.
         let fadeHeight = DeviceWord.isMac ? ChatMetrics.codeFade : max(ChatMetrics.codeFade, ceil(caption.lineHeight + MacIdiom.pt(2)) * 2)
         let fade = min(placed.textFrame.height, fadeHeight)
@@ -938,7 +938,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
             self.copyButton.configuration = config
             self.restyleCopy()
         }
-        if animated { copyButton.hqBlurMorph(changes: apply) } else { apply() }
+        if animated { copyButton.inkBotBlurMorph(changes: apply) } else { apply() }
     }
 
     @objc private func expandTable() {
@@ -1139,7 +1139,7 @@ final class TableFooterControl: UIButton {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         isAccessibilityElement = true
         accessibilityTraits = .button
         rule.backgroundColor = ChatPalette.separator
@@ -1150,9 +1150,9 @@ final class TableFooterControl: UIButton {
             label.isUserInteractionEnabled = false
             addSubview(label)
         }
-        count.font = HQFont.scaled(12, weight: .regular, like: .caption1, cap: 20)
+        count.font = InkBotFont.scaled(12, weight: .regular, like: .caption1, cap: 20)
         count.textColor = ChatPalette.label2
-        word.font = HQFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
+        word.font = InkBotFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
         word.textColor = ChatPalette.tintText
         word.text = String(localized: "Expand")
         glyph.tintColor = ChatPalette.tintText
@@ -1210,7 +1210,7 @@ final class TableFooterControl: UIButton {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let hairline = HQShape.pixel(traitCollection.displayScale)
+        let hairline = InkBotShape.pixel(traitCollection.displayScale)
         rule.frame = CGRect(x: 0, y: 0, width: bounds.width, height: hairline)
         // [Mac AAA 2026-11-16] The cells' own inset: "7 rows" stood 2 pt right of the column of names above it.
         let pad = ChatMetrics.tableCellPadH
@@ -1261,7 +1261,7 @@ final class TableGridView: UIView {
         ChatPalette.separator.resolvedColor(with: traitCollection).setFill()
         for y in grid.rows.dropFirst().dropLast() {
             // [mac-polish-1209] One whole screen pixel on the Mac (was a two-row half-strength band at 1x).
-            ctx.fill(HQShape.rule(x: 0, y: y, width: width, scale: scale, in: self))
+            ctx.fill(InkBotShape.rule(x: 0, y: y, width: width, scale: scale, in: self))
         }
     }
 }

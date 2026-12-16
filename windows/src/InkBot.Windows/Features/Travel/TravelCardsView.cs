@@ -13,7 +13,7 @@ using Windows.System;
 namespace InkBot.Features.Travel;
 
 /// Native WinUI 3 cards for `show_flights` and `show_hotels` (App/Travel/TravelCardsView.swift).
-/// Uses `HQPromptCardBrush` / `HQPromptEdgeBrush`, 2-line hotel/flight titles, wrapping headers, and opens
+/// Uses `InkBotPromptCardBrush` / `InkBotPromptEdgeBrush`, 2-line hotel/flight titles, wrapping headers, and opens
 /// `FlightDetailDialog` or `HotelDetailDialog`.
 public static class TravelCardsView
 {
@@ -56,7 +56,7 @@ public static class TravelCardsView
                     Text = model.Step,
                     FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+                    Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
                     TextWrapping = TextWrapping.Wrap,
                     MaxLines = 2,
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -125,7 +125,7 @@ public static class TravelCardsView
                 {
                     Content = expanded ? "Show Less" : $"{hidden} more ›",
                     Style = ThemeBrushes.Res<Style>("QuietButtonStyle"),
-                    Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+                    Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
                     FontWeight = FontWeights.SemiBold,
                     FontSize = 13,
                     Padding = new Thickness(4, 4, 8, 4),
@@ -229,7 +229,7 @@ public static class TravelCardsView
             Text = statusText,
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
-            Foreground = ThemeBrushes.Get(asks.Contains(TravelAsk.Book) ? "TextFillColorSecondaryBrush" : "HQTintTextBrush"),
+            Foreground = ThemeBrushes.Get(asks.Contains(TravelAsk.Book) ? "TextFillColorSecondaryBrush" : "InkBotTintTextBrush"),
             HorizontalAlignment = HorizontalAlignment.Right,
         });
         Grid.SetColumn(right, 1);
@@ -242,8 +242,8 @@ public static class TravelCardsView
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(12, 10, 12, 10),
             CornerRadius = new CornerRadius(14),
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetAutomationId(btn, $"travel.flight.{index}");
@@ -282,7 +282,7 @@ public static class TravelCardsView
                     Text = model.Step,
                     FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+                    Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
                     TextWrapping = TextWrapping.Wrap,
                     MaxLines = 2,
                 });
@@ -420,7 +420,7 @@ public static class TravelCardsView
             Text = priceText,
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+            Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
             MaxLines = 1,
             TextTrimming = TextTrimming.CharacterEllipsis,
         });
@@ -431,8 +431,8 @@ public static class TravelCardsView
             Content = body,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(14),
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Top,
@@ -528,8 +528,8 @@ internal static class TravelUi
         Child = child,
         Padding = new Thickness(14, 12, 14, 12),
         CornerRadius = new CornerRadius(14),
-        Background = ThemeBrushes.Get("HQPromptCardBrush"),
-        BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+        Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+        BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
         BorderThickness = new Thickness(1),
     };
 

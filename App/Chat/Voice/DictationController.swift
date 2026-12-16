@@ -682,7 +682,7 @@ import UIKit
             take.warned = true
             VoiceEvents.note("dictation: \(left) s before the limit")
             if haptics { Haptics.play(.warning) }
-            HQAnnounce.say("\(left) seconds left")
+            InkBotAnnounce.say("\(left) seconds left")
         }
         NotificationCenter.default.post(name: Self.levelChanged, object: self)
     }

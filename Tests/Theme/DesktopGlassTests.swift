@@ -306,7 +306,7 @@ private func set(look: Bool) -> ThemeSet {
         ThemeTable.$testSet.withValue(set(look: true)) {
             ThemeChrome.restyleGlass(in: container)
             #expect(piece.effect == nil, "no glass left on the piece")
-            #expect(piece.layer.borderWidth == HQShape.hairline)
+            #expect(piece.layer.borderWidth == InkBotShape.hairline)
         }
         ThemeTable.$testSet.withValue(set(look: false)) {
             ThemeChrome.restyleGlass(in: container)

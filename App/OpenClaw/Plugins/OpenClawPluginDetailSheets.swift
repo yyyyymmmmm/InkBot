@@ -131,8 +131,8 @@ struct OpenClawPluginDetailView: View {
             if DeviceWord.isMac {
                 Button { model.closeDetail() } label: {
                     Label(subject.backTitle, systemImage: "chevron.left")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .buttonStyle(.plain)
             }
@@ -191,13 +191,13 @@ struct OpenClawPluginDetailView: View {
             PluginIcon(name: subject.iconKey, symbol: subject.symbol, size: 56).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(info?.name ?? subject.name)
-                    .font(Font.hq(DeviceWord.isMac ? .title3 : .title2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(DeviceWord.isMac ? .title3 : .title2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                 if !summary.isEmpty {
                     Text(summary)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if wide && (info != nil || detail != nil) { chips.padding(.top, dp(4)) }
@@ -355,14 +355,14 @@ struct OpenClawPluginDetailView: View {
         OCCard {
             if let readme = info?.readme ?? detail?.readme, !readme.isEmpty {
                 Text(LocalizedStringKey(readme))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text("This plugin does not include a README.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
     }
@@ -401,8 +401,8 @@ struct OpenClawPluginDetailView: View {
                     if let trust = info.trustDisposition { OCRow(String(localized: "Trust"), value: Self.trustWord(trust)) }
                     ForEach(info.trustReasons, id: \.self) { reason in
                         Text(reason)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, dp(16))
                             .padding(.vertical, dp(8))
@@ -425,8 +425,8 @@ struct OpenClawPluginDetailView: View {
         Button { model.openExternal(link) } label: {
             OCRow(title, value: Self.shortLink(link), trailing: {
                 Image(systemName: "arrow.up.right")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             })
         }
@@ -443,8 +443,8 @@ struct OpenClawPluginDetailView: View {
         if skills.isEmpty {
             OCCard {
                 Text("This plugin does not declare any skills.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         } else {
             OCSection(info == nil ? String(localized: "Included skills") : String(localized: "Bundled skills"), count: skills.count) {
@@ -524,8 +524,8 @@ struct OpenClawPluginDetailView: View {
         if keys.isEmpty {
             OCCard {
                 Text("This plugin does not declare any configuration fields.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         } else {
             OCCard(spacing: 14) {
@@ -540,7 +540,7 @@ struct OpenClawPluginDetailView: View {
         switch configObject[key] ?? .null {
         case .bool:
             Toggle(isOn: Binding(get: { configObject[key]?.bool ?? false }, set: { setConfig(key, .bool($0)) })) {
-                Text(label).font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel)
+                Text(label).font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel)
             }
             .ocSwitch()
         case .string:
@@ -566,8 +566,8 @@ struct OpenClawPluginDetailView: View {
 
     private var configRaw: some View {
         TextEditor(text: $configJSONText)
-            .font(Font.hqSystem(.caption, design: .monospaced))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBotSystem(.caption, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel)
             .scrollContentBackground(.hidden)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -583,16 +583,16 @@ struct OpenClawPluginDetailView: View {
             HStack(alignment: .center, spacing: dp(12)) {
                 OCRowIcon(systemName: "key", tone: .neutral)
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(credential.label).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text(credential.label).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     if !credential.envVars.isEmpty {
                         Text("Env: \(credential.envVars.joined(separator: ", "))")
-                            .font(Font.hqSystem(.caption2, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     if let source = credentialDetails[credential.id] {
                         Text(source)
-                            .font(Font.hqSystem(.caption2, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -602,7 +602,7 @@ struct OpenClawPluginDetailView: View {
             if model.isAdmin, configBaseHash != nil {
                 Button("Inspect Credential Source") { Task { await inspectCredential(credential) } }
                     .buttonStyle(.plain)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .foregroundStyle(OCColor.accentText)
             }
         }
@@ -619,7 +619,7 @@ struct OpenClawPluginDetailView: View {
                 ForEach(info?.mcpAuthNotes ?? [], id: \.self) { note in
                     Text(note)
                         .font(OCLook.mono)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(16))
                         .padding(.vertical, dp(8))
                 }

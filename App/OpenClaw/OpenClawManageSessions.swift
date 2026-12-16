@@ -28,9 +28,9 @@ import UIKit
                 navigation?.pushViewController(controller, animated: true)
             })
         page.keyRefresh = { [weak model] in Task { await model?.load() } }
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak navigation] _ in navigation?.dismiss(animated: true) })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak navigation] _ in navigation?.dismiss(animated: true) })
         close.accessibilityIdentifier = "sheet.close"
-        page.navigationItem.hqPlaceClose(close)
+        page.navigationItem.inkBotPlaceClose(close)
         navigation.setViewControllers([page], animated: false)
         SheetStyle.apply(navigation, from: host, detents: [.large()])
         host.present(navigation, animated: true)
@@ -118,7 +118,7 @@ private struct SessionDirectoryView: View {
                 VStack(spacing: dp(8)) {
                     if model.selected.isEmpty {
                         Text("Select up to 100 open or archived sessions. Main chats stay open.")
-                            .font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                            .font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     } else {
                         let action = model.restoring ? String(localized: "Unarchive") : String(localized: "Archive")
                         Button {
@@ -178,7 +178,7 @@ private struct SessionDirectoryRow: View {
         HStack(spacing: dp(12)) {
             if selecting {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? OCColor.accentText : Color.hqLabel2).accessibilityHidden(true)
+                    .foregroundStyle(selected ? OCColor.accentText : Color.inkBotLabel2).accessibilityHidden(true)
             } else if !expanded {
                 HeadImage(raw: head, profile: session.row.agentId, size: dp(28))
                     .frame(width: dp(28), height: dp(28))
@@ -186,30 +186,30 @@ private struct SessionDirectoryRow: View {
             }
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                    Text(session.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.hqLabel)
+                    Text(session.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.inkBotLabel)
                         .lineLimit(expanded ? nil : 2).truncationMode(.middle)
                     Spacer(minLength: 0)
                     if !expanded, let time = session.row.updatedAt {
                         Text(Date(timeIntervalSince1970: time), format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
-                            .font(OCLook.rowNote).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                            .font(OCLook.rowNote).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 if showKey && session.title != session.id {
                     Text(session.id).font(OCLook.mono).lineLimit(expanded ? nil : 2).truncationMode(.middle)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 if expanded, let time = session.row.updatedAt {
                     Text(Date(timeIntervalSince1970: time), format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
-                        .font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                        .font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                 }
                 OCChipFlow {
                     let summary = [agent, session.kind, session.tokenText].compactMap { $0 }.joined(separator: " · ")
-                    Text(summary).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                    Text(summary).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                     if session.status != String(localized: "Idle") { OCChip(session.status, tone: session.tone, dot: session.working) }
                 }.font(OCLook.rowNote)
             }
             if !expanded && !selecting {
-                Image(systemName: "chevron.right").font(OCLook.rowNote).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
             }
         }
         .multilineTextAlignment(.leading)
@@ -248,7 +248,7 @@ private struct ManagedSessionDetail: View {
                     OCChip(current.status, tone: current.tone)
                 }
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text(current.id).font(OCLook.mono).textSelection(.enabled).foregroundStyle(Color.hqLabel2)
+                    Text(current.id).font(OCLook.mono).textSelection(.enabled).foregroundStyle(Color.inkBotLabel2)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: dp(8)) { actions.fixedSize() }
                         VStack(alignment: .leading, spacing: dp(8)) { actions }
@@ -267,7 +267,7 @@ private struct ManagedSessionDetail: View {
                             VStack(alignment: .leading, spacing: dp(6)) {
                                 let capacity = current.capacity.map { " of \($0.formatted())" } ?? ""
                                 Text("\(current.estimated ? "About " : "")\(used.formatted())\(capacity) tokens")
-                                    .font(OCLook.rowTitle).monospacedDigit().foregroundStyle(Color.hqLabel)
+                                    .font(OCLook.rowTitle).monospacedDigit().foregroundStyle(Color.inkBotLabel)
                                 if let total = current.capacity {
                                     ProgressView(value: min(1, Double(used) / Double(total))).accessibilityHidden(true)
                                 }
@@ -297,7 +297,7 @@ private struct ManagedSessionDetail: View {
             UIPasteboard.general.string = session.id
             copied = true
             Haptics.play(.success)
-            HQAnnounce.say(String(localized: "Session key copied"))
+            InkBotAnnounce.say(String(localized: "Session key copied"))
         } label: { Label(copied ? String(localized: "Copied") : String(localized: "Copy Key"), systemImage: copied ? "checkmark" : "doc.on.doc").labelStyle(.iconOnly) }
         .ocButton(.secondary, iconOnly: true)
         .task(id: copied) {

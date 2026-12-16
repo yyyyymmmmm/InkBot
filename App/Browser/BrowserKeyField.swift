@@ -20,7 +20,7 @@ final class BrowserKeyField: UITextField, UITextFieldDelegate {
         alpha = 0.02
         tintColor = .clear
         textColor = .clear
-        font = HQFont.scaled(16, like: .callout, cap: 24)
+        font = InkBotFont.scaled(16, like: .callout, cap: 24)
         autocorrectionType = .no
         autocapitalizationType = .none
         spellCheckingType = .no
@@ -131,7 +131,7 @@ final class BrowserKeyField: UITextField, UITextFieldDelegate {
         super.pressesBegan(presses, with: event)
     }
 
-    @objc func hqEscape(_ sender: Any?) { onKey?("Escape") }
+    @objc func inkBotEscape(_ sender: Any?) { onKey?("Escape") }
     #endif
 
     // Never a caret, a selection menu or a magnifier: the field is a pipe to the page.

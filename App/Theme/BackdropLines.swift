@@ -6,7 +6,7 @@
 // - A chat background, drawn through the chats' own `BackdropView` (`Backdrop.drawsLines`, `Backdrop.picture(for:)`),
 //   so the small lines of a chat (the work line, "Replying to", the source line, a side-chat link) take InkBot's frosted
 //   pills over them as over any chat background (`ChatBaseCell.placeBacking`).
-// - Drawn in code: rings around two points off the page's corners, in the theme's own ink (`HQPalette.label`) on no
+// - Drawn in code: rings around two points off the page's corners, in the theme's own ink (`InkBotPalette.label`) on no
 //   ground, so the page colour, a skin and the Mac's Window Transparency all show as they do without them.
 // - Not a picture: the bubbles stay as the look draws them (no Tinted or Card fill), the message bar keeps its plain
 //   glass, and the page lays no Dim over them (`Backdrop.showsPicture`, `Backdrop.shownDim`).
@@ -30,7 +30,7 @@ nonisolated enum BackdropLines {
         let canvas = BackdropPicture.canvasSize
         let scale = min(1, Double(maxPixel) / Double(max(canvas.width, canvas.height, 1)))
         let width = max(1, Int((Double(canvas.width) * scale).rounded())), height = max(1, Int((Double(canvas.height) * scale).rounded()))
-        let ink = BackdropPicture.ink(HQPalette.label.resolvedColor(with: traits))
+        let ink = BackdropPicture.ink(InkBotPalette.label.resolvedColor(with: traits))
         return BackdropPicture(kind: .lines(ink: ink, alpha: alpha, width: width, height: height), blur: false)
     }
 

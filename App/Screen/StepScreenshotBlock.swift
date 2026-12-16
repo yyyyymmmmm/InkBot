@@ -17,7 +17,7 @@ final class StepScreenshotBlock: UIView {
     private let picture = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let note = UILabel()
-    private let link = UIButton(configuration: .plain()).hqPad()
+    private let link = UIButton(configuration: .plain()).inkBotPad()
     private var height: NSLayoutConstraint?
     private var task: Task<Void, Never>?
     private var image: UIImage?
@@ -29,11 +29,11 @@ final class StepScreenshotBlock: UIView {
         super.init(frame: .zero)
         let label = UILabel()
         label.text = String(localized: "Screenshot")
-        label.font = HQFont.preferred(.footnote)
+        label.font = InkBotFont.preferred(.footnote)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = HQPalette.label2
-        frameView.backgroundColor = HQPalette.fill3
-        frameView.layer.cornerRadius = HQShape.radius(12, .card)
+        label.textColor = InkBotPalette.label2
+        frameView.backgroundColor = InkBotPalette.fill3
+        frameView.layer.cornerRadius = InkBotShape.radius(12, .card)
         frameView.layer.cornerCurve = .continuous
         frameView.clipsToBounds = true
         frameView.isAccessibilityElement = true
@@ -47,10 +47,10 @@ final class StepScreenshotBlock: UIView {
         frameView.addSubview(picture)
         frameView.addSubview(spinner)
         note.text = ToolScreenshots.expiredNote
-        note.font = HQFont.preferred(.subheadline)
+        note.font = InkBotFont.preferred(.subheadline)
         note.adjustsFontForContentSizeCategory = true
         note.numberOfLines = 0
-        note.textColor = HQPalette.label2
+        note.textColor = InkBotPalette.label2
         note.accessibilityIdentifier = "step.screenshot.expired"
         link.configuration?.title = String(localized: "Open image: \(shot.fileName)")
         link.configuration?.contentInsets = NSDirectionalEdgeInsets(top: dp(12), leading: 0, bottom: dp(12), trailing: 0)

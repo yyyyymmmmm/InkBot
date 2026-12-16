@@ -43,19 +43,19 @@ private struct ScreenInfoRow: View {
                 // An icon, a title and a line under it, as Watch Browser below (UX study #5).
                 Label {
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(kind.menuTitle).foregroundStyle(Color.hqLabel)
+                        Text(kind.menuTitle).foregroundStyle(Color.inkBotLabel)
                         if let target, kind != .screenshots {
-                            Text(verbatim: target).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            Text(verbatim: target).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1).truncationMode(.middle).privacySensitive()
                         } else {
-                            Text(Self.subtitle(kind)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            Text(Self.subtitle(kind)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                 } icon: {
-                    Image(systemName: kind.symbol).foregroundStyle(Color.hqLabel)
+                    Image(systemName: kind.symbol).foregroundStyle(Color.inkBotLabel)
                 }
                 Spacer(minLength: 8)
-                if ScreenHooks.isLive(bot) { Text("Live").foregroundStyle(Color.hqLabel2) }
+                if ScreenHooks.isLive(bot) { Text("Live").foregroundStyle(Color.inkBotLabel2) }
                 SettingsChevron()
             }
             .padding(.vertical, dp(4))
@@ -160,7 +160,7 @@ extension AppModel {
             Self.screenInfoInstalled = true
             BotInfoHooks.sections.append { [weak self] bot, host in
                 guard ScreenHooks.ownsComputerGroup, self?.account?.isOpenClaw != true, self?.screen != nil else { return nil }
-                return AnyView(Section { ScreenHooks.row(bot, host: host) } header: { HQSectionLabel { Text("Computer") } })
+                return AnyView(Section { ScreenHooks.row(bot, host: host) } header: { InkBotSectionLabel { Text("Computer") } })
             }
         }
         BotMenuHooks.providers[.screen] = { [weak self] bot, host in
@@ -178,11 +178,11 @@ extension AppModel {
     /// [ship, m9] The join between this stream and presence (neither branch could name the other's types): Bot Info has
     /// ONE Computer group, presence's, with the Screen row first; the "is using its screen" notice's Watch opens the
     /// real Screen; and no notice shows while a Screen is up. UI tests that need presence's stand-in opener (an alert
-    /// they can leave on screen) pass `-HQDebugScreenRow YES`, and then the stand-in is left in place.
+    /// they can leave on screen) pass `-InkBotDebugScreenRow YES`, and then the stand-in is left in place.
     private func joinComputerHooks() {
         ScreenHooks.ownsComputerGroup = false
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugScreenRow") { return }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugScreenRow") { return }
         #endif
         BotComputerHooks.screenRow = { bot, host in ScreenHooks.row(bot, host: host) }
         BotComputerHooks.openScreen = { bot, host in ScreenHooks.open(bot, host) }

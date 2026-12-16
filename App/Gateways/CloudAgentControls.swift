@@ -16,10 +16,10 @@ struct CloudBusy: Equatable {
 }
 
 /// The page of one agent: a hosting controller that knows which, so a rename can retitle it.
-final class CloudAgentHost: UIHostingController<HQScaledRoot<CloudAgentPage>> {
+final class CloudAgentHost: UIHostingController<InkBotScaledRoot<CloudAgentPage>> {
     let agentId: String
 
-    init(rootView: HQScaledRoot<CloudAgentPage>, agentId: String) {
+    init(rootView: InkBotScaledRoot<CloudAgentPage>, agentId: String) {
         self.agentId = agentId
         super.init(rootView: rootView)
     }

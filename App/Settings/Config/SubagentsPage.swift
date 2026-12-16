@@ -686,7 +686,7 @@ struct SubagentsView: View {
                                         showsFailure: false,
                                         sectionHeader: String(localized: "Subagent Defaults"))
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .saveFailureFeedback(routing.saveFailure, anchor: Self.saveFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
@@ -900,7 +900,7 @@ struct SubagentsView: View {
             ConfigFieldReveal.shared.pending = nil
             let anchor = routesOwnModel ? Self.inactiveModelAnchor : Self.defaultModelAnchor
             try? await Task.sleep(for: .milliseconds(350))
-            HQMotion.withAnimation { proxy.scrollTo(anchor, anchor: .center) }
+            InkBotMotion.withAnimation { proxy.scrollTo(anchor, anchor: .center) }
             return
         }
         if let page = delegationPage {
@@ -923,23 +923,23 @@ struct SubagentsView: View {
                 }
                 if let notice = routing.pluginNotice {
                     Label(notice, systemImage: "checkmark.circle")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("subagents.plugin.notice")
                 }
                 if let error = routing.pluginError {
                     Label(error, systemImage: "exclamationmark.circle")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                         .fixedSize(horizontal: false, vertical: true)
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("subagents.plugin.error")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Delegation Backend")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 let base = String(localized: "Choose how subagents pick their model. Mode changes apply to new chats; in a running chat, use /delegation <mode> --now.")
                 Text(SettingsWords.botScoped(base, bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))
                     .accessibilityIdentifier("subagents.backend.footer")
@@ -973,36 +973,36 @@ struct SubagentsView: View {
             Task { _ = await routing.chooseBackend(mode) }
         } label: {
             HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-                HQRadioMark(selected: selected)
+                InkBotRadioMark(selected: selected)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     HStack(spacing: dp(6)) {
                         Text(title)
-                            .font(Font.hq(.body))
-                            .foregroundStyle(available ? Color.hqLabel : Color.hqLabel2)
+                            .font(Font.inkBot(.body))
+                            .foregroundStyle(available ? Color.inkBotLabel : Color.inkBotLabel2)
                         if selected && state.isBlocked {
-                            statusPill(String(localized: "Not running"), foreground: Color.hqOrange, fill: Color.hqOrange.opacity(0.12))
+                            statusPill(String(localized: "Not running"), foreground: Color.inkBotOrange, fill: Color.inkBotOrange.opacity(0.12))
                         } else if selected {
-                            statusPill(String(localized: "In use"), foreground: Color.hqGreen, fill: Color.hqGreen.opacity(0.12))
+                            statusPill(String(localized: "In use"), foreground: Color.inkBotGreen, fill: Color.inkBotGreen.opacity(0.12))
                         } else if (!available && DelegationMode.isPluginMode(mode)) || isThirdParty {
-                            statusPill(String(localized: "Plugin"), foreground: Color.hqLabel2, fill: Color.hqFill3)
+                            statusPill(String(localized: "Plugin"), foreground: Color.inkBotLabel2, fill: Color.inkBotFill3)
                         }
                     }
                     Text(detail)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                HQCheckMark(selected: selected)
+                InkBotCheckMark(selected: selected)
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
             .frame(minHeight: DeviceWord.isMac ? nil : 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled((!available && !selected) || routing.readOnly)
         .opacity(available || selected ? 1 : 0.65)
-        .hqRadioRow()
+        .inkBotRadioRow()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("subagents.backend.\(mode)")
@@ -1010,7 +1010,7 @@ struct SubagentsView: View {
 
     private func statusPill(_ title: String, foreground: Color, fill: Color) -> some View {
         Text(title)
-            .font(Font.hq(.caption2, weight: .semibold))
+            .font(Font.inkBot(.caption2, weight: .semibold))
             .foregroundStyle(foreground)
             .padding(.horizontal, dp(8))
             .padding(.vertical, dp(2))
@@ -1020,11 +1020,11 @@ struct SubagentsView: View {
     private func blockedNoticeRow(_ reason: String, in state: DelegationRoutingState) -> some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Label("Active Backend Unavailable", systemImage: "exclamationmark.triangle.fill")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqOrange)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotOrange)
             Text("\(SettingsPageErrorWords.map(reason)) \(String(localized: "Subagents are blocked until this backend is available or you switch back to Default."))")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if !routing.readOnly {
                 ViewThatFits(in: .horizontal) {
@@ -1036,7 +1036,7 @@ struct SubagentsView: View {
                             Haptics.play(.selection)
                             Task { _ = await routing.chooseBackend(DelegationMode.defaultMode) }
                         }
-                        .hqMacPushOnly()
+                        .inkBotMacPushOnly()
                         .accessibilityIdentifier("subagents.backend.switch-default")
                     }
                     VStack(alignment: .leading, spacing: dp(8)) {
@@ -1047,7 +1047,7 @@ struct SubagentsView: View {
                             Haptics.play(.selection)
                             Task { _ = await routing.chooseBackend(DelegationMode.defaultMode) }
                         }
-                        .hqMacPushOnly()
+                        .inkBotMacPushOnly()
                         .accessibilityIdentifier("subagents.backend.switch-default")
                     }
                 }
@@ -1066,31 +1066,31 @@ struct SubagentsView: View {
                 HStack(spacing: dp(8)) {
                     ProgressView().controlSize(.small)
                     Text("Checking Advanced Delegation plugin…")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             case .missing:
                 Text(routing.pluginManagementUnavailable
                      ? String(localized: "Update Hermes on \(HostWord.localizedPhrase) or run `hermes plugins install \(DelegationMode.advancedDelegationRepoSource) --enable` to unlock Model routes and Profile routes.")
                      : String(localized: "Install the official Advanced Delegation plugin to unlock Model routes and Profile routes for \(profileDisplayName)."))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if routing.canManagePlugins {
                     pluginPrimaryActionButton
                 }
             case .disabled:
                 Text("Advanced Delegation is installed for \(profileDisplayName), but turned off.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if routing.canManagePlugins {
                     pluginPrimaryActionButton
                 }
             case .notLoaded:
                 Text("Advanced Delegation is installed and turned on for \(profileDisplayName), but Hermes hasn’t loaded its backends yet. Restart Hermes, then check again.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: dp(8)) {
@@ -1101,7 +1101,7 @@ struct SubagentsView: View {
                             Haptics.play(.selection)
                             Task { await refreshAll() }
                         }
-                        .hqMacPushOnly()
+                        .inkBotMacPushOnly()
                         .disabled(routing.pluginBusy)
                         .accessibilityIdentifier("subagents.plugin.check-again")
                     }
@@ -1113,7 +1113,7 @@ struct SubagentsView: View {
                             Haptics.play(.selection)
                             Task { await refreshAll() }
                         }
-                        .hqMacPushOnly()
+                        .inkBotMacPushOnly()
                         .disabled(routing.pluginBusy)
                         .accessibilityIdentifier("subagents.plugin.check-again")
                     }
@@ -1140,7 +1140,7 @@ struct SubagentsView: View {
                     Text(routing.pluginBusy ? String(localized: "Installing…") : String(localized: "Install Advanced Delegation"))
                 }
             }
-            .hqMacPushOnly()
+            .inkBotMacPushOnly()
             .disabled(routing.pluginBusy)
             .accessibilityIdentifier("subagents.plugin.install")
         case .disabled(let key) where routing.canManagePlugins:
@@ -1153,7 +1153,7 @@ struct SubagentsView: View {
                     Text(routing.pluginBusy ? String(localized: "Turning On…") : String(localized: "Turn On Advanced Delegation"))
                 }
             }
-            .hqMacPushOnly()
+            .inkBotMacPushOnly()
             .disabled(routing.pluginBusy)
             .accessibilityIdentifier("subagents.plugin.enable")
         case .notLoaded where routing.canAskRestart:
@@ -1166,7 +1166,7 @@ struct SubagentsView: View {
                     Text(routing.pluginBusy ? String(localized: "Asking…") : String(localized: "Ask \(routing.mainBotName) to Restart Hermes"))
                 }
             }
-            .hqMacPushOnly()
+            .inkBotMacPushOnly()
             .disabled(routing.pluginBusy)
             .accessibilityIdentifier("subagents.plugin.restart")
         default:
@@ -1206,12 +1206,12 @@ struct SubagentsView: View {
                     Task { _ = await routing.setDefaultSubagentModel(provider: "", model: "") }
                 }
                 .disabled(routing.savingDefaultModel)
-                .hqMacPushButton(leading: true)
+                .inkBotMacPushButton(leading: true)
                 .accessibilityIdentifier("subagents.default-model.clear")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Subagent Model")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if !baseURL.isEmpty {
                 Text("Currently uses custom endpoint \(baseURL). Picking a model above replaces that direct endpoint.")
             } else {
@@ -1248,10 +1248,10 @@ struct SubagentsView: View {
         Section {
             if map.options.isEmpty {
                 Text("No model routes yet. Add named routes (such as fast or deep) so subagents can pick the right model for each task.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("subagents.model-routes.empty")
             } else {
                 ForEach(map.options, id: \.name) { route in
@@ -1279,7 +1279,7 @@ struct SubagentsView: View {
                     Button("Add Model Route…") {
                         openRouteEditor(route: nil, state: routing.state ?? state)
                     }
-                    .hqMacPushButton(leading: true)
+                    .inkBotMacPushButton(leading: true)
                     .accessibilityIdentifier("subagents.model-routes.add")
                 } else {
                     Button { openRouteEditor(route: nil, state: routing.state ?? state) } label: {
@@ -1288,9 +1288,9 @@ struct SubagentsView: View {
                     .accessibilityIdentifier("subagents.model-routes.add")
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Model Routes")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text(DeviceWord.isMac
                  ? String(localized: "Only route names and descriptions are shown to the agent. \(String(localized: "Control\u{2011}click")) a route to make it default, reorder, or delete it.")
                  : String(localized: "Only route names and descriptions are shown to the agent. Tap a route to edit it or swipe to delete."))
@@ -1308,33 +1308,33 @@ struct SubagentsView: View {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     HStack(spacing: dp(6)) {
                         Text(route.name)
-                            .font(Font.hqMono(.body, weight: .medium))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBotMono(.body, weight: .medium))
+                            .foregroundStyle(Color.inkBotLabel)
                         if isDefault {
-                            statusPill(String(localized: "Default"), foreground: Color.hqTintText, fill: Color.hqTint.opacity(0.12))
+                            statusPill(String(localized: "Default"), foreground: Color.inkBotTintText, fill: Color.inkBotTint.opacity(0.12))
                         }
                     }
                     if !route.description.isEmpty {
                         Text(route.description)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(2)
                     }
                     if !summary.isEmpty {
                         Text(summary)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(2)
                     }
                 }
                 Spacer(minLength: 8)
                 SettingsChevron()
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .hqMacRowHover()
+        .inkBotMacRowHover()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("subagents.model-route.\(route.name)")
         .contextMenu {
@@ -1435,7 +1435,7 @@ struct SubagentsView: View {
                 }
             }
         )
-        router.push(title, editor.hqMacFormSide(in: router.navigation))
+        router.push(title, editor.inkBotMacFormSide(in: router.navigation))
     }
 
     // MARK: Named presets (`/api/plugins/advanced-delegation/presets`)
@@ -1446,10 +1446,10 @@ struct SubagentsView: View {
         Section {
             if names.isEmpty {
                 Text("No saved presets yet. Save your current routes to switch sets quickly.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("subagents.presets.empty")
             } else {
                 ForEach(names, id: \.self) { name in
@@ -1462,25 +1462,25 @@ struct SubagentsView: View {
                     } label: {
                         HStack(spacing: dp(8)) {
                             Text(name)
-                                .font(Font.hqMono(.body))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBotMono(.body))
+                                .foregroundStyle(Color.inkBotLabel)
                             if isActive {
-                                statusPill(String(localized: "Active"), foreground: Color.hqGreen, fill: Color.hqGreen.opacity(0.12))
+                                statusPill(String(localized: "Active"), foreground: Color.inkBotGreen, fill: Color.inkBotGreen.opacity(0.12))
                             }
                             Spacer(minLength: 8)
                             if isApplying {
                                 ProgressView().controlSize(.small)
                             } else if isActive {
                                 Image(systemName: "checkmark")
-                                    .font(Font.hq(.footnote, weight: .semibold))
-                                    .foregroundStyle(Color.hqTint)
+                                    .font(Font.inkBot(.footnote, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotTint)
                             }
                         }
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .hqMacRowHover()
+                    .inkBotMacRowHover()
                     .disabled(routing.readOnly || routing.presetBusy)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("subagents.preset.\(name)")
@@ -1517,7 +1517,7 @@ struct SubagentsView: View {
                         presetNameDraft = active ?? ""
                         showSavePreset = true
                     }
-                    .hqMacPushButton(leading: true)
+                    .inkBotMacPushButton(leading: true)
                     .disabled(routing.presetBusy)
                     .accessibilityIdentifier("subagents.presets.save")
                 } else {
@@ -1531,11 +1531,11 @@ struct SubagentsView: View {
                     .accessibilityIdentifier("subagents.presets.save")
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Presets")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if let error = routing.presetError {
-                Text(error).foregroundStyle(Color.hqRed)
+                Text(error).foregroundStyle(Color.inkBotRed)
                     .accessibilityIdentifier("subagents.presets.error")
             } else {
                 Text("Save and switch named sets of model routes without rewriting them by hand.")
@@ -1551,9 +1551,9 @@ struct SubagentsView: View {
         Section {
             if listed.isEmpty {
                 Text("No Hermes profiles found on this host.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
-                    .hqRowPadding(4)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("subagents.profile-routes.empty")
             } else {
                 ForEach(listed, id: \.name) { item in
@@ -1587,9 +1587,9 @@ struct SubagentsView: View {
                     defaultProfileRow(routes)
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Profile Routes")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("Allow subagents to run as specific Hermes profiles, using each profile’s own model, credentials, skills, and instructions.")
         } }
     }
@@ -1631,18 +1631,18 @@ struct SubagentsView: View {
         Section {
             VStack(alignment: .leading, spacing: dp(8)) {
                 Label("Subagent Model & Provider Inactive", systemImage: "info.circle")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 Text(Self.localizedInactiveSummary(state))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if !routing.readOnly {
                     Button("Use Default Backend") {
                         Haptics.play(.selection)
                         Task { _ = await routing.chooseBackend(DelegationMode.defaultMode) }
                     }
-                    .hqMacPushOnly()
+                    .inkBotMacPushOnly()
                     .accessibilityIdentifier("subagents.inactive-model.use-default")
                 }
             }
@@ -1684,37 +1684,37 @@ private struct ProfileRouteRow: View {
             })) {
                 HStack(spacing: dp(6)) {
                     Text(missing ? String(localized: "\(name) (missing)") : name)
-                        .font(Font.hq(.body))
-                        .foregroundStyle(missing ? Color.hqLabel2 : Color.hqLabel)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(missing ? Color.inkBotLabel2 : Color.inkBotLabel)
                     if let displayName, !missing {
                         Text(displayName)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     if isDefault {
                         Text("Default")
-                            .font(Font.hq(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.caption2, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTintText)
                             .padding(.horizontal, dp(8))
                             .padding(.vertical, dp(2))
-                            .background(Capsule().fill(Color.hqTint.opacity(0.12)))
+                            .background(Capsule().fill(Color.inkBotTint.opacity(0.12)))
                     }
                 }
             }
             .disabled(readOnly)
             if enabled {
                 TextField("When should subagents pick this profile?", text: $draft)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .focused($focused)
                     .disabled(readOnly)
-                    .hqMacFieldBox()
+                    .inkBotMacFieldBox()
                     .onSubmit(commit)
                     .onChange(of: focused) { _, now in if !now { commit() } }
                     .accessibilityLabel("\(name) description")
                     .accessibilityIdentifier("subagents.profile-route.\(name).description")
             }
         }
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .onAppear { draft = entry?.description ?? "" }
         .onDisappear { commit() }
         .onChange(of: enabled) { _, now in
@@ -1834,11 +1834,11 @@ struct ModelRouteEditorView: View {
                             confirmDelete = true
                         }
                         .disabled(saving)
-                        .hqMacFormButton(destructive: true)
+                        .inkBotMacFormButton(destructive: true)
                         .accessibilityIdentifier("subagents.route-editor.delete")
                     }
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .scrollDismissesKeyboard(.interactively)
             .saveFailureFeedback(failure)
@@ -1894,13 +1894,13 @@ struct ModelRouteEditorView: View {
                 .id(Self.identityAnchor)
             fieldRow(label: String(localized: "Description"), placeholder: String(localized: "What tasks should use this route"), text: $draft.description,
                      monospaced: false, capitalize: true, id: "subagents.route-editor.description")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Route")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if let p = liveNameError {
-                Text(SettingsPageErrorWords.map(p.message(for: .name))).foregroundStyle(Color.hqRed)
+                Text(SettingsPageErrorWords.map(p.message(for: .name))).foregroundStyle(Color.inkBotRed)
             } else if submitted, let p = problems[.description] {
-                Text(SettingsPageErrorWords.map(p.message(for: .description))).foregroundStyle(Color.hqRed)
+                Text(SettingsPageErrorWords.map(p.message(for: .description))).foregroundStyle(Color.inkBotRed)
             } else {
                 Text("The agent only sees the route name and description — never your provider credentials or endpoint.")
             }
@@ -1929,13 +1929,13 @@ struct ModelRouteEditorView: View {
                 fieldRow(label: String(localized: "Model ID"), placeholder: String(localized: "e.g. qwen3-coder"), text: $draft.model,
                          monospaced: true, capitalize: false, id: "subagents.route-editor.model-id")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Model")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if submitted, let p = problems[.provider] {
-                Text(SettingsPageErrorWords.map(p.message(for: .provider))).foregroundStyle(Color.hqRed)
+                Text(SettingsPageErrorWords.map(p.message(for: .provider))).foregroundStyle(Color.inkBotRed)
             } else if submitted, let p = problems[.model] {
-                Text(SettingsPageErrorWords.map(p.message(for: .model))).foregroundStyle(Color.hqRed)
+                Text(SettingsPageErrorWords.map(p.message(for: .model))).foregroundStyle(Color.inkBotRed)
             }
         } }
     }
@@ -1995,11 +1995,11 @@ struct ModelRouteEditorView: View {
                 )
                 .accessibilityIdentifier("subagents.route-editor.daybreak")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Options")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if let p = problems[.daybreak] {
-                Text(SettingsPageErrorWords.map(p.message(for: .daybreak))).foregroundStyle(Color.hqRed)
+                Text(SettingsPageErrorWords.map(p.message(for: .daybreak))).foregroundStyle(Color.inkBotRed)
             } else if caps?.reasoning == false {
                 Text("This model doesn’t report reasoning effort support. Normal turns Fast off for this route.")
             } else {
@@ -2012,21 +2012,21 @@ struct ModelRouteEditorView: View {
         Section {
             ForEach(Array(draft.fallbackProviders.enumerated()), id: \.offset) { index, entry in
                 HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center) {
-                    Text("\(index + 1).").foregroundStyle(Color.hqLabel2).monospacedDigit()
+                    Text("\(index + 1).").foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.hqLabel)
+                        Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.inkBotLabel)
                         let sub = entry.provider.isEmpty ? entry.baseURL : catalog.providerName(entry.provider)
                         if !sub.isEmpty {
                             Text(sub)
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                 }
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
-                .listRowBackground(DeviceWord.isMac && selectedFallback == index ? Color.hqTint.opacity(0.18) : nil)
+                .listRowBackground(DeviceWord.isMac && selectedFallback == index ? Color.inkBotTint.opacity(0.18) : nil)
                 .onTapGesture { if DeviceWord.isMac { selectedFallback = index } }
                 .contextMenu {
                     if !readOnly {
@@ -2085,11 +2085,11 @@ struct ModelRouteEditorView: View {
                     .accessibilityIdentifier("subagents.route-editor.fallback.add")
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Fallback Providers")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if let fallbackNotice {
-                Text(fallbackNotice).foregroundStyle(Color.hqOrange)
+                Text(fallbackNotice).foregroundStyle(Color.inkBotOrange)
             } else if !draft.fallbackProviders.isEmpty {
                 Text("Tried in order if this route’s primary model fails. \(DeviceWord.isMac ? String(localized: "Control\u{2011}click") : String(localized: "touch and hold")) a fallback to reorder or remove it.")
             } else if draft.disableFallbacks {
@@ -2112,13 +2112,13 @@ struct ModelRouteEditorView: View {
                         TextField("Optional", text: $draft.apiKey)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .hqMacFieldBox()
+                            .inkBotMacFieldBox()
                             .disabled(readOnly)
                     }
                     .accessibilityIdentifier("subagents.route-editor.api-key")
                 } else {
                     HStack {
-                        Text("API Key").foregroundStyle(Color.hqLabel)
+                        Text("API Key").foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 12)
                         TextField("Optional", text: $draft.apiKey)
                             .multilineTextAlignment(.trailing)
@@ -2155,7 +2155,7 @@ struct ModelRouteEditorView: View {
                         draft.provider = ""
                         draft.daybreak = false
                     }
-                    .hqMacPushButton(leading: true)
+                    .inkBotMacPushButton(leading: true)
                     .accessibilityIdentifier("subagents.route-editor.clear-provider")
                     Button("Clear Custom Endpoint (Use \(catalog.providerName(draft.provider)))") {
                         Haptics.play(.selection)
@@ -2164,22 +2164,22 @@ struct ModelRouteEditorView: View {
                         draft.apiMode = ""
                         showEndpoint = false
                     }
-                    .hqMacPushButton(leading: true)
+                    .inkBotMacPushButton(leading: true)
                     .accessibilityIdentifier("subagents.route-editor.clear-endpoint")
                 }
             } else {
                 Button("Configure Custom Endpoint…") {
-                    HQMotion.withAnimation { showEndpoint = true }
+                    InkBotMotion.withAnimation { showEndpoint = true }
                 }
-                .hqMacPushButton(leading: true)
+                .inkBotMacPushButton(leading: true)
                 .id(Self.endpointAnchor)
                 .accessibilityIdentifier("subagents.route-editor.show-endpoint")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Custom Endpoint")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if let p = problems[.baseURL] {
-                Text(SettingsPageErrorWords.map(p.message(for: .baseURL))).foregroundStyle(Color.hqRed)
+                Text(SettingsPageErrorWords.map(p.message(for: .baseURL))).foregroundStyle(Color.inkBotRed)
             } else if showEndpoint, !draft.provider.isEmpty, hasBaseURL {
                 Text("Custom Base URL overrides \(catalog.providerName(draft.provider))’s default endpoint. Clear either one above if unintended.")
             } else {
@@ -2235,27 +2235,27 @@ struct ModelRouteEditorView: View {
         if DeviceWord.isMac {
             MacFormRow(label: label) {
                 TextField(placeholder, text: text)
-                    .font(monospaced ? Font.hqMono(.body) : Font.hq(.body))
+                    .font(monospaced ? Font.inkBotMono(.body) : Font.inkBot(.body))
                     .textInputAutocapitalization(capitalize ? .sentences : .never)
                     .autocorrectionDisabled(!capitalize)
                     .keyboardType(keyboard)
-                    .hqMacFieldBox()
+                    .inkBotMacFieldBox()
                     .disabled(readOnly)
             }
             .accessibilityIdentifier(id)
         } else {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(label)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                 TextField(placeholder, text: text)
-                    .font(monospaced ? Font.hqMono(.body) : Font.hq(.body))
+                    .font(monospaced ? Font.inkBotMono(.body) : Font.inkBot(.body))
                     .textInputAutocapitalization(capitalize ? .sentences : .never)
                     .autocorrectionDisabled(!capitalize)
                     .keyboardType(keyboard)
                     .disabled(readOnly)
             }
-            .hqRowPadding(2)
+            .inkBotRowPadding(2)
             .accessibilityIdentifier(id)
         }
     }
@@ -2348,7 +2348,7 @@ struct ModelRouteEditorView: View {
         guard problems.isEmpty else {
             Haptics.play(.error)
             if let anchor = firstProblemAnchor {
-                HQMotion.withAnimation { proxy.scrollTo(anchor, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(anchor, anchor: .center) }
             }
             return
         }
@@ -2380,7 +2380,7 @@ extension BotModelPages {
         let page = SettingsPageController(
             title: String(localized: "Subagents"),
             SubagentsView(store: store, router: router, botName: own ? nil : bot.name)
-                .hqMacFormSide(in: navigation)
+                .inkBotMacFormSide(in: navigation)
         )
         page.onDisappear = { store.flush() }
         router.push(page)

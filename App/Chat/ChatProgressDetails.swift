@@ -6,7 +6,7 @@ enum ChatProgressDetails {
     static func make(store: ChatProgressStore) -> UIViewController {
         let frame = ProgressSheetFrame()
         let host = UIHostingController(rootView: ProgressDetailsView(store: store, frame: frame))
-        host.view.backgroundColor = HQPalette.sheetPage
+        host.view.backgroundColor = InkBotPalette.sheetPage
         let fit = UISheetPresentationController.Detent.custom(identifier: .init("chat.progress.fit")) { context in
             min(context.maximumDetentValue, frame.fittingHeight)
         }
@@ -33,7 +33,7 @@ private final class ProgressSheetFrame {
         guard abs(value - height) > 1 else { return }
         height = value.rounded(.up)
         guard let sheet = controller?.sheetPresentationController else { return }
-        if HQMotion.reduced { sheet.invalidateDetents() }
+        if InkBotMotion.reduced { sheet.invalidateDetents() }
         else { sheet.animateChanges { sheet.invalidateDetents() } }
     }
 }
@@ -53,7 +53,7 @@ private struct ProgressDetailsView: View {
                     .padding(.vertical, dp(12))
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { frame?.resize(to: $0) }
             }
-            .background(Color(uiColor: HQPalette.sheetPage).ignoresSafeArea())
+            .background(Color(uiColor: InkBotPalette.sheetPage).ignoresSafeArea())
         }
     }
 
@@ -61,7 +61,7 @@ private struct ProgressDetailsView: View {
         if let card = store.savedCard {
             VStack(alignment: .leading, spacing: dp(inline ? 12 : 16)) {
                 if inline {
-                    Text(ChatProgressWords.title).font(Font.hq(.headline)).accessibilityAddTraits(.isHeader)
+                    Text(ChatProgressWords.title).font(Font.inkBot(.headline)).accessibilityAddTraits(.isHeader)
                 }
                 summary(card)
                 if !card.steps.isEmpty {
@@ -77,10 +77,10 @@ private struct ProgressDetailsView: View {
                     .background {
                         if !inline {
                             RoundedRectangle(cornerRadius: GlassSheetKit.cardRadius, style: .continuous)
-                                .fill(Color(uiColor: HQPalette.sheetCard))
+                                .fill(Color(uiColor: InkBotPalette.sheetCard))
                                 .overlay {
                                     RoundedRectangle(cornerRadius: GlassSheetKit.cardRadius, style: .continuous)
-                                        .strokeBorder(Color(uiColor: HQPalette.cardEdge), lineWidth: HQShape.hairline)
+                                        .strokeBorder(Color(uiColor: InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline)
                                 }
                         }
                     }
@@ -88,17 +88,17 @@ private struct ProgressDetailsView: View {
                 let notes = ChatProgressWords.notes(card)
                 if !notes.isEmpty {
                     VStack(alignment: .leading, spacing: dp(6)) {
-                        Text("Notes").font(Font.hq(.subheadline, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                        Text("Notes").font(Font.inkBot(.subheadline, weight: .semibold)).accessibilityAddTraits(.isHeader)
                         Text(notes)
-                            .font(Font.hq(inline ? .footnote : .subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(inline ? .footnote : .subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("chat.progress.notes")
                     }
                 }
                 if let error = store.refreshError {
-                    Text(error).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         .accessibilityIdentifier("chat.progress.error")
                 }
                 if store.canRefresh || canHide {
@@ -106,15 +106,15 @@ private struct ProgressDetailsView: View {
                         HStack(spacing: dp(10)) { actions }.fixedSize(horizontal: true, vertical: false)
                         VStack(alignment: .leading, spacing: dp(8)) { actions }
                     }
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .controlSize(inline ? .regular : .large)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(Color.hqLabel)
-            .tint(Color.hqTint)
+            .foregroundStyle(Color.inkBotLabel)
+            .tint(Color.inkBotTint)
         } else {
             ContentUnavailableView("No saved progress", systemImage: "checklist")
         }
@@ -125,16 +125,16 @@ private struct ProgressDetailsView: View {
         return VStack(alignment: .leading, spacing: dp(10)) {
             if let count = ChatProgressWords.count(card.steps) {
                 Text(done == card.steps.count ? String(localized: "Task complete") : String(localized: "\(count) steps complete"))
-                    .font(Font.hq(inline ? .subheadline : .title3, weight: .semibold))
+                    .font(Font.inkBot(inline ? .subheadline : .title3, weight: .semibold))
                     .accessibilityIdentifier("chat.progress.summary")
                 ProgressView(value: Double(done), total: Double(card.steps.count))
-                    .tint(done == card.steps.count ? Color.hqGreen : Color.hqTint)
+                    .tint(done == card.steps.count ? Color.inkBotGreen : Color.inkBotTint)
                     .accessibilityHidden(true)
             }
             if card.updatedAtMs > 0 {
                 TimelineView(.periodic(from: .now, by: 60)) { time in
                     Text(ChatProgressWords.updated(card.updatedAtMs, now: time.date) ?? "")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         }
@@ -145,16 +145,16 @@ private struct ProgressDetailsView: View {
         let current = step.status == "in_progress"
         return HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
             Image(systemName: done ? "checkmark.circle.fill" : current ? "circle.inset.filled" : "circle")
-                .font(Font.hq(inline ? .subheadline : .body, weight: .medium))
-                .foregroundStyle(done ? Color.hqGreen : current ? Color.hqTintText : Color.hqLabel3)
+                .font(Font.inkBot(inline ? .subheadline : .body, weight: .medium))
+                .foregroundStyle(done ? Color.inkBotGreen : current ? Color.inkBotTintText : Color.inkBotLabel3)
                 .frame(minWidth: dp(20))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(step.step).font(Font.hq(inline ? .footnote : .body, weight: current ? .semibold : .regular))
+                Text(step.step).font(Font.inkBot(inline ? .footnote : .body, weight: current ? .semibold : .regular))
                     .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(done ? Color.hqLabel2 : Color.hqLabel)
+                    .foregroundStyle(done ? Color.inkBotLabel2 : Color.inkBotLabel)
                 if current {
-                    Text("In progress").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqTintText)
+                    Text("In progress").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotTintText)
                 }
             }
         }
@@ -186,7 +186,7 @@ private struct ProgressDetailsView: View {
             } label: {
                 Label("Dismiss", systemImage: "eye.slash")
             }
-            .tint(Color.hqLabel2)
+            .tint(Color.inkBotLabel2)
             .accessibilityIdentifier("chat.progress.dismiss")
             .accessibilityHint("Hides this update and keeps it in Chat Info")
         }

@@ -68,8 +68,8 @@ extension ComposerUITests {
         }
         try XCTUnwrap(white.pngData()).write(to: picture)
         for (mode, pictured) in [("dark", true), ("light", true), ("dark", false)] {
-            let background = pictured ? ["-HQDebugChatBackground", picture.path, "-HQDebugChatBackgroundDim", "0"] : []
-            let (_, app) = try start(arguments: background + ["-HQDebugAppearance", mode])
+            let background = pictured ? ["-InkBotDebugChatBackground", picture.path, "-InkBotDebugChatBackgroundDim", "0"] : []
+            let (_, app) = try start(arguments: background + ["-InkBotDebugAppearance", mode])
             app.buttons["composer.plus"].tap()
             let title = app.staticTexts["Add context"]
             XCTAssertTrue(title.waitForExistence(timeout: 8))
@@ -105,7 +105,7 @@ extension ComposerUITests {
     /// [compact-composer] The inline Thinking slider sits under the model info row inside the + sheet's Model card
     /// and drags cleanly without dismissing the sheet.
     @MainActor func testPlusSheetThinkingSlider() throws {
-        let (account, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (account, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         app.buttons["composer.plus"].tap()
         XCTAssertTrue(app.staticTexts["Add"].waitForExistence(timeout: 8), "the Compact + sheet opens")
         let privacyOK = app.buttons["OK"]

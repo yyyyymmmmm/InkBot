@@ -1,6 +1,6 @@
 // Live Words (docs/spec/3x-live-words.md): what a listener is fed, which words go where, and that the gateway's speech to
 // text isn't called when this device heard the words. Apple's engine doesn't run in simulators, so a stand-in listener
-// plays its part; the engine itself is checked on a Mac with `-HQDebugLiveWordsFile` (spec §7).
+// plays its part; the engine itself is checked on a Mac with `-InkBotDebugLiveWordsFile` (spec §7).
 
 import Foundation
 import QuartzCore

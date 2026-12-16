@@ -470,7 +470,7 @@ final class PresenceEndToEndTests: PresenceUITestCase {
     // MARK: 8. The screen stream's hook: its row in the Computer group and the screen notice (C4, E7)
 
     /// [ship, m9] With the screen stream merged this runs against the real Bot Screen viewer, not the stand-in
-    /// (`-HQDebugScreenRow` is no longer passed): the notice's Watch and Bot Info's Screen row both open it.
+    /// (`-InkBotDebugScreenRow` is no longer passed): the notice's Watch and Bot Info's Screen row both open it.
     @MainActor func test8_ScreenHookRowAndNotice() throws {
         launch()
         bind("default")

@@ -367,7 +367,7 @@ public static class TranscriptFeature
     private static Border Card(UIElement child) => new()
     {
         Child = child, Padding = new Thickness(12, 8, 12, 8), CornerRadius = new CornerRadius(10),
-        Background = ThemeBrushes.Get("HQPromptCardBrush"),
-        BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"), BorderThickness = new Thickness(1),
+        Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+        BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"), BorderThickness = new Thickness(1),
     };
 }

@@ -7,7 +7,7 @@
 #   Starts the fixture on 127.0.0.1:${HQN_SHARE_PORT:-9910} and a second gateway on ${HQN_SHARE_PORT_B:-9914}
 #   (9910-9919 only; refuses a busy port), writes their invented credentials to build/fixtures/share*.json (0600, never
 #   printed), makes the invented media, builds for testing, checks the built extension
-#   (scripts/check-share-target.sh), installs the app and the test-only host app HQShareProbe on SIM_UDID, runs
+#   (scripts/check-share-target.sh), installs the app and the test-only host app InkBotShareProbe on SIM_UDID, runs
 #   -only-testing:InkBotUITests/ShareEndToEndTests RUNS times and stops what it started.
 #
 #   HQN_SHARE_ONLY="testS03_PhotoLosesItsLocation,…"  narrows the run
@@ -92,7 +92,7 @@ scripts/check-share-target.sh $PRODUCTS/InkBot.app
 
 xcrun simctl bootstatus $SIM -b > /dev/null
 xcrun simctl install $SIM $PRODUCTS/InkBot.app
-xcrun simctl install $SIM $PRODUCTS/HQShareProbe.app
+xcrun simctl install $SIM $PRODUCTS/InkBotShareProbe.app
 # The opt-in Photos test needs one photo in the library (an invented one, with a location to lose).
 [[ -n "$HQN_SHARE_REAL_HOSTS" ]] && xcrun simctl addmedia $SIM $MEDIA/photo-gps.jpg
 GROUP=$(xcrun simctl get_app_container $SIM $BUNDLE $GROUP_ID)

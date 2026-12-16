@@ -35,8 +35,8 @@ import UIKit
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         #if DEBUG
-        // UI tests: `-HQDebugResetDeviceAccess YES` starts with nothing shared, no gateway told and no drafts waiting.
-        if defaults.bool(forKey: "HQDebugResetDeviceAccess") {
+        // UI tests: `-InkBotDebugResetDeviceAccess YES` starts with nothing shared, no gateway told and no drafts waiting.
+        if defaults.bool(forKey: "InkBotDebugResetDeviceAccess") {
             defaults.removeObject(forKey: DeviceAccess.Settings.key)
             defaults.removeObject(forKey: "hq.deviceAccess.holders")
             defaults.removeObject(forKey: Self.recentKey)

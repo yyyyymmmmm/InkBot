@@ -1,4 +1,4 @@
-// [mac-audit K] DEBUG: `-HQDebugMacShotsMenus` writes the menu bar as AppKit built it (every menu, item, key and
+// [mac-audit K] DEBUG: `-InkBotDebugMacShotsMenus` writes the menu bar as AppKit built it (every menu, item, key and
 // modifier mask) and the Dock menu's items to `<name>-menus.txt`, then photographs Help › Keyboard Shortcuts and the
 // Tool Calls sheet (each a window of its own on the Mac), with their sizes in the log.
 
@@ -63,7 +63,7 @@ extension MacShots {
             section.title + "\n" + section.rows.map { "  \($0.title)  \($0.keys.joined(separator: " "))" }.joined(separator: "\n")
         }.joined(separator: "\n") + "\n"
         // Help › Keyboard Shortcuts, as the menu item sends it.
-        (UIApplication.shared.delegate as? AppDelegate)?.hqKeyboardShortcuts(nil)
+        (UIApplication.shared.delegate as? AppDelegate)?.inkBotKeyboardShortcuts(nil)
         try? await Task.sleep(for: .seconds(2.5))
         sheetShot("shortcuts")
         await dismissAll()

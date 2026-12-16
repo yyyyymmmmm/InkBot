@@ -40,7 +40,7 @@ public static class SessionsHeaderRow
     public const double SwitchPadIcons = 8, SwitchPadWords = 7;
     /// The switch's track round its two sides, and a side's glyph to its name.
     public const double SwitchTrack = 2, SwitchGlyphGap = 4, SwitchGlyph = 11;
-    /// The controls' height before UI Scale (`SessionsMacControl.height`, `HQFont.scaled(24)`) and their corner.
+    /// The controls' height before UI Scale (`SessionsMacControl.height`, `InkBotFont.scaled(24)`) and their corner.
     public const double ControlHeight = 24, ControlRadius = 6;
     /// The side shown in the switch: the track's corner less its 2.
     public const double SwitchThumbRadius = ControlRadius - SwitchTrack;
@@ -58,7 +58,7 @@ public static class SessionsHeaderRow
     public static double Top(bool desktopLook) => desktopLook ? 6 : 4;
     public const double Bottom = 8;
 
-    /// The footnote size the controls' words take (`Font.hq(.footnote)`): 12.5 in the Desktop Look, 13 in the iOS look.
+    /// The footnote size the controls' words take (`Font.inkBot(.footnote)`): 12.5 in the Desktop Look, 13 in the iOS look.
     public static double FontSize(bool desktopLook) => desktopLook ? 12.5 : 13;
     /// The switch and the menu are medium; a count is regular, semibold while picked.
     public const int ControlWeight = 500, CountWeight = 400, CountPickedWeight = 600;

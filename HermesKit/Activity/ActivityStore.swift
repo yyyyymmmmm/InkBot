@@ -84,7 +84,7 @@ final class ActivityObservation {
 
     // [offline] Background-process claims (docs/spec/3x-offline.md §6.6): a chat says a process runs; the stale check
     // asks `agents.list` and drops the ones the gateway no longer has. Fed by the background-task capsule (composer
-    // row L461) through `setProcessClaims`; DEBUG builds can seed one (`-HQDebugProcessClaim`).
+    // row L461) through `setProcessClaims`; DEBUG builds can seed one (`-InkBotDebugProcessClaim`).
     private struct ProcessState {
         var profile: String
         var storedId: String?

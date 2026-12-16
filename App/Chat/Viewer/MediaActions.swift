@@ -274,7 +274,7 @@ struct MediaSource {
             }
         } else {
             Haptics.play(.success)
-            HQToast.copied(over: vc.view)
+            InkBotToast.copied(over: vc.view)
         }
     }
 

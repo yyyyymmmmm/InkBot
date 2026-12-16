@@ -654,7 +654,7 @@ public sealed partial class ShellPage : Page
         return PlaceKeys.Numbered(_layout.Shown(infos), _layout.Tools(infos));
     }
 
-    /// Ctrl+n (the Mac's `hqSelectTab`): the place with that number. Bots, whose rows are the sidebar itself, brings back
+    /// Ctrl+n (the Mac's `inkBotSelectTab`): the place with that number. Bots, whose rows are the sidebar itself, brings back
     /// the chat last opened from the bots, as the Mac's right pane follows its Bots tab (`followSelectedTab`), else
     /// "No Chat Open". A number with no place does nothing.
     internal bool PickNth(int n)
@@ -715,7 +715,7 @@ public sealed partial class ShellPage : Page
         }
     }
 
-    /// Ctrl+Down / Ctrl+Up (`hqNextChat`, `hqPreviousChat`): the next or previous row of the list the chat on show came
+    /// Ctrl+Down / Ctrl+Up (`inkBotNextChat`, `inkBotPreviousChat`): the next or previous row of the list the chat on show came
     /// from, opened in the pane. Off (the key passes on) at either end: no wraparound, as on the Mac.
     internal bool Walk(bool forward)
     {
@@ -744,7 +744,7 @@ public sealed partial class ShellPage : Page
         return true;
     }
 
-    /// Ctrl+R / F5 (`hqRefresh`): the page on show's own refresh, the lists with a chat or nothing on show; on a page
+    /// Ctrl+R / F5 (`inkBotRefresh`): the page on show's own refresh, the lists with a chat or nothing on show; on a page
     /// with none the key passes on (its own key, if it has one, still acts).
     internal bool KeyRefresh()
     {
@@ -1359,7 +1359,7 @@ public sealed partial class ShellPage : Page
     /// The sidebar foot's menu (the account button's), for the CI's walks (Services/ProofWalks.Windows.cs).
     internal MenuFlyout AccountMenuFlyout => AccountMenu;
 
-    /// Ctrl+W, the Mac's ⌘W (`hqCloseChat` / `MacWorkspaceBar.closeActiveTab`): closes the active workspace tab,
+    /// Ctrl+W, the Mac's ⌘W (`inkBotCloseChat` / `MacWorkspaceBar.closeActiveTab`): closes the active workspace tab,
     /// selecting its neighbor (right → left) when another tab is open, or emptying the pane to "No Chat Open" with
     /// focus in the sidebar when the last tab closes. During automation walks (`chat-keys`, `new-chat-here`), empties
     /// the pane directly so existing proof checks observe `PaneEmpty`.
@@ -1416,7 +1416,7 @@ public sealed partial class ShellPage : Page
         App.Window?.DismissToolTips();
     }
 
-    /// Ctrl+Alt+N, the Mac's ⌥⌘N (`hqNewChatHere`, `SessionsOrganizer.newChat(like:)`): a new chat with the open chat's
+    /// Ctrl+Alt+N, the Mac's ⌥⌘N (`inkBotNewChatHere`, `SessionsOrganizer.newChat(like:)`): a new chat with the open chat's
     /// bot, in the project holding its folder; it opens in the pane as New Chat's does. The folder is the open chat's live
     /// one, as the Mac's `chat.workingDirectory` (`Hermes.Core.Shell.NewChatHere`): a bot's own chat has no list row.
     internal void NewChatHere()
@@ -1430,7 +1430,7 @@ public sealed partial class ShellPage : Page
         _ = NewChatWithAsync(start.Profile, start.Folder);
     }
 
-    /// Ctrl+Alt+A, the Mac's ⌃⌘A (`hqArchiveChat`): the chat's own ⋯ › Archive (or Unarchive) through the sidebar's own
+    /// Ctrl+Alt+A, the Mac's ⌃⌘A (`inkBotArchiveChat`): the chat's own ⋯ › Archive (or Unarchive) through the sidebar's own
     /// call (`SessionStore.SetArchivedAsync`), no question first. Archived: the chat leaves the pane and the lists,
     /// "Archived “title”" with the way back and Undo shows, the sidebar has the keyboard. A failure is the ⋯ menu's alert.
     internal async Task ArchiveChatAsync()

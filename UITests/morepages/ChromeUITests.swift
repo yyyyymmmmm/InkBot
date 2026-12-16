@@ -168,7 +168,7 @@ final class ChromeUITests: MorePagesCase {
 
     /// §4: Add Attachment → Choose File uploads the file alone, the list shows it, and the same name again is "(1)".
     @MainActor func testU3_AddAttachment() throws {
-        openTask("Record the export demo", arguments: ["-HQPagesSeedFile", "brief.txt"])
+        openTask("Record the export demo", arguments: ["-InkBotPagesSeedFile", "brief.txt"])
         let add = addRow()
         XCTAssertTrue(add.waitForExistence(timeout: 5), "Add Attachment under the task's files")
         shot("kanban-add-attachment")
@@ -212,7 +212,7 @@ final class ChromeUITests: MorePagesCase {
 
     /// §4: the gateway's refusals in plain words; nothing is added; the row comes back.
     @MainActor func testU3_AttachmentRefusals() throws {
-        openTask("Record the export demo", arguments: ["-HQPagesSeedFile", "brief.txt"])
+        openTask("Record the export demo", arguments: ["-InkBotPagesSeedFile", "brief.txt"])
         let path = try taskAttachmentPath()
         try fail("POST", path, status: 413, detail: "attachment exceeds 25 MB limit")
         addRow().tap()
@@ -242,7 +242,7 @@ final class ChromeUITests: MorePagesCase {
 
     /// §4: a file past the limit is refused on the phone before a byte is sent.
     @MainActor func testU3_TooLargeBeforeUpload() throws {
-        openTask("Record the export demo", arguments: ["-HQPagesSeedFile", "big.bin", "-HQPagesSeedFileMB", "26"])
+        openTask("Record the export demo", arguments: ["-InkBotPagesSeedFile", "big.bin", "-InkBotPagesSeedFileMB", "26"])
         addRow().tap()
         app.buttons["Choose File"].tap()
         let alert = app.alerts["Couldn’t Add Attachment"]
@@ -255,7 +255,7 @@ final class ChromeUITests: MorePagesCase {
 
     /// §4: a read-only gateway has no Add Attachment row.
     @MainActor func testU3_ReadOnlyHasNoAddRow() throws {
-        openTask("Record the export demo", arguments: ["-HQPagesReadOnly", "YES"])
+        openTask("Record the export demo", arguments: ["-InkBotPagesReadOnly", "YES"])
         let sheet = app.collectionViews.firstMatch
         let file = app.buttons["demo-script.txt"]
         for _ in 0..<12 where !(file.exists && file.isHittable) { sheet.swipeUp(velocity: .slow) }
@@ -469,7 +469,7 @@ final class ChromeUITests: MorePagesCase {
     // MARK: U8
 
     /// XCUITest cannot deliver a plain Escape key press on this simulator runtime (UITests/ipad/IPadSupport.swift), so
-    /// this presses Command-period, the same command's second key: it runs the same action (`AppDelegate.hqEscape`).
+    /// this presses Command-period, the same command's second key: it runs the same action (`AppDelegate.inkBotEscape`).
     @MainActor private func escape() { app.typeKey(".", modifierFlags: .command) }
 
     /// §9: Escape belongs to a transient layer or a search; it goes Back on a pushed page and never leaves a tab root.

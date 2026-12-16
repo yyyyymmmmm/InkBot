@@ -66,7 +66,7 @@ final class MacWorkspaceBar: UIView {
 
     // Snug + button and All-Tabs overflow menu right after the last tab
     private let addButton = BarIconButton(symbol: "plus", weight: .medium, label: String(localized: "New Chat"), tip: KeyCommands.tooltip(String(localized: "New Chat"), for: KeyCommands.newChat))
-    private let overflowButton = UIButton(type: .system).hqPad()
+    private let overflowButton = UIButton(type: .system).inkBotPad()
     private var lastOverflowHiddenCount: Int = -1
     private var tabSeparators: [(view: UIView, leftIndex: Int, rightIndex: Int)] = []
     private var groupDividerView: UIView?
@@ -244,7 +244,7 @@ final class MacWorkspaceBar: UIView {
 
     private func pinnedStorageKey(for gatewayId: String?) -> String {
         let suffix = (gatewayId?.isEmpty == false) ? gatewayId! : "default"
-        return "HQMacWorkspacePinnedTabs.\(suffix)"
+        return "InkBotMacWorkspacePinnedTabs.\(suffix)"
     }
 
     private func loadPinnedTabs() {
@@ -470,7 +470,7 @@ final class MacWorkspaceBar: UIView {
         if !tabViews.isEmpty, maxScrollW > 0 {
             let defaultMax = (256 * chrome).rounded()
             let minReadableMax = (128 * chrome).rounded()
-            let sepOverhead = CGFloat(tabSeparators.count) * (HQShape.pixel(traitCollection.displayScale) + dp(4))
+            let sepOverhead = CGFloat(tabSeparators.count) * (InkBotShape.pixel(traitCollection.displayScale) + dp(4))
                 + (groupDividerView != nil ? dp(14) + dp(4) : 0)
             let dragReserve: CGFloat = maxScrollW > dp(720) ? min(dp(120), (maxScrollW * 0.10).rounded()) : 0
             let budget = max(0, maxScrollW - sepOverhead - dragReserve - dp(4))
@@ -569,7 +569,7 @@ final class MacWorkspaceBar: UIView {
 
     private func applyOverflowButtonStyle(hiddenCount: Int) {
         let dark = traitCollection.userInterfaceStyle == .dark
-        let fg = HQPalette.label.withAlphaComponent(dark ? 0.68 : 0.58)
+        let fg = InkBotPalette.label.withAlphaComponent(dark ? 0.68 : 0.58)
         var cfg = overflowButton.configuration ?? .plain()
         cfg.baseForegroundColor = fg
         cfg.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: dp(10.5), weight: .semibold))
@@ -619,7 +619,7 @@ final class MacWorkspaceBar: UIView {
         }
         target = min(plainMax, max(0, target))
         guard abs(target - current) > 0.5 else { return }
-        let animate = animated && !HQMotion.reduced && window != nil
+        let animate = animated && !InkBotMotion.reduced && window != nil
         scroll.setContentOffset(CGPoint(x: target, y: scroll.contentOffset.y), animated: animate)
         if !animate {
             updateScrollFade()
@@ -662,7 +662,7 @@ final class MacWorkspaceBar: UIView {
 
     private var isDemoMode: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-HQDemoLists")
+        ProcessInfo.processInfo.arguments.contains("-InkBotDemoLists")
         #else
         false
         #endif
@@ -863,7 +863,7 @@ final class MacWorkspaceBar: UIView {
         if changed { setNeedsLayout() }
     }
 
-    /// Demo-only tab seeding (`-HQDemoLists`) so demo/screenshot builds show populated tabs immediately.
+    /// Demo-only tab seeding (`-InkBotDemoLists`) so demo/screenshot builds show populated tabs immediately.
     /// Live runs never auto-seed: only sessions & bots explicitly opened by the user appear on the bar.
     private func seedDemoTabsIfNeeded() {
         guard isDemoMode, !seededForDemo, let tabs else { return }
@@ -1169,7 +1169,7 @@ final class MacWorkspaceBar: UIView {
                         wrap.heightAnchor.constraint(equalToConstant: dp(24)),
                         line.centerXAnchor.constraint(equalTo: wrap.centerXAnchor),
                         line.centerYAnchor.constraint(equalTo: wrap.centerYAnchor),
-                        line.widthAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)),
+                        line.widthAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)),
                         line.heightAnchor.constraint(equalToConstant: dp(18)),
                     ])
                     groupDividerView = line
@@ -1179,7 +1179,7 @@ final class MacWorkspaceBar: UIView {
                     sep.translatesAutoresizingMaskIntoConstraints = false
                     sep.isUserInteractionEnabled = false
                     NSLayoutConstraint.activate([
-                        sep.widthAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)),
+                        sep.widthAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)),
                         sep.heightAnchor.constraint(equalToConstant: dp(14)),
                     ])
                     tabSeparators.append((sep, idx, idx + 1))
@@ -1589,7 +1589,7 @@ final class MacWorkspaceBar: UIView {
                 view.transform = CGAffineTransform(translationX: targetX - originX, y: 0)
             }
         }
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             apply()
         } else {
             UIView.animate(
@@ -1619,7 +1619,7 @@ final class MacWorkspaceBar: UIView {
             }
             AppLog.note("mac", "workspace bar: reordered tab \(state.draggedId)")
             if let title = tabView(for: state.draggedId)?.item.title {
-                HQAnnounce.say("\(title), moved")
+                InkBotAnnounce.say("\(title), moved")
             }
         }
 
@@ -1665,7 +1665,7 @@ final class MacWorkspaceBar: UIView {
             self.setNeedsLayout()
         }
 
-        if HQMotion.reduced || window == nil {
+        if InkBotMotion.reduced || window == nil {
             settle()
             complete()
         } else {
@@ -1711,18 +1711,18 @@ final class MacWorkspaceBar: UIView {
         if let movedView = tabView(for: id) {
             revealTab(movedView, animated: true)   // [mac-polish-1209] a whole tab at the leading edge
         }
-        if let movedTitle { HQAnnounce.say("\(movedTitle), moved") }
+        if let movedTitle { InkBotAnnounce.say("\(movedTitle), moved") }
         AppLog.note("mac", "workspace bar: moved tab \(id) by \(offset)")
     }
 
     private func startDragAutoScroll() {
         stopDragAutoScroll()
-        let proxy = HQDisplayLinkProxy(owner: self) { bar, link in
+        let proxy = InkBotDisplayLinkProxy(owner: self) { bar, link in
             bar.stepDragAutoScroll(link)
         }
         // motion-ok: edge auto-scroll tracks the pointer while dragging a tab past the visible edge.
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))
-        link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
         link.add(to: .main, forMode: .common)
         autoScrollLink = link
     }
@@ -1781,7 +1781,7 @@ final class MacWorkspaceBar: UIView {
 
     private func updateStripSeparators() {
         let dark = traitCollection.userInterfaceStyle == .dark
-        let sepColor = HQPalette.label.withAlphaComponent(dark ? 0.16 : 0.14)
+        let sepColor = InkBotPalette.label.withAlphaComponent(dark ? 0.16 : 0.14)
         for entry in tabSeparators {
             entry.view.backgroundColor = sepColor
             let left = entry.leftIndex < tabViews.count ? tabViews[entry.leftIndex] : nil
@@ -1789,7 +1789,7 @@ final class MacWorkspaceBar: UIView {
             let hide = (left?.isSelectedOrHovered == true) || (right?.isSelectedOrHovered == true)
             entry.view.alpha = hide ? 0 : 1
         }
-        groupDividerView?.backgroundColor = HQPalette.label.withAlphaComponent(dark ? 0.26 : 0.22)
+        groupDividerView?.backgroundColor = InkBotPalette.label.withAlphaComponent(dark ? 0.26 : 0.22)
     }
 
     func recolor() {
@@ -1801,7 +1801,7 @@ final class MacWorkspaceBar: UIView {
         focusButton.recolor()
         listToggleButton.recolor()
         addButton.recolor()
-        overflowButton.tintColor = HQPalette.label.withAlphaComponent(dark ? 0.68 : 0.58)
+        overflowButton.tintColor = InkBotPalette.label.withAlphaComponent(dark ? 0.68 : 0.58)
         applyOverflowButtonStyle(hiddenCount: max(0, lastOverflowHiddenCount))
         tabViews.forEach { $0.recolor() }
         updateStripSeparators()
@@ -1929,22 +1929,22 @@ private final class BarIconButton: UIControl {
 
     func recolor(refreshSymbol: Bool = true) {
         if refreshSymbol { applySymbol() }
-        pill.layer.cornerRadius = HQShape.radius(MacRadius.control, .control)
+        pill.layer.cornerRadius = InkBotShape.radius(MacRadius.control, .control)
         let dark = traitCollection.userInterfaceStyle == .dark
         let set = ThemeTable.set(generation: traitCollection[ThemeGenerationTrait.self])
         let customSkin = !set.usesDefaultNeutrals
-        iconView.tintColor = (hovered || isSelectedState) ? HQPalette.label : HQPalette.label.withAlphaComponent(dark ? 0.68 : 0.58)
+        iconView.tintColor = (hovered || isSelectedState) ? InkBotPalette.label : InkBotPalette.label.withAlphaComponent(dark ? 0.68 : 0.58)
         if isHighlighted {
             pill.backgroundColor = customSkin
-                ? HQPalette.label.withAlphaComponent(dark ? 0.14 : 0.09)
+                ? InkBotPalette.label.withAlphaComponent(dark ? 0.14 : 0.09)
                 : (dark ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 0, alpha: 0.08))
         } else if isSelectedState {
             pill.backgroundColor = customSkin
-                ? HQPalette.card.withAlphaComponent(dark ? 0.85 : 0.80)
+                ? InkBotPalette.card.withAlphaComponent(dark ? 0.85 : 0.80)
                 : (dark ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 1, alpha: 0.68))
         } else if hovered {
             pill.backgroundColor = customSkin
-                ? HQPalette.label.withAlphaComponent(dark ? 0.08 : 0.055)
+                ? InkBotPalette.label.withAlphaComponent(dark ? 0.08 : 0.055)
                 : (dark ? UIColor(white: 1, alpha: 0.08) : UIColor(white: 0, alpha: 0.06))
         } else {
             pill.backgroundColor = .clear
@@ -1977,7 +1977,7 @@ private final class WorkspaceTabButton: UIControl {
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let iconView = TabIconView()
     private let titleLabel = UILabel()
-    private let closeButton = UIButton(type: .system).hqPad()
+    private let closeButton = UIButton(type: .system).inkBotPad()
     private var maxWidthConstraint: NSLayoutConstraint?
     private var hovered = false
 
@@ -2071,7 +2071,7 @@ private final class WorkspaceTabButton: UIControl {
             guard box.width > 0, box.height > 0 else { return nil }
             let side = min(max(dp(18), min(box.width, box.height) - dp(10)), (22 * MacSidebar.chrome).rounded())
             let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
         }
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: tabH),
@@ -2200,11 +2200,11 @@ private final class WorkspaceTabButton: UIControl {
         let elevated = active || isDragging
         titleLabel.font = MacSidebar.font(15.5, weight: elevated ? .medium : .regular)
         closeButton.configuration?.image = UIImage(systemName: "xmark", withConfiguration: MacGlyph.close())
-        titleLabel.textColor = elevated ? HQPalette.label : HQPalette.label.withAlphaComponent(dark ? 0.68 : 0.62)
-        iconView.tintColor = elevated ? HQPalette.label : HQPalette.label.withAlphaComponent(dark ? 0.60 : 0.52)
-        spinner.color = elevated ? HQPalette.tint : HQPalette.label2
-        dot.backgroundColor = item.isWorking ? HQPalette.tint : (item.isUnread ? HQPalette.tint : .clear)
-        closeButton.tintColor = HQPalette.label
+        titleLabel.textColor = elevated ? InkBotPalette.label : InkBotPalette.label.withAlphaComponent(dark ? 0.68 : 0.62)
+        iconView.tintColor = elevated ? InkBotPalette.label : InkBotPalette.label.withAlphaComponent(dark ? 0.60 : 0.52)
+        spinner.color = elevated ? InkBotPalette.tint : InkBotPalette.label2
+        dot.backgroundColor = item.isWorking ? InkBotPalette.tint : (item.isUnread ? InkBotPalette.tint : .clear)
+        closeButton.tintColor = InkBotPalette.label
         let showsClose = item.closable && hovered && !isDragging
         closeButton.alpha = showsClose ? 1.0 : 0
         iconView.alpha = showsClose ? 0 : 1
@@ -2215,11 +2215,11 @@ private final class WorkspaceTabButton: UIControl {
         let customSkin = !set.usesDefaultNeutrals
         if isDragging {
             bg.backgroundColor = customSkin
-                ? HQPalette.card.withAlphaComponent(dark ? 0.94 : 0.96)
+                ? InkBotPalette.card.withAlphaComponent(dark ? 0.94 : 0.96)
                 : (dark ? UIColor(white: 1, alpha: 0.18) : UIColor(white: 1, alpha: 0.92))
-            bg.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+            bg.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
             bg.layer.borderColor = (customSkin
-                ? HQPalette.stroke.resolvedColor(with: traitCollection)
+                ? InkBotPalette.stroke.resolvedColor(with: traitCollection)
                 : (dark ? UIColor(white: 1, alpha: 0.18) : UIColor(white: 0, alpha: 0.08))).cgColor
             bg.layer.shadowColor = UIColor.black.cgColor
             bg.layer.shadowOpacity = dark ? 0.26 : 0.12
@@ -2228,24 +2228,24 @@ private final class WorkspaceTabButton: UIControl {
             bg.layer.shadowPath = bg.bounds.isEmpty ? nil : UIBezierPath(roundedRect: bg.bounds, cornerRadius: dp(10)).cgPath
         } else if active {
             bg.backgroundColor = customSkin
-                ? HQPalette.card.withAlphaComponent(dark ? 0.82 : 0.88)
+                ? InkBotPalette.card.withAlphaComponent(dark ? 0.82 : 0.88)
                 : (dark ? UIColor(white: 245 / 255, alpha: 0.08) : UIColor(white: 1, alpha: 0.92))
-            bg.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+            bg.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
             bg.layer.borderColor = (customSkin
-                ? HQPalette.stroke.resolvedColor(with: traitCollection)
+                ? InkBotPalette.stroke.resolvedColor(with: traitCollection)
                 : (dark ? UIColor(white: 245 / 255, alpha: 0.08) : UIColor(white: 28 / 255, alpha: 0.08))).cgColor
             bg.layer.shadowOpacity = 0
             bg.layer.shadowPath = nil
         } else if isHighlighted {
             bg.backgroundColor = customSkin
-                ? HQPalette.label.withAlphaComponent(dark ? 0.11 : 0.07)
+                ? InkBotPalette.label.withAlphaComponent(dark ? 0.11 : 0.07)
                 : (dark ? UIColor(white: 245 / 255, alpha: 0.10) : UIColor(white: 28 / 255, alpha: 0.08))
             bg.layer.borderWidth = 0
             bg.layer.shadowOpacity = 0
             bg.layer.shadowPath = nil
         } else if hovered {
             bg.backgroundColor = customSkin
-                ? HQPalette.label.withAlphaComponent(dark ? 0.07 : 0.045)
+                ? InkBotPalette.label.withAlphaComponent(dark ? 0.07 : 0.045)
                 : (dark ? UIColor(white: 245 / 255, alpha: 0.06) : UIColor(white: 28 / 255, alpha: 0.06))
             bg.layer.borderWidth = 0
             bg.layer.shadowOpacity = 0

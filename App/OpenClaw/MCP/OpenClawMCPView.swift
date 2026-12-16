@@ -706,13 +706,13 @@ private struct OCMCPCommandBox: View {
         Button { model.copyCommand(command) } label: {
             HStack(spacing: dp(8)) {
                 Text(command)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "doc.on.doc")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, dp(10))
@@ -764,7 +764,7 @@ private struct OCMCPServers: View {
             OCCard {
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Text("Loading MCP servers…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Loading MCP servers…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, dp(16))
@@ -821,17 +821,17 @@ private struct OCMCPServerFacts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text(server.id)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
             // Command arguments may contain credentials. Only show the sanitized target in the list.
             Text(server.displayTarget)
-                .font(Font.hqSystem(.caption, design: .monospaced))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(.caption, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .truncationMode(.middle)
             OCFlowLayout(spacing: dp(6)) {
-                Text(server.kindLine).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(server.kindLine).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                 if showsState { OCMCPServerState(enabled: server.enabled) }
                 ForEach(server.tags, id: \.self) { OCChip($0) }
             }
@@ -845,7 +845,7 @@ private struct OCMCPServerState: View {
     var body: some View {
         HStack(spacing: dp(4)) {
             OCDot(enabled ? .ok : .neutral)
-            Text(enabled ? String(localized: "Enabled") : String(localized: "Disabled")).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel)
+            Text(enabled ? String(localized: "Enabled") : String(localized: "Disabled")).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel)
         }
         .accessibilityElement(children: .combine)
     }
@@ -915,11 +915,11 @@ private struct OCMCPServerStack: View {
                 HStack(spacing: dp(8)) {
                     // The words stay in the label colour in both looks, so only the bin reads as a warm, risky button.
                     if server.isOperatorOAuth {
-                        Button { model.openOAuthSignIn(server) } label: { Text("Sign in").foregroundStyle(Color.hqLabel) }
+                        Button { model.openOAuthSignIn(server) } label: { Text("Sign in").foregroundStyle(Color.inkBotLabel) }
                             .ocButton(.secondary, fullWidth: true)
                             .disabled(model.busy)
                     }
-                    Button { model.beginEdit(server) } label: { Text("Edit").foregroundStyle(Color.hqLabel) }
+                    Button { model.beginEdit(server) } label: { Text("Edit").foregroundStyle(Color.inkBotLabel) }
                         .ocButton(.secondary, fullWidth: true)
                         .disabled(model.busy)
                         .accessibilityLabel("Edit \(server.id)")
@@ -971,8 +971,8 @@ private struct OCMCPAppsSection: View {
         OCMCPSectionHead(title: "MCP", hint: String(localized: "Model Context Protocol server definitions")) {
             Button { model.openDocs() } label: {
                 Image(systemName: "questionmark.circle")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(width: dp(28), height: dp(28))
                     .contentShape(Rectangle())
             }
@@ -1017,8 +1017,8 @@ private struct OCMCPAppRows: View {
     var body: some View {
         if model.appEntrypoints.isEmpty {
             Text("No MCP App entrypoints advertised for \(model.activeSessionKey).")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, dp(16))
                 .padding(.vertical, dp(12))
@@ -1042,8 +1042,8 @@ private struct OCMCPAppButtons: View {
     var body: some View {
         if entry.entrypointType == "file" {
             Text("Session File")
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
         } else {
             HStack(spacing: dp(8)) {
                 if entry.quickAction {
@@ -1099,16 +1099,16 @@ private struct OCMCPAppTools: View {
                 }
                 if !model.mentionResults.isEmpty {
                     Text(model.mentionResults.joined(separator: " · "))
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if !hasButtons && model.mentionServerName.isEmpty {
                 Text("No app settings or mentions are offered in this chat session.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
     }

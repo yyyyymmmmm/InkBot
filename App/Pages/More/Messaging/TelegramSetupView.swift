@@ -54,14 +54,14 @@ struct TelegramSetupView: View {
             .frame(maxWidth: dp(520))
             .frame(maxWidth: .infinity)
         }
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
         .scrollDismissesKeyboard(.interactively)
     }
 
     private func busy(_ text: String) -> some View {
         VStack(spacing: dp(12)) {
             ProgressView()
-            Text(text).foregroundStyle(Color.hqLabel2)
+            Text(text).foregroundStyle(Color.inkBotLabel2)
         }
         .frame(maxWidth: .infinity, minHeight: dp(240))
         .accessibilityElement(children: .combine)
@@ -74,8 +74,8 @@ struct TelegramSetupView: View {
         Text(start.openURL != nil
              ? String(localized: "Open Telegram and confirm the setup. Then return here to choose who can message your agent.")
              : String(localized: "Scan the code with Telegram and confirm there. Hermes creates the bot and finds your Telegram user ID for you."))
-            .font(Font.hq(.body))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.body))
+            .foregroundStyle(Color.inkBotLabel)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         if let url = start.openURL {
@@ -86,12 +86,12 @@ struct TelegramSetupView: View {
             } label: {
                 Label("Open Telegram", systemImage: "paperplane.fill").frame(maxWidth: .infinity).padding(.vertical, dp(6))
             }
-            .hqGlassProminentButtonStyle()
+            .inkBotGlassProminentButtonStyle()
             .accessibilityIdentifier("telegram.open")
         }
         if openFailed {
             Text("Telegram didn’t open. Install Telegram on this \(DeviceWord.name), or scan the code with Telegram on another device.")
-                .font(Font.hq(.footnote)).foregroundStyle(Color.hqRed).multilineTextAlignment(.center)
+                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let image = TelegramQR.image(start.qrPayload) {
@@ -106,24 +106,24 @@ struct TelegramSetupView: View {
                     .accessibilityLabel("Telegram setup code")
                     .accessibilityIdentifier("telegram.qr")
                 Text("The QR code is for Telegram on another device.")
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.center)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         VStack(spacing: dp(6)) {
             HStack(spacing: dp(8)) {
                 ProgressView().controlSize(.small)
-                Text("Waiting for Telegram…").foregroundStyle(Color.hqLabel2)
+                Text("Waiting for Telegram…").foregroundStyle(Color.inkBotLabel2)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("telegram.waiting")
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 if let left = setup.remaining(at: timeline.date) {
-                    Text("Expires in \(left)").font(Font.hq(.footnote).monospacedDigit()).foregroundStyle(Color.hqLabel2)
+                    Text("Expires in \(left)").font(Font.inkBot(.footnote).monospacedDigit()).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             if let notice = setup.notice {
-                Text(notice).font(Font.hq(.footnote)).foregroundStyle(Color.hqOrange).multilineTextAlignment(.center)
+                Text(notice).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotOrange).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -131,8 +131,8 @@ struct TelegramSetupView: View {
 
     private func connected(_ bot: String?) -> some View {
         VStack(spacing: dp(10)) {
-            Image(systemName: "checkmark.circle.fill").font(Font.hq(.largeTitle)).imageScale(.large).foregroundStyle(Color.hqGreen).accessibilityHidden(true)
-            Text(Self.connectedText(bot)).font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqLabel)
+            Image(systemName: "checkmark.circle.fill").font(Font.inkBot(.largeTitle)).imageScale(.large).foregroundStyle(Color.inkBotGreen).accessibilityHidden(true)
+            Text(Self.connectedText(bot)).font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("telegram.connected")
@@ -150,24 +150,24 @@ struct TelegramSetupView: View {
         connected(bot)
         if let owner {
             Text("Only you (Telegram user \(owner)) can message this bot at first. You can approve more people later.")
-                .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.center)
+                .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text("Telegram User ID").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text("Telegram User ID").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 TextField("Telegram User ID", text: $typedIds)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .padding(dp(12))
-                    .background(Color.hqGroupedCard, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
+                    .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
                     .accessibilityIdentifier("telegram.user-id")
                 Text("Telegram didn’t say who you are. Type your numeric Telegram user ID (the bot @userinfobot tells you), so only you can message this bot.")
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
         }
         if let notice = setup.notice {
-            Text(notice).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed).multilineTextAlignment(.center)
+            Text(notice).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("telegram.notice")
         }
@@ -177,18 +177,18 @@ struct TelegramSetupView: View {
         } label: {
             Text("Finish").frame(maxWidth: .infinity).padding(.vertical, dp(6))
         }
-        .hqGlassProminentButtonStyle()
+        .inkBotGlassProminentButtonStyle()
         .disabled(allowed == nil)
         .accessibilityIdentifier("telegram.finish")
     }
 
     private func message(symbol: String, title: String, text: String, button: String) -> some View {
         VStack(spacing: dp(14)) {
-            Image(systemName: symbol).font(Font.hq(.largeTitle)).imageScale(.large).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
-            Text(title).font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqLabel).multilineTextAlignment(.center)
-            Text(text).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Image(systemName: symbol).font(Font.inkBot(.largeTitle)).imageScale(.large).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
+            Text(title).font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.center)
+            Text(text).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button { setup.start() } label: { Text(button).frame(maxWidth: .infinity).padding(.vertical, dp(6)) }
-                .hqGlassProminentButtonStyle()
+                .inkBotGlassProminentButtonStyle()
                 .accessibilityIdentifier("telegram.restart")
         }
         .padding(.top, dp(24))

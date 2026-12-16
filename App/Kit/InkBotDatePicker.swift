@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-struct HQDatePicker: View {
+struct InkBotDatePicker: View {
     var title: String
     @Binding var selection: Date
     var components: DatePickerComponents
@@ -26,7 +26,7 @@ struct HQDatePicker: View {
                     .padding(.horizontal, dp(4))
                     .frame(minHeight: MacForm.controlHeight)
                     .background(box.fill(MacField.fill))
-                    .overlay(box.strokeBorder(MacField.stroke, lineWidth: HQShape.hairline).allowsHitTesting(false))
+                    .overlay(box.strokeBorder(MacField.stroke, lineWidth: InkBotShape.hairline).allowsHitTesting(false))
             }
         } else {
             DatePicker(title, selection: $selection, displayedComponents: components)

@@ -1,6 +1,6 @@
-// DEBUG: every act a dot-matrix face plays (BotMood), on one screen for a recording: `-HQDemoFaces` (add
-// `-HQDemoFacesDark` for a dark page). Twelve bots' default heads, one mood each, large and at list size; "done" and
-// "failed" play again every few seconds. `-HQDemoFacesTheme blob` or `dots` shows the same moods on Shapes blobs or
+// DEBUG: every act a dot-matrix face plays (BotMood), on one screen for a recording: `-InkBotDemoFaces` (add
+// `-InkBotDemoFacesDark` for a dark page). Twelve bots' default heads, one mood each, large and at list size; "done" and
+// "failed" play again every few seconds. `-InkBotDemoFacesTheme blob` or `dots` shows the same moods on Shapes blobs or
 // Dots heads (each of the six patterns twice) instead.
 
 #if DEBUG

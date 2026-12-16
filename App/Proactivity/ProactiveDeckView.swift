@@ -40,8 +40,8 @@ nonisolated struct ProactiveDeckGeometry: @unchecked Sendable {
     var undoFrame: CGRect? = nil
     var totalHeight: CGFloat
     /// [deck-polish] The header row: the badge's side, the row's height, and its words' font.
-    var headerFont: UIFont = HQFont.preferred(.subheadline)
-    var headerBoldFont: UIFont = HQFont.preferred(.subheadline)
+    var headerFont: UIFont = InkBotFont.preferred(.subheadline)
+    var headerBoldFont: UIFont = InkBotFont.preferred(.subheadline)
     var markSide: CGFloat = 0
     var headerHeight: CGFloat = 0
     /// [deck-polish] Hide and Start inside the card (trailing, or stacked with Start first at accessibility sizes), and
@@ -330,7 +330,7 @@ nonisolated enum ProactiveDeckLayout {
     private let settledLabel = UILabel()
 
     // [deck-undo] "Hidden · Fewer like this · Undo" for a few seconds after a Hide.
-    private let undoButton = UIButton(type: .system).hqPad()
+    private let undoButton = UIButton(type: .system).inkBotPad()
 
     // Deck container + peeking back cards + interactive front card
     private let deckHost = UIView()
@@ -347,8 +347,8 @@ nonisolated enum ProactiveDeckLayout {
     private let sourceLabel = UILabel()
     /// [deck-polish] The hairline over Hide and Start.
     private let dividerLine = UIView()
-    private let hideButton = UIButton(type: .system).hqPad()
-    private let startButton = UIButton(type: .system).hqPad()
+    private let hideButton = UIButton(type: .system).inkBotPad()
+    private let startButton = UIButton(type: .system).inkBotPad()
 
     // [deck-swipe] The lane the card uncovers as it slides: Start on the left, Hide on the right.
     private let revealLane = UIView()
@@ -473,7 +473,7 @@ nonisolated enum ProactiveDeckLayout {
         revealLane.accessibilityIdentifier = "proactive.deck.reveal"
         revealLabel.accessibilityIdentifier = "proactive.deck.reveal.label"
         revealIcon.contentMode = .scaleAspectFit
-        revealLabel.font = HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 20)
+        revealLabel.font = InkBotFont.scaled(15, weight: .semibold, like: .subheadline, cap: 20)
         revealLabel.textAlignment = .center
         revealFill.isUserInteractionEnabled = false
         revealLane.addSubview(revealFill)
@@ -558,7 +558,7 @@ nonisolated enum ProactiveDeckLayout {
     /// Push the top card sideways and let the spring bring it home, the lane showing what that way would do as it
     /// passes. Nothing is started or hidden: it only moves.
     private func push(speed: CGFloat) {
-        guard !HQMotion.reduced, flight == nil, !animatingOut, pan.state == .possible || pan.state == .failed,
+        guard !InkBotMotion.reduced, flight == nil, !animatingOut, pan.state == .possible || pan.state == .failed,
               row?.pendingTasks.isEmpty == false else { return }
         springX = frontCard.transform.tx
         springV = speed
@@ -607,9 +607,9 @@ nonisolated enum ProactiveDeckLayout {
     /// VoiceOver (they use the buttons), and never while scrolling.
     private func nudgeIfFirstDeck() {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "HQDemoDeckPeek") != nil { return }   // a held peek for screenshots
+        if UserDefaults.standard.string(forKey: "InkBotDemoDeckPeek") != nil { return }   // a held peek for screenshots
         #endif
-        guard Self.swipeHintDue, window != nil, !HQMotion.reduced, !HQAccessibility.voiceOver, let deckId = row?.deck.id,
+        guard Self.swipeHintDue, window != nil, !InkBotMotion.reduced, !InkBotAccessibility.voiceOver, let deckId = row?.deck.id,
               row?.pendingTasks.isEmpty == false, !waitingToFlick else { return }
         waitingToFlick = true
         waitThenFlick(deckId: deckId, tries: 0)
@@ -694,7 +694,7 @@ nonisolated enum ProactiveDeckLayout {
             deckHost.isHidden = true
             settledPill.isHidden = row.undoId != nil
             settledPill.frame = settledRect
-            settledPill.layer.cornerRadius = Theme.isDesktop ? HQShape.radius(8, .card) : settledRect.height / 2
+            settledPill.layer.cornerRadius = Theme.isDesktop ? InkBotShape.radius(8, .card) : settledRect.height / 2
 
             let hasStarted = !row.startedTasks.isEmpty
             let symName = ProactiveDeckLayout.settledSymbol(for: row)
@@ -791,7 +791,7 @@ nonisolated enum ProactiveDeckLayout {
         pitchLabel.frame = CGRect(x: padH, y: pitchY, width: innerW, height: min(maxPitchH, ceil(pitchSize.height)))
 
         // The hairline over the action row, and Hide & Start trailing (as a draft's Don't Send and Send).
-        dividerLine.frame = CGRect(x: padH, y: g.dividerY, width: innerW, height: max(HQShape.pixel(traitCollection.displayScale), 0.5))
+        dividerLine.frame = CGRect(x: padH, y: g.dividerY, width: innerW, height: max(InkBotShape.pixel(traitCollection.displayScale), 0.5))
         hideButton.frame = g.hideFrame
         startButton.frame = g.startFrame
 
@@ -821,8 +821,8 @@ nonisolated enum ProactiveDeckLayout {
         accessibilityElements = spokenElements
         announceIfActed(titleLabel, sameCard: sameCard)
         #if DEBUG
-        // `-HQDemoDeckPeek <points>`: hold the top card slid that far (negative: left), for screenshots of the lane.
-        if let peek = UserDefaults.standard.string(forKey: "HQDemoDeckPeek"),
+        // `-InkBotDemoDeckPeek <points>`: hold the top card slid that far (negative: left), for screenshots of the lane.
+        if let peek = UserDefaults.standard.string(forKey: "InkBotDemoDeckPeek"),
            let dx = peek.hasPrefix("L") ? Double(peek.dropFirst()).map({ -$0 }) : Double(peek), dx != 0 {
             frontCard.transform = CGAffineTransform(translationX: dx, y: 0)
             updateReveal(dx: dx)
@@ -847,7 +847,7 @@ nonisolated enum ProactiveDeckLayout {
         undoButton.accessibilityValue = row.deck.tasks.first { $0.id == undoId }?.title
         var c = UIButton.Configuration.plain()
         c.cornerStyle = Theme.isDesktop ? .fixed : .capsule
-        c.background.cornerRadius = Theme.isDesktop ? HQShape.radius(8, .card) : frame.height / 2
+        c.background.cornerRadius = Theme.isDesktop ? InkBotShape.radius(8, .card) : frame.height / 2
         c.background.backgroundColor = ChatPalette.fill3
         c.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(12), bottom: 0, trailing: dp(12))
         c.image = UIImage(systemName: "eye.slash", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(15), weight: .semibold))
@@ -897,7 +897,7 @@ nonisolated enum ProactiveDeckLayout {
     }
 
     private func applyColors() {
-        let hair = max(HQShape.pixel(traitCollection.displayScale), 1)
+        let hair = max(InkBotShape.pixel(traitCollection.displayScale), 1)
         let isDark = traitCollection.userInterfaceStyle == .dark
         let edge = ChatPalette.decisionEdge.resolvedColor(with: traitCollection)
         let fallbackEdge = ChatPalette.separator.resolvedColor(with: traitCollection).withAlphaComponent(0.32)
@@ -982,7 +982,7 @@ nonisolated enum ProactiveDeckLayout {
 
     /// The top card back in the middle, nothing done.
     private func springBack() {
-        guard !HQMotion.reduced else { rest(); return }
+        guard !InkBotMotion.reduced else { rest(); return }
         UIView.animate(withDuration: 0.28, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0.4, options: [.allowUserInteraction]) {
             self.frontCard.transform = .identity
             self.backCard1.transform = .identity
@@ -1068,8 +1068,8 @@ nonisolated enum ProactiveDeckLayout {
         let targetX = dir * (w + 120)
         let scale = 1.0 + (16.0 / max(1.0, w - 16.0))
         // Reduce Motion: no fly-out, the card fades and the next one fades in (`land`).
-        guard !HQMotion.reduced else {
-            UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.curveEaseOut]) {
+        guard !InkBotMotion.reduced else {
+            UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.curveEaseOut]) {
                 self.frontCard.alpha = 0
                 self.revealLane.alpha = 0
             } completion: { [weak self] finished in
@@ -1121,9 +1121,9 @@ nonisolated enum ProactiveDeckLayout {
             rest()
             return
         }
-        if HQMotion.reduced, self.row?.pendingTasks.first?.id != leaving.taskId, frontCard.alpha > 0.5 {
+        if InkBotMotion.reduced, self.row?.pendingTasks.first?.id != leaving.taskId, frontCard.alpha > 0.5 {
             frontCard.alpha = 0
-            UIView.animate(withDuration: HQMotion.fade) { self.frontCard.alpha = 1 }
+            UIView.animate(withDuration: InkBotMotion.fade) { self.frontCard.alpha = 1 }
         }
     }
 }

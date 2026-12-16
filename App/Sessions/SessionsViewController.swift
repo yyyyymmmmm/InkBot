@@ -310,7 +310,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         guard viewIfLoaded?.window != nil, navigationController?.topViewController === self,
               tabBarController?.selectedViewController === navigationController, barCapsule?.composeItem?.isHidden == false,
               let bar = navigationController?.navigationBar, !bar.isHidden else { return nil }
-        return (bar, bar.hqTrailingButtonRect)
+        return (bar, bar.inkBotTrailingButtonRect)
     }
     func openSearchFromKeyboard() { barCapsule?.openSearch() }   // [m9/ipad] Command-F, Command-Shift-F
     private let swipePeek = SwipePeek(key: SwipePeek.sessionsKey, markerId: "sessions.peek", revealColor: .systemOrange, symbol: "pin.fill")
@@ -339,10 +339,10 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.listPanel
+        view.backgroundColor = InkBotPalette.listPanel
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        collectionView.backgroundColor = HQPalette.listPanelRows
+        collectionView.backgroundColor = InkBotPalette.listPanelRows
         collectionView.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.accessibilityIdentifier = "sessions.list"
@@ -396,11 +396,11 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             capsule.install()
             barCapsule = capsule
             // [manual-order] Hold a row and drag it to a new place in its group: Sort By becomes Manual. UI tests that
-            // only long-press turn drag off (`-HQDebugNoDrag YES`), as on Bots.
+            // only long-press turn drag off (`-InkBotDebugNoDrag YES`), as on Bots.
             collectionView.dragDelegate = self
             collectionView.dropDelegate = self
             #if DEBUG
-            collectionView.dragInteractionEnabled = !UserDefaults.standard.bool(forKey: "HQDebugNoDrag")
+            collectionView.dragInteractionEnabled = !UserDefaults.standard.bool(forKey: "InkBotDebugNoDrag")
             #else
             collectionView.dragInteractionEnabled = true
             #endif
@@ -426,7 +426,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         store?.projectRowsOpenPages = true
         #if DEBUG
         // UI tests of a project opening in place under Group By Project (the Mac's way) run it on the simulator.
-        if UserDefaults.standard.bool(forKey: "HQDebugProjectRowsUnfold") { store?.projectRowsOpenPages = false }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugProjectRowsUnfold") { store?.projectRowsOpenPages = false }
         #endif
         installHeader()          // [sessions-m9]
         if !DeviceWord.isMac, let barCapsule {
@@ -440,7 +440,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         }
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulledToRefresh() }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
         configureDataSource()
         // Midnight (and clock or zone changes): row times and groups move on. Posted on main; a block observer anyway.
         timeObserver = NotificationCenter.default.addObserver(
@@ -538,7 +538,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         otherAppsOnTop = false           // Back inside a chat pushed from here says the unread count again
         schedulePeek()
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugOtherApps"), !debugOpenedOtherApps,
+        if UserDefaults.standard.bool(forKey: "InkBotDebugOtherApps"), !debugOpenedOtherApps,
            dataSource.snapshot().itemIdentifiers.contains(Self.otherAppsKey) {
             debugOpenedOtherApps = true
             openOtherApps()
@@ -547,13 +547,13 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     }
     #if DEBUG
     private var debugOpenedOtherApps = false
-    /// [project-cards] `-HQDebugSessionsScroll <project folder>`: the list scrolls that project's card to the top once
+    /// [project-cards] `-InkBotDebugSessionsScroll <project folder>`: the list scrolls that project's card to the top once
     /// it is drawn (pictures of a project lower down).
     private var debugScrolled = false
     private func debugScrollToProject() {
-        // [Mac AAA 2026-11-17] `-HQDebugSessionsScrollBy <pt>`: the list scrolled that far once drawn (rows under the
+        // [Mac AAA 2026-11-17] `-InkBotDebugSessionsScrollBy <pt>`: the list scrolled that far once drawn (rows under the
         // header, on the simulator where no tour drives it).
-        let by = UserDefaults.standard.double(forKey: "HQDebugSessionsScrollBy")
+        let by = UserDefaults.standard.double(forKey: "InkBotDebugSessionsScrollBy")
         if !debugScrolled, by > 0 {
             debugScrolled = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
@@ -562,7 +562,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             }
             return
         }
-        guard !debugScrolled, let key = UserDefaults.standard.string(forKey: "HQDebugSessionsScroll"), !key.isEmpty,
+        guard !debugScrolled, let key = UserDefaults.standard.string(forKey: "InkBotDebugSessionsScroll"), !key.isEmpty,
               groups.contains(where: { $0.id == SessionListPipeline.projectPrefix + key }) else { return }
         debugScrolled = true
         // Twice: rows below the screen are measured as they come in, so the first offset can fall short.
@@ -576,12 +576,12 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             self.collectionView.setContentOffset(CGPoint(x: 0, y: min(most, top - inset.top - dp(8))), animated: false)
         } }
     }
-    /// [project-unfold] `-HQDebugSessionsToggle <project folder or group id>`: once the list is drawn, that group opens
-    /// and closes by itself every 2.5 s (`-HQDebugSessionsToggleEvery` seconds: quick taps), eight times (films of the
-    /// fold's motion). `-HQDebugSessionsToggleWait` seconds before the first (default 6).
+    /// [project-unfold] `-InkBotDebugSessionsToggle <project folder or group id>`: once the list is drawn, that group opens
+    /// and closes by itself every 2.5 s (`-InkBotDebugSessionsToggleEvery` seconds: quick taps), eight times (films of the
+    /// fold's motion). `-InkBotDebugSessionsToggleWait` seconds before the first (default 6).
     private var debugToggling = false
     private func debugToggleLoop() {
-        if !debugToggling, UserDefaults.standard.bool(forKey: "HQDebugSessionsSlideTour"), !groups.isEmpty {
+        if !debugToggling, UserDefaults.standard.bool(forKey: "InkBotDebugSessionsSlideTour"), !groups.isEmpty {
             debugToggling = true
             markAllRead()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.pickPills(.projects) }
@@ -590,13 +590,13 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             DispatchQueue.main.asyncAfter(deadline: .now() + 5.4) { [weak self] in self?.pickPills(.bots) }
             return
         }
-        guard !debugToggling, let key = UserDefaults.standard.string(forKey: "HQDebugSessionsToggle"), !key.isEmpty else { return }
+        guard !debugToggling, let key = UserDefaults.standard.string(forKey: "InkBotDebugSessionsToggle"), !key.isEmpty else { return }
         // "projects": the Projects caption's own fold (not a group of the list).
         let id = groups.contains { $0.id == key } || key == SessionListPipeline.projectsId ? key : SessionListPipeline.projectPrefix + key
         guard key == SessionListPipeline.projectsId || groups.contains(where: { $0.id == id }) else { return }
         debugToggling = true
-        let wait = Double(UserDefaults.standard.string(forKey: "HQDebugSessionsToggleWait") ?? "") ?? 6
-        let every = Double(UserDefaults.standard.string(forKey: "HQDebugSessionsToggleEvery") ?? "") ?? 2.5
+        let wait = Double(UserDefaults.standard.string(forKey: "InkBotDebugSessionsToggleWait") ?? "") ?? 6
+        let every = Double(UserDefaults.standard.string(forKey: "InkBotDebugSessionsToggleEvery") ?? "") ?? 2.5
         for step in 0..<8 {
             DispatchQueue.main.asyncAfter(deadline: .now() + wait + Double(step) * every) { [weak self] in self?.toggleGroup(id) }
         }
@@ -632,7 +632,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             let phone = UIDevice.current.userInterfaceIdiom == .phone && self?.isProjectPage == false
                 && self?.searching == false && self?.services.account?.isOpenClaw != true
             let gutter = InkBotSpacing.inset(environment.container.effectiveContentSize.width)
-            config.separatorConfiguration.color = phone ? HQPalette.label.withAlphaComponent(0.08) : HQPalette.separator
+            config.separatorConfiguration.color = phone ? InkBotPalette.label.withAlphaComponent(0.08) : InkBotPalette.separator
             config.itemSeparatorHandler = { [weak self] indexPath, separator in
                 var separator = separator
                 separator.topSeparatorVisibility = .hidden
@@ -814,7 +814,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                                nested: nested, nestedLast: nestedLast, pinnedPile: pinnedPile,
                                showOwnerInline: showOwnerInline, projectLabel: projectLabel, onPR: onPR, onMore: onMore,
                                phoneList: phoneList, turnFailure: failure)
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             // [sessions-layout] A one-line row is as tall as it draws itself (44 pt), not the list's taller least row.
             cell.contentConfiguration = compact || card != nil || fresh != nil ? row.minSize(height: 0) : row
@@ -852,7 +852,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }   // [desktoplook2]
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -861,7 +861,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             let platforms = group.platforms, total = group.total, time = ListTime.string(group.newest), waiting = group.waiting
             cell.contentConfiguration = UIHostingConfiguration {
                 OtherAppsRowView(platforms: platforms, total: total, time: time, waiting: waiting)
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.accessibilityIdentifier = "sessions.otherApps"
             cell.configurationUpdateHandler = { cell, state in
                 #if targetEnvironment(macCatalyst)
@@ -869,7 +869,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -1000,7 +1000,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 switcherProjects: self.headerModel.projects + [SessionProjectPill(entry: homeEntry)],
                 onSwitchProject: { [weak self] nextKey in self?.pickProject(nextKey) },
                 linkedRepository: linked, verifiedEmpty: group.verifiedEmpty, actions: actions)
-            cell.contentConfiguration = UIHostingConfiguration { header }.hqMargins().margins(.all, 0).minSize(height: 0)
+            cell.contentConfiguration = UIHostingConfiguration { header }.inkBotMargins().margins(.all, 0).minSize(height: 0)
             cell.accessibilityIdentifier = "sessions.projectPage"
             cell.backgroundConfiguration = .clear()
         }
@@ -1009,9 +1009,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             let more = group.more
             let inCard = !self.searching && SessionListPipeline.isCard(group.id)    // [project-cards] a node on the line
             if inCard {
-                cell.contentConfiguration = UIHostingConfiguration { ProjectShowMoreRow(more: more) }.hqMargins().margins(.all, 0).minSize(height: 0)
+                cell.contentConfiguration = UIHostingConfiguration { ProjectShowMoreRow(more: more) }.inkBotMargins().margins(.all, 0).minSize(height: 0)
             } else {
-                cell.contentConfiguration = UIHostingConfiguration { SessionShowMoreRow(more: more) }.hqMargins().margins(.all, 0)
+                cell.contentConfiguration = UIHostingConfiguration { SessionShowMoreRow(more: more) }.inkBotMargins().margins(.all, 0)
             }
             cell.accessibilityIdentifier = group.id == "pinned" ? "sessions.pinned.more" : "sessions.showMore"
             #if targetEnvironment(macCatalyst)
@@ -1041,7 +1041,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -1049,13 +1049,13 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         let newRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             guard let self, let groupId = Self.groupId(newKey: id), let group = self.groups.first(where: { $0.id == groupId }) else { return }
             let row = self.newChatRow(group)
-            cell.contentConfiguration = UIHostingConfiguration { row }.hqMargins().margins(.all, 0).minSize(height: 0)
+            cell.contentConfiguration = UIHostingConfiguration { row }.inkBotMargins().margins(.all, 0).minSize(height: 0)
             cell.accessibilityIdentifier = "sessions.project.newChatRow"
             cell.backgroundConfiguration = .clear()
         }
         // [openclaw-chats] The Mac list's foot on an OpenClaw gateway: "Manage sessions" opens the sessions table.
         let manageRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { cell, _, _ in
-            cell.contentConfiguration = UIHostingConfiguration { SessionsManageRow() }.hqMargins().margins(.all, 0).minSize(height: 0)
+            cell.contentConfiguration = UIHostingConfiguration { SessionsManageRow() }.inkBotMargins().margins(.all, 0).minSize(height: 0)
             cell.accessibilityIdentifier = "sessions.manage"
             cell.configurationUpdateHandler = { cell, state in
                 #if targetEnvironment(macCatalyst)
@@ -1068,7 +1068,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -1082,13 +1082,13 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 HStack(spacing: dp(12)) {
                     ProjectFolderTile(key: entry.key, look: look, projectName: entry.label)
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(entry.label).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                        Text(subtitle).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text(entry.label).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                        Text(subtitle).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }.lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "chevron.right").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                 }.padding(.vertical, dp(6))
-            }.hqMargins()
+            }.inkBotMargins()
             cell.backgroundConfiguration = .clear()
             cell.accessibilityIdentifier = "sessions.search.project.\(entry.key)"
             cell.isAccessibilityElement = true
@@ -1344,9 +1344,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             view.with(part: captioned ? .belowCaption : .whole)
                 // [project-unfold] From the top, as the list grows or shrinks it (see unfold).
                 .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-        }.hqMargins().margins(.all, 0)
+        }.inkBotMargins().margins(.all, 0)
         // [project-unfold] "Projects" apart from the content, which the list moves as the row opens: it stays.
-        header.caption = captioned ? UIHostingConfiguration { view.with(part: .caption) }.hqMargins().margins(.all, 0) : nil
+        header.caption = captioned ? UIHostingConfiguration { view.with(part: .caption) }.inkBotMargins().margins(.all, 0) : nil
         header.backgroundConfiguration = .clear()
     }
 
@@ -1811,7 +1811,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             if above > 2 { leaks += 1; firstLeak = firstLeak ?? frames }
         }
         let link = CADisplayLink(target: UnfoldTick { [weak self] in self?.unfoldWatch?() }, selector: #selector(UnfoldTick.tick))   // motion-ok: only watches unfold's springs
-        link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
         link.add(to: .main, forMode: .common)
         unfoldLink = link
         let rows = unfoldMasks.count
@@ -1904,7 +1904,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         reload(animated: true)
         guard !opening, let path = dataSource.indexPath(for: Self.moreKey(id)),
               !collectionView.indexPathsForVisibleItems.contains(path) else { return }
-        collectionView.scrollToItem(at: path, at: .centeredVertically, animated: !HQMotion.reduced)
+        collectionView.scrollToItem(at: path, at: .centeredVertically, animated: !InkBotMotion.reduced)
     }
 
     /// The Show More row's item under a group (never a session key, which is profile + "\u{1F}" + id).
@@ -2381,7 +2381,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         }
         signatures = next
         reloads += 1
-        let motion = animated && view.window != nil && !HQMotion.reduced
+        let motion = animated && view.window != nil && !InkBotMotion.reduced
         if motion, let id = unfoldGroup, let group = groups.first(where: { $0.id == id }) {
             unfold(group, to: snapshot)
         } else {
@@ -2413,7 +2413,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         if listEmpty {
             if searching {
                 // A spinner while the gateway search runs; the magnifier only once it has answered.
-                var empty = (searchTask != nil ? UIContentUnavailableConfiguration.loading() : .search()).hqScaled()   // [rest-hands 2026-11-17] it kept the system's small fonts at every UI Scale
+                var empty = (searchTask != nil ? UIContentUnavailableConfiguration.loading() : .search()).inkBotScaled()   // [rest-hands 2026-11-17] it kept the system's small fonts at every UI Scale
                 let words = SessionsSearchWords.empty(query: query, searching: searchTask != nil, failed: searchFailed)
                 empty.text = words.text
                 empty.secondaryText = words.secondary
@@ -2421,12 +2421,12 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             } else if loadEmptyState == .loading {
                 // Nothing has been read yet (the archived chats, or a first launch with no cache): nothing is known to
                 // be missing yet.
-                var empty = UIContentUnavailableConfiguration.loading().hqScaled()
+                var empty = UIContentUnavailableConfiguration.loading().inkBotScaled()
                 empty.text = SessionsLoadWords.loading
                 if slowClock.slow {
                     // UX study #206: the More pages' slow line and Try Again (MoreSkeleton).
                     empty.secondaryText = RosterStateCopy.slowPage
-                    var button = UIButton.Configuration.hqPush()
+                    var button = UIButton.Configuration.inkBotPush()
                     button.title = RosterStateCopy.tryAgain
                     empty.button = button
                     empty.buttonProperties.primaryAction = UIAction { [weak self] _ in
@@ -2441,13 +2441,13 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             } else if store?.statusChip == .done, headerModel.archiveSwitch {
                 // [openclaw-chats] The iPhone's Archived side, empty: it says so, and how a chat gets there. The switch
                 // is the way back, so no button.
-                var empty = UIContentUnavailableConfiguration.empty().hqScaled()
+                var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
                 empty.image = UIImage(systemName: "archivebox")
                 empty.text = String(localized: "No Archived Chats")
                 empty.secondaryText = String(localized: "Chats you archive are kept here. Swipe a chat to the left to archive it.")
                 showEmptyState(empty)
             } else if let chip = store?.statusChip {
-                var empty = UIContentUnavailableConfiguration.empty().hqScaled()
+                var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
                 switch chip {
                 case .needsYou:
                     empty.image = UIImage(systemName: "checkmark.circle")
@@ -2462,20 +2462,20 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                     empty.image = UIImage(systemName: "archivebox")
                     empty.text = UIDevice.current.userInterfaceIdiom == .phone ? String(localized: "No Archived Chats") : String(localized: "No completed chats")
                 }
-                var button = UIButton.Configuration.hqPush()
+                var button = UIButton.Configuration.inkBotPush()
                 button.title = String(localized: "Show All Chats")
                 empty.button = button
                 empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.pickStatus(nil) }
                 showEmptyState(empty)
             } else if projectLayout, !isProjectPage, !isOpenClaw, !listFiltered, pickedBot == nil, let store, organizer != nil {
-                var empty = UIContentUnavailableConfiguration.empty().hqScaled()
+                var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
                 empty.image = UIImage(systemName: "folder")
                 empty.text = store.archivedProjects.isEmpty ? String(localized: "No Projects Yet") : String(localized: "No Active Projects")
                 empty.secondaryText = store.archivedProjects.isEmpty
                     ? String(localized: "Create a project to keep related chats and files together.")
                     : String(localized: "Search for an archived project by name or folder to restore it.")
                 if !store.readOnlyGateway {
-                    var button = UIButton.Configuration.hqPush()
+                    var button = UIButton.Configuration.inkBotPush()
                     button.title = String(localized: "New Project")
                     empty.button = button
                     empty.buttonProperties.primaryAction = UIAction { [weak self] _ in
@@ -2494,17 +2494,17 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 }
                 showEmptyState(UIHostingConfiguration {
                     SessionsNoMatchView(bot: botName, compose: compose) { [weak self] in self?.perform(.clear, nil) }
-                }.hqMargins())
+                }.inkBotMargins())
             } else {
                 // UX study 2026-10-19 #30, #31: plain words, and the compose button's own action right here.
-                var empty = UIContentUnavailableConfiguration.empty().hqScaled()
+                var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
                 empty.image = UIImage(systemName: "bubble.left.and.bubble.right")
                 empty.text = String(localized: "No Chats Yet")
                 // [mac] Mac polish #129: the Mac has a sidebar, not a Bots tab.
                 empty.secondaryText = String(localized: "New chats you start with the compose button appear here. ")
                     + (DeviceWord.isMac ? String(localized: "Each bot’s main chat is in the sidebar under Bots.") : String(localized: "Each bot’s main chat stays on the Bots tab."))
                 if organizer != nil {
-                    var button = UIButton.Configuration.hqPush()
+                    var button = UIButton.Configuration.inkBotPush()
                     button.title = String(localized: "New Chat")
                     empty.button = button
                     empty.buttonProperties.primaryAction = UIAction { [weak self] _ in
@@ -2718,7 +2718,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     private var opening = false
 
     #if DEBUG
-    /// [page-pinned-no-pin] UI tests read which listed rows draw a pin glyph (`-HQDebugTextOut`, pin-glyphs.txt: one
+    /// [page-pinned-no-pin] UI tests read which listed rows draw a pin glyph (`-InkBotDebugTextOut`, pin-glyphs.txt: one
     /// chat id per line, "none" when no row does), by the rule the row draws by.
     private func recordPinGlyphs(_ items: [String]) {
         let ids = items.compactMap { id -> String? in
@@ -3258,11 +3258,11 @@ extension SessionsViewController {
         let regroup = store.view.groupBy != state.prefs.groupBy || store.view.openClawGrouping != state.prefs.openClawGrouping
         store.apply(state)
         if searching, searchScope() != previousSearchScope { rerunSearch() }
-        if regroup, animated, view.window != nil, !HQMotion.reduced {
+        if regroup, animated, view.window != nil, !InkBotMotion.reduced {
             // [macpass-lists] A new Group By puts every row in other sections: the list's own move animation slid the
             // old headers over the new rows for a moment (Pinned on Projects, App on a pinned chat). The list
             // cross-fades to its new grouping instead.
-            UIView.transition(with: collectionView, duration: HQMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+            UIView.transition(with: collectionView, duration: InkBotMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) {
                 self.reload(animated: false)
             }
         } else {
@@ -3309,7 +3309,7 @@ extension SessionsViewController {
     func pickArchivedSide(_ archived: Bool) {
         guard let store else { return }
         guard (store.statusChip == .done) != archived else {
-            collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: !HQMotion.reduced)
+            collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: !InkBotMotion.reduced)
             return
         }
         pickStatus(archived ? .done : nil)
@@ -3539,7 +3539,7 @@ extension SessionsViewController {
     /// cross-fade alone.
     private func slide(_ motion: SessionsSlide, resetTop: Bool = false, _ change: () -> Void) {
         finishSlide?()   // a slide still running settles first: a picture of a half-moved list would be taken
-        guard view.window != nil, !HQMotion.reduced, let list = collectionView, let superview = list.superview,
+        guard view.window != nil, !InkBotMotion.reduced, let list = collectionView, let superview = list.superview,
               let oldList = list.snapshotView(afterScreenUpdates: false) else {
             crossfade {
                 change()
@@ -3732,7 +3732,7 @@ extension SessionsViewController {
         let top = { self.collectionView.setContentOffset(CGPoint(x: 0, y: -self.collectionView.adjustedContentInset.top), animated: false) }
         guard changes else {
             AppLog.trace("sessions", "switch: \(projects ? "projects" : "chats") home, to the top")
-            collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: !HQMotion.reduced)
+            collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: !InkBotMotion.reduced)
             return
         }
         Haptics.play(.selection)
@@ -3783,14 +3783,14 @@ extension SessionsViewController {
     /// between sections. A picture of the old list fades over the new one (a transition on the list itself was cut short
     /// by the redraw New's full read brings). None with Reduce Motion.
     private func crossfade(_ change: () -> Void) {
-        guard view.window != nil, !HQMotion.reduced, let old = collectionView.snapshotView(afterScreenUpdates: false) else {
+        guard view.window != nil, !InkBotMotion.reduced, let old = collectionView.snapshotView(afterScreenUpdates: false) else {
             change(); return
         }
         old.frame = collectionView.frame
         old.isUserInteractionEnabled = false
         collectionView.superview?.insertSubview(old, aboveSubview: collectionView)
         change()
-        UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {   // motion-ok: a fade
+        UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {   // motion-ok: a fade
             old.alpha = 0
         } completion: { _ in
             old.removeFromSuperview()
@@ -3937,7 +3937,7 @@ extension SessionsViewController {
             if navigationItem.title != "" { navigationItem.title = "" }
             if onPage {
                 if navigationItem.leftBarButtonItem?.accessibilityIdentifier != "sessions.projectPage.back" {
-                    let button = UIButton(type: .system).hqPad()
+                    let button = UIButton(type: .system).inkBotPad()
                     var config = UIButton.Configuration.plain()
                     config.title = projectBackTitle
                     config.image = UIImage(systemName: "chevron.left",
@@ -4026,7 +4026,7 @@ extension SessionsViewController {
             dark: traitCollection.userInterfaceStyle == .dark,
             scale: max(traitCollection.displayScale, 2),
             themeGen: Theme.shared.generation,
-            fontSize: HQFont.preferred(.footnote).pointSize
+            fontSize: InkBotFont.preferred(.footnote).pointSize
         )
         if lastMacBarScopeKey == scopeKey { return }
         lastMacBarScopeKey = scopeKey
@@ -4044,7 +4044,7 @@ extension SessionsViewController {
         if let existing = macScopeButton {
             button = existing
         } else {
-            let made = UIButton(type: .system).hqPad()
+            let made = UIButton(type: .system).inkBotPad()
             made.showsMenuAsPrimaryAction = true
             made.isPointerInteractionEnabled = true
             made.accessibilityIdentifier = "sessions.mac.scope"
@@ -4065,18 +4065,18 @@ extension SessionsViewController {
         }
         var config = UIButton.Configuration.plain()
         config.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-            .font: HQFont.face(ofSize: HQFont.preferred(.footnote).pointSize, weight: .medium),
+            .font: InkBotFont.face(ofSize: InkBotFont.preferred(.footnote).pointSize, weight: .medium),
         ]))
         config.image = UIImage(systemName: "chevron.down",
                                withConfiguration: UIImage.SymbolConfiguration(pointSize: dp(9.5), weight: .semibold))
         config.imagePlacement = .trailing
         config.imagePadding = dp(5)
-        config.baseForegroundColor = HQPalette.label
+        config.baseForegroundColor = InkBotPalette.label
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(10), bottom: dp(4), trailing: dp(8))
-        config.background.backgroundColor = HQPalette.fill3
+        config.background.backgroundColor = InkBotPalette.fill3
         config.background.cornerRadius = SessionsMacControl.radius
-        config.background.strokeColor = HQPalette.stroke
-        config.background.strokeWidth = HQShape.hairline
+        config.background.strokeColor = InkBotPalette.stroke
+        config.background.strokeWidth = InkBotShape.hairline
         button.configuration = config
         button.sizeToFit()
         if let item = macScopeItem { items.append(item) }
@@ -4084,15 +4084,15 @@ extension SessionsViewController {
             let count = headerModel.statusChips[chip] ?? 0
             let picked = headerModel.status == chip
             let word = chip == .new ? String(localized: "new") : String(localized: "working")
-            let dotColor: UIColor = HQPalette.tint
-            let statusBtn = UIButton(type: .custom).hqPad()
+            let dotColor: UIColor = InkBotPalette.tint
+            let statusBtn = UIButton(type: .custom).inkBotPad()
             statusBtn.isPointerInteractionEnabled = true
             statusBtn.accessibilityIdentifier = "sessions.chip.status.\(chip.rawValue)"
             statusBtn.accessibilityLabel = String(localized: "\(chip == .new ? "New" : "Working"), \(count) \(count == 1 ? "chat" : "chats")")
             statusBtn.toolTip = chip == .new ? String(localized: "Chats with a reply you haven’t read") : String(localized: "Chats a bot is working in")
             var sc = UIButton.Configuration.plain()
             sc.attributedTitle = AttributedString("\(count) \(word)", attributes: AttributeContainer([
-                .font: HQFont.face(ofSize: HQFont.preferred(.footnote).pointSize, weight: picked ? .semibold : .medium),
+                .font: InkBotFont.face(ofSize: InkBotFont.preferred(.footnote).pointSize, weight: picked ? .semibold : .medium),
             ]))
             let resolvedTint = dotColor.resolvedColor(with: traitCollection)
             if chip == .new {
@@ -4118,10 +4118,10 @@ extension SessionsViewController {
                 }.withRenderingMode(.alwaysOriginal)
             }
             sc.imagePadding = dp(5)
-            sc.baseForegroundColor = picked ? HQPalette.tintText : HQPalette.label2
+            sc.baseForegroundColor = picked ? InkBotPalette.tintText : InkBotPalette.label2
             sc.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: dp(8))
             sc.cornerStyle = .capsule
-            sc.background.backgroundColor = picked ? dotColor.withAlphaComponent(0.18) : HQPalette.fill3
+            sc.background.backgroundColor = picked ? dotColor.withAlphaComponent(0.18) : InkBotPalette.fill3
             statusBtn.configuration = sc
             statusBtn.addAction(UIAction { [weak self] _ in
                 self?.pickStatus(picked ? nil : chip)
@@ -4311,14 +4311,14 @@ extension SessionsViewController {
         positionChips()
         let total = height + topContentInset
         guard abs(headerHeight.constant - height) > 0.5 || abs(additionalSafeAreaInsets.top - total) > 0.5 else { return }
-        let animated = abs(headerHeight.constant - height) > 0.5 && !suppressHeaderAnimation && view.window != nil && !HQMotion.reduced && headerLaidOut
+        let animated = abs(headerHeight.constant - height) > 0.5 && !suppressHeaderAnimation && view.window != nil && !InkBotMotion.reduced && headerLaidOut
         headerLaidOut = true
         let change = {
             headerHeight.constant = height
             self.additionalSafeAreaInsets.top = total
         }
         if animated {
-            UIView.animate(withDuration: HQMotion.fade) {   // motion-ok: `animated` above is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.fade) {   // motion-ok: `animated` above is false under Reduce Motion
                 change()
                 self.view.layoutIfNeeded()
             }
@@ -4329,8 +4329,8 @@ extension SessionsViewController {
         guard !ListBarAppearance.showsPictureBand(navigationItem) else { return }   // [backdrop] the bar is clear over the picture
         let scrolled = UINavigationBarAppearance()
         scrolled.configureWithOpaqueBackground()
-        scrolled.backgroundColor = HQPalette.page
-        scrolled.shadowColor = height > 0 || Theme.isDesktop ? .clear : HQPalette.separator   // [desktoplook2] no rule
+        scrolled.backgroundColor = InkBotPalette.page
+        scrolled.shadowColor = height > 0 || Theme.isDesktop ? .clear : InkBotPalette.separator   // [desktoplook2] no rule
         navigationItem.standardAppearance = scrolled
         navigationItem.compactAppearance = scrolled
     }

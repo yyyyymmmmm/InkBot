@@ -8,8 +8,8 @@ import UIKit
 @MainActor enum MacTasksWindow {
     static let configurationName = "Tasks"
     static let activityType = "com.hermeshq.tasks-window"
-    static let userInfoKey = "HQTasksWindow"
-    static let frameKey = "HQMacTasksWindowFrame"
+    static let userInfoKey = "InkBotTasksWindow"
+    static let frameKey = "InkBotMacTasksWindowFrame"
 
     /// The open Tasks window scene, if any.
     static var scene: UIWindowScene? {
@@ -32,7 +32,7 @@ import UIKit
 
     /// True while the standalone Tasks window is AppKit's key window (or has a sheet over it).
     static var isKey: Bool {
-        scene?.keyWindow?.hqIsAppKitKey == true
+        scene?.keyWindow?.inkBotIsAppKitKey == true
     }
 
     static var isOpen: Bool { scene != nil }
@@ -56,7 +56,7 @@ import UIKit
             AppLog.note("mac", "tasks window: couldn't open (\(error.localizedDescription))")
         }
         if let window = scene?.keyWindow ?? scene?.windows.first {
-            window.hqMacOrderFront(activating: true)
+            window.inkBotMacOrderFront(activating: true)
         }
         return true
     }
@@ -147,12 +147,12 @@ final class TasksSceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         AppLog.note("mac", "tasks window: shown")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak window] in
-            window?.hqMacOrderFront(activating: false)
+            window?.inkBotMacOrderFront(activating: false)
         }
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        window?.hqMacOrderFront(activating: true)
+        window?.inkBotMacOrderFront(activating: true)
     }
 
     func windowScene(_ windowScene: UIWindowScene, didUpdateEffectiveGeometry previousEffectiveGeometry: UIWindowScene.Geometry) {
@@ -198,7 +198,7 @@ final class TasksSceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// Hosts `TasksViewController` in its own window, expanding cleanly to show an opened task or goal
 /// beside the list (with a draggable divider) when wide, or full-width with a Close button when narrow.
 final class MacTasksWindowController: UIViewController {
-    private static let listWidthKey = MacSavedWidth.key("HQMacTasksWindowListWidth")
+    private static let listWidthKey = MacSavedWidth.key("InkBotMacTasksWindowListWidth")
 
     private(set) var tasksController: TasksViewController
     private(set) var listNav: UINavigationController
@@ -235,7 +235,7 @@ final class MacTasksWindowController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.accessibilityIdentifier = "mac-tasks-window"
-        view.backgroundColor = HQPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
 
         detailNav.navigationBar.prefersLargeTitles = false
         detailNav.delegate = PushedPageTitles.shared
@@ -249,7 +249,7 @@ final class MacTasksWindowController: UIViewController {
         view.addSubview(detailNav.view)
         detailNav.didMove(toParent: self)
 
-        divider.lineColor = HQPalette.paneLine
+        divider.lineColor = InkBotPalette.paneLine
         divider.isHidden = true
         divider.onDragBegan = { [weak self] in
             guard let self else { return }
@@ -270,8 +270,8 @@ final class MacTasksWindowController: UIViewController {
             guard let self else { return }
             self.wantedListWidth = TasksWindowLayout.defaultListWidth
             UserDefaults.standard.removeObject(forKey: Self.listWidthKey)
-            if !HQMotion.reduced {
-                HQMotion.animate(HQMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState], changes: { self.layoutPanes() })
+            if !InkBotMotion.reduced {
+                InkBotMotion.animate(InkBotMotion.pane, options: [.curveEaseInOut, .beginFromCurrentState], changes: { self.layoutPanes() })
             } else {
                 self.layoutPanes()
             }
@@ -291,8 +291,8 @@ final class MacTasksWindowController: UIViewController {
     }
 
     private func recolor() {
-        view.backgroundColor = HQPalette.panePage
-        divider.lineColor = HQPalette.paneLine
+        view.backgroundColor = InkBotPalette.panePage
+        divider.lineColor = InkBotPalette.paneLine
         MacWindow.pageBar(tasksController)
         if let root = detailRoot { MacWindow.pageBar(root) }
     }
@@ -336,7 +336,7 @@ final class MacTasksWindowController: UIViewController {
         MacWindow.pageBar(page)
 
         let wasOpen = hasDetail
-        if animated && !wasOpen && !HQMotion.reduced && view.window != nil {
+        if animated && !wasOpen && !InkBotMotion.reduced && view.window != nil {
             let snapshot = view.snapshotView(afterScreenUpdates: false)
             detailNav.setViewControllers([page], animated: false)
             layoutPanes()
@@ -344,7 +344,7 @@ final class MacTasksWindowController: UIViewController {
                 snapshot.frame = view.bounds
                 snapshot.isUserInteractionEnabled = false
                 view.addSubview(snapshot)
-                HQMotion.animate(HQMotion.quick, options: [.curveEaseOut, .allowUserInteraction], changes: {
+                InkBotMotion.animate(InkBotMotion.quick, options: [.curveEaseOut, .allowUserInteraction], changes: {
                     snapshot.alpha = 0
                 }, completion: { _ in
                     snapshot.removeFromSuperview()
@@ -363,7 +363,7 @@ final class MacTasksWindowController: UIViewController {
             presented.dismiss(animated: false)
         }
         detailNav.view.endEditing(true)
-        if animated && !HQMotion.reduced && view.window != nil {
+        if animated && !InkBotMotion.reduced && view.window != nil {
             let snapshot = view.snapshotView(afterScreenUpdates: false)
             detailNav.setViewControllers([], animated: false)
             tasksController.markOnShow(nil, keepsSelection: false)
@@ -372,7 +372,7 @@ final class MacTasksWindowController: UIViewController {
                 snapshot.frame = view.bounds
                 snapshot.isUserInteractionEnabled = false
                 view.addSubview(snapshot)
-                HQMotion.animate(HQMotion.quick, options: [.curveEaseOut, .allowUserInteraction], changes: {
+                InkBotMotion.animate(InkBotMotion.quick, options: [.curveEaseOut, .allowUserInteraction], changes: {
                     snapshot.alpha = 0
                 }, completion: { _ in
                     snapshot.removeFromSuperview()

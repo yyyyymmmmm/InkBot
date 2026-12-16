@@ -6,7 +6,7 @@ import UIKit
 
 // The type itself is the theme's font factory (App/Theme/ThemeFonts.swift); `scale` there is the theme's UI Scale
 // (in both looks: [density]), so every size made here follows it.
-nonisolated extension HQFont {
+nonisolated extension InkBotFont {
     /// A system font of `size` at the default text size, scaled like `style`, never above `cap`.
     static func scaled(_ size: CGFloat, weight: UIFont.Weight = .regular, like style: UIFont.TextStyle,
                                    cap: CGFloat? = nil, design: UIFontDescriptor.SystemDesign = .default,
@@ -60,7 +60,7 @@ nonisolated extension HQFont {
     /// The weight to really draw with: one step heavier when Bold Text is on AND the text is drawn by the app itself
     /// (CoreText / TextKit in `draw(_:)`), where UIKit does not do it. The web's one-step rule
     /// (phone-ios-tokens.css:134): regular and medium become semibold, semibold bold, bold heavy.
-    static func drawn(_ weight: UIFont.Weight, bold: Bool = HQAccessibility.stepsDrawnWeights) -> UIFont.Weight {
+    static func drawn(_ weight: UIFont.Weight, bold: Bool = InkBotAccessibility.stepsDrawnWeights) -> UIFont.Weight {
         guard bold else { return weight }
         if weight.rawValue <= UIFont.Weight.medium.rawValue { return .semibold }
         if weight.rawValue <= UIFont.Weight.semibold.rawValue { return .bold }
@@ -68,8 +68,8 @@ nonisolated extension HQFont {
         return .black
     }
 
-    /// `drawn` for text set in the look's own face (`HQFont.face`, `preferred`).
-    static func drawnSans(_ weight: UIFont.Weight, bold: Bool = HQAccessibility.stepsDrawnWeights) -> UIFont.Weight {
+    /// `drawn` for text set in the look's own face (`InkBotFont.face`, `preferred`).
+    static func drawnSans(_ weight: UIFont.Weight, bold: Bool = InkBotAccessibility.stepsDrawnWeights) -> UIFont.Weight {
         drawn(weight, bold: bold)
     }
 
@@ -87,19 +87,19 @@ nonisolated extension HQFont {
         #if targetEnvironment(macCatalyst)
         1
         #else
-        HQFont.scale
+        InkBotFont.scale
         #endif
     }
 }
 
 extension View {
     /// A symbol sized like `size` pt at the default text size that grows with the text, up to `cap`.
-    func hqSymbolFont(_ size: CGFloat, weight: Font.Weight = .regular, cap: CGFloat) -> some View {
-        modifier(HQSymbolFont(size: size, weight: weight, cap: cap))
+    func inkBotSymbolFont(_ size: CGFloat, weight: Font.Weight = .regular, cap: CGFloat) -> some View {
+        modifier(InkBotSymbolFont(size: size, weight: weight, cap: cap))
     }
 }
 
-private struct HQSymbolFont: ViewModifier {
+private struct InkBotSymbolFont: ViewModifier {
     @ScaledMetric private var scaled: CGFloat
     let weight: Font.Weight
     let cap: CGFloat
@@ -111,6 +111,6 @@ private struct HQSymbolFont: ViewModifier {
     // [ui-sizing] × UI Scale on the iPhone and iPad, as `symbolSize`.
     func body(content: Content) -> some View {
         let _ = Theme.touch()
-        return content.font(.system(size: min(scaled, cap) * HQFont.glyphScale, weight: weight)) // a11y-font-ok: scaled metric
+        return content.font(.system(size: min(scaled, cap) * InkBotFont.glyphScale, weight: weight)) // a11y-font-ok: scaled metric
     }
 }

@@ -350,7 +350,7 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
 }
 
 extension URLError {
-    static let reusedConnectionKey = "HQReusedConnection"
+    static let reusedConnectionKey = "InkBotReusedConnection"
 
     /// [stale-pool] The request went out on a kept-alive connection an earlier request had opened: a pooled connection
     /// may just have gone stale while the app was away, a fresh one dropped at once is the gateway's (or network's) answer.

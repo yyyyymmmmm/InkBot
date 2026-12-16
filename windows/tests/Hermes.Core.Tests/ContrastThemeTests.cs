@@ -50,12 +50,12 @@ public class ContrastThemeTests
     public void TheAppsBubbleBrushesFollowTheUserBubblePair()
     {
         var pair = ContrastTheme.For(ContrastTheme.Surface.UserBubble);
-        Assert.Equal(pair.Fill, HighContrastWalkProof.SystemColourFor("HQMeBubbleBrush"));
-        Assert.Equal(pair.Ink, HighContrastWalkProof.SystemColourFor("HQMeTextBrush"));
-        Assert.Equal(pair.Edge, HighContrastWalkProof.SystemColourFor("HQMeBorderBrush"));
+        Assert.Equal(pair.Fill, HighContrastWalkProof.SystemColourFor("InkBotMeBubbleBrush"));
+        Assert.Equal(pair.Ink, HighContrastWalkProof.SystemColourFor("InkBotMeTextBrush"));
+        Assert.Equal(pair.Edge, HighContrastWalkProof.SystemColourFor("InkBotMeBorderBrush"));
         // The tint and the words on it are the same pair (your bubble is the Mac's tint).
-        Assert.Equal(HighContrastWalkProof.SystemColourFor("HQTintBrush"), HighContrastWalkProof.SystemColourFor("HQMeBubbleBrush"));
-        Assert.Equal(HighContrastWalkProof.SystemColourFor("HQOnTintBrush"), HighContrastWalkProof.SystemColourFor("HQMeTextBrush"));
+        Assert.Equal(HighContrastWalkProof.SystemColourFor("InkBotTintBrush"), HighContrastWalkProof.SystemColourFor("InkBotMeBubbleBrush"));
+        Assert.Equal(HighContrastWalkProof.SystemColourFor("InkBotOnTintBrush"), HighContrastWalkProof.SystemColourFor("InkBotMeTextBrush"));
     }
 
     [Fact]

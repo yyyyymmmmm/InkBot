@@ -1,5 +1,5 @@
 // desktoplook: the resolved theme, readable from any thread (SwiftUI resolves dynamic colours off main: see
-// HQPalette.swift). Colour providers look their tokens up by the generation number their trait collection carries.
+// InkBotPalette.swift). Colour providers look their tokens up by the generation number their trait collection carries.
 
 import Foundation
 import os

@@ -1400,22 +1400,22 @@ nonisolated struct PhoneKeyStore: Sendable {
     let service: String
     static let app = PhoneKeyStore(service: AppIdentity.current.keychainService + ".samplehost")
 
-    func itemAccount(_ hqAccountID: String) -> String {
-        "samplehost-" + SHA256.hash(data: Data(hqAccountID.utf8)).map { String(format: "%02x", $0) }.joined()
+    func itemAccount(_ inkBotAccountID: String) -> String {
+        "samplehost-" + SHA256.hash(data: Data(inkBotAccountID.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    private func query(_ hqAccountID: String) -> [String: Any] {
+    private func query(_ inkBotAccountID: String) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: itemAccount(hqAccountID)]
+                                kSecAttrAccount as String: itemAccount(inkBotAccountID)]
         KeychainGroups.apply(.app, to: &q)
         return q
     }
 
-    func load(for hqAccountID: String) -> PhoneSetup? { try? read(for: hqAccountID) }
+    func load(for inkBotAccountID: String) -> PhoneSetup? { try? read(for: inkBotAccountID) }
 
     /// Only an absent item permits first-time setup. An inaccessible Keychain must never look empty.
-    func read(for hqAccountID: String) throws -> PhoneSetup? {
-        var q = query(hqAccountID)
+    func read(for inkBotAccountID: String) throws -> PhoneSetup? {
+        var q = query(inkBotAccountID)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -1427,10 +1427,10 @@ nonisolated struct PhoneKeyStore: Sendable {
         return setup
     }
 
-    func save(_ setup: PhoneSetup, for hqAccountID: String) throws {
+    func save(_ setup: PhoneSetup, for inkBotAccountID: String) throws {
         let data = try JSONEncoder().encode(setup)
         // A failed replacement must leave the working key intact.
-        let item = query(hqAccountID)
+        let item = query(inkBotAccountID)
         let attributes: [String: Any] = [kSecValueData as String: data,
                                          kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         var status = SecItemUpdate(item as CFDictionary, attributes as CFDictionary)
@@ -1442,12 +1442,12 @@ nonisolated struct PhoneKeyStore: Sendable {
     }
 
     @discardableResult
-    func delete(for hqAccountID: String) -> Bool {
-        let status = SecItemDelete(query(hqAccountID) as CFDictionary)
+    func delete(for inkBotAccountID: String) -> Bool {
+        let status = SecItemDelete(query(inkBotAccountID) as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
 
-    /// Every account's item (DEBUG `-HQDebugResetAccounts`, tests).
+    /// Every account's item (DEBUG `-InkBotDebugResetAccounts`, tests).
     func removeAll() {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         KeychainGroups.apply(.app, to: &q)

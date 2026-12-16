@@ -148,14 +148,14 @@ inside a sentence or a list (Copy keeps the address). A product's Buy / Notify M
   scrolls sideways; 9…12 = a list of compact rows (first 5, then one short "7 more ›" line under them, the grouped lines' wording; "Show Less" once open). Dense: name one line, price line,
   store line. Photos load through the existing remote image path (public https only). A missing photo is a quiet
   placeholder glyph.
-- The product page is a glass sheet (`hqGlassSheetPage`), sized to its content up to large; on the Mac and iPad a
+- The product page is a glass sheet (`inkBotGlassSheetPage`), sized to its content up to large; on the Mac and iPad a
   form sheet.
 - The order card is a soft card in the chat with its two buttons inside it, as the draft card has its three.
 - Handshake: once the add-on's status has `shoppingCards` true and `shoppingCardsShown` not true, the app sends the
   PUT of §2 (beside the drafts' one in `PushRegistrar`). `PushPolicy` gains `shoppingCardsKnown` but does **not**
   require it yet (no update prompt until the add-on is published).
-- Demo: `-HQDemoShopping` (a chat with 1, 2, 5 and 12 products and an order card), `-HQDemoShoppingOpen <n>` opens
-  the nth product's page, `-HQDemoOrderState waiting|approved|cancelled|replaced`.
+- Demo: `-InkBotDemoShopping` (a chat with 1, 2, 5 and 12 products and an order card), `-InkBotDemoShoppingOpen <n>` opens
+  the nth product's page, `-InkBotDemoOrderState waiting|approved|cancelled|replaced`.
 
 ## 4. Not in the first version
 

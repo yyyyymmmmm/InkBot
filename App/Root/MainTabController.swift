@@ -83,12 +83,12 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         // [sidebar-one-list] The places keep Settings › Tabs' order, main places and added pages mixed as saved (no
         // longer the main places first and the pages under a line); ⌘1…⌘9 and Open Quickly follow this order too.
         var placing = shown
-        placing.insert(contentsOf: tools, at: placing.firstIndex { $0.tabBarItem.tag == HQTab.more.rawValue } ?? placing.count)
+        placing.insert(contentsOf: tools, at: placing.firstIndex { $0.tabBarItem.tag == InkBotTab.more.rawValue } ?? placing.count)
         placed = viewControllers == nil ? [] : placing
         super.setViewControllers(viewControllers == nil ? nil : slots(keeping: [selectedViewController]), animated: animated)
         #else
         // The legacy registry remains available for deep links. Its list never occupies a mobile tab.
-        super.setViewControllers(viewControllers == nil ? nil : shown.filter { $0.tabBarItem.tag != HQTab.more.rawValue }, animated: animated)
+        super.setViewControllers(viewControllers == nil ? nil : shown.filter { $0.tabBarItem.tag != InkBotTab.more.rawValue }, animated: animated)
         #endif
         #if targetEnvironment(macCatalyst)
         if isViewLoaded {
@@ -112,9 +112,9 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         super.init(nibName: nil, bundle: nil)
         services.onConnectionChange = { [weak self] in self?.connectionDidChange() }
         #if DEBUG
-        // [customtabs] `-HQDebugResetTabs YES`: UI tests start from the default tabs (not the argument's own key, which
+        // [customtabs] `-InkBotDebugResetTabs YES`: UI tests start from the default tabs (not the argument's own key, which
         // would hold the tabs for the whole run).
-        if UserDefaults.standard.bool(forKey: "HQDebugResetTabs") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugResetTabs") {
             TabOrder.resetAll()
             SidebarLayout.resetAll()
         }
@@ -161,8 +161,8 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     private func applyTabBarAppearance() {
         let traits = tabBar.traitCollection
         let appearance = tabBar.standardAppearance.copy()
-        let selectedColor = HQPalette.tabSelected.resolvedColor(with: traits)
-        let idleColor = HQPalette.tabIdle.resolvedColor(with: traits)
+        let selectedColor = InkBotPalette.tabSelected.resolvedColor(with: traits)
+        let idleColor = InkBotPalette.tabIdle.resolvedColor(with: traits)
         tabBar.tintColor = selectedColor
         tabBar.unselectedItemTintColor = idleColor
         for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
@@ -177,8 +177,8 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         }
         for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
             for state in [layout.normal, layout.selected] {
-                state.badgeBackgroundColor = barBadgesShown ? HQPalette.tintFill : .clear
-                state.badgeTextAttributes = [.foregroundColor: barBadgesShown ? HQPalette.onTintFill : UIColor.clear]
+                state.badgeBackgroundColor = barBadgesShown ? InkBotPalette.tintFill : .clear
+                state.badgeTextAttributes = [.foregroundColor: barBadgesShown ? InkBotPalette.onTintFill : UIColor.clear]
                 state.badgePositionAdjustment = TabBadgeOverlay.shift
             }
         }
@@ -282,7 +282,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     func refreshToolTabsForFocusedGateway() {
         guard !builtTabs.isEmpty else { return }
         let selectedTag = selectedViewController?.tabBarItem.tag
-        let lists = builtTabs.filter { $0.tabBarItem.tag == HQTab.bots.rawValue || $0.tabBarItem.tag == HQTab.sessions.rawValue }
+        let lists = builtTabs.filter { $0.tabBarItem.tag == InkBotTab.bots.rawValue || $0.tabBarItem.tag == InkBotTab.sessions.rawValue }
         guard !lists.isEmpty else { return }
         pages = PagesTabs(services: services, makeChat: makeChat, host: self)
         pages?.skipRestore()
@@ -320,7 +320,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         }
         wanted.forEach(add)
         placed.filter { TabChoice(tag: $0.tabBarItem.tag)?.isList ?? false }.forEach(add)
-        placed.filter { $0.tabBarItem.tag == HQTab.more.rawValue }.forEach(add)
+        placed.filter { $0.tabBarItem.tag == InkBotTab.more.rawValue }.forEach(add)
         (super.viewControllers ?? []).forEach(add)
         placed.forEach(add)
         return placed.filter { controller in keep.contains { $0 === controller } }
@@ -429,31 +429,31 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     // MARK: Tabs by what they are ([taborder]: Settings › Tabs moves them, so a place says nothing)
 
     /// The tab's stack, wherever it sits; nil while it isn't in the bar.
-    func controller(for tab: HQTab) -> UIViewController? {
+    func controller(for tab: InkBotTab) -> UIViewController? {
         placedTab(tagged: tab.rawValue)
     }
 
     /// Where `tab` sits among the tab controller's children now (on the Mac swapped in first).
-    func index(of tab: HQTab) -> Int? {
+    func index(of tab: InkBotTab) -> Int? {
         controller(for: tab).flatMap(slotIndex(for:))
     }
 
     /// Shows `tab`, wherever it sits (set even when already shown, as `selectedIndex = n` was). [customtabs] A hidden
     /// Bots or Sessions shows the other list instead: what was going to open there opens on it.
-    func select(_ tab: HQTab) {
+    func select(_ tab: InkBotTab) {
         guard let index = index(of: tab) ?? tab.otherList.flatMap(index(of:)) else { return }
         selectedIndex = index
     }
 
     /// [customtabs] The stack a chat opened for `tab` lands on: the list's own, or while it is hidden the other list's.
-    func listStack(_ tab: HQTab) -> UINavigationController? {
+    func listStack(_ tab: InkBotTab) -> UINavigationController? {
         (controller(for: tab) ?? tab.otherList.flatMap(controller(for:))) as? UINavigationController
     }
 
     /// [customtabs] A hidden Bots or Sessions stack hands what is pushed on it (a notification's chat, Siri, Talk, New
     /// Bot…) to the other list's stack, which shows; a chat left open on it closes as it hides.
     private func lendHiddenLists(shown: [UIViewController]) {
-        for tab in [HQTab.bots, .sessions] {
+        for tab in [InkBotTab.bots, .sessions] {
             guard let stack = builtTabs.first(where: { $0.tabBarItem.tag == tab.rawValue }) as? PaneNavigationController else { continue }
             guard !shown.contains(where: { $0 === stack }) else { stack.standIn = nil; continue }
             if stack.standIn == nil, stack.viewControllers.count > 1 { stack.popToRootViewController(animated: false) }
@@ -462,8 +462,8 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     }
 
     /// The tab on show.
-    var shownTab: HQTab? {
-        selectedViewController.flatMap { HQTab(rawValue: $0.tabBarItem.tag) }
+    var shownTab: InkBotTab? {
+        selectedViewController.flatMap { InkBotTab(rawValue: $0.tabBarItem.tag) }
     }
 
     /// Settings › Tabs changed: the stacks again, in the new order and with the page tabs now chosen, the tab on show
@@ -473,7 +473,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         guard !builtTabs.isEmpty else { return }
         let shown = selectedViewController
         let before = placedTabs
-        let lists = builtTabs.filter { $0.tabBarItem.tag == HQTab.bots.rawValue || $0.tabBarItem.tag == HQTab.sessions.rawValue }
+        let lists = builtTabs.filter { $0.tabBarItem.tag == InkBotTab.bots.rawValue || $0.tabBarItem.tag == InkBotTab.sessions.rawValue }
         pages?.tabsChanged()
         setViewControllers(lists + (pages?.tabs ?? []), animated: false)
         updateBadges()   // Transfer attention to or from Bots immediately when Sessions is toggled.
@@ -483,7 +483,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         // Sidebar) leaves its spot to the place above it, else Bots, not to a More list nobody can reach or see marked.
         let now = placedTabs
         let above = before.prefix { $0 !== shown }.reversed().first { old in
-            old.tabBarItem.tag != HQTab.more.rawValue && now.contains { $0 === old }
+            old.tabBarItem.tag != InkBotTab.more.rawValue && now.contains { $0 === old }
         }
         let target = above ?? viewControllers?[index(of: .bots) ?? 0]
         if let target {
@@ -525,12 +525,12 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     }
 
     #if DEBUG
-    /// `-HQDebugTabMotion YES`: each tab's motion in turn, one every 1.5 s, in whichever bar shows (screen recordings).
+    /// `-InkBotDebugTabMotion YES`: each tab's motion in turn, one every 1.5 s, in whichever bar shows (screen recordings).
     private func debugTabMotion(step: Int = 0) {
-        guard UserDefaults.standard.bool(forKey: "HQDebugTabMotion"), let items = viewControllers?.map(\.tabBarItem) else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugTabMotion"), let items = viewControllers?.map(\.tabBarItem) else { return }
         let index = step % max(items.count, 1)
-        // `-HQDebugTabMotionSelect YES`: each tab is selected first, as a tap does (the bar's selection moving with it).
-        if UserDefaults.standard.bool(forKey: "HQDebugTabMotionSelect") { selectedIndex = index }
+        // `-InkBotDebugTabMotionSelect YES`: each tab is selected first, as a tap does (the bar's selection moving with it).
+        if UserDefaults.standard.bool(forKey: "InkBotDebugTabMotionSelect") { selectedIndex = index }
         if DesktopTabBar.wanted == nil { playTabMotion(items[index]) } else { desktopTabBar.playMotion(at: index) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.debugTabMotion(step: step + 1) }
     }
@@ -601,10 +601,10 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         inkBotDrawer.install(on: self)
-        view.backgroundColor = HQPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
         applyTabBarAppearance()
         NotificationCenter.default.addObserver(self, selector: #selector(themeDidChange), name: Theme.didChange, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(handleOpenClawSideChat(_:)), name: .hqOpenClawOpenSideChat, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleOpenClawSideChat(_:)), name: .inkBotOpenClawOpenSideChat, object: nil)
         // The controller sees an appearance change before the bar inherits it. Resolve the tints when the bar updates.
         tabBar.registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitAccessibilityContrast.self]) { [weak self] (_: UITabBar, _) in
             self?.applyTabBarAppearance()
@@ -749,7 +749,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// A non-nil item override marks a pending response for the custom bars and sidebar. Hide both the
     /// override and its digits when the overlay is drawing, so UIKit cannot show a second badge beneath it.
     private func setPendingBadge(_ pending: Bool, on item: UITabBarItem) {
-        let fill: UIColor? = pending ? (barBadgesShown ? HQPalette.orange : .clear) : nil
+        let fill: UIColor? = pending ? (barBadgesShown ? InkBotPalette.orange : .clear) : nil
         guard item.badgeColor != fill else { return }
         item.badgeColor = fill
         let ink = barBadgesShown ? TabBadgeStyle.pendingInk : UIColor.clear
@@ -774,8 +774,8 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             needsYou = SessionList.needsYouCount(services.sessions)
         }
         #if DEBUG
-        // `-HQDebugTabBadges "<bots>,<sessions>"`: fixed counts for screenshots of the badges in the bars.
-        if let forced = UserDefaults.standard.string(forKey: "HQDebugTabBadges")?.split(separator: ",").compactMap({ Int($0) }), forced.count == 2 {
+        // `-InkBotDebugTabBadges "<bots>,<sessions>"`: fixed counts for screenshots of the badges in the bars.
+        if let forced = UserDefaults.standard.string(forKey: "InkBotDebugTabBadges")?.split(separator: ",").compactMap({ Int($0) }), forced.count == 2 {
             (bots, sessions, needsYou) = (forced[0], forced[1], 0)
         }
         #endif
@@ -839,7 +839,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         #endif
         var count = issues.count + (remind ? reminders : 0)
         #if DEBUG
-        if UserDefaults.standard.object(forKey: "HQDebugMoreBadge") != nil { count = UserDefaults.standard.integer(forKey: "HQDebugMoreBadge") }
+        if UserDefaults.standard.object(forKey: "InkBotDebugMoreBadge") != nil { count = UserDefaults.standard.integer(forKey: "InkBotDebugMoreBadge") }
         #endif
         let badge = count > 0 ? String(count) : nil
         if more.tabBarItem.badgeValue != badge { more.tabBarItem.badgeValue = badge }
@@ -871,8 +871,8 @@ enum TabIcons {
     // The same four outline paths as the InkBot prototype. Keep UITabBar's native
     // glass, touch targets, labels, selection animation and accessibility.
     // Lucide ISC / Feather MIT notices in Resources/Lucide-LICENSE.txt.
-    private static var inkIcons: [HQTab: [Int: UIImage]] = [:]
-    static func primary(_ tab: HQTab, size: Int = 23, active: Bool = false) -> UIImage? {
+    private static var inkIcons: [InkBotTab: [Int: UIImage]] = [:]
+    static func primary(_ tab: InkBotTab, size: Int = 23, active: Bool = false) -> UIImage? {
         let key = active ? -size : size
         if let cached = inkIcons[tab]?[key] { return cached }
         let points = CGFloat(size) / 1.35
@@ -890,7 +890,7 @@ enum TabIcons {
         return image
     }
 
-    static func stylePrimary(_ item: UITabBarItem, _ tab: HQTab) {
+    static func stylePrimary(_ item: UITabBarItem, _ tab: InkBotTab) {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         item.image = primary(tab)
         item.selectedImage = primary(tab, active: true)
@@ -1154,7 +1154,7 @@ enum TabIcons {
         #if targetEnvironment(macCatalyst)
         let count = 1
         #else
-        let count = HQMotion.reduced ? 1 : 24
+        let count = InkBotMotion.reduced ? 1 : 24
         #endif
         let frames = (0..<count).map { step in
             UIGraphicsImageRenderer(size: spinner.still.size).image { context in
@@ -1300,7 +1300,7 @@ final class TabIconView: UIImageView {
 
     @objc private func turn() {
         guard let ring else { return }
-        guard window != nil, !HQMotion.reduced, AppVisibility.shared.isVisible else {
+        guard window != nil, !InkBotMotion.reduced, AppVisibility.shared.isVisible else {
             ring.removeAnimation(forKey: Self.turnKey)
             return
         }

@@ -755,15 +755,15 @@ import UIKit
     var symbol: (name: String, color: Color)? {
         switch phase {
         case .idle, .checking, .working: return nil
-        case .asking: return ("puzzlepiece.extension", .hqTint)
+        case .asking: return ("puzzlepiece.extension", .inkBotTint)
         case .ended(let end):
             switch end {
             case .on, .upToDate: return ("checkmark.circle.fill", .green)
             case .notOut: return ("clock.badge.exclamationmark", .orange)
             case .slow: return ("hourglass", .orange)
-            case .yours: return ("arrow.clockwise.circle.fill", .hqTint)
+            case .yours: return ("arrow.clockwise.circle.fill", .inkBotTint)
             case .more:   // a tick when something went in; otherwise the plugin's own mark (nothing failed, nothing done)
-                return steps.contains { $0.id == .install && $0.state == .done } ? ("checkmark.circle.fill", .green) : ("puzzlepiece.extension", .hqTint)
+                return steps.contains { $0.id == .install && $0.state == .done } ? ("checkmark.circle.fill", .green) : ("puzzlepiece.extension", .inkBotTint)
             case .unreachable, .failed: return ("exclamationmark.triangle.fill", .orange)
             }
         }
@@ -785,12 +785,12 @@ import UIKit
 
 // MARK: - The sheet
 
-final class AddOnUpdateController: UIHostingController<HQScaledRoot<AddOnUpdateView>> {
+final class AddOnUpdateController: UIHostingController<InkBotScaledRoot<AddOnUpdateView>> {
     private let update: AddOnUpdate
 
     init(update: AddOnUpdate) {
         self.update = update
-        super.init(rootView: HQScaledRoot(AddOnUpdateView(update: update)))
+        super.init(rootView: InkBotScaledRoot(AddOnUpdateView(update: update)))
         if let sheet = sheetPresentationController {
             // Tall enough for every step (half height cut the last one off), and large.
             let fit = UISheetPresentationController.Detent.custom(identifier: .init("addon-update.fit")) { [weak self] context in
@@ -801,9 +801,9 @@ final class AddOnUpdateController: UIHostingController<HQScaledRoot<AddOnUpdateV
                 return min(context.maximumDetentValue, self.measuredHeight() ?? Self.fitHeight(self.update))
             }
             sheet.detents = [fit, .large()]
-            sheet.hqPreferLargeAtAccessibilitySizes()   // [a11y]
+            sheet.inkBotPreferLargeAtAccessibilitySizes()   // [a11y]
             sheet.prefersGrabberVisible = false
-            sheet.hqGlassPage()   // [glass-audit] below full height on Liquid Glass, its words on cards
+            sheet.inkBotGlassPage()   // [glass-audit] below full height on Liquid Glass, its words on cards
         }
         refitOnChange()
     }
@@ -904,7 +904,7 @@ struct AddOnUpdateView: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: dp(4), leading: dp(20), bottom: dp(4), trailing: dp(20)))
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
                 if update.showsChanges {
                     ForEach(Array(update.changes.enumerated()), id: \.element.id) { index, item in
                         AddOnChangesSection(item: item, setUp: update.setUp, isFirst: index == 0)
@@ -917,13 +917,13 @@ struct AddOnUpdateView: View {
                         if update.phase == .working { elapsed }
                         else if update.phase == .asking { centeredNote(AddOnUpdate.takesAboutAMinute) }
                     }
-                    .hqSheetRows()
-                    .hqUpdateSheetRowFit()
+                    .inkBotSheetRows()
+                    .inkBotUpdateSheetRowFit()
                 }
             }
-            .hqUpdateSheetFit()
-            .hqUpdateSheetClearOfButtons()   // [Mac UI check 2026-11-13]
-            .hqGroupedPage()
+            .inkBotUpdateSheetFit()
+            .inkBotUpdateSheetClearOfButtons()   // [Mac UI check 2026-11-13]
+            .inkBotGroupedPage()
             // [addon-sheet-button] Owner 2026-11-06: a long "what's new" pushed Update below the fold (and a List row
             // off screen isn't even there to tap). The action sits under the list, always in view; the list scrolls.
             .safeAreaInset(edge: .bottom, spacing: 0) {   // not safeAreaBar: its soft edge ate the sheet's taps
@@ -933,9 +933,9 @@ struct AddOnUpdateView: View {
                              : update.setUp ? (update.both ? String(localized: "Set Up Add-ons") : String(localized: "Set Up Add-on")) : (update.both ? String(localized: "Update Add-ons") : String(localized: "Update Add-on")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { SheetCloseToolbar(word: closeWord, id: "addon-update.close") { update.close() } }   // [mac] Mac polish #123
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.phase)
+            .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.phase)
         }
-        .hqGlassSheetPage()
+        .inkBotGlassSheetPage()
         .accessibilityIdentifier("addon-update")
     }
 
@@ -955,7 +955,7 @@ struct AddOnUpdateView: View {
                     Image(systemName: symbol.name)
                         .font(.system(size: symbolSize))   // a11y-font-ok: a symbol sized with Dynamic Type (@ScaledMetric)
                         .foregroundStyle(symbol.color)
-                        .transition(.hqMotion(.scale.combined(with: .opacity)))
+                        .transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 } else {
                     ProgressView().controlSize(.large)
                 }
@@ -963,15 +963,15 @@ struct AddOnUpdateView: View {
             .frame(height: symbolSize + 4)
             .accessibilityHidden(true)
             Text(update.headline)
-                .font(Font.hq(.title2, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("addon-update.headline")
             if let line = update.line {
                 Text(line)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color(uiColor: HQPalette.glassInk2))   // [glass-audit] strong ink on the glass
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))   // [glass-audit] strong ink on the glass
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: DeviceWord.isMac ? dp(440) : nil)   // [mac] a reading width, not the sheet's whole width
@@ -989,9 +989,9 @@ struct AddOnUpdateView: View {
         let started = update.steps.first?.started ?? Date()
         return TimelineView(.periodic(from: .now, by: 1)) { context in
             Text("\(CloudCopy.elapsed(max(0, Int(context.date.timeIntervalSince(started))))) so far")
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .monospacedDigit()
-                .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                 .frame(maxWidth: .infinity, alignment: .center)
         }
         .accessibilityHidden(true)
@@ -999,8 +999,8 @@ struct AddOnUpdateView: View {
 
     private func centeredNote(_ words: String) -> some View {
         Text(words)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
             .frame(maxWidth: .infinity, alignment: .center)
     }
 
@@ -1033,7 +1033,7 @@ struct AddOnUpdateView: View {
             // wide capsule on one and a word-wide pill on the other.
             Text(title).frame(minWidth: DeviceWord.isMac ? dp(200) : nil).frame(maxWidth: GlassSheetKit.designed ? .infinity : nil)
         }
-        .hqProminentButtonStyle()
+        .inkBotProminentButtonStyle()
         .controlSize(.large)
         .keyboardShortcut(DeviceWord.isMac ? .defaultAction : nil)   // [Mac AAA 2026-11-16] Return presses it on the Mac
         .accessibilityIdentifier(id)
@@ -1048,8 +1048,8 @@ struct AddOnUpdateView: View {
     private var restartChooser: some View {
         Toggle(isOn: Binding(get: { update.byHand }, set: { update.chooseRestart(byHand: $0) })) {
             Text(AddOnUpdate.byHandToggle)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
         .accessibilityIdentifier("addon-update.restart-choice")
@@ -1069,7 +1069,7 @@ struct AddOnUpdateView: View {
 struct UpdateSheetButtonBar<Buttons: View>: View {
     var shown: Bool
     @ViewBuilder var buttons: Buttons
-    @Environment(\.hqGlassSheet) private var glass
+    @Environment(\.inkBotGlassSheet) private var glass
 
     /// The fade's height above the buttons ([sheet-fit] taller on a phone in the look).
     private static var fade: CGFloat { UpdateSheetFit.fade }
@@ -1083,7 +1083,7 @@ struct UpdateSheetButtonBar<Buttons: View>: View {
             // strip is frosted instead, which sits on the glass and on a solid sheet alike; the Desktop Look and the
             // Mac keep the page colour their sheets are drawn in.
             let frosted = !glass && !Theme.isDesktop && !DeviceWord.isMac
-            let page = glass || frosted ? Color.clear : Color.hqGroupedPage
+            let page = glass || frosted ? Color.clear : Color.inkBotGroupedPage
             buttons
                 .frame(maxWidth: .infinity)
                 .background {
@@ -1157,12 +1157,12 @@ extension UpdateSheetFit {
 extension View {
     /// [Mac UI check 2026-11-13] On the Mac the list ends a fade's height above the pinned buttons, so its last line
     /// (What's New, a step) clears the fade when scrolled to the end instead of resting half under it.
-    @ViewBuilder func hqUpdateSheetClearOfButtons() -> some View {
+    @ViewBuilder func inkBotUpdateSheetClearOfButtons() -> some View {
         if DeviceWord.isMac { contentMargins(.bottom, UpdateSheetFit.fade, for: .scrollContent) } else { self }
     }
 
-    /// On the List, before `hqGroupedPage` (so its section spacing gives way to this one).
-    @ViewBuilder func hqUpdateSheetFit() -> some View {
+    /// On the List, before `inkBotGroupedPage` (so its section spacing gives way to this one).
+    @ViewBuilder func inkBotUpdateSheetFit() -> some View {
         if UpdateSheetFit.on {
             environment(\.defaultMinListRowHeight, 36)
                 .listSectionSpacing(10)
@@ -1173,7 +1173,7 @@ extension View {
     }
 
     /// On each Section of the sheet's cards.
-    @ViewBuilder func hqUpdateSheetRowFit() -> some View {
+    @ViewBuilder func inkBotUpdateSheetRowFit() -> some View {
         if UpdateSheetFit.on { listRowInsets(.vertical, 8) } else { self }
     }
 }
@@ -1200,23 +1200,23 @@ private struct AddOnChangesSection: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text(item.title)
-                            .font(Font.hq(.body, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.body, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                         if let note = item.note {   // [plugin-updates] which bots get it
                             Text(note)
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer(minLength: 8)
                     if let versions = AddOnUpdate.versions(from: item.from, to: item.to, setUp: setUp) {
                         Text(versions)
-                            .font(Font.hq(.subheadline))
+                            .font(Font.inkBot(.subheadline))
                             .monospacedDigit()
-                            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             .accessibilityIdentifier("addon-update.versions")
@@ -1226,14 +1226,14 @@ private struct AddOnChangesSection: View {
                 }
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(item.title)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     if let versions = AddOnUpdate.versions(from: item.from, to: item.to, setUp: setUp) {
                         Text(versions)
-                            .font(Font.hq(.subheadline))
+                            .font(Font.inkBot(.subheadline))
                             .monospacedDigit()
-                            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("addon-update.versions")
                     } else if item.loading {
@@ -1241,8 +1241,8 @@ private struct AddOnChangesSection: View {
                     }
                     if let note = item.note {
                         Text(note)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1253,31 +1253,31 @@ private struct AddOnChangesSection: View {
                 HStack(spacing: dp(8)) {
                     ProgressView().controlSize(.small)
                     Text("Checking what’s new…")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                 }
                 .accessibilityIdentifier("addon-update.loading-changes")
             } else if item.lines.isEmpty, let fallback = item.fallback, !fallback.isEmpty {
                 Text(fallback)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("addon-update.fallback")
             } else {
                 ForEach(shownLines, id: \.version) { change in
                     HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                         Text(change.version)
-                            .font(Font.hq(.caption, weight: .semibold))
+                            .font(Font.inkBot(.caption, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             // [Mac AAA 2026-11-16] Room for "0.9.40": at 44 pt a five-character version ("3.8.0") started its
                             // line 3 pt left of the card above's (one column across the cards).
                             .frame(minWidth: dp(52), alignment: .leading)
                         Text(change.line)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
@@ -1285,22 +1285,22 @@ private struct AddOnChangesSection: View {
                 }
                 if hiddenCount > 0 {
                     Button {
-                        withAnimation(HQMotion.swiftUI(.smooth(duration: HQMotion.move))) { expanded.toggle() }
+                        withAnimation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move))) { expanded.toggle() }
                     } label: {
                         Text(expanded ? String(localized: "Show Fewer") : String(localized: "Show \(hiddenCount) Earlier \(hiddenCount == 1 ? String(localized: "Update") : String(localized: "Updates"))"))
-                            .font(Font.hq(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.subheadline, weight: .medium))
+                            .foregroundStyle(Color.inkBotTint)
                     }
                     .accessibilityIdentifier("addon-update.more-changes")
                 }
             }
         } header: {
             if isFirst {
-                HQSectionLabel { Text(setUp ? String(localized: "What’s Included") : String(localized: "What’s Changing")) }
+                InkBotSectionLabel { Text(setUp ? String(localized: "What’s Included") : String(localized: "What’s Changing")) }
             }
         }
-        .hqSheetRows()
-        .hqUpdateSheetRowFit()
+        .inkBotSheetRows()
+        .inkBotUpdateSheetRowFit()
     }
 }
 
@@ -1322,30 +1322,30 @@ private struct AddOnStepRow: View {
             ZStack {
                 switch step.state {
                 case .done:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).transition(.hqMotion(.scale.combined(with: .opacity)))
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 case .active:
                     ProgressView().controlSize(.small)
                 case .skipped:
-                    Image(systemName: "minus.circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "minus.circle").foregroundStyle(Color.inkBotLabel3)
                 case .waiting:
-                    Image(systemName: "circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "circle").foregroundStyle(Color.inkBotLabel3)
                 case .failed:   // Mac polish #48, as Update Hermes marks its failed step
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Color.red)
                 }
             }
-            .font(Font.hq(.title3))
+            .font(Font.inkBot(.title3))
             // [ui-sizing 2026-11-09] As big as the glyph it holds: a fixed 24 pt box let the title3 glyph spill into the
             // step's title at 150 % or a larger text size.
-            .frame(width: max(24, HQFont.preferred(.title3).lineHeight), height: max(24, HQFont.preferred(.title3).lineHeight))
+            .frame(width: max(24, InkBotFont.preferred(.title3).lineHeight), height: max(24, InkBotFont.preferred(.title3).lineHeight))
             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(step.title)
-                    .font(Font.hq(.body))
-                    .foregroundStyle(step.state == .waiting || step.state == .skipped ? Color.hqLabel2 : Color.hqLabel)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(step.state == .waiting || step.state == .skipped ? Color.inkBotLabel2 : Color.inkBotLabel)
                 if let detail = step.detail, step.state != .done {
                     Text(detail)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .contentTransition(.opacity)
                         .accessibilityIdentifier("addon-update.detail.\(step.id.rawValue)")
                 }
@@ -1354,14 +1354,14 @@ private struct AddOnStepRow: View {
             Spacer(minLength: 8)
             if step.state == .done, let started = step.started, let finished = step.finished {
                 Text(CloudCopy.elapsed(max(0, Int(finished.timeIntervalSince(started)))))
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .padding(.vertical, dp(4))
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: step.state)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: step.detail)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: step.state)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: step.detail)
         .accessibilityElement(children: .combine)
         .accessibilityValue(spokenState)
         .accessibilityIdentifier("addon-update.step.\(step.id.rawValue)")
@@ -1369,7 +1369,7 @@ private struct AddOnStepRow: View {
 }
 
 #if DEBUG
-// MARK: - Pictures of each state (`-HQDebugAddOnUpdate <state>`, App/Debug/DebugHooks.swift)
+// MARK: - Pictures of each state (`-InkBotDebugAddOnUpdate <state>`, App/Debug/DebugHooks.swift)
 
 extension AddOnUpdate {
     /// Puts the sheet in `state` with made-up times: asking, bots, installing, restarting, verifying, on, notout, slow,

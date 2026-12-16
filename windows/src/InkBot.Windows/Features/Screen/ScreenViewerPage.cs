@@ -53,7 +53,7 @@ internal sealed class ScreenViewerPage : Grid, IScreenViewerHost
     public ScreenViewerPage()
     {
         AutomationProperties.SetAutomationId(this, "screen.page");
-        Background = InkBot.Features.Settings.ThemeService.BrushFor("HQPageBrush");
+        Background = InkBot.Features.Settings.ThemeService.BrushFor("InkBotPageBrush");
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // title
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // notes
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });   // stage, panel, screenshots
@@ -333,7 +333,7 @@ internal sealed class ScreenViewerPage : Grid, IScreenViewerHost
             Visibility = m.Hidden ? Visibility.Collapsed : Visibility.Visible;
             _spinner.IsActive = !m.Hidden && m.Spinner;
             if (m.Hidden) return;
-            Background = m.OverPicture ? new SolidColorBrush(Colors.Transparent) : InkBot.Features.Settings.ThemeService.BrushFor("HQPageBrush");   // #78
+            Background = m.OverPicture ? new SolidColorBrush(Colors.Transparent) : InkBot.Features.Settings.ThemeService.BrushFor("InkBotPageBrush");   // #78
             IsHitTestVisible = !m.OverPicture;
             var text = m.OverPicture ? new SolidColorBrush(Colors.White) : Kit.Primary;
             var quiet = m.OverPicture ? new SolidColorBrush(Windows.UI.Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF)) : Kit.Secondary;

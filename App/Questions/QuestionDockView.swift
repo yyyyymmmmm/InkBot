@@ -68,16 +68,16 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
     /// [question-tidy] The foot (Back, Next) is away: the card ends under the text section.
     private var bareBottom: NSLayoutConstraint!
     private var autoAdvance: DispatchWorkItem?
-    private let skipButton = UIButton(type: .system).hqPad()
-    private let minimizeButton = UIButton(type: .system).hqPad()
+    private let skipButton = UIButton(type: .system).inkBotPad()
+    private let minimizeButton = UIButton(type: .system).inkBotPad()
     private let pagesScroll = PagesScrollView()
     private let pagesHost = UIView()
     private var pages: [QuestionPageView] = []
     /// The shown page's bottom is the pages' bottom: only that page sets the dock's height.
     private var pageFits: [NSLayoutConstraint] = []
-    private let backButton = UIButton(type: .system).hqPad()
-    private let explainButton = UIButton(type: .system).hqPad()
-    private let primaryButton = UIButton(type: .system).hqPad()
+    private let backButton = UIButton(type: .system).inkBotPad()
+    private let explainButton = UIButton(type: .system).inkBotPad()
+    private let primaryButton = UIButton(type: .system).inkBotPad()
     private var bottomPadding: NSLayoutConstraint!
     private var keyboardDown: Bool?
     private let hairline = CAShapeLayer()
@@ -171,7 +171,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
         card.accessibilityContainerType = .semanticGroup
         card.accessibilityLabel = prompt.questions.count > 1 ? String(localized: "Questions, \(draft.page + 1) of \(prompt.questions.count)") : String(localized: "Question")
 
-        stepLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.system(ofSize: 13, weight: .semibold))
+        stepLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.system(ofSize: 13, weight: .semibold))
         stepLabel.adjustsFontForContentSizeCategory = true
         stepLabel.textColor = ChatPalette.label2
         stepLabel.accessibilityIdentifier = "question.step"
@@ -183,7 +183,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
         skip.baseForegroundColor = ChatPalette.tintText
         skip.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(12), bottom: 0, trailing: 0)
         skip.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
-            var a = a; a.font = HQFont.preferred(.body); return a
+            var a = a; a.font = InkBotFont.preferred(.body); return a
         }
         skipButton.configuration = skip
         skipButton.accessibilityIdentifier = "question.skip"
@@ -325,7 +325,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
             dock.applyLook()
         }
         // [qcard-frost] Reduce Transparency / Increase Contrast turned on while the card shows make it solid at once.
-        NotificationCenter.default.addObserver(self, selector: #selector(accessibilityChanged), name: HQAccessibility.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(accessibilityChanged), name: InkBotAccessibility.didChange, object: nil)
         // [question-dictate] Next and Send wait while a take types into the card.
         NotificationCenter.default.addObserver(self, selector: #selector(dictationChanged), name: DictationController.didChange, object: nil)
     }
@@ -383,7 +383,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
             back.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(20))
         }
         back.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
-            var a = a; a.font = HQFont.preferred(.body); return a
+            var a = a; a.font = InkBotFont.preferred(.body); return a
         }
         backButton.configuration = back
     }
@@ -403,7 +403,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
         }
         explain.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
             var a = a
-            a.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .medium), maximumPointSize: 22)
+            a.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .medium), maximumPointSize: 22)
             return a
         }
         explainButton.configuration = explain
@@ -417,9 +417,9 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
                     let minH: CGFloat = dp(26)
                     let h = max(frame.height, minH)
                     let rect = CGRect(x: frame.minX, y: frame.midY - h / 2, width: frame.width, height: h)
-                    return PointerEffects.Outline(rect: rect, radius: HQShape.radius(6, .control))
+                    return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(6, .control))
                 }
-                return PointerEffects.Outline(rect: box, radius: HQShape.radius(6, .control))
+                return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(6, .control))
             }
             return PointerEffects.Outline(rect: box, radius: box.height / 2, overlay: true)
         }
@@ -451,7 +451,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
     var textCardAlpha: CGFloat { textCard.backgroundColor?.cgColor.alpha ?? 0 }
 
     /// [qcard-frost] Reduce Transparency and Increase Contrast keep the card fully solid.
-    static var wantsSolidTextCard: Bool { HQAccessibility.reduceTransparency || HQAccessibility.increaseContrast }
+    static var wantsSolidTextCard: Bool { InkBotAccessibility.reduceTransparency || InkBotAccessibility.increaseContrast }
 
     /// Whether the card is glass now (tests).
     var isGlass: Bool { card.effect is UIGlassEffect }
@@ -507,19 +507,19 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
     }
 
     #if DEBUG && targetEnvironment(macCatalyst)
-    /// [mac-audit] `-HQDebugQuestionKeys "2,ret,esc"`: 1.5 s after the card shows, each key in turn (0.6 s apart) as its
+    /// [mac-audit] `-InkBotDebugQuestionKeys "2,ret,esc"`: 1.5 s after the card shows, each key in turn (0.6 s apart) as its
     /// key command would run it (the system can't be made to type into the app from a script); `esc` is Escape's
     /// ladder step. Logs whether the card held the keyboard.
     private func debugPressKeys() {
-        guard let list = UserDefaults.standard.string(forKey: "HQDebugQuestionKeys") else { return }
-        print("[HQDebugQuestionKeys] card first responder: \(isFirstResponder)")
+        guard let list = UserDefaults.standard.string(forKey: "InkBotDebugQuestionKeys") else { return }
+        print("[InkBotDebugQuestionKeys] card first responder: \(isFirstResponder)")
         for (i, key) in list.components(separatedBy: ",").enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 + 0.6 * Double(i)) { [weak self] in
                 guard let self else { return }
                 if key == "esc" { self.escapePressed(); return }
                 let input = key == "ret" ? "\r" : key
                 let command = self.keyCommands?.first { $0.input == input }
-                print("[HQDebugQuestionKeys] \(key): \(command == nil ? "no command" : "pressed")")
+                print("[InkBotDebugQuestionKeys] \(key): \(command == nil ? "no command" : "pressed")")
                 if let command, let action = command.action { _ = self.perform(action, with: command) }
             }
         }
@@ -531,7 +531,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
 
     // Owner 2026-11-02 (Mac audit #26): the card took no keys. On the Mac it holds the keyboard while it is up (the
     // composer it replaces has gone), so 1–9 pick the matching choice (the number after the last opens "Something
-    // else…"), Return is Next or Send as the field's Return is, and Escape is Skip (`AppDelegate.hqEscape`). While
+    // else…"), Return is Next or Send as the field's Return is, and Escape is Skip (`AppDelegate.inkBotEscape`). While
     // "Something else…" is being typed in, the keys are the field's.
 
     override var canBecomeFirstResponder: Bool { true }
@@ -589,7 +589,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
         showPage(target, focus: true)
         resizeToPage()
         delegate?.dockDraftChanged(self)
-        HQAnnounce.screenChanged(pages[draft.page])
+        InkBotAnnounce.screenChanged(pages[draft.page])
         #if targetEnvironment(macCatalyst)
         takeKeys()
         #endif
@@ -601,8 +601,8 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
         guard let host = superview, window != nil else { return }
         setNeedsLayout()
         host.setNeedsLayout()
-        guard !HQMotion.reduced else { host.layoutIfNeeded(); return }
-        UIView.animate(withDuration: HQMotion.move, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
+        guard !InkBotMotion.reduced else { host.layoutIfNeeded(); return }
+        UIView.animate(withDuration: InkBotMotion.move, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
                        options: [.beginFromCurrentState, .allowUserInteraction]) { host.layoutIfNeeded() }
     }
 
@@ -656,7 +656,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
         c.cornerStyle = .capsule
         c.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(24), bottom: 0, trailing: dp(24))
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
-            var a = a; a.font = HQFont.preferred(.headline); return a
+            var a = a; a.font = InkBotFont.preferred(.headline); return a
         }
         let dictating = isDictating   // [question-dictate] its words aren't in the field yet
         if isLastPage {
@@ -773,7 +773,7 @@ final class QuestionDockView: UIView, KeepsKeyboardOnTap {
     /// The edge line follows the card's whole outline, its bottom corners too (verify round 1: it stopped where the
     /// screen-concentric corners begin, so the outline looked broken).
     private func updateHairline() {
-        hairline.lineWidth = HQShape.pixel(traitCollection.displayScale)
+        hairline.lineWidth = InkBotShape.pixel(traitCollection.displayScale)
         hairline.strokeColor = ChatPalette.separator.resolvedColor(with: traitCollection).cgColor
         let r = bounds
         let half = min(r.width, r.height) / 2
@@ -902,7 +902,7 @@ final class QuestionPageView: UIView, UITextViewDelegate, UITextFieldDelegate {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         let title = UILabel()
-        title.font = HQFont.preferred(.headline)
+        title.font = InkBotFont.preferred(.headline)
         title.adjustsFontForContentSizeCategory = true
         title.textColor = ChatPalette.label
         title.numberOfLines = 0
@@ -912,7 +912,7 @@ final class QuestionPageView: UIView, UITextViewDelegate, UITextFieldDelegate {
         stack.addArrangedSubview(title)
         if question.multiSelect {
             let hint = UILabel()
-            hint.font = HQFont.preferred(.footnote)
+            hint.font = InkBotFont.preferred(.footnote)
             hint.adjustsFontForContentSizeCategory = true
             hint.textColor = ChatPalette.label2
             hint.text = String(localized: "Choose any that apply.")
@@ -1134,7 +1134,7 @@ final class ChoiceRow: UIControl {
         textStack.isUserInteractionEnabled = false
         textStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(textStack)
-        label.font = HQFont.preferred(.body)
+        label.font = InkBotFont.preferred(.body)
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         label.lineBreakMode = .byWordWrapping
@@ -1147,13 +1147,13 @@ final class ChoiceRow: UIControl {
         }
         textStack.addArrangedSubview(label)
         let recommended = choice.map(ClarifyText.isRecommended) ?? false
-        layer.cornerRadius = HQShape.radius(10, .control)          // the pressed fill is a soft block, not a bar across the card
+        layer.cornerRadius = InkBotShape.radius(10, .control)          // the pressed fill is a soft block, not a bar across the card
         layer.cornerCurve = .continuous
         PointerEffects.outline(self) { [weak self] in
             guard let self, self.embedded == nil else { return nil }
             let box = self.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: box, radius: HQShape.radius(10, .control), strong: false)
+            return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(10, .control), strong: false)
         }
         var trailing = textStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -dp(2))
         if recommended {
@@ -1228,7 +1228,7 @@ final class RecommendedTag: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        label.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: HQFont.system(ofSize: HQFont.legibleLiteral(12), weight: .semibold))
+        label.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: InkBotFont.system(ofSize: InkBotFont.legibleLiteral(12), weight: .semibold))
         label.adjustsFontForContentSizeCategory = true
         label.text = String(localized: "Recommended")
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -1333,7 +1333,7 @@ final class Separator: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let h = HQShape.pixel(traitCollection.displayScale)
+        let h = InkBotShape.pixel(traitCollection.displayScale)
         if hair.constant != h { hair.constant = h }
     }
 
@@ -1373,7 +1373,7 @@ final class DockTextField: UIView {
     private let inline: Bool
     /// The text's own insets, before the mic's room.
     private let baseInset: UIEdgeInsets
-    private let micButton = UIButton(type: .system).hqPad()
+    private let micButton = UIButton(type: .system).inkBotPad()
 
     init(placeholder text: String, accessibility: String, inline: Bool = false, multi: Bool = false, oneTimeCode: Bool = false) {
         self.inline = inline
@@ -1386,7 +1386,7 @@ final class DockTextField: UIView {
         layer.cornerRadius = dp(12)
         layer.cornerCurve = .continuous
         textView.backgroundColor = .clear
-        textView.font = HQFont.preferred(.body)
+        textView.font = InkBotFont.preferred(.body)
         textView.adjustsFontForContentSizeCategory = true
         textView.textColor = ChatPalette.label
         textView.textContainerInset = baseInset
@@ -1397,7 +1397,7 @@ final class DockTextField: UIView {
         textView.isHidden = oneTimeCode
         addSubview(textView)
         placeholder.text = text
-        placeholder.font = HQFont.preferred(.body)
+        placeholder.font = InkBotFont.preferred(.body)
         placeholder.adjustsFontForContentSizeCategory = true
         placeholder.textColor = ChatPalette.label3
         placeholder.isAccessibilityElement = false
@@ -1406,7 +1406,7 @@ final class DockTextField: UIView {
         addSubview(placeholder)
         if let otpField {
             otpField.backgroundColor = .clear
-            otpField.font = HQFont.preferred(.body)
+            otpField.font = InkBotFont.preferred(.body)
             otpField.adjustsFontForContentSizeCategory = true
             otpField.textColor = ChatPalette.label
             otpField.tintColor = ChatPalette.caret
@@ -1441,7 +1441,7 @@ final class DockTextField: UIView {
             guard box.width > 0, box.height > 0 else { return nil }
             let side = min(30, min(box.width, box.height))
             let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
         }
         addSubview(micButton)
         var constraints: [NSLayoutConstraint] = [

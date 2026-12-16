@@ -145,8 +145,8 @@ public sealed class BrowserChatCard : UserControl, IDisposable
         }
         else
         {
-            _frame.Background = Kit.Brush("HQPromptCardBrush");
-            _frame.BorderBrush = Kit.Brush("HQPromptEdgeBrush");
+            _frame.Background = Kit.Brush("InkBotPromptCardBrush");
+            _frame.BorderBrush = Kit.Brush("InkBotPromptEdgeBrush");
             _icon.Foreground = Kit.Accent;
         }
     }

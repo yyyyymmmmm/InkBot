@@ -11,7 +11,7 @@ import ObjectiveC
 import UIKit
 
 @MainActor enum MacDockIcon {
-    private static let key = "HQMacAppIcon"
+    private static let key = "InkBotMacAppIcon"
 
     /// The chosen icon's set name ("AppIcon-Feather-Dark" when pinned); nil for the app's own icon, automatic.
     static var chosen: String? {

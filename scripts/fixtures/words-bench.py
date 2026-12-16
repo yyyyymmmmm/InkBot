@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stand-in server for -HQDebugWordsBench (App/Debug/WordsBenchHook.swift): serves a folder's WAVs to the sandboxed
+"""Stand-in server for -InkBotDebugWordsBench (App/Debug/WordsBenchHook.swift): serves a folder's WAVs to the sandboxed
 Mac app and keeps what it heard. Usage: words-bench.py <folder of 16 kHz mono WAVs> [port]. Writes status.txt and
 out.json into that folder."""
 import http.server, os, sys

@@ -64,7 +64,7 @@ nonisolated struct PhoneHistoryStore: Sendable {
         catch { return false }
     }
 
-    /// Every account's history (DEBUG `-HQDebugResetAccounts`).
+    /// Every account's history (DEBUG `-InkBotDebugResetAccounts`).
     func removeAll() {
         try? FileManager.default.removeItem(at: directory)
     }

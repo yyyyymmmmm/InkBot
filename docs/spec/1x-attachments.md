@@ -698,9 +698,9 @@ nonisolated struct MessageAttachment: Hashable, Sendable {
 ```
 
 - `MessageMeta` gains `attachments: [MessageAttachment]` (`N:HermesKit/Chat/ChatMeta.swift:49-66`).
-- Transcript cache: bump the magic to **`HQT2`** (`N:HermesKit/Store/TranscriptCoding.swift:119`); after
+- Transcript cache: bump the magic to **`InkBotT2`** (`N:HermesKit/Store/TranscriptCoding.swift:119`); after
   `attachmentRefs` write the attachments (kind byte, source tag + string, name, optional dims, optional size) and the
-  `image_generate` result of each tool detail (§7.7). An `HQT1` entry must read as a **miss** (fresh read), never a
+  `image_generate` result of each tool detail (§7.7). An `InkBotT1` entry must read as a **miss** (fresh read), never a
   crash. No image bytes, no data URIs, no local file paths survive into the cache: `.local` is written as the gateway
   path it was uploaded to (known from the draft), or skipped if the upload never finished.
 - Pixel sizes learnt by loading an image (§8.3) are written back into the message's attachment, so the next cache paint
@@ -952,7 +952,7 @@ zoomed photo); a click on the photo leaves the chrome where it is, as Preview do
 ### 9.3 Chrome (system bars, glass by the system)
 
 - Navigation bar: leading **close** (`UIBarButtonItem(systemItem: .close)`, label "Close", id `viewer.close`); title.
-  On the Mac it is the trailing **Done** every Mac sheet has (`hqPlaceClose`), drawn as a filled button (white 18 %,
+  On the Mac it is the trailing **Done** every Mac sheet has (`inkBotPlaceClose`), drawn as a filled button (white 18 %,
   capsule; the Desktop Look's corner) so it reads on the black bar (owner 2026-11-18).
 - Bottom toolbar: **Share** (`square.and.arrow.up`, id `viewer.share`) leading; **Save** (`square.and.arrow.down`,
   label "Save", id `viewer.save`) trailing. The web's viewer bar has Share and Done (`R:build/fe-convo-gates.ts:754-756`;
@@ -1107,7 +1107,7 @@ protocol ChatAttachmentSending: AnyObject {
 
 ### 13.3 Changed files
 
-`Hydration.swift` (§7.1), `ChatMeta.swift` (§7.2), `TranscriptCoding.swift` (HQT2), `LiveChatSession.swift`
+`Hydration.swift` (§7.1), `ChatMeta.swift` (§7.2), `TranscriptCoding.swift` (InkBotT2), `LiveChatSession.swift`
 (send/queue/refuse/withdraw with attachments; the pipeline survives `stopObserving`), `LiveChatSession+Sync.swift`
 (display key, §7.1 rule 7), `LiveChatSession+Events.swift` (`image_generate` `tool.complete` result),
 `ChatRow.swift` / `ChatRowModel.swift` / `TextLayout.swift` / `ChatCells.swift` (media, files, generated image),
@@ -1264,7 +1264,7 @@ Never point anything at the owner's gateway (100.101.102.104, `*.ts.net`); never
 6. **Display key:** local `{text:"look", attachments:[photo, report.pdf]}`, inflight `"@file:/x/report.pdf\n\nlook"` and
    stored `"@file:/x/report.pdf\n\nlook\n@image:/u/photo.jpg"` give one key; a refresh after the send leaves exactly one
    user bubble.
-7. **Cache:** HQT2 round-trips attachments, dims and `generatedImage`; an HQT1 file reads as a miss; no `.local`
+7. **Cache:** InkBotT2 round-trips attachments, dims and `generatedImage`; an InkBotT1 file reads as a miss; no `.local`
    source is written.
 8. **Uploader (fake client):** eager start; one at a time; removal cancels and issues `DELETE` for an uploaded folder;
    500 → retry after 2 s → failed; 401 → one refresh → the same body file re-sent; 403 → root re-read once; offline →
@@ -1286,7 +1286,7 @@ Never point anything at the owner's gateway (100.101.102.104, `*.ts.net`); never
 
 ### 15.2 End to end (XCUITest via `scripts/e2e-attachments.sh`, fixture :9723)
 
-Attachments are injected with the DEBUG hook `-HQDebugAttach "<abs path>,<abs path>"` (runs the same import code as
+Attachments are injected with the DEBUG hook `-InkBotDebugAttach "<abs path>,<abs path>"` (runs the same import code as
 the pickers: images through the photo path, others as files; documented in `N:App/Debug/DebugHooks.swift`'s header;
 compiled out of Release). Test media live in `N:UITests/Fixtures/attachments/` (a HEIC with GPS, a PNG, a PDF, a
 33 MB file made at test time).
@@ -1369,7 +1369,7 @@ under 32 MB (location stripped); Save to Photos permission prompt; a PDF from Fi
   stay until the draft is cleared (then `DELETE`).
 - **F6 — `[Image attached at: …]` and user `MEDIA:` lines** are rendered as images natively; the web shows them as
   text. Low risk.
-- **F7 — Transcript cache bump** (HQT2) makes every cached chat read fresh once after the update (no instant paint on
+- **F7 — Transcript cache bump** (InkBotT2) makes every cached chat read fresh once after the update (no instant paint on
   the first open of each chat). Acceptable once; say so in the build notes.
 - **U1 — Hermes `image.attach` result fields** were read from source; no live answer was captured (no real gateway may
   be contacted). The fixture copies the source shape.

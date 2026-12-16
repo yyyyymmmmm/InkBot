@@ -685,7 +685,7 @@ public sealed partial class PluginWebPage : Page, IKeyRefreshing
 
     private void ApplyNativeGround()
     {
-        var bg = Kit.Brush("HQGroupedBrush");
+        var bg = Kit.Brush("InkBotGroupedBrush");
         Background = bg;
         _statusOverlay.Background = bg;
         if (_web != null) _web.DefaultBackgroundColor = ThemeService.ToColor(ThemeService.Tokens.Grouped);
@@ -724,7 +724,7 @@ public sealed partial class PluginWebPage : Page, IKeyRefreshing
 
         _troubleBar.Visibility = Visibility.Collapsed;
         _statusOverlay.Visibility = Visibility.Visible;
-        _statusOverlay.Background = Kit.Brush("HQGroupedBrush");
+        _statusOverlay.Background = Kit.Brush("InkBotGroupedBrush");
 
         var label = _target?.Page.Label ?? "Plugin";
         switch (_phase)

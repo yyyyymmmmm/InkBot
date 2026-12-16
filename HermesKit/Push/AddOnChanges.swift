@@ -17,7 +17,7 @@ nonisolated enum AddOnChanges {
 
     /// Any first-party InkBot plugin published in `yyyyymmmmm/hermes-plugins` (including future `hermes-hq-*`
     /// plugins).
-    static func isHQPlugin(_ plugin: String) -> Bool {
+    static func isInkBotPlugin(_ plugin: String) -> Bool {
         plugin.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("inkbot-")
     }
 

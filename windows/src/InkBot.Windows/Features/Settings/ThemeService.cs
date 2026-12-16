@@ -86,53 +86,53 @@ public static class ThemeService
         ("HyperlinkButtonForeground", t => t.TintText),
         ("HyperlinkButtonForegroundPointerOver", t => t.TintText.Alpha(0.8)),
         ("ListViewItemSelectionIndicatorBrush", t => t.Tint),
-        ("HQPageBrush", t => t.Page),
-        ("HQSidebarBrush", t => t.Sidebar),
+        ("InkBotPageBrush", t => t.Page),
+        ("InkBotSidebarBrush", t => t.Sidebar),
         // [WIN-ROW-FACE-RING-PANEL] The Mac sidebar's panel: what a sidebar face's badges are ringed in.
-        ("HQSidebarPanelBrush", t => t.SidebarPanel),
-        ("HQGroupedBrush", t => t.Grouped),
-        ("HQCardBrush", t => t.GroupedCard),
-        ("HQLabelBrush", t => t.Label),
-        ("HQReplyTextBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
+        ("InkBotSidebarPanelBrush", t => t.SidebarPanel),
+        ("InkBotGroupedBrush", t => t.Grouped),
+        ("InkBotCardBrush", t => t.GroupedCard),
+        ("InkBotLabelBrush", t => t.Label),
+        ("InkBotReplyTextBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
             && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
             ? (Dark ? Hermes.Core.Settings.Rgba.Hex(0xE3E3E3) : Hermes.Core.Settings.Rgba.Hex(0x262626)) : t.Label),
-        ("HQLabel2Brush", t => t.Label2),
-        ("HQLabel3Brush", t => t.Label3),
-        ("HQTintBrush", t => t.Tint),
-        ("HQTintTextBrush", t => t.TintText),
-        ("HQOnTintBrush", t => t.OnTint),
-        ("HQSeparatorBrush", t => t.Separator),
-        ("HQSettingsPaneLineBrush", t => SettingsColumnLayout.PaneLine(t, State.DesktopLook, Dark)),
-        ("HQSettingsMarkBrush", t => Hermes.Core.Shell.DesktopLook.Accent(t.ChosenRow, Dark)),
-        ("HQSettingsFieldBrush", t => t.Fill3),
-        ("HQChosenRowBrush", t => t.ChosenRow.Alpha(t.ChosenRow.A * 0.22)),
-        ("HQPressedBrush", t => t.CellPressed),
-        ("HQBotBubbleBrush", t => t.BotBubble),
-        ("HQReplyFillBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
+        ("InkBotLabel2Brush", t => t.Label2),
+        ("InkBotLabel3Brush", t => t.Label3),
+        ("InkBotTintBrush", t => t.Tint),
+        ("InkBotTintTextBrush", t => t.TintText),
+        ("InkBotOnTintBrush", t => t.OnTint),
+        ("InkBotSeparatorBrush", t => t.Separator),
+        ("InkBotSettingsPaneLineBrush", t => SettingsColumnLayout.PaneLine(t, State.DesktopLook, Dark)),
+        ("InkBotSettingsMarkBrush", t => Hermes.Core.Shell.DesktopLook.Accent(t.ChosenRow, Dark)),
+        ("InkBotSettingsFieldBrush", t => t.Fill3),
+        ("InkBotChosenRowBrush", t => t.ChosenRow.Alpha(t.ChosenRow.A * 0.22)),
+        ("InkBotPressedBrush", t => t.CellPressed),
+        ("InkBotBotBubbleBrush", t => t.BotBubble),
+        ("InkBotReplyFillBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
             && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
             ? (Dark ? Hermes.Core.Settings.Rgba.Hex(0x1B1B1B).Alpha(0.80) : Hermes.Core.Settings.Rgba.Hex(0xF7F7F7).Alpha(0.92)) : t.ReplyFill),
-        ("HQReplyEdgeBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
+        ("InkBotReplyEdgeBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
             && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
             ? Hermes.Core.Settings.Rgba.Clear : t.ReplyEdge),
-        ("HQPromptCardBrush", t => t.PromptCard),
-        ("HQPromptEdgeBrush", t => t.PromptEdge),
-        ("HQMeBubbleBrush", t => t.MeBubble),
-        ("HQMeTextBrush", t => t.MeText),
-        ("HQMeTimeBrush", t => t.MeTime),
-        ("HQMeBorderBrush", t => t.MeBorder),
-        ("HQCodeFillBrush", t => t.CodeFill),
-        ("HQCodeTextBrush", t => t.CodeText),
-        ("HQEditorBrush", t => t.Editor),
-        ("HQRedBrush", t => t.Red),
-        ("HQGreenBrush", t => t.Green),
-        ("HQOrangeBrush", t => t.Orange),
+        ("InkBotPromptCardBrush", t => t.PromptCard),
+        ("InkBotPromptEdgeBrush", t => t.PromptEdge),
+        ("InkBotMeBubbleBrush", t => t.MeBubble),
+        ("InkBotMeTextBrush", t => t.MeText),
+        ("InkBotMeTimeBrush", t => t.MeTime),
+        ("InkBotMeBorderBrush", t => t.MeBorder),
+        ("InkBotCodeFillBrush", t => t.CodeFill),
+        ("InkBotCodeTextBrush", t => t.CodeText),
+        ("InkBotEditorBrush", t => t.Editor),
+        ("InkBotRedBrush", t => t.Red),
+        ("InkBotGreenBrush", t => t.Green),
+        ("InkBotOrangeBrush", t => t.Orange),
         // [crisp-frosted-chrome] Whisper hairline and frosted bar veil (`ddcf7975e`, App/Theme/DesktopFrost.swift).
         ("HQWhisperLineBrush", t => t.WhisperLine),
-        ("HQFrostedBarBrush", t => ThemeResolver.FrostedBarVeil(t, reduceTransparency: !WindowTransparency.IsEnabled || SystemHighContrast)),
+        ("InkBotFrostedBarBrush", t => ThemeResolver.FrostedBarVeil(t, reduceTransparency: !WindowTransparency.IsEnabled || SystemHighContrast)),
         // [window-transparency] Layered desktop glass shell & floating canvas surfaces (`e2f3aaf39`, App/Mac/MacGlassShell.swift).
-        ("HQGlassVeilBrush", _ => WindowTransparency.ShellBackdropColor(ThemeResolver.Resolve(State), Dark, WindowTransparency.IsEnabled && !SystemHighContrast)),
-        ("HQGlassCanvasSurfaceBrush", _ => WindowTransparency.CanvasSurfaceColor(ThemeResolver.Resolve(State), Dark, WindowTransparency.IsEnabled && !SystemHighContrast)),
-        ("HQGlassCanvasBorderBrush", _ => WindowTransparency.CanvasBorderColor(Dark)),
+        ("InkBotGlassVeilBrush", _ => WindowTransparency.ShellBackdropColor(ThemeResolver.Resolve(State), Dark, WindowTransparency.IsEnabled && !SystemHighContrast)),
+        ("InkBotGlassCanvasSurfaceBrush", _ => WindowTransparency.CanvasSurfaceColor(ThemeResolver.Resolve(State), Dark, WindowTransparency.IsEnabled && !SystemHighContrast)),
+        ("InkBotGlassCanvasBorderBrush", _ => WindowTransparency.CanvasBorderColor(Dark)),
     ];
 
     private static readonly Dictionary<string, SolidColorBrush> Brushes = [];
@@ -191,19 +191,19 @@ public static class ThemeService
         }
         _softCardBrush = new AcrylicBrush { AlwaysUseFallback = true };
         _listSoftCardBrush = new AcrylicBrush { AlwaysUseFallback = true };
-        light["HQSoftCardBrush"] = _softCardBrush;
-        dark["HQSoftCardBrush"] = _softCardBrush;
-        light["HQListSoftCardBrush"] = _listSoftCardBrush;
-        dark["HQListSoftCardBrush"] = _listSoftCardBrush;
+        light["InkBotSoftCardBrush"] = _softCardBrush;
+        dark["InkBotSoftCardBrush"] = _softCardBrush;
+        light["InkBotListSoftCardBrush"] = _listSoftCardBrush;
+        dark["InkBotListSoftCardBrush"] = _listSoftCardBrush;
         _softCardStrokeBrush = new SolidColorBrush();
         _listSoftCardStrokeBrush = new SolidColorBrush();
-        Brushes["HQSoftCardStrokeBrush"] = _softCardStrokeBrush;
-        Brushes["HQListSoftCardStrokeBrush"] = _listSoftCardStrokeBrush;
-        light["HQSoftCardStrokeBrush"] = _softCardStrokeBrush;
-        dark["HQSoftCardStrokeBrush"] = _softCardStrokeBrush;
-        light["HQListSoftCardStrokeBrush"] = _listSoftCardStrokeBrush;
-        dark["HQListSoftCardStrokeBrush"] = _listSoftCardStrokeBrush;
-        foreach (var key in new[] { "HQSoftCardBrush", "HQListSoftCardBrush", "HQSoftCardStrokeBrush", "HQListSoftCardStrokeBrush" })
+        Brushes["InkBotSoftCardStrokeBrush"] = _softCardStrokeBrush;
+        Brushes["InkBotListSoftCardStrokeBrush"] = _listSoftCardStrokeBrush;
+        light["InkBotSoftCardStrokeBrush"] = _softCardStrokeBrush;
+        dark["InkBotSoftCardStrokeBrush"] = _softCardStrokeBrush;
+        light["InkBotListSoftCardStrokeBrush"] = _listSoftCardStrokeBrush;
+        dark["InkBotListSoftCardStrokeBrush"] = _listSoftCardStrokeBrush;
+        foreach (var key in new[] { "InkBotSoftCardBrush", "InkBotListSoftCardBrush", "InkBotSoftCardStrokeBrush", "InkBotListSoftCardStrokeBrush" })
         {
             if (Hermes.Core.Shell.HighContrastWalkProof.SystemColourFor(key) is { } element)
             {
@@ -544,7 +544,7 @@ public static class ThemeService
         {
             if (!Set.IsStandardLook)
             {
-                panel.Background = Brushes["HQSidebarBrush"];
+                panel.Background = Brushes["InkBotSidebarBrush"];
                 _paintedRoot = true;
             }
             else if (_paintedRoot)

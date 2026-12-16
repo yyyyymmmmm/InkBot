@@ -50,7 +50,7 @@ nonisolated struct MediaContext: Hashable, Sendable {
     var profile: String
     var storedSessionId: String? = nil
     #if DEBUG
-    /// The demo chats' account (`-HQDemoPage`): its files are read from this Mac's disk.
+    /// The demo chats' account (`-InkBotDemoPage`): its files are read from this Mac's disk.
     static let demoAccount = "demo-local-files"
     #endif
 }

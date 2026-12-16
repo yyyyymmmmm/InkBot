@@ -30,7 +30,7 @@ nonisolated struct MacScreen: Equatable, Sendable {
 actor MacScreenHealthReader {
     enum Route: String, Sendable {
         case current = "/api/plugins/inkbot-screen/health"
-        case hq = "/api/plugins/hermes-hq-screen/health"
+        case inkBot = "/api/plugins/hermes-hq-screen/health"
         case legacy = "/api/plugins/dispatch-screen/health"
     }
 
@@ -52,7 +52,7 @@ actor MacScreenHealthReader {
 
     private func fetch() async throws -> JSONValue? {
         let first = remembered ?? .current
-        let order = [first] + [Route.current, .hq, .legacy].filter { $0 != first }
+        let order = [first] + [Route.current, .inkBot, .legacy].filter { $0 != first }
         for route in order {
             do {
                 let data = try await ScreenTimeout.run(.seconds(8)) { [rest] in try await rest.rest("GET", route.rawValue, query: [], body: nil) }

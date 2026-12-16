@@ -166,7 +166,7 @@ nonisolated enum AttachmentDrop {
             shown.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             host.addSubview(shown)
             shown.alpha = 0
-            UIView.animate(withDuration: HQMotion.quick) { shown.alpha = 1 }   // motion-ok: opacity only
+            UIView.animate(withDuration: InkBotMotion.quick) { shown.alpha = 1 }   // motion-ok: opacity only
             overlay = shown
         }
         host.bringSubviewToFront(shown)
@@ -176,7 +176,7 @@ nonisolated enum AttachmentDrop {
     private func hideOverlay() {
         guard let shown = overlay else { return }
         overlay = nil
-        UIView.animate(withDuration: HQMotion.quick, animations: { shown.alpha = 0 }, completion: { _ in shown.removeFromSuperview() })   // motion-ok: opacity only
+        UIView.animate(withDuration: InkBotMotion.quick, animations: { shown.alpha = 0 }, completion: { _ in shown.removeFromSuperview() })   // motion-ok: opacity only
     }
 
     #if DEBUG
@@ -203,7 +203,7 @@ final class AttachmentDropOverlay: UIView {
         accessibilityIdentifier = "chat.dropOverlay"
         // [refine 2026-12-08] Mac: no page-colour dim over the whole chat (it was 56 %): the dashed outline, its faint
         // tint inside and the card say where the files land. One wash, not three. The iPhone and iPad keep the dim.
-        if !DeviceWord.isMac { backgroundColor = HQPalette.page.withAlphaComponent(0.56) }
+        if !DeviceWord.isMac { backgroundColor = InkBotPalette.page.withAlphaComponent(0.56) }
         outline.lineWidth = 2
         outline.lineDashPattern = [8, 6]
         layer.addSublayer(outline)
@@ -212,10 +212,10 @@ final class AttachmentDropOverlay: UIView {
         card.cornerConfiguration = .corners(radius: .fixed(dp(22)))
         icon.contentMode = .scaleAspectFit
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: MacIdiom.half(30), weight: .medium)
-        title.font = HQFont.preferred(.headline)
+        title.font = InkBotFont.preferred(.headline)
         title.textAlignment = .center
-        detail.font = HQFont.preferred(.subheadline)
-        detail.textColor = HQPalette.label2
+        detail.font = InkBotFont.preferred(.subheadline)
+        detail.textColor = InkBotPalette.label2
         detail.textAlignment = .center
         detail.numberOfLines = 0
         let stack = UIStackView(arrangedSubviews: [icon, title, detail])
@@ -262,7 +262,7 @@ final class AttachmentDropOverlay: UIView {
 
     private func apply() {
         let full = remaining == 0
-        let color = (full ? HQPalette.label2 : tintColor!).resolvedColor(with: traitCollection)
+        let color = (full ? InkBotPalette.label2 : tintColor!).resolvedColor(with: traitCollection)
         outline.strokeColor = color.cgColor
         outline.fillColor = color.withAlphaComponent(0.06).cgColor
         icon.image = UIImage(systemName: full ? "nosign" : "paperclip")

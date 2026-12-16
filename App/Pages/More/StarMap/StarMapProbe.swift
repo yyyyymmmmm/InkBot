@@ -1,8 +1,8 @@
-// DEBUG only. `-HQStarMapProbe YES`: once the Map has framed its graph, a scripted 5 s pan and zoom runs and the time
+// DEBUG only. `-InkBotStarMapProbe YES`: once the Map has framed its graph, a scripted 5 s pan and zoom runs and the time
 // between frames is recorded (docs/spec/3x-morepages.md §17 acceptance 3: no frame over 25 ms after the first
 // second), as `ChatScrollProbe` does for the chat. The result is printed (`[StarMapProbe] …`), noted in the
 // diagnostic log and readable by the UI tests as the value of the element `starmap.probe`.
-// `-HQStarMapDebug YES`: an element `starmap.debug` whose value is JSON (zoom, star counts, where a few stars are on
+// `-InkBotStarMapDebug YES`: an element `starmap.debug` whose value is JSON (zoom, star counts, where a few stars are on
 // screen), so a UI test can tap a real star.
 
 #if DEBUG
@@ -22,7 +22,7 @@ final class StarMapProbe: NSObject {
     private static var current: StarMapProbe?
     private static var ran = false
 
-    static var wanted: Bool { UserDefaults.standard.bool(forKey: "HQStarMapProbe") }
+    static var wanted: Bool { UserDefaults.standard.bool(forKey: "InkBotStarMapProbe") }
 
     static func noteDrawn(stars: Int) { lastDrawn = stars }
     static func noteDraw(seconds: CFTimeInterval) { current?.draws.append(seconds) }
@@ -129,7 +129,7 @@ final class StarMapProbe: NSObject {
 /// The elements the UI tests read.
 struct StarMapDebugElements: View {
     let stage: StarMapStage
-    static let enabled = UserDefaults.standard.bool(forKey: "HQStarMapDebug")
+    static let enabled = UserDefaults.standard.bool(forKey: "InkBotStarMapDebug")
 
     var body: some View {
         if Self.enabled {

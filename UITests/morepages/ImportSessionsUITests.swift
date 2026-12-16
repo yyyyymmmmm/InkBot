@@ -87,7 +87,7 @@ final class ImportSessionsUITests: MorePagesCase {
     // MARK: Acceptance
 
     @MainActor func testU13_ImportSessions() throws {
-        launchSignedIn(["-HQImportForgetBot", "YES"])
+        launchSignedIn(["-InkBotImportForgetBot", "YES"])
         openPage()
         XCTAssertTrue(row(0).waitForExistence(timeout: 20), "the first page")
         XCTAssertTrue(app.staticTexts["Bring a conversation into Hermes and pick up where you left off."].exists)
@@ -181,7 +181,7 @@ final class ImportSessionsUITests: MorePagesCase {
     }
 
     @MainActor func testImport_PreviewShortenedAndEmpty() throws {
-        launchSignedIn(["-HQImportForgetBot", "YES"])
+        launchSignedIn(["-InkBotImportForgetBot", "YES"])
         openPage()
         XCTAssertTrue(row(0).waitForExistence(timeout: 20))
         bringRow(3).tap()
@@ -213,7 +213,7 @@ final class ImportSessionsUITests: MorePagesCase {
 
     @MainActor func testImport_EmptyErrorSearchAndBot() throws {
         try account.control("/__fixture/foreign", ["empty": true])
-        launchSignedIn(["-HQImportForgetBot", "YES"])
+        launchSignedIn(["-InkBotImportForgetBot", "YES"])
         openPage()
         XCTAssertTrue(app.staticTexts["No Conversations Found"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Claude Code and Codex sessions on the computer running Hermes will appear here."].exists)
@@ -273,7 +273,7 @@ final class ImportSessionsUITests: MorePagesCase {
 
     @MainActor func testImport_RapidLoadMoreAndBadRows() throws {
         try account.control("/__fixture/foreign", ["duplicates": true, "bad_rows": true, "delay": 2, "delay_count": 4])
-        launchSignedIn(["-HQImportForgetBot", "YES"])
+        launchSignedIn(["-InkBotImportForgetBot", "YES"])
         openPage()
         XCTAssertTrue(row(0).waitForExistence(timeout: 25), "rows of the wrong shape are skipped, the rest list")
         // Three quick taps while the page is slow: one request.
@@ -289,7 +289,7 @@ final class ImportSessionsUITests: MorePagesCase {
 
     @MainActor func testImport_TwoThousandRowsPaged() throws {
         try account.control("/__fixture/foreign", ["rows": 2000])
-        launchSignedIn(["-HQImportForgetBot", "YES"])
+        launchSignedIn(["-InkBotImportForgetBot", "YES"])
         openPage()
         XCTAssertTrue(row(0).waitForExistence(timeout: 20))
         let started = Date()
@@ -311,7 +311,7 @@ final class ImportSessionsUITests: MorePagesCase {
     }
 
     @MainActor func testImport_RelaunchAndReadOnly() throws {
-        launchSignedIn(["-HQImportForgetBot", "YES"])
+        launchSignedIn(["-InkBotImportForgetBot", "YES"])
         openPage()
         XCTAssertTrue(row(0).waitForExistence(timeout: 20))
         row(0).tap()
@@ -322,7 +322,7 @@ final class ImportSessionsUITests: MorePagesCase {
         XCTAssertTrue(row(0).waitForExistence(timeout: 20), "the page reads again after a relaunch")
 
         // A read-only gateway: the list and the preview read; Import is not offered.
-        again(["-HQDebugReadOnly", "YES"])
+        again(["-InkBotDebugReadOnly", "YES"])
         openPage()
         XCTAssertTrue(row(0).waitForExistence(timeout: 20))
         row(0).tap()

@@ -1,7 +1,7 @@
-// [Mac glass 2026-11-17] DEBUG: `-HQDebugMacShotsHostile <stops>` photographs every frosted, blurred and Liquid Glass
+// [Mac glass 2026-11-17] DEBUG: `-InkBotDebugMacShotsHostile <stops>` photographs every frosted, blurred and Liquid Glass
 // surface the Mac shows with content passing under it, for the owner's "the bottom backdrop filter thing picks up ALL
-// of the color from a text bubble". Run it with `-HQDebugHostile YES` (long own messages, HostileContent.swift), the
-// message colour he uses (`-HQDebugMessageColour '#000000'` light, `'#FFFFFF'` dark) and `-HQDebugGlassCensus YES`
+// of the color from a text bubble". Run it with `-InkBotDebugHostile YES` (long own messages, HostileContent.swift), the
+// message colour he uses (`-InkBotDebugMessageColour '#000000'` light, `'#FFFFFF'` dark) and `-InkBotDebugGlassCensus YES`
 // (every surface listed, `<tour>-glass-census.jsonl`). Stops, comma separated (`all` for every one):
 //   places   each place in the sidebar at rest, then its list scrolled so rows sit under its bar (and a crop of the bar)
 //   chat     the first two bots' chats, newest, then a long own message moved up under the top bar a step at a time
@@ -147,9 +147,9 @@ extension MacShots {
         func walkUp(_ chat: ChatViewController, _ label: String, steps: Int) async {
             let band = CGRect(x: chat.view.convert(chat.view.bounds, to: window).minX, y: 0,
                               width: chat.view.bounds.width, height: 140)
-            // `-HQDebugHostileHold <s>` (calls-pill): how long each step rests before its picture (default 0.9 s), so a
+            // `-InkBotDebugHostileHold <s>` (calls-pill): how long each step rests before its picture (default 0.9 s), so a
             // message can sit under the bar for the system to read it.
-            let hold = max(0.9, UserDefaults.standard.double(forKey: "HQDebugHostileHold"))
+            let hold = max(0.9, UserDefaults.standard.double(forKey: "InkBotDebugHostileHold"))
             for page in 0..<steps {
                 chat.debugScroll(by: chat.tableView.bounds.height * 0.3)
                 try? await Task.sleep(for: .seconds(hold))

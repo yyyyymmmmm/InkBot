@@ -147,7 +147,7 @@ public static class ProductCardsView
                     {
                         Content = expanded ? "Show Less" : $"{count - ListFirst} more ›",
                         Style = ThemeBrushes.Res<Style>("QuietButtonStyle"),
-                        Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+                        Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
                         FontWeight = FontWeights.SemiBold,
                         FontSize = 12.5,
                         Margin = new Thickness(62, 2, 8, 2),
@@ -161,8 +161,8 @@ public static class ProductCardsView
                 {
                     Child = listStack,
                     CornerRadius = new CornerRadius(14),
-                    Background = ThemeBrushes.Get("HQPromptCardBrush"),
-                    BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+                    Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+                    BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
                     BorderThickness = new Thickness(1),
                 });
             }
@@ -237,7 +237,7 @@ public static class ProductCardsView
         if (done)
         {
             var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            status.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 13, Foreground = ThemeBrushes.Get("HQTintTextBrush") });
+            status.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 13, Foreground = ThemeBrushes.Get("InkBotTintTextBrush") });
             status.Children.Add(new TextBlock
             {
                 Text = product.Buyable ? "Asked to buy" : "Watching",
@@ -274,8 +274,8 @@ public static class ProductCardsView
             Child = grid,
             Padding = new Thickness(10),
             CornerRadius = new CornerRadius(14),
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
         };
         card.Tapped += (_, _) => onOpen();
@@ -318,8 +318,8 @@ public static class ProductCardsView
             Content = stack,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(14),
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = width.HasValue ? HorizontalAlignment.Left : HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -363,7 +363,7 @@ public static class ProductCardsView
                 FontSize = 12,
                 FontWeight = ShoppingCards.StockText(product.Stock) != null ? FontWeights.Normal : FontWeights.SemiBold,
                 Foreground = ThemeBrushes.Get(ShoppingCards.StockText(product.Stock) != null
-                    ? "TextFillColorSecondaryBrush" : "HQTintTextBrush"),
+                    ? "TextFillColorSecondaryBrush" : "InkBotTintTextBrush"),
             };
             Grid.SetColumn(acc, 1);
             topLine.Children.Add(acc);
@@ -466,7 +466,7 @@ internal static class ShoppingUi
                 Margin = new Thickness(6),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
-                Background = ThemeBrushes.Get(quiet ? "HQPromptCardBrush" : "AccentFillColorDefaultBrush"),
+                Background = ThemeBrushes.Get(quiet ? "InkBotPromptCardBrush" : "AccentFillColorDefaultBrush"),
                 Child = new TextBlock
                 {
                     Text = pillText,

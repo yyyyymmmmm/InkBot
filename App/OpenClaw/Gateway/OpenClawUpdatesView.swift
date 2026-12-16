@@ -113,11 +113,11 @@ struct OpenClawUpdatesView: View {
     private func commitsRow(behind: Int) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                Text("Commits").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text("Commits").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: dp(8))
                 Text([model.gitUpstreamRef, "\(behind) behind tracked upstream"].compactMap { $0 }.joined(separator: " · "))
                     .font(OCLook.rowNote)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.trailing)
             }
             if !model.updateCommits.isEmpty {
@@ -126,11 +126,11 @@ struct OpenClawUpdatesView: View {
                     ForEach(model.updateCommits.prefix(8)) { commit in
                         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                             Text(String(commit.sha.prefix(7)))
-                                .font(Font.hqSystem(.caption, design: .monospaced))
+                                .font(Font.inkBotSystem(.caption, design: .monospaced))
                                 .foregroundStyle(OCColor.accentText)
                             Text(commit.subject)
-                                .font(Font.hq(.caption))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.caption))
+                                .foregroundStyle(Color.inkBotLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -145,10 +145,10 @@ struct OpenClawUpdatesView: View {
     private var actionsRow: some View {
         VStack(alignment: .leading, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text("Update now").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text("Update now").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 Text("Install the available update and restart the Gateway.")
                     .font(OCLook.rowNote)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if wide {
@@ -226,13 +226,13 @@ struct OpenClawUpdatesView: View {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                         OCDot(tone(run.status))
                         Text(headline(run))
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 0)
                     }
                     Text(attemptLine(run, done: done))
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                     phaseGrid(run, done: done)
                     checks(run)
@@ -286,8 +286,8 @@ struct OpenClawUpdatesView: View {
                 HStack(spacing: dp(6)) {
                     OCDot(phaseTone)
                     Text(phase.prefix(1).uppercased() + phase.dropFirst())
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(index <= done ? Color.hqLabel : Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(index <= done ? Color.inkBotLabel : Color.inkBotLabel2)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -324,23 +324,23 @@ struct OpenClawUpdatesView: View {
             if let failingCheck { failureLine("Failing check", failingCheck) }
             if let reason = run.reason {
                 Text(reason)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(dp(10))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.hqRed.opacity(0.08), in: shape)
-        .overlay { shape.strokeBorder(Color.hqRed.opacity(0.56), lineWidth: HQShape.hairline) }
+        .background(Color.inkBotRed.opacity(0.08), in: shape)
+        .overlay { shape.strokeBorder(Color.inkBotRed.opacity(0.56), lineWidth: InkBotShape.hairline) }
     }
 
     private func failureLine(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-            Text(name).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+            Text(name).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             Text(value)
-                .font(Font.hq(.caption, weight: .medium))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.caption, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -372,7 +372,7 @@ struct OpenClawUpdatesView: View {
         }, content: {
             OCRows {
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text("Release channel").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text("Release channel").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     ViewThatFits(in: .horizontal) {
                         OCSeg(String(localized: "Release channel"), options: Self.channels, selection: $model.updateChannel)
                         Menu {
@@ -441,7 +441,7 @@ struct OpenClawUpdatesView: View {
         if let url = URL(string: "https://docs.openclaw.ai/install/update-troubleshooting") {
             Link(destination: url) {
                 Label("Troubleshoot updates", systemImage: "arrow.up.right.square")
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .foregroundStyle(OCColor.accentText)
             }
         }

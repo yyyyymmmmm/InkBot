@@ -7,7 +7,7 @@
 // session's activation: they are blocking calls into the media server and never run on the main thread (A-P1). The
 // take's state (token, clock, samples) stays on the main actor; the recorder object is only ever touched on that queue.
 //
-// DEBUG builds on the simulator can swap the microphone for a fixture (`-HQDebugMemoFixture`, spec §8.3): the
+// DEBUG builds on the simulator can swap the microphone for a fixture (`-InkBotDebugMemoFixture`, spec §8.3): the
 // simulator's microphone is not reliable, so the fixture writes a synthetic 16 kHz mono WAV with a real waveform.
 
 import AVFAudio
@@ -69,7 +69,7 @@ import os
     private var startInterval: OSSignpostIntervalState?
 
     #if DEBUG && targetEnvironment(simulator)
-    /// The simulator's stand-in microphone (`-HQDebugMemoFixture granted|undetermined|denied`).
+    /// The simulator's stand-in microphone (`-InkBotDebugMemoFixture granted|undetermined|denied`).
     struct Fixture {
         var permission: String = "granted"
         var startDelay: Double = 0.08
@@ -462,14 +462,14 @@ import os
     }
 
     nonisolated static func saveError(_ reason: String) -> NSError {
-        NSError(domain: "HQMemo", code: 3, userInfo: [NSLocalizedDescriptionKey: reason])
+        NSError(domain: "InkBotMemo", code: 3, userInfo: [NSLocalizedDescriptionKey: reason])
     }
 
     /// Why a take couldn't be saved, in words; "" when there are none (the card then says it couldn't be saved on this
     /// phone). A bare code ("iOS error 2003334207") goes to the log, never the card.
     nonisolated static func reason(_ error: any Error) -> String {
         let failure = error as NSError
-        if failure.domain == "HQMemo" { return failure.localizedDescription }
+        if failure.domain == "InkBotMemo" { return failure.localizedDescription }
         AppLog.note("talk", "memo save failed: \(failure.domain) \(failure.code)")
         return ""
     }
@@ -478,7 +478,7 @@ import os
     /// card said "iOS error 561017449" when a call held the microphone. The code itself goes to the log.
     nonisolated static func startReason(_ error: any Error) -> String {
         let failure = error as NSError
-        if failure.domain == "HQMemo" { return failure.localizedDescription }
+        if failure.domain == "InkBotMemo" { return failure.localizedDescription }
         AppLog.note("talk", "microphone didn't start: \(failure.domain) \(failure.code)")
         return microphoneWords(code: failure.code)
     }

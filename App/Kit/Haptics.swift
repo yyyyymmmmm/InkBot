@@ -125,14 +125,14 @@ enum Haptics {
     }
 
     #if DEBUG
-    /// `-HQDebugHapticsProbe YES`: cues are counted instead of played (the Simulator has no Taptic Engine), on a
+    /// `-InkBotDebugHapticsProbe YES`: cues are counted instead of played (the Simulator has no Taptic Engine), on a
     /// one-point element "debug.haptics" whose value reads "count=3 last=selection", so a UI test can tell that the
     /// switch really silences a gesture.
     private static var probeCount = 0
     private static weak var probeView: UIView?
 
     static func installProbeIfAsked() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugHapticsProbe") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugHapticsProbe") else { return }
         sink = { kind in
             probeCount += 1
             showProbe(last: kind.rawValue)
@@ -141,7 +141,7 @@ enum Haptics {
 
     /// Puts the element up before the first cue, so a test can read "count=0".
     static func showProbe(last: String = "none") {
-        guard UserDefaults.standard.bool(forKey: "HQDebugHapticsProbe") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugHapticsProbe") else { return }
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
         guard let window else { return }
         let view = probeView ?? {

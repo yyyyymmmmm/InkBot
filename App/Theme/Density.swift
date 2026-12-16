@@ -10,5 +10,5 @@ enum Density {
 
     /// An iOS-look length at the density in use, × UI Scale. Gutters stay as they are: they line the rows up with the
     /// bars and headers, which don't change.
-    static func ios(_ standard: CGFloat, _ compact: CGFloat) -> CGFloat { HQFont.scaled(Self.compact ? compact : standard) }
+    static func ios(_ standard: CGFloat, _ compact: CGFloat) -> CGFloat { InkBotFont.scaled(Self.compact ? compact : standard) }
 }

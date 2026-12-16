@@ -23,7 +23,7 @@ final class HeadView: UIView {
 
     private var motionIsStill: Bool {
         guard chatHasLiveWork else { return HeadMotionSettings.shared.isStill }
-        return HQMotion.reduced || PowerState.shared.isHot || AppVisibility.shared.isOccludedOrAway
+        return InkBotMotion.reduced || PowerState.shared.isHot || AppVisibility.shared.isOccludedOrAway
     }
 
     /// Seconds into the working rhythm, so a list of busy bots doesn't breathe in unison.
@@ -958,7 +958,7 @@ final class HeadView: UIView {
 
     /// Preferred frame rate for animated bot faces: 60 Hz when cool, 30 Hz when warm or saving power (never 120 Hz).
     private static var actFrameRate: CAFrameRateRange {
-        PowerState.shared.isWarmOrSaving ? HQMotion.pulseFrameRate : HQMotion.smoothFrameRate
+        PowerState.shared.isWarmOrSaving ? InkBotMotion.pulseFrameRate : InkBotMotion.smoothFrameRate
     }
 
     /// 60 Hz C² quintic keyframe animation on `layer`: starts at exact `u = 0` (`beginLocal`) with zero start jerk and
@@ -1173,7 +1173,7 @@ final class HeadView: UIView {
             faces.duration = period
             faces.beginTime = localTime(begin, on: bodyLayer)
             faces.isRemovedOnCompletion = false
-            faces.preferredFrameRateRange = HQMotion.pulseFrameRate
+            faces.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             if act.once { faces.fillMode = .forwards } else { faces.repeatCount = .infinity }
             bodyLayer.add(faces, forKey: "act")
         }
@@ -2522,7 +2522,7 @@ final class HeadView: UIView {
             sway.duration = 2.6
             sway.repeatCount = .infinity
             sway.beginTime = now - phase
-            sway.preferredFrameRateRange = HQMotion.pulseFrameRate
+            sway.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             mover.add(sway, forKey: "work")
             guard record.theme == "robot" else { return }
             // The look is in the face's own units, which the robot's visor scales by k.
@@ -2536,7 +2536,7 @@ final class HeadView: UIView {
             look.duration = 2.6
             look.repeatCount = .infinity
             look.beginTime = now - phase
-            look.preferredFrameRateRange = HQMotion.pulseFrameRate
+            look.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             eyesLayer.add(look, forKey: "look")
         case "pixel":
             // dh-bob: up 24 units and back in two held steps a second.
@@ -2547,7 +2547,7 @@ final class HeadView: UIView {
             bob.duration = 1
             bob.repeatCount = .infinity
             bob.beginTime = now - phase
-            bob.preferredFrameRateRange = HQMotion.pulseFrameRate
+            bob.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             mover.add(bob, forKey: "work")
         default:
             break
@@ -2584,7 +2584,7 @@ final class HeadMotionSettings {
     }
 
     private static func readStill() -> Bool {
-        HQMotion.decorativeStill || AppVisibility.shared.isOccludedOrAway   // [settings] Reduce Motion, Low Power Mode, heat, or hidden/occluded Mac window
+        InkBotMotion.decorativeStill || AppVisibility.shared.isOccludedOrAway   // [settings] Reduce Motion, Low Power Mode, heat, or hidden/occluded Mac window
     }
 
     /// Adds a view to tell about changes (held weakly; a freed view simply drops out).
@@ -2709,7 +2709,7 @@ private struct SmallHeadPicture: View {
             if let picture {
                 Image(uiImage: picture).resizable().interpolation(.high)
             } else {
-                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Color.hqFill3)
+                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Color.inkBotFill3)
             }
         }
         .task(id: key) {

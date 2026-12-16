@@ -69,23 +69,23 @@ private func set(look: Bool, scale: Int = 100) -> ThemeSet {
 
     @Test func uikitButtonsAreGlassWithTheLookOffAndOutlinedWithItOn() {
         ThemeTable.$testSet.withValue(set(look: false)) {
-            #expect(UIButton.Configuration.hqGlass().background.strokeWidth == UIButton.Configuration.glass().background.strokeWidth)
-            #expect(UIButton.Configuration.hqGlass().cornerStyle == UIButton.Configuration.glass().cornerStyle)
+            #expect(UIButton.Configuration.inkBotGlass().background.strokeWidth == UIButton.Configuration.glass().background.strokeWidth)
+            #expect(UIButton.Configuration.inkBotGlass().cornerStyle == UIButton.Configuration.glass().cornerStyle)
         }
         ThemeTable.$testSet.withValue(set(look: true)) {
-            let outlined = UIButton.Configuration.hqGlass()
+            let outlined = UIButton.Configuration.inkBotGlass()
             #expect(outlined.background.strokeWidth == 1)
             #expect(outlined.background.cornerRadius == 4)
-            #expect(UIButton.Configuration.hqProminentGlass().background.cornerRadius == 4)
+            #expect(UIButton.Configuration.inkBotProminentGlass().background.cornerRadius == 4)
         }
     }
 
     @Test func segmentsAreOutlinedOnlyInTheLook() {
         let control = UISegmentedControl(items: ["Head", "Upload"])
-        HQSegmentStyle.apply(control, desktop: true)
+        InkBotSegmentStyle.apply(control, desktop: true)
         #expect(control.backgroundImage(for: .normal, barMetrics: .default) != nil)
         #expect(control.backgroundImage(for: .selected, barMetrics: .default) != nil)
-        HQSegmentStyle.apply(control, desktop: false)
+        InkBotSegmentStyle.apply(control, desktop: false)
         #expect(control.backgroundImage(for: .normal, barMetrics: .default) == nil)
         #expect(control.dividerImage(forLeftSegmentState: .normal, rightSegmentState: .normal, barMetrics: .default) == nil)
     }

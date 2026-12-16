@@ -191,9 +191,9 @@ public class GoalsTests
         Assert.False(fold.Folded);
         fold.Folded = true;
         Assert.True(new GoalShelfFold(prefs).Folded);
-        Assert.Equal("true", prefs.Get("HQGoalShelfFolded"));
+        Assert.Equal("true", prefs.Get("InkBotGoalShelfFolded"));
         fold.Folded = false;
-        Assert.Null(prefs.Get("HQGoalShelfFolded"));
+        Assert.Null(prefs.Get("InkBotGoalShelfFolded"));
         Assert.Equal(((byte)0xFF, (byte)0x95, (byte)0x00), GoalTints.Rgb("orange"));
         Assert.Equal(GoalTints.Rgb("blue"), GoalTints.Rgb("plaid"));
     }

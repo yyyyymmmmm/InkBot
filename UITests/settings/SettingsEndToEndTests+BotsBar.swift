@@ -169,7 +169,7 @@ extension SettingsEndToEndTests {
 
         // A relaunch with the saved sign-in: the order is kept.
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(app.cells["bot-tile-default"].waitForExistence(timeout: 20), "signed in still")
         XCTAssertTrue(waitUntil(timeout: 5) { app.cells["bot-tile-default"].frame.midX > app.cells["bot-tile-inbox"].frame.midX },

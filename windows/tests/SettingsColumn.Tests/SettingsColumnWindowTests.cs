@@ -35,7 +35,7 @@ public sealed class SettingsColumnWindowTests : IDisposable
         ThemeService.Dark = false;
         ThemeService.Set(ThemeState.Default, false);
         foreach (var name in new[] { "Light", "Dark", "HighContrast" })
-            Application.Current.Resources.ThemeDictionaries[name] = new ResourceDictionary { ["HQSettingsMarkBrush"] = new Brush(name + ":mark") };
+            Application.Current.Resources.ThemeDictionaries[name] = new ResourceDictionary { ["InkBotSettingsMarkBrush"] = new Brush(name + ":mark") };
         Open();
     }
 
@@ -180,20 +180,20 @@ public sealed class SettingsColumnWindowTests : IDisposable
             var label = gatewayMarked ? (TextBlock)((StackPanel)row.Children[1]).Children[0] : (TextBlock)row.Children[1];
             var icon = (FontIcon)row.Children[0];
             string Ink(string normal, string contrast) => hc ? $"contrast:{revision}:{contrast}" : $"{(dark ? "dark" : "light")}:{normal}";
-            Assert.Equal(Ink("HQSettingsMarkBrush", "Highlight"), row.Background?.Key);
-            Assert.Equal(Ink("HQLabelBrush", "HighlightText"), label.Foreground?.Key);
-            Assert.Equal(Ink("HQTintTextBrush", "HighlightText"), icon.Foreground?.Key);
+            Assert.Equal(Ink("InkBotSettingsMarkBrush", "Highlight"), row.Background?.Key);
+            Assert.Equal(Ink("InkBotLabelBrush", "HighlightText"), label.Foreground?.Key);
+            Assert.Equal(Ink("InkBotTintTextBrush", "HighlightText"), icon.Foreground?.Key);
             Assert.Equal(hc ? ElementHighContrastAdjustment.None : ElementHighContrastAdjustment.Application, label.HighContrastAdjustment);
             if (gatewayMarked)
             {
                 var address = (Grid)((StackPanel)row.Children[1]).Children[1];
-                Assert.Equal(Ink("HQLabel2Brush", "HighlightText"), ((TextBlock)address.Children[0]).Foreground?.Key);
+                Assert.Equal(Ink("InkBotLabel2Brush", "HighlightText"), ((TextBlock)address.Children[0]).Foreground?.Key);
             }
             var other = (Grid)Item(SettingsCategory.Gateway).Content!;
-            Assert.Null(other.Background); Assert.Equal(hc ? null : Ink("HQLabelBrush", ""), ((TextBlock)other.Children[1]).Foreground?.Key);
-            Assert.Equal(Ink("HQSettingsPaneLineBrush", "WindowText"), Divider.Background?.Key);
-            Assert.Equal(Ink("HQSettingsFieldBrush", "Window"), Search.Background?.Key); Assert.Equal(hc ? 1 : 0, Search.BorderThickness.Left);
-            Assert.Equal(Ink("HQGroupedBrush", "Window"), Page.Background?.Key);
+            Assert.Null(other.Background); Assert.Equal(hc ? null : Ink("InkBotLabelBrush", ""), ((TextBlock)other.Children[1]).Foreground?.Key);
+            Assert.Equal(Ink("InkBotSettingsPaneLineBrush", "WindowText"), Divider.Background?.Key);
+            Assert.Equal(Ink("InkBotSettingsFieldBrush", "Window"), Search.Background?.Key); Assert.Equal(hc ? 1 : 0, Search.BorderThickness.Left);
+            Assert.Equal(Ink("InkBotGroupedBrush", "Window"), Page.Background?.Key);
             Assert.True(((ListViewItem)focused!).UseSystemFocusVisuals); Assert.Same(focused, List.FocusedItem); Assert.Same(form, Form.Child);
         }
         Check(false, 0);
@@ -443,7 +443,7 @@ public sealed class SettingsColumnWindowTests : IDisposable
         ThemeService.Set(ThemeState.Default with { UiScalePercent = percent }, false); Column.XamlRoot.Dpi(dpi);
         Page.ShowCategory(SettingsCategory.About); List.FocusArrow(Index(SettingsCategory.Appearance));
         var item = Item(SettingsCategory.About); var row = (Grid)item.Content!;
-        Assert.Equal("light:HQSettingsMarkBrush", row.Background?.Key); // the owner painted, not just the list's slot
+        Assert.Equal("light:InkBotSettingsMarkBrush", row.Background?.Key); // the owner painted, not just the list's slot
         Assert.Equal(item.CornerRadius, row.CornerRadius); Assert.True(row.CornerRadius.Radius > 0);
         var searchBox = (Grid)Stack.Children[0];
         Assert.All(new FrameworkElement[] { Stack, searchBox, Search, List, item, row }, e => Assert.Equal(HorizontalAlignment.Stretch, e.HorizontalAlignment));

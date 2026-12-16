@@ -4,8 +4,8 @@ using Hermes.Core.Shell;
 
 namespace Hermes.Core.Tests;
 
-/// Settings in a window of its own, as App/Mac/MacSettingsWindow.swift, App/Root/KeyCommands.swift (hqSettings,
-/// hqCloseChat, settingsEscape) and App/Settings/SettingsRootView.swift (the category it opens on) decide it (93f984bb1).
+/// Settings in a window of its own, as App/Mac/MacSettingsWindow.swift, App/Root/KeyCommands.swift (inkBotSettings,
+/// inkBotCloseChat, settingsEscape) and App/Settings/SettingsRootView.swift (the category it opens on) decide it (93f984bb1).
 public class SettingsWindowTests
 {
     private sealed class Win { }

@@ -1,55 +1,55 @@
-// [design-system] Semantic status pill / badge primitive (`HQBadge`).
-// Uses WCAG-clamped `HQTone` colours + `HQSemanticTint`, adapts shape between Native (capsule) and
-// Desktop Look (4 pt box via `HQPill`), scales with `dp(...)`, and honours Differentiate Without Colour
+// [design-system] Semantic status pill / badge primitive (`InkBotBadge`).
+// Uses WCAG-clamped `InkBotTone` colours + `InkBotSemanticTint`, adapts shape between Native (capsule) and
+// Desktop Look (4 pt box via `InkBotPill`), scales with `dp(...)`, and honours Differentiate Without Colour
 // by swapping colour-only status dots for distinct glyphs.
 
 import SwiftUI
 
-nonisolated enum HQBadgeStyle: String, CaseIterable, Sendable, Hashable {
+nonisolated enum InkBotBadgeStyle: String, CaseIterable, Sendable, Hashable {
     case soft
     case outline
     case solid
 }
 
-struct HQBadge: View {
+struct InkBotBadge: View {
     var text: String
-    var tone: HQTone = .neutral
-    var style: HQBadgeStyle = .soft
+    var tone: InkBotTone = .neutral
+    var style: InkBotBadgeStyle = .soft
     var symbol: String? = nil
     var showsDot: Bool = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.hqGlassSheet) private var glass
+    @Environment(\.inkBotGlassSheet) private var glass
 
     var body: some View {
-        let colors = HQBadgeColors.current(tone, style: style, dark: scheme == .dark,
-                                           high: contrast == .increased || HQAccessibility.overrides.contrast,
+        let colors = InkBotBadgeColors.current(tone, style: style, dark: scheme == .dark,
+                                           high: contrast == .increased || InkBotAccessibility.overrides.contrast,
                                            opaque: reduceTransparency || glass || BackdropCards.live)
         let foregroundColor = Color(uiColor: colors.ink.uiColor)
-        HStack(spacing: dp(HQSpace.s4)) {
+        HStack(spacing: dp(InkBotSpace.s4)) {
             if let resolvedSymbol {
                 Image(systemName: resolvedSymbol)
-                    .font(Font.hq(.caption2, weight: .semibold))
+                    .font(Font.inkBot(.caption2, weight: .semibold))
                     .accessibilityHidden(true)
             } else if showsDot {
                 Circle()
                     .fill(foregroundColor)
-                    .frame(width: dp(HQSpace.s6), height: dp(HQSpace.s6))
+                    .frame(width: dp(InkBotSpace.s6), height: dp(InkBotSpace.s6))
                     .accessibilityHidden(true)
             }
             Text(text)
-                .font(Font.hq(.caption, weight: .semibold))
+                .font(Font.inkBot(.caption, weight: .semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(foregroundColor)
-        .padding(.horizontal, dp(HQSpace.s8))
-        .padding(.vertical, dp(HQSpace.s2))
-        .background(HQPill().fill(Color(uiColor: colors.fill.uiColor)))
+        .padding(.horizontal, dp(InkBotSpace.s8))
+        .padding(.vertical, dp(InkBotSpace.s2))
+        .background(InkBotPill().fill(Color(uiColor: colors.fill.uiColor)))
         .overlay {
             if style == .outline || Theme.isDesktop {
-                HQPill().strokeBorder(tone.borderColor, lineWidth: HQShape.hairline)
+                InkBotPill().strokeBorder(tone.borderColor, lineWidth: InkBotShape.hairline)
             }
         }
         .accessibilityElement(children: .combine)
@@ -57,7 +57,7 @@ struct HQBadge: View {
 
     private var resolvedSymbol: String? {
         if let symbol { return symbol }
-        if showsDot && HQAccessibility.differentiateWithoutColour {
+        if showsDot && InkBotAccessibility.differentiateWithoutColour {
             return tone.defaultSymbolName
         }
         return nil
@@ -66,13 +66,13 @@ struct HQBadge: View {
 
 /// Check the finished badge on the surfaces that host it. On glass and pictures, flatten the wash
 /// onto the page first so unrelated content underneath cannot change the contrast.
-nonisolated struct HQBadgeColors {
+nonisolated struct InkBotBadgeColors {
     let ink: RGBA
     let fill: RGBA
 
     private struct Key: Hashable {
-        let tone: HQTone
-        let style: HQBadgeStyle
+        let tone: InkBotTone
+        let style: InkBotBadgeStyle
         let dark: Bool
         let high: Bool
         let opaque: Bool
@@ -81,7 +81,7 @@ nonisolated struct HQBadgeColors {
     @MainActor private static var generation = -1
     @MainActor private static var cache: [Key: Self] = [:]
 
-    @MainActor static func current(_ tone: HQTone, style: HQBadgeStyle, dark: Bool, high: Bool, opaque: Bool) -> Self {
+    @MainActor static func current(_ tone: InkBotTone, style: InkBotBadgeStyle, dark: Bool, high: Bool, opaque: Bool) -> Self {
         let id = Theme.shared.generation
         if id != generation {
             generation = id
@@ -98,7 +98,7 @@ nonisolated struct HQBadgeColors {
         return colors
     }
 
-    static func resolve(_ tone: HQTone, style: HQBadgeStyle, tokens t: ThemeTokens,
+    static func resolve(_ tone: InkBotTone, style: InkBotBadgeStyle, tokens t: ThemeTokens,
                         dark: Bool, high: Bool, opaque: Bool) -> Self {
         let tint: RGBA
         let label: RGBA
@@ -113,7 +113,7 @@ nonisolated struct HQBadgeColors {
         let fill: RGBA
         switch style {
         case .outline: fill = tint.alpha(0)
-        case .soft: fill = tone == .neutral ? tint : tint.alpha(HQSemanticTint.fillOpacity(dark: dark, high: high))
+        case .soft: fill = tone == .neutral ? tint : tint.alpha(InkBotSemanticTint.fillOpacity(dark: dark, high: high))
         case .solid: fill = tint
         }
         let source = style == .solid ? solidLabel : label

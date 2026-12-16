@@ -463,7 +463,7 @@ import UIKit
                 DebugHooks.recordText(text, as: "copy.txt")
                 #endif
                 Haptics.play(.success)
-                HQToast.copied(over: chat?.view)
+                InkBotToast.copied(over: chat?.view)
             },
             item(String(localized: "Reply"), "arrowshape.turn.up.left", id: "reply") { [weak self] in self?.reply(to: entry) },
         ]
@@ -510,9 +510,9 @@ private func roomGlass(radius: CGFloat?, tint: UIColor? = nil, interactive: Bool
 
 private func roomLabel(_ style: UIFont.TextStyle, weight: UIFont.Weight = .regular, color: UIColor, lines: Int = 1) -> UILabel {
     let label = UILabel()
-    let base = HQFont.preferred(style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+    let base = InkBotFont.preferred(style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
     // The style's size already carries UI Scale; `face` only sets the weight (`system` scaled it twice: Mac polish #71).
-    label.font = UIFontMetrics(forTextStyle: style).scaledFont(for: HQFont.face(ofSize: base.pointSize, weight: weight))
+    label.font = UIFontMetrics(forTextStyle: style).scaledFont(for: InkBotFont.face(ofSize: base.pointSize, weight: weight))
     label.adjustsFontForContentSizeCategory = true
     label.textColor = color
     label.numberOfLines = lines
@@ -525,7 +525,7 @@ private func roomLabel(_ style: UIFont.TextStyle, weight: UIFont.Weight = .regul
 private func roomButtonFont(_ style: UIFont.TextStyle, bold: Bool = false) -> UIFont {
     let size = UIApplication.shared.preferredContentSizeCategory
     let held = size > .accessibilityLarge ? UIContentSizeCategory.accessibilityLarge : size
-    let font = HQFont.preferred(style, compatibleWith: UITraitCollection(preferredContentSizeCategory: held))
+    let font = InkBotFont.preferred(style, compatibleWith: UITraitCollection(preferredContentSizeCategory: held))
     return bold ? font.bold() : font
 }
 
@@ -535,7 +535,7 @@ final class RoomReplyChip: UIView {
     private let glass = roomGlass(radius: 18)
     private let header = roomLabel(.footnote, weight: .semibold, color: ChatPalette.tintText)
     private let line = roomLabel(.footnote, color: ChatPalette.label2)
-    private let close = UIButton(type: .system).hqPad()
+    private let close = UIButton(type: .system).inkBotPad()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -589,8 +589,8 @@ final class RoomPausedCapsule: UIView {
     var onResume: (() -> Void)?
     var onShow: (() -> Void)?
     private let glass = roomGlass(radius: nil)
-    private let words = UIButton(type: .system).hqPad()
-    private let resume = UIButton(type: .system).hqPad()
+    private let words = UIButton(type: .system).inkBotPad()
+    private let resume = UIButton(type: .system).inkBotPad()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -659,7 +659,7 @@ final class RoomContinueCapsule: UIView {
     var onContinue: (() -> Void)?
     private let glass = roomGlass(radius: nil)
     private let label = roomLabel(.subheadline, color: ChatPalette.label)
-    private let button = UIButton(type: .system).hqPad()
+    private let button = UIButton(type: .system).inkBotPad()
     private var busy = false
 
     override init(frame: CGRect) {
@@ -715,8 +715,8 @@ final class RoomHostedApprovalCard: UIView {
     private let glass = roomGlass(radius: 18)
     private let titleLabel = roomLabel(.subheadline, weight: .semibold, color: ChatPalette.label, lines: 2)
     private let detailLabel = roomLabel(.footnote, color: ChatPalette.label2, lines: 4)
-    private let allowButton = UIButton(type: .system).hqPad()
-    private let denyButton = UIButton(type: .system).hqPad()
+    private let allowButton = UIButton(type: .system).inkBotPad()
+    private let denyButton = UIButton(type: .system).inkBotPad()
     private var currentAction: HostedPendingAction?
     private var lastKey = ""
 
@@ -925,7 +925,7 @@ private final class RoomMentionRow: UIControl {
             #if targetEnvironment(macCatalyst)
             radius = MacSelection.radius
             #else
-            radius = HQShape.radius(8, .control)
+            radius = InkBotShape.radius(8, .control)
             #endif
             return PointerEffects.Outline(rect: self.bounds.insetBy(dx: dp(4), dy: 1), radius: radius, strong: false)
         }
@@ -960,10 +960,10 @@ final class RoomEmptyView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         accessibilityIdentifier = "room.empty"
-        // [design-study step 2] The one empty state's title and line (`HQEmptyState`); the avatar stands for its symbol.
-        HQEmptyState.styleTitle(name)
-        HQEmptyState.styleText(members)
-        HQEmptyState.styleText(hint)
+        // [design-study step 2] The one empty state's title and line (`InkBotEmptyState`); the avatar stands for its symbol.
+        InkBotEmptyState.styleTitle(name)
+        InkBotEmptyState.styleText(members)
+        InkBotEmptyState.styleText(hint)
         name.textColor = ChatPalette.label
         members.textColor = ChatPalette.label2
         hint.textColor = ChatPalette.label2
@@ -974,7 +974,7 @@ final class RoomEmptyView: UIView {
         avatar.translatesAutoresizingMaskIntoConstraints = false
         stack.addArrangedSubview(avatar)
         [name, members, hint].forEach(stack.addArrangedSubview)
-        HQEmptyState.styleStack(stack, symbol: avatar)
+        InkBotEmptyState.styleStack(stack, symbol: avatar)
         stack.alignment = .center
         addSubview(stack)
         NSLayoutConstraint.activate([avatar.widthAnchor.constraint(equalToConstant: dp(56)), avatar.heightAnchor.constraint(equalToConstant: dp(56))])
@@ -1015,5 +1015,5 @@ final class RoomEmptyView: UIView {
 
 private extension UIFont {
     /// This font's size (already scaled), semibold (Mac polish #71).
-    func bold() -> UIFont { HQFont.face(ofSize: pointSize, weight: .semibold) }
+    func bold() -> UIFont { InkBotFont.face(ofSize: pointSize, weight: .semibold) }
 }

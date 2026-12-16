@@ -58,7 +58,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     var onStop: (() -> Void)?
     /// How a composer height change should be animated by the host screen.
     enum HeightChangeStyle {
-        /// Normal typing growth/shrink (1 line at a time): quick fade curve (`HQMotion.fade`).
+        /// Normal typing growth/shrink (1 line at a time): quick fade curve (`InkBotMotion.fade`).
         case line
         /// [mac] Expand / collapse toggle: silky, interruptible spring with frame-locked masks & shadow.
         case expandToggle
@@ -424,7 +424,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// [ui-sizing 2026-11-09] At least 44, and room for the chip's title over its status: a fixed 44 held them
     /// touching at 100 % and clipped them from about 125 % (UI Scale or a larger text size).
     static var memoChipHeight: CGFloat {
-        max(44, ceil(HQFont.preferred(.subheadline).lineHeight + HQFont.preferred(.caption1).lineHeight) + MacIdiom.pt(10))
+        max(44, ceil(InkBotFont.preferred(.subheadline).lineHeight + InkBotFont.preferred(.caption1).lineHeight) + MacIdiom.pt(10))
     }
     private var chipExtra: CGFloat { memoChip == nil ? 0 : Self.memoChipHeight + dp(8) }
     /// The recorder's row, inside the field's glass (the field keeps its height; the text view goes invisible).
@@ -448,7 +448,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             guard (oldValue == nil) != (recorderContent == nil) else { return }
             leadingRevealToken += 1
             let wide = recorderContent != nil
-            guard window != nil, !HQMotion.reduced else { leadingHeld = false; return }
+            guard window != nil, !InkBotMotion.reduced else { leadingHeld = false; return }
             if wide {
                 for view in leadingViews where !(recorderKeepsPlus && view !== commandsButton && view !== shieldButton) {
                     view.isHidden = true
@@ -459,7 +459,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             if !wide { leadingHeld = true }
             recorderContent?.frame = field.contentView.bounds
             recorderContent?.layoutIfNeeded()
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: Reduce Motion returned in the guard above
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: Reduce Motion returned in the guard above
                 self.layoutIfNeeded()
             }
             if !wide { revealLeading(after: 0.15, token: leadingRevealToken) }
@@ -488,7 +488,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
                 let target = view.alpha          // ☰ dims itself while disabled
                 view.alpha = 0
                 view.isHidden = false
-                UIView.animate(withDuration: HQMotion.quick, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) { view.alpha = target }   // motion-ok: opacity only
+                UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) { view.alpha = target }   // motion-ok: opacity only
             }
         }
     }
@@ -579,7 +579,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             let inlineTop = inlineTopHeight(forBubbleWidth: bubbleW)
             UIView.performWithoutAnimation { heardView.frame = heardFrame(fieldW: field.bounds.width, fieldX: fieldFrame.minX, inlineTop: inlineTop) }
         }
-        HQMotion.animate(shown ? 0.2 : 0.12, options: [.beginFromCurrentState, .allowUserInteraction]) {
+        InkBotMotion.animate(shown ? 0.2 : 0.12, options: [.beginFromCurrentState, .allowUserInteraction]) {
             self.heardView.alpha = shown ? 1 : 0
         } completion: { _ in
             if !self.heardVisible { self.heardView.isHidden = true }
@@ -670,11 +670,11 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     func refreshModelChip() {
         let title = modelChipTitle?().flatMap { $0.name.isEmpty ? nil : $0 }
         guard title != modelChip.title else { return }
-        let resizes = modelChip.title != nil && !modelChip.isHidden && window != nil && appliedSide >= 0 && UIView.areAnimationsEnabled && !HQMotion.reduced
+        let resizes = modelChip.title != nil && !modelChip.isHidden && window != nil && appliedSide >= 0 && UIView.areAnimationsEnabled && !InkBotMotion.reduced
         modelChip.title = title
         setNeedsLayout()
         guard resizes else { return }
-        UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: Reduce Motion skips it (above)
+        UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: Reduce Motion skips it (above)
             self.layoutIfNeeded()
         }
     }
@@ -709,7 +709,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         desk || (!hasText && attachments == 0)
     }
 
-    private var voiceControlStep: CGFloat { max(44, ChatMetrics.control) + HQSpace.s2 }
+    private var voiceControlStep: CGFloat { max(44, ChatMetrics.control) + InkBotSpace.s2 }
     private var pairedVoiceControls: Bool { barMode && talkAvailable && micAvailable }
 
     private var micShown: Bool {
@@ -1071,7 +1071,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     var boxTrim: CGFloat {
         guard Self.macPlainBox, !expanded, !hasInlineHeader else { return 0 }
         let inset = compactTextInsets
-        let font = textView.font ?? HQFont.preferred(.body)
+        let font = textView.font ?? InkBotFont.preferred(.body)
         let key = "\(font.fontName)-\(font.pointSize)-\(inset.top)-\(inset.bottom)"
         if oneLineFit?.key != key {
             let probe = UITextView()
@@ -1097,7 +1097,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     }
 
     #if DEBUG
-    private static let traceLayout = ProcessInfo.processInfo.arguments.contains("-HQDemoTraceComposer")
+    private static let traceLayout = ProcessInfo.processInfo.arguments.contains("-InkBotDemoTraceComposer")
     #endif
 
     override func layoutSubviews() {
@@ -1248,7 +1248,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         if let topAccessory {
             if hasTray {
                 topAccessory.isHidden = false
-                let borderInset: CGFloat = oneBox ? HQShape.pixel(traitCollection.displayScale) : 0
+                let borderInset: CGFloat = oneBox ? InkBotShape.pixel(traitCollection.displayScale) : 0
                 if let tray = topAccessory as? AttachmentTrayView {
                     tray.inlineSideInset = max(0, sidePad - borderInset)
                     tray.tileCornerRadius = max(dp(10), min(dp(14), innerRadius))
@@ -1338,8 +1338,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// where it lands in the window, so a one-pixel border draws as one sharp row and column.
     private static func macPixelSnapped(_ rect: CGRect, in host: UIView) -> CGRect {
         let onWindow = host.convert(rect, to: nil)
-        let left = HQShape.pixelNudge(onWindow.minX), right = HQShape.pixelNudge(onWindow.maxX)
-        let top = HQShape.pixelNudge(onWindow.minY), bottom = HQShape.pixelNudge(onWindow.maxY)
+        let left = InkBotShape.pixelNudge(onWindow.minX), right = InkBotShape.pixelNudge(onWindow.maxX)
+        let top = InkBotShape.pixelNudge(onWindow.minY), bottom = InkBotShape.pixelNudge(onWindow.maxY)
         return CGRect(x: rect.minX + left, y: rect.minY + top,
                       width: max(0, rect.width - left + right), height: max(0, rect.height - top + bottom))
     }
@@ -1400,7 +1400,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
                 : min(box.height / 2, dp(32))
             desktopBox.layer.cornerRadius = cornerR
             desktopBox.layer.cornerCurve = .continuous
-            let border = HQShape.pixel(traitCollection.displayScale)
+            let border = InkBotShape.pixel(traitCollection.displayScale)
             desktopBox.layer.borderWidth = border
             if !desktopBoxShadow.isHidden {   // [refine 2026-12-08] never on the Mac
                 let dark = traitCollection.userInterfaceStyle == .dark
@@ -1487,8 +1487,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         syncMicPlacement()
         recomputeHeight(notify: true)
         setNeedsLayout()
-        guard animated, window != nil, !HQMotion.reduced else { return }
-        UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: Reduce Motion returned in the guard above
+        guard animated, window != nil, !InkBotMotion.reduced else { return }
+        UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: Reduce Motion returned in the guard above
             self.layoutIfNeeded()
         }
     }
@@ -1862,13 +1862,13 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         guard offered != macExpandOffered else { return }
         macExpandOffered = offered
         #if targetEnvironment(macCatalyst)
-        let animate = window != nil && !HQMotion.reduced
+        let animate = window != nil && !InkBotMotion.reduced
         if offered {
             macExpandButton.isHidden = false
             macResizeGrip.isHidden = false
             if animate {
                 macExpandButton.transform = CGAffineTransform(scaleX: 0.86, y: 0.86)
-                UIView.animate(withDuration: HQMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: guarded by !HQMotion.reduced
+                UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: guarded by !InkBotMotion.reduced
                     self.macExpandButton.alpha = 1
                     self.macExpandButton.transform = .identity
                 }
@@ -1879,7 +1879,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         } else {
             macResizeGrip.isHidden = true
             if animate {
-                UIView.animate(withDuration: HQMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {   // motion-ok: guarded by !HQMotion.reduced
+                UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {   // motion-ok: guarded by !InkBotMotion.reduced
                     self.macExpandButton.alpha = 0
                     self.macExpandButton.transform = CGAffineTransform(scaleX: 0.86, y: 0.86)
                 } completion: { _ in
@@ -1938,7 +1938,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         reflowSnapshot?.removeFromSuperview()
         reflowSnapshot = nil
         var fadeSnapshot: UIView?
-        if animated && widthChanging && window != nil && !HQMotion.reduced && !textView.text.isEmpty,
+        if animated && widthChanging && window != nil && !InkBotMotion.reduced && !textView.text.isEmpty,
            let snap = textView.snapshotView(afterScreenUpdates: false) {
             snap.isUserInteractionEnabled = false
             snap.frame = textView.convert(textView.bounds, to: glassContainer.contentView)
@@ -1954,7 +1954,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         macResizeGrip.showsRestingPill = macBoxExpanded
         #endif
 
-        if animated && window != nil && !HQMotion.reduced {
+        if animated && window != nil && !InkBotMotion.reduced {
             (textView as? ComposerTextView)?.isAnimatingHeight = true
         }
         recomputeHeight(notify: false, style: animated ? .expandToggle : .line)
@@ -1988,13 +1988,13 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
         if let snap = fadeSnapshot {
             textView.alpha = 0.25
-            UIView.animate(withDuration: 0.14, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: opacity cross-dissolve, guarded by !HQMotion.reduced
+            UIView.animate(withDuration: 0.14, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: opacity cross-dissolve, guarded by !InkBotMotion.reduced
                 snap.alpha = 0
             } completion: { [weak self, weak snap] _ in
                 snap?.removeFromSuperview()
                 if self?.reflowSnapshot === snap { self?.reflowSnapshot = nil }
             }
-            UIView.animate(withDuration: 0.18, delay: 0.02, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: opacity cross-dissolve, guarded by !HQMotion.reduced
+            UIView.animate(withDuration: 0.18, delay: 0.02, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {   // motion-ok: opacity cross-dissolve, guarded by !InkBotMotion.reduced
                 self.textView.alpha = 1
             }
         }
@@ -2015,7 +2015,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         dragCachedExpandedFit = nil
         if isMacExpanded {
             let text = textView.text ?? ""
-            let font = textView.font ?? HQFont.preferred(.body)
+            let font = textView.font ?? InkBotFont.preferred(.body)
             let measured = (text as NSString).boundingRect(
                 with: CGSize(width: compactTextW, height: .greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -2523,11 +2523,11 @@ final class PrimaryButton: UIControl {
             // [a11y] The press shrinks the circle; under Reduce Motion it dims instead.
             let down = isHighlighted
             planeIcon?.press(down)
-            if HQMotion.reduced {
+            if InkBotMotion.reduced {
                 transform = .identity
-                UIView.animate(withDuration: HQMotion.quick) { self.alpha = down ? 0.6 : 1 }
+                UIView.animate(withDuration: InkBotMotion.quick) { self.alpha = down ? 0.6 : 1 }
             } else {
-                UIView.animate(withDuration: HQMotion.quick) { self.transform = down ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity }
+                UIView.animate(withDuration: InkBotMotion.quick) { self.transform = down ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity }
             }
         }
     }
@@ -2548,14 +2548,14 @@ final class PrimaryButton: UIControl {
         // out on it: a dark circle with Send's arrow for a few frames). Animated properties, not a snapshot cross-fade:
         // the row may be moving at the same time (a multi-line field shrinking on send).
         let oldFill = circle.presentation()?.fillColor ?? circle.fillColor
-        if animated && changedShape, !HQMotion.reduced, !ComposerView.oneBox {
+        if animated && changedShape, !InkBotMotion.reduced, !ComposerView.oneBox {
             let tint = discTint()
-            UIView.animate(withDuration: HQMotion.quick) { self.disc.tint = tint }   // motion-ok: guarded by HQMotion.reduced
+            UIView.animate(withDuration: InkBotMotion.quick) { self.disc.tint = tint }   // motion-ok: guarded by InkBotMotion.reduced
         }
         setNeedsLayout()
         if changedShape { layoutIfNeeded() }
         applyColors()
-        if animated && changedShape, !HQMotion.reduced {
+        if animated && changedShape, !InkBotMotion.reduced {
             let fill = CABasicAnimation(keyPath: "fillColor")
             fill.fromValue = oldFill
             fill.toValue = circle.fillColor
@@ -2892,7 +2892,7 @@ final class ComposerInlineReplyView: UIView {
     private let accentBar = UIView()
     private let titleLabel = UILabel()
     private let excerptLabel = UILabel()
-    private let cancelButton = UIButton(type: .custom).hqPad()
+    private let cancelButton = UIButton(type: .custom).inkBotPad()
 
     static func replying(to sender: String, excerpt: String) -> ComposerInlineReplyView {
         ComposerInlineReplyView(title: String(localized: "Replying to \(sender)"), excerpt: excerpt,
@@ -2920,7 +2920,7 @@ final class ComposerInlineReplyView: UIView {
         addSubview(titleLabel)
 
         excerptLabel.text = excerpt
-        excerptLabel.font = HQFont.preferred(.footnote)
+        excerptLabel.font = InkBotFont.preferred(.footnote)
         excerptLabel.adjustsFontForContentSizeCategory = true
         excerptLabel.textColor = ChatPalette.label2
         excerptLabel.numberOfLines = 1
@@ -2973,11 +2973,11 @@ final class ComposerInlineReplyView: UIView {
 
     private func applyColors() {
         let t = traitCollection
-        let high = t.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = t.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let dark = t.userInterfaceStyle == .dark
-        let alpha: CGFloat = dark ? (high ? HQAlpha.pressed : 0.10) : (high ? HQAlpha.border : HQAlpha.hover)
+        let alpha: CGFloat = dark ? (high ? InkBotAlpha.pressed : 0.10) : (high ? InkBotAlpha.border : InkBotAlpha.hover)
         backgroundColor = ChatPalette.label.resolvedColor(with: t).withAlphaComponent(alpha)
-        layer.borderWidth = high ? HQShape.line(0.75) : 0
+        layer.borderWidth = high ? InkBotShape.line(0.75) : 0
         layer.borderColor = high ? ChatPalette.separator.resolvedColor(with: t).cgColor : nil
     }
 

@@ -14,8 +14,8 @@ extension MorePages {
         factories["files"] = { context in MoreWorkspaceController(space: MoreWorkspace(context: context, kind: .files), mode: .root) }
         factories["review"] = { context in MoreWorkspaceController(space: MoreWorkspace(context: context, kind: .review), mode: .root) }
         #if DEBUG
-        // UI tests start from no chosen folder, no remembered chat and the default bot (`-HQFilesForgetFolders YES`).
-        if UserDefaults.standard.bool(forKey: "HQFilesForgetFolders") {
+        // UI tests start from no chosen folder, no remembered chat and the default bot (`-InkBotFilesForgetFolders YES`).
+        if UserDefaults.standard.bool(forKey: "InkBotFilesForgetFolders") {
             for key in UserDefaults.standard.dictionaryRepresentation().keys
             where key.hasPrefix("pages.filesRoot.") || key.hasPrefix("pages.filesChat.") || key.hasPrefix("pages.more.bot.workspace.") {
                 UserDefaults.standard.removeObject(forKey: key)
@@ -242,10 +242,10 @@ final class MoreWorkspaceController: UITableViewController {
         let top = tableView.indexPathsForVisibleRows?.sorted().first
         let first = top?.section == contentSection ? (top?.row ?? 0) * columns : nil
         columns = count
-        if animated && !HQMotion.reduced {
+        if animated && !InkBotMotion.reduced {
             let fade = CATransition()
             fade.type = .fade
-            fade.duration = HQMotion.pane
+            fade.duration = InkBotMotion.pane
             tableView.layer.add(fade, forKey: "workspace.layout")
         }
         tableView.reloadData()
@@ -376,7 +376,7 @@ final class MoreWorkspaceController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.accessibilityIdentifier = isChooser ? "workspace.chooser" : showsChanges ? "more.review" : "more.files"
-        tableView.backgroundColor = isTable ? HQPalette.page : HQPalette.groupedPage
+        tableView.backgroundColor = isTable ? InkBotPalette.page : InkBotPalette.groupedPage
         if !isTable {
             PageBackdrop.install(behind: tableView)   // [backdrop] Theme › App Background
             BackdropPlates.setNoteExtra(Self.softNoteExtra, for: tableView)   // [soft-cards]
@@ -401,7 +401,7 @@ final class MoreWorkspaceController: UITableViewController {
         if isTable { installTable() }
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
-        tableView.hqInstallRefresh(refresh)
+        tableView.inkBotInstallRefresh(refresh)
         #if targetEnvironment(macCatalyst)
         // [mac-audit] Owner 2026-11-02 (Mac audit J2): a file drags out to the Finder or another app, as a chat's file card.
         if !isChooser {
@@ -551,7 +551,7 @@ final class MoreWorkspaceController: UITableViewController {
 
     private func show(_ next: Content) {
         content = next
-        if traitCollection.userInterfaceIdiom.hqPadLike, case .changes(let changes) = next {
+        if traitCollection.userInterfaceIdiom.inkBotPadLike, case .changes(let changes) = next {
             largestChangeCount = PadChangeCell.largestCount(in: changes)
         }
         if case .state(_, _, let retry, _) = next, isChooser { useItem?.isEnabled = !retry }
@@ -676,7 +676,7 @@ final class MoreWorkspaceController: UITableViewController {
         if tableView.cellForRow(at: index) == nil { tableView.scrollToRow(at: index, at: .middle, animated: false) }
         if let cell = tableView.cellForRow(at: index) {
             UIFocusSystem.focusSystem(for: cell)?.requestFocusUpdate(to: cell)
-            HQAnnounce.layoutChanged(cell)
+            InkBotAnnounce.layoutChanged(cell)
         }
     }
 
@@ -918,15 +918,15 @@ final class MoreWorkspaceController: UITableViewController {
         case .loading:
             return stateCell(indexPath, configuration: .loading(), identifier: "workspace.loading")
         case .state(let words, let symbol, let retry, let choose):
-            var config = HQEmptyState.configuration(symbol: symbol, title: words.title, text: words.body)
+            var config = InkBotEmptyState.configuration(symbol: symbol, title: words.title, text: words.body)
             if retry {
-                var button = UIButton.Configuration.hqEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
+                var button = UIButton.Configuration.inkBotEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
                 button.title = String(localized: "Try Again")
                 config.button = button
                 config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.reload() }
             }
             if choose && !isChooser {
-                var button = retry ? UIButton.Configuration.hqMacPush(or: .plain(), capsule: true) : .hqEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
+                var button = retry ? UIButton.Configuration.inkBotMacPush(or: .plain(), capsule: true) : .inkBotEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
                 button.title = String(localized: "Choose Folder…")
                 let action = UIAction { [weak self] _ in self?.chooseFolder() }
                 if retry { config.secondaryButton = button; config.secondaryButtonProperties.primaryAction = action }
@@ -941,9 +941,9 @@ final class MoreWorkspaceController: UITableViewController {
             cell.kindNeed = tableKindNeed
             let kind = MediaKinds.kindWord(entry.name, isDirectory: entry.isDirectory)
             cell.set(symbol: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)),
-                     tint: entry.isDirectory ? HQPalette.tint : HQPalette.label2,
-                     name: NSAttributedString(string: entry.name, attributes: [.font: MacFilesTable.name, .foregroundColor: HQPalette.label]),
-                     columns: [(NSAttributedString(string: kind, attributes: [.font: MacFilesTable.text, .foregroundColor: HQPalette.label2]),
+                     tint: entry.isDirectory ? InkBotPalette.tint : InkBotPalette.label2,
+                     name: NSAttributedString(string: entry.name, attributes: [.font: MacFilesTable.name, .foregroundColor: InkBotPalette.label]),
+                     columns: [(NSAttributedString(string: kind, attributes: [.font: MacFilesTable.text, .foregroundColor: InkBotPalette.label2]),
                                 .kind)],
                      busy: busyPath == entry.path, fullPath: entry.path)
             cell.accessibilityIdentifier = "workspace.entry.\(entry.name)"
@@ -958,26 +958,26 @@ final class MoreWorkspaceController: UITableViewController {
             let folder = (change.path as NSString).deletingLastPathComponent
             let name = NSMutableAttributedString()
             if !folder.isEmpty {
-                name.append(NSAttributedString(string: folder + "/", attributes: [.font: MacFilesTable.name, .foregroundColor: HQPalette.label2]))
+                name.append(NSAttributedString(string: folder + "/", attributes: [.font: MacFilesTable.name, .foregroundColor: InkBotPalette.label2]))
             }
             name.append(NSAttributedString(string: (change.path as NSString).lastPathComponent,
-                                           attributes: [.font: MacFilesTable.name, .foregroundColor: HQPalette.label]))
+                                           attributes: [.font: MacFilesTable.name, .foregroundColor: InkBotPalette.label]))
             let lines: NSAttributedString
             let additions: NSAttributedString?
             if let word = MoreWorkspaceRoot.linesWord(added: change.added, removed: change.removed, status: change.status, path: change.path) {
-                lines = NSAttributedString(string: word, attributes: [.font: MacFilesTable.text, .foregroundColor: HQPalette.label2])
+                lines = NSAttributedString(string: word, attributes: [.font: MacFilesTable.text, .foregroundColor: InkBotPalette.label2])
                 additions = nil
             } else {
-                let font = HQFont.monoFace(ofSize: MacFilesTable.text.pointSize)
+                let font = InkBotFont.monoFace(ofSize: MacFilesTable.text.pointSize)
                 let plus = change.added > 0 || change.removed == 0 ? "+\(max(0, change.added))" : ""
                 let minus = change.removed > 0 ? "−\(change.removed)" : ""
                 additions = NSAttributedString(string: plus, attributes: [.font: font, .foregroundColor: ChatPalette.green])
-                lines = NSAttributedString(string: minus, attributes: [.font: font, .foregroundColor: HQPalette.red])
+                lines = NSAttributedString(string: minus, attributes: [.font: font, .foregroundColor: InkBotPalette.red])
             }
             cell.set(symbol: MoreWorkspaceRoot.statusSymbol(change.status),
-                     tint: deleted ? HQPalette.red : added ? ChatPalette.green : HQPalette.orange,
+                     tint: deleted ? InkBotPalette.red : added ? ChatPalette.green : InkBotPalette.orange,
                      name: name,
-                     columns: [(NSAttributedString(string: change.statusName, attributes: [.font: MacFilesTable.text, .foregroundColor: HQPalette.label2]),
+                     columns: [(NSAttributedString(string: change.statusName, attributes: [.font: MacFilesTable.text, .foregroundColor: InkBotPalette.label2]),
                                 .status), (lines, .lines)],
                      busy: false, fullPath: fullPath(change) ?? change.path, additions: additions)
             cell.accessibilityIdentifier = "workspace.change.\(change.path)"
@@ -987,10 +987,10 @@ final class MoreWorkspaceController: UITableViewController {
             return cell
         case .entries(let entries):
             let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
-            var config = UIListContentConfiguration.cell().hqScaled()
+            var config = UIListContentConfiguration.cell().inkBotScaled()
             config.textProperties.numberOfLines = 0
-            config.textProperties.font = HQFont.preferred(.body)
-            config.textProperties.color = HQPalette.label
+            config.textProperties.font = InkBotFont.preferred(.body)
+            config.textProperties.color = InkBotPalette.label
             config.directionalLayoutMargins.top = 12
             config.directionalLayoutMargins.bottom = 12
             cell.accessoryView = nil
@@ -998,36 +998,36 @@ final class MoreWorkspaceController: UITableViewController {
             if let parent = parentRow, indexPath.row == 0 {
                 config.text = "Enclosing Folder"
                 config.secondaryText = space.display(parent)
-                config.secondaryTextProperties.color = HQPalette.label2
+                config.secondaryTextProperties.color = InkBotPalette.label2
                 config.image = UIImage(systemName: "arrow.turn.left.up")
-                config.imageProperties.tintColor = HQPalette.label2
-                cell.hqDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
+                config.imageProperties.tintColor = InkBotPalette.label2
+                cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
                 cell.selectionStyle = .default
                 cell.accessibilityIdentifier = "workspace.parent"
             } else if isChooser && entries.isEmpty {
                 config.text = "No folders here"
-                config.textProperties.color = HQPalette.label2
-                cell.hqDisclosure(false)
+                config.textProperties.color = InkBotPalette.label2
+                cell.inkBotDisclosure(false)
                 cell.selectionStyle = .none
                 cell.accessibilityIdentifier = "workspace.no-folders"
             } else {
                 let entry = entries[indexPath.row - (parentRow == nil ? 0 : 1)]
                 config = WorkspacePage.fileRow(entry, traits: traitCollection)
-                cell.hqDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
+                cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
                 if DeviceWord.isMac {
                     // [mac] Stress test 2026-10-31 (#76 again): the chat's Files sheet's Finder-like row here too. One
                     // outline glyph style, the kind at the trailing edge, and a chevron only on a folder; this page
                     // still drew filled folders and a chevron on every file.
                     let kind = MediaKinds.kindWord(entry.name, isDirectory: entry.isDirectory)   // [mac] Mac polish #141: "Log File", not "LOG"
-                    var row = UIListContentConfiguration.cell().hqScaled()
+                    var row = UIListContentConfiguration.cell().inkBotScaled()
                     row.text = entry.name
-                    row.textProperties.font = HQFont.preferred(.body)
-                    row.textProperties.color = HQPalette.label
+                    row.textProperties.font = InkBotFont.preferred(.body)
+                    row.textProperties.color = InkBotPalette.label
                     row.textProperties.numberOfLines = 1                     // [mac] Mac polish #113: the kind beside it, as the chat's Files
                     row.textProperties.lineBreakMode = .byTruncatingMiddle
                     row.image = UIImage(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)))
-                    row.imageProperties.tintColor = entry.isDirectory ? HQPalette.tint : HQPalette.label2
-                    row.imageProperties.reservedLayoutSize = CGSize(width: HQFont.scaled(22), height: 0)
+                    row.imageProperties.tintColor = entry.isDirectory ? InkBotPalette.tint : InkBotPalette.label2
+                    row.imageProperties.reservedLayoutSize = CGSize(width: InkBotFont.scaled(22), height: 0)
                     row.directionalLayoutMargins.top = config.directionalLayoutMargins.top
                     row.directionalLayoutMargins.bottom = config.directionalLayoutMargins.bottom
                     config = row
@@ -1049,26 +1049,26 @@ final class MoreWorkspaceController: UITableViewController {
             cell.backgroundConfiguration = nil
             return cell
         case .changes(let changes):
-            let reuseID = traitCollection.userInterfaceIdiom.hqPadLike ? "pad-change" : "row"
+            let reuseID = traitCollection.userInterfaceIdiom.inkBotPadLike ? "pad-change" : "row"
             let cell = tableView.dequeueReusableCell(withIdentifier: reuseID, for: indexPath)
             let change = changes[indexPath.row]
             let letter = MoreWorkspaceRoot.statusLetter(change.status)
-            var config = UIListContentConfiguration.subtitleCell().hqScaled()
+            var config = UIListContentConfiguration.subtitleCell().inkBotScaled()
             config.text = change.path
             config.textProperties.numberOfLines = 0
-            config.textProperties.font = HQFont.preferred(.body)
-            config.textProperties.color = HQPalette.label
+            config.textProperties.font = InkBotFont.preferred(.body)
+            config.textProperties.color = InkBotPalette.label
             // [macpass r4 tools] "Modified · Binary", "Renamed" alone, never "· +0".
             let word = MoreWorkspaceRoot.linesWord(added: change.added, removed: change.removed, status: change.status, path: change.path)
             let lineWords = word ?? MoreWorkspaceRoot.counts(added: change.added, removed: change.removed)
             config.secondaryText = lineWords.isEmpty ? change.statusName : "\(change.statusName) · \(lineWords)"
-            config.secondaryTextProperties.color = HQPalette.label2
-            config.secondaryTextProperties.font = HQFont.preferred(.subheadline)
+            config.secondaryTextProperties.color = InkBotPalette.label2
+            config.secondaryTextProperties.font = InkBotFont.preferred(.subheadline)
             config.directionalLayoutMargins.top = 12
             config.directionalLayoutMargins.bottom = 12
             let added = letter == "A" || letter == "?", deleted = letter == "D"
             config.image = UIImage(systemName: MoreWorkspaceRoot.statusSymbol(change.status))
-            config.imageProperties.tintColor = deleted ? HQPalette.red : added ? ChatPalette.green : HQPalette.orange
+            config.imageProperties.tintColor = deleted ? InkBotPalette.red : added ? ChatPalette.green : InkBotPalette.orange
             if let padCell = cell as? PadChangeCell {
                 padCell.set(change, compact: config, largestCount: largestChangeCount)
             } else {
@@ -1076,7 +1076,7 @@ final class MoreWorkspaceController: UITableViewController {
             }
             cell.backgroundConfiguration = nil
             cell.accessoryView = nil
-            cell.hqDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
+            cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
             cell.selectionStyle = .default
             cell.accessibilityIdentifier = "workspace.change.\(change.path)"
             let spoken = MoreWorkspaceRoot.linesWord(added: change.added, removed: change.removed, status: change.status, path: change.path)
@@ -1103,10 +1103,10 @@ final class MoreWorkspaceController: UITableViewController {
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(textStyle: textStyle))
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(10), leading: leading, bottom: dp(10), trailing: 0)
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.menu = menu
         button.showsMenuAsPrimaryAction = true
-        button.tintColor = HQPalette.label2
+        button.tintColor = InkBotPalette.label2
         button.accessibilityLabel = label
         button.accessibilityIdentifier = identifier
         button.sizeToFit()
@@ -1142,7 +1142,7 @@ final class MoreWorkspaceController: UITableViewController {
         })
         cell.contentConfiguration = UIHostingConfiguration {
             MoreBotPicker(bots: space.bots, selection: selection, row: true)
-        }.hqMargins()
+        }.inkBotMargins()
         .margins(.vertical, 0)   // [mac] Stress test 2026-10-28 round 6: the row sets its own height (`MoreBotPicker.macHeight`)
         // [mac] Stress test 2026-10-28 round 7: the List rows' own sides (16 leading, 6 trailing, `MoreBotPicker`), not the
         // table cell's layout margins, which put the label and menu 4 pt further in than on the other pages.
@@ -1152,10 +1152,10 @@ final class MoreWorkspaceController: UITableViewController {
         cell.accessibilityIdentifier = "workspace.bot"
         return cell
         #else
-        var config = UIListContentConfiguration.valueCell().hqScaled()
+        var config = UIListContentConfiguration.valueCell().inkBotScaled()
         config.text = String(localized: "Bot")
-        config.textProperties.font = HQFont.preferred(.body)
-        config.textProperties.color = HQPalette.label
+        config.textProperties.font = InkBotFont.preferred(.body)
+        config.textProperties.color = InkBotPalette.label
         // [ui-hunt] As MoreBotPicker draws it on Messaging, Star Map and Import Sessions: the bot's face, its name and
         // the chevrons in grey, as every menu row draws its value (this row had no face; UX study #102: one grey style).
         if let bot = space.bots.first(where: { $0.id == space.profile }) {
@@ -1167,8 +1167,8 @@ final class MoreWorkspaceController: UITableViewController {
             config.imageToTextPadding = dp(12)
         }
         config.secondaryText = space.context.botName(space.profile)
-        config.secondaryTextProperties.color = HQPalette.label2
-        config.secondaryTextProperties.font = HQFont.preferred(.body)
+        config.secondaryTextProperties.color = InkBotPalette.label2
+        config.secondaryTextProperties.font = InkBotFont.preferred(.body)
         config.prefersSideBySideTextAndSecondaryText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory == false
         cell.contentConfiguration = config
         // The small grey chevrons beside the name, as a menu Picker draws its value (UX study #94: a body-sized pair in
@@ -1182,7 +1182,7 @@ final class MoreWorkspaceController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        if !isTable { tableView.deselectRow(at: indexPath, animated: !HQMotion.reduced) }   // [mac-tools] the table marks the file on show
+        if !isTable { tableView.deselectRow(at: indexPath, animated: !InkBotMotion.reduced) }   // [mac-tools] the table marks the file on show
         if indexPath.section < contentSection {
             // The whole row opens its menu, not just the button at its end.
             (tableView.cellForRow(at: indexPath)?.accessoryView as? UIButton)?.performPrimaryAction()
@@ -1205,7 +1205,7 @@ final class MoreWorkspaceController: UITableViewController {
             } else if entry.isDirectory, isTable {
                 browse(entry.path)   // [mac-tools] in place, the trail leads back
             } else if entry.isDirectory {
-                navigationController?.pushViewController(MoreWorkspaceController(space: space, mode: .folder(entry.path)), animated: !HQMotion.reduced)
+                navigationController?.pushViewController(MoreWorkspaceController(space: space, mode: .folder(entry.path)), animated: !InkBotMotion.reduced)
             } else {
                 open(entry)
             }
@@ -1316,7 +1316,7 @@ final class MoreWorkspaceController: UITableViewController {
     private func copy(_ path: String) {
         UIPasteboard.general.string = path
         PagesHaptics.success()
-        HQToast.copied(in: self)
+        InkBotToast.copied(in: self)
     }
 
     /// The row showing `path` now, if it's on screen.
@@ -1383,7 +1383,7 @@ final class MoreWorkspaceController: UITableViewController {
                         guard let self else { return }
                         PagesHaptics.selection()
                         if file.isDirectory {
-                            self.navigationController?.pushViewController(MoreWorkspaceController(space: self.space, mode: .folder(file.path)), animated: !HQMotion.reduced)
+                            self.navigationController?.pushViewController(MoreWorkspaceController(space: self.space, mode: .folder(file.path)), animated: !InkBotMotion.reduced)
                         } else {
                             self.open(file)
                         }
@@ -1411,12 +1411,12 @@ final class MoreWorkspaceController: UITableViewController {
 
     private func pushPreview(_ page: UIViewController, path: String) {
         if isTable { mark(path, page: page) }
-        if !isTable && !HQMotion.reduced {
+        if !isTable && !InkBotMotion.reduced {
             page.preferredTransition = .zoom(options: UIViewController.Transition.ZoomOptions()) { [weak self] _ in
                 self?.source(for: path)
             }
         }
-        navigationController?.pushViewController(page, animated: !HQMotion.reduced)
+        navigationController?.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     private func open(_ entry: WorkspaceEntry) {
@@ -1433,7 +1433,7 @@ final class MoreWorkspaceController: UITableViewController {
                               index: -1, context: context, label: $0.name)
                 }
                 MediaViewerController.present(from: self, items: media, index: index) { [weak self] i in
-                    guard !HQMotion.reduced, photos.indices.contains(i) else { return nil }
+                    guard !InkBotMotion.reduced, photos.indices.contains(i) else { return nil }
                     return self?.source(for: photos[i].path)
                 }
                 return
@@ -1626,20 +1626,20 @@ final class MoreWorkspaceRootCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        icon.tintColor = HQPalette.tint
+        icon.tintColor = InkBotPalette.tint
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
-        nameLabel.font = HQFont.preferred(.headline)
-        nameLabel.textColor = HQPalette.label
+        nameLabel.font = InkBotFont.preferred(.headline)
+        nameLabel.textColor = InkBotPalette.label
         nameLabel.numberOfLines = 2
         // [mac] Stress test 2026-10-28 round 6: a folder path is monospaced, as Chat Info draws one ("/fixture" was
         // proportional here and monospaced there).
-        pathLabel.font = HQFont.monoFace(ofSize: HQFont.preferred(.subheadline).pointSize)
-        pathLabel.textColor = HQPalette.label2
+        pathLabel.font = InkBotFont.monoFace(ofSize: InkBotFont.preferred(.subheadline).pointSize)
+        pathLabel.textColor = InkBotPalette.label2
         pathLabel.lineBreakMode = .byWordWrapping          // a long path wraps after a '/' (see `set`); it is never cut
         pathLabel.numberOfLines = 0
-        sourceLabel.font = HQFont.preferred(.footnote)
-        sourceLabel.textColor = HQPalette.label2
+        sourceLabel.font = InkBotFont.preferred(.footnote)
+        sourceLabel.textColor = InkBotPalette.label2
         sourceLabel.numberOfLines = 0
         for label in [nameLabel, pathLabel, sourceLabel] { label.adjustsFontForContentSizeCategory = true; label.lineBreakStrategy = [] }
         pathLabel.adjustsFontForContentSizeCategory = false   // its monospaced font is set again in applyTextSize
@@ -1680,7 +1680,7 @@ final class MoreWorkspaceRootCell: UITableViewCell {
         // [mac] Mac polish 2026-11-06 #114: the outline folder the rows under it have (Stress test 2026-10-28 #76), not
         // a filled one above them.
         icon.image = UIImage(systemName: DeviceWord.isMac ? "folder" : "folder.fill", withConfiguration: symbol)
-        pathLabel.font = HQFont.monoFace(ofSize: HQFont.preferred(.subheadline).pointSize)
+        pathLabel.font = InkBotFont.monoFace(ofSize: InkBotFont.preferred(.subheadline).pointSize)
         row.axis = large ? .vertical : .horizontal
         row.alignment = large ? .leading : .center
         row.spacing = large ? 8 : 14
@@ -1727,7 +1727,7 @@ final class MoreWorkspaceTextPage: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         view.accessibilityIdentifier = diff ? "more.review.diff" : "more.files.text"
         let loader = self.loader
         let page = WorkspaceTextPage(title: title ?? "", diff: diff) { [weak self] in
@@ -1784,17 +1784,17 @@ final class MoreWorkspaceTextPage: UIViewController {
     private static func banner(_ text: String) -> UIView {
         let label = UILabel()
         label.text = text
-        label.font = HQFont.preferred(.footnote)
+        label.font = InkBotFont.preferred(.footnote)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = HQPalette.label2
+        label.textColor = InkBotPalette.label2
         label.numberOfLines = 0
         label.accessibilityIdentifier = "workspace.truncated"
         label.translatesAutoresizingMaskIntoConstraints = false
         let line = UIView()
-        line.backgroundColor = HQPalette.separator
+        line.backgroundColor = InkBotPalette.separator
         line.translatesAutoresizingMaskIntoConstraints = false
         let banner = UIView()
-        banner.backgroundColor = HQPalette.groupedPage     // a band above the text's plain page
+        banner.backgroundColor = InkBotPalette.groupedPage     // a band above the text's plain page
         banner.translatesAutoresizingMaskIntoConstraints = false
         banner.addSubview(label)
         banner.addSubview(line)
@@ -1836,7 +1836,7 @@ final class MoreWorkspaceTextPage: UIViewController {
 
 #if DEBUG && targetEnvironment(macCatalyst)
 extension MoreWorkspaceController {
-    /// [mac-tools] `-HQDebugMacShotsFilesTable`: a click on the row named `name` (a change's path), or on a crumb.
+    /// [mac-tools] `-InkBotDebugMacShotsFilesTable`: a click on the row named `name` (a change's path), or on a crumb.
     func debugClick(_ name: String) {
         var row: Int?
         switch content {
@@ -1855,7 +1855,7 @@ extension MoreWorkspaceController {
         browse(root)
     }
 
-    /// [mac-audit] `-HQDebugMacShotsFiles` (MacShots): each list row's menu and drag provider, as (label, menu, provider).
+    /// [mac-audit] `-InkBotDebugMacShotsFiles` (MacShots): each list row's menu and drag provider, as (label, menu, provider).
     func debugRows() -> [(String, UIMenu, NSItemProvider?)] {
         guard tableView.numberOfSections > 0 else { return [] }
         let section = tableView.numberOfSections - 1
@@ -1883,7 +1883,7 @@ private struct WorkspaceFileTile: View {
         let detail = MediaKinds.kindWord(entry.name, isDirectory: entry.isDirectory)
         VStack(spacing: dp(4)) {
             Rectangle()
-                .fill(Color.hqFill3)
+                .fill(Color.inkBotFill3)
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     if let image {
@@ -1891,8 +1891,8 @@ private struct WorkspaceFileTile: View {
                     } else {
                         Image(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(kind))
                             .symbolRenderingMode(.monochrome)
-                            .font(Font.hq(.largeTitle))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.largeTitle))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: dp(12), style: .continuous))
@@ -1900,12 +1900,12 @@ private struct WorkspaceFileTile: View {
                 .background(WorkspaceTileOrigin(path: entry.path))
                 .accessibilityHidden(true)
             Text(entry.name)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(size.isAccessibilitySize ? 3 : 2)
                 .truncationMode(.middle)
-            Text(detail).font(Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel2)
+            Text(detail).font(Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(size.isAccessibilitySize ? 2 : 1)
         }
         .frame(maxWidth: .infinity)

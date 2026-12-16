@@ -1,7 +1,7 @@
 // Voice memos end to end (docs/spec/1x-voice.md §9 E-1…E-20) against the voice stand-in gateway
 // (scripts/fixtures/voice-gateway.py), run by scripts/e2e-voice.sh on 127.0.0.1:9727. Real touches only:
 // `press(forDuration:)` and `press(forDuration:thenDragTo:…)` (never synthesised events: MEM voice-memo-bugs). The
-// simulator's microphone is replaced by the app's fixture recorder (`-HQDebugMemoFixture`), which writes a WAV.
+// simulator's microphone is replaced by the app's fixture recorder (`-InkBotDebugMemoFixture`), which writes a WAV.
 // Without TEST_RUNNER_HQN_UI_CREDENTIALS every test skips.
 
 import XCTest
@@ -211,7 +211,7 @@ final class VoiceMemoEndToEndTests: XCTestCase {
     // MARK: E-10 A call or Siri mid-hold leaves a draft
 
     @MainActor func testE10_InterruptionLeavesADraft() throws {
-        let app = launch(["-HQDebugMemoInterruptAfter", "2"])
+        let app = launch(["-InkBotDebugMemoInterruptAfter", "2"])
         openChat(app, "default")
         let before = prompts().count
         mic(app).press(forDuration: 3.0)
@@ -364,7 +364,7 @@ final class VoiceMemoEndToEndTests: XCTestCase {
     // (The timer's orange in the last 10 s is checked in MemoViewTests: XCUITest can't look while a press is held.)
 
     @MainActor func testE16_LimitSendsHeldAndReviewsLocked() throws {
-        let app = launch(["-HQDebugMemoLimit", "12"])
+        let app = launch(["-InkBotDebugMemoLimit", "12"])
         openChat(app, "default")
         let before = prompts().count
         mic(app).press(forDuration: 13)
@@ -418,7 +418,7 @@ final class VoiceMemoEndToEndTests: XCTestCase {
     // MARK: E-19 A locked take past a minute keeps a live waveform
 
     @MainActor func testE19_LongLockedTakeKeepsItsWaveform() throws {
-        let app = launch(["-HQDebugMemoProbe", "YES"])
+        let app = launch(["-InkBotDebugMemoProbe", "YES"])
         openChat(app, "default")
         let before = prompts().count
         mic(app).press(forDuration: 0.3)
@@ -482,8 +482,8 @@ final class VoiceMemoEndToEndTests: XCTestCase {
         }
         try XCTUnwrap(orange.pngData()).write(to: picture)
         // With live words, so the bar is the two-row one (the words above the recorder row) people see on a phone.
-        let app = launch(["-HQDebugChatBackground", picture.path, "-HQDebugChatBackgroundDim", "0",
-                          "-HQDebugLiveWords", "Checking the page behind the bar while I talk"])
+        let app = launch(["-InkBotDebugChatBackground", picture.path, "-InkBotDebugChatBackgroundDim", "0",
+                          "-InkBotDebugLiveWords", "Checking the page behind the bar while I talk"])
         openChat(app, "default")
         let window = app.windows.firstMatch.frame
         let row = mic(app).frame
@@ -518,7 +518,7 @@ final class VoiceMemoEndToEndTests: XCTestCase {
         }
         try XCTUnwrap(white.pngData()).write(to: picture)
         for mode in ["dark", "light"] {
-            let app = launch(["-HQDebugChatBackground", picture.path, "-HQDebugChatBackgroundDim", "0", "-HQDebugAppearance", mode])
+            let app = launch(["-InkBotDebugChatBackground", picture.path, "-InkBotDebugChatBackgroundDim", "0", "-InkBotDebugAppearance", mode])
             openChat(app, "default")
             Thread.sleep(forTimeInterval: 1)
             let shot = app.screenshot()
@@ -564,8 +564,8 @@ final class VoiceMemoEndToEndTests: XCTestCase {
     /// heard are tidied first (§2.1): no "Uh", TestFlight written as a name. Both looks.
     @MainActor func testE22_FixingTheWordsInReview() throws {
         for look in ["ios", "desktop"] {
-            let app = launch(["-HQDebugLiveWords", "Uh, ask the test flight team about Kua",
-                              "-HQDebugDesktopLook", look == "desktop" ? "YES" : "NO"])
+            let app = launch(["-InkBotDebugLiveWords", "Uh, ask the test flight team about Kua",
+                              "-InkBotDebugDesktopLook", look == "desktop" ? "YES" : "NO"])
             openChat(app, "default")
             let before = prompts().count
             mic(app).press(forDuration: 0.3)
@@ -617,8 +617,8 @@ final class VoiceMemoEndToEndTests: XCTestCase {
 
     @MainActor func testE23_TranscriptReturnKeepsParagraphs() throws {
         for look in ["ios", "desktop"] {
-            let app = launch(["-HQDebugLiveWords", "First paragraph",
-                              "-HQDebugDesktopLook", look == "desktop" ? "YES" : "NO"])
+            let app = launch(["-InkBotDebugLiveWords", "First paragraph",
+                              "-InkBotDebugDesktopLook", look == "desktop" ? "YES" : "NO"])
             openChat(app, "default")
             let before = prompts().count
             mic(app).press(forDuration: 0.3)
@@ -697,8 +697,8 @@ final class VoiceMemoEndToEndTests: XCTestCase {
 
     @MainActor private func launch(_ extra: [String] = [], reset: Bool = true, permission: String = "granted") -> XCUIApplication {
         let app = XCUIApplication()
-        var arguments = ["-HQDebugMemoFixture", permission]
-        if reset { arguments += ["-HQDebugResetAccounts", "YES", "-HQDebugResetVoice", "YES"] }
+        var arguments = ["-InkBotDebugMemoFixture", permission]
+        if reset { arguments += ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetVoice", "YES"] }
         app.launchArguments = arguments + extra
         // One sign-in per launch, from the fixture's invented credentials (DEBUG simulator builds only).
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,

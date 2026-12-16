@@ -256,7 +256,7 @@ public sealed partial class MessageView : ContentControl
             stack.Children.Add(new TextBlock
             {
                 Text = m.WaitingForReply ? "Waiting…" : "Sending…", FontSize = Type.Caption2.Size, HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 2, 2, 0), Foreground = Res<Brush>("HQLabel2Brush"),
+                Margin = new Thickness(0, 2, 2, 0), Foreground = Res<Brush>("InkBotLabel2Brush"),
             });
         return new ChatBubbleLane(stack, mine: true, joined: item.Display.Run.JoinedAbove);
     }
@@ -277,7 +277,7 @@ public sealed partial class MessageView : ContentControl
         head.Children.Add(new FontIcon
         {
             Glyph = "\uE720", FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Res<Brush>("HQTintTextBrush"),
+            Foreground = Res<Brush>("InkBotTintTextBrush"),
         });
         var titleBlock = new TextBlock
         {
@@ -292,7 +292,7 @@ public sealed partial class MessageView : ContentControl
             var clock = new TextBlock
             {
                 Text = stamp, FontSize = Type.Caption2.Size, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Res<Brush>("HQLabel2Brush"),
+                Foreground = Res<Brush>("InkBotLabel2Brush"),
             };
             Grid.SetColumn(clock, 2);
             head.Children.Add(clock);
@@ -342,7 +342,7 @@ public sealed partial class MessageView : ContentControl
         {
             Child = inner, MaxWidth = MaxCardWidth, HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(Side, 6, Side, 6), CornerRadius = new CornerRadius(12),
-            Background = Res<Brush>("HQPromptCardBrush"), BorderBrush = Res<Brush>("HQPromptEdgeBrush"),
+            Background = Res<Brush>("InkBotPromptCardBrush"), BorderBrush = Res<Brush>("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
         };
         if (!open) card.Tag = QuietFoldTag;
@@ -751,7 +751,7 @@ public sealed partial class MessageView : ContentControl
                     FontSize = Type.Footnote.Size, Foreground = Res<Brush>("TextFillColorSecondaryBrush"),
                 },
                 MaxWidth = Column, Padding = new Thickness(12, 8, 12, 8), CornerRadius = new CornerRadius(8),
-                Background = Res<Brush>("HQPromptCardBrush"), BorderBrush = Res<Brush>("HQPromptEdgeBrush"),
+                Background = Res<Brush>("InkBotPromptCardBrush"), BorderBrush = Res<Brush>("InkBotPromptEdgeBrush"),
                 BorderThickness = new Thickness(1),
             });
         }
@@ -785,7 +785,7 @@ public sealed partial class MessageView : ContentControl
             ?? Hermes.Core.Travel.TravelCards.RewriteMarkerBubble(item.Text);
         TextBlock? words = item.Text.Trim().Length > 0 && !photoOnly
             ? new TextBlock { Text = rewritten ?? Hermes.Core.Questions.ClarifyLate.BubbleWords(item.Text) ?? Hermes.Core.PhoneCalls.PhoneChatNote.Strip(item.Text), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, FontSize = Type.Body.Size, LineHeight = Type.BodyLine,
-                FontWeight = new Windows.UI.Text.FontWeight { Weight = Type.Body.Weight }, Foreground = Res<Brush>("HQMeTextBrush") }
+                FontWeight = new Windows.UI.Text.FontWeight { Weight = Type.Body.Weight }, Foreground = Res<Brush>("InkBotMeTextBrush") }
             : null;
         if (words != null) findable.Add(words);
         var m = item.Message;
@@ -793,7 +793,7 @@ public sealed partial class MessageView : ContentControl
         var time = !ThemeService.State.DesktopLook && !m.IsPending && m.Error == null && item.Display.ShowTime
             && turnClock is { } stamp ? DayLines.Clock(stamp) : null;
         // [WIN-CONTRAST-BUBBLE] Under a contrast theme the bubble and its words are the theme's Highlight pair
-        // (HQMeBubbleBrush / HQMeTextBrush there), drawn without WinUI's backplate.
+        // (InkBotMeBubbleBrush / InkBotMeTextBrush there), drawn without WinUI's backplate.
         if (words != null)
         {
             ThemeService.ContrastWords(words);
@@ -804,8 +804,8 @@ public sealed partial class MessageView : ContentControl
                 Padding = new Thickness(ChatVisualTokens.PadH - ChatVisualTokens.Dip, ChatVisualTokens.PadV - ChatVisualTokens.Dip,
                     ChatVisualTokens.PadH - ChatVisualTokens.Dip, ChatVisualTokens.PadV - ChatVisualTokens.Dip),
                 CornerRadius = new CornerRadius(ChatBubbles.MessageCorner(ThemeService.State)),
-                Background = Res<Brush>("HQMeBubbleBrush"),
-                BorderBrush = Res<Brush>("HQMeBorderBrush"), BorderThickness = new Thickness(ChatVisualTokens.Dip),
+                Background = Res<Brush>("InkBotMeBubbleBrush"),
+                BorderBrush = Res<Brush>("InkBotMeBorderBrush"), BorderThickness = new Thickness(ChatVisualTokens.Dip),
             };
             var outline = ChatBubbleLane.Face(box, mine: true, tail: item.Display.Run.Ends, time: time, prose: true);
             outline.HorizontalAlignment = HorizontalAlignment.Right;
@@ -826,7 +826,7 @@ public sealed partial class MessageView : ContentControl
             {
                 Text = under, FontSize = Type.Caption2.Size, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 3, 2, 0),
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = Res<Brush>("HQLabel2Brush"),
+                Foreground = Res<Brush>("InkBotLabel2Brush"),
             });
         return stack;
     }
@@ -857,7 +857,7 @@ public sealed partial class MessageView : ContentControl
         var pair = Hermes.Core.Groups.GroupRoomChrome.NameColor(sender.ColorHex);
         void Paint()
         {
-            if (ThemeService.SystemHighContrast || pair is not { } colours) { name.Foreground = Res<Brush>("HQLabelBrush"); return; }
+            if (ThemeService.SystemHighContrast || pair is not { } colours) { name.Foreground = Res<Brush>("InkBotLabelBrush"); return; }
             var c = name.ActualTheme == ElementTheme.Dark ? colours.Dark : colours.Light;
             name.Foreground = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, (byte)c.R, (byte)c.G, (byte)c.B));
         }
@@ -1013,8 +1013,8 @@ public sealed partial class MessageView : ContentControl
         var box = new Border {
             Child = content, Padding = new Thickness(h, v, h, v),
             CornerRadius = new CornerRadius(plain ? 0 : ChatBubbles.MessageCorner(ThemeService.State)),
-            Background = plain ? null : Res<Brush>("HQReplyFillBrush"),
-            BorderBrush = plain ? null : Res<Brush>("HQReplyEdgeBrush"), BorderThickness = new Thickness(edge),
+            Background = plain ? null : Res<Brush>("InkBotReplyFillBrush"),
+            BorderBrush = plain ? null : Res<Brush>("InkBotReplyEdgeBrush"), BorderThickness = new Thickness(edge),
         };
         return new ChatBubbleLane(ChatBubbleLane.Face(box, mine: false, tail: last && !plain, time: time, prose: prose),
             mine: false, joined: joined, table: table, tool: tool);
@@ -1297,8 +1297,8 @@ public sealed partial class MessageView : ContentControl
         {
             Child = stack, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(ThemeService.State.DesktopLook ? 6 : 12),
             Margin = new Thickness(Side, 6, Side, 6), MaxWidth = Column, HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Res<Brush>("HQPromptCardBrush"),
-            BorderBrush = Res<Brush>("HQPromptEdgeBrush"), BorderThickness = new Thickness(1),
+            Background = Res<Brush>("InkBotPromptCardBrush"),
+            BorderBrush = Res<Brush>("InkBotPromptEdgeBrush"), BorderThickness = new Thickness(1),
         };
         AutomationId(card, "chat.error-card");
         return card;
@@ -1343,14 +1343,14 @@ public sealed partial class MessageView : ContentControl
         foreach (var chip in MessageReactions.Chips(reactions))
         {
             var chipWords = new TextBlock { Text = chip.Text, FontSize = 12,
-                Foreground = Res<Brush>(chip.Mine ? "HQMeTextBrush" : "HQLabel2Brush") };
+                Foreground = Res<Brush>(chip.Mine ? "InkBotMeTextBrush" : "InkBotLabel2Brush") };
             // [WIN-CONTRAST-BUBBLE] Yours is your bubble's pair under a contrast theme, without the backplate.
             if (chip.Mine) ThemeService.ContrastWords(chipWords);
             var badge = new Border
             {
                 Child = chipWords,
                 Padding = new Thickness(8, 2, 8, 2), CornerRadius = new CornerRadius(10),
-                Background = Res<Brush>(chip.Mine ? "HQMeBubbleBrush" : "HQBotBubbleBrush"),
+                Background = Res<Brush>(chip.Mine ? "InkBotMeBubbleBrush" : "InkBotBotBubbleBrush"),
                 BorderBrush = Res<Brush>("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
             };
             if (chip.Mine && canReact && item.Owner is { } owner)

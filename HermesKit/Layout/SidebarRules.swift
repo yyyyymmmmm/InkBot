@@ -82,7 +82,7 @@ nonisolated enum SidebarRules {
     static let headingLead: CGFloat = 6
 
     /// Mac polish #54: how far a name drawn at `pointSize` may shrink to fit (`minimumScaleFactor`): `least`, but never
-    /// under `smallest` (the Mac's smallest text, `HQFont.macSmallest`).
+    /// under `smallest` (the Mac's smallest text, `InkBotFont.macSmallest`).
     static func shrink(pointSize: CGFloat, least: CGFloat, smallest: CGFloat) -> CGFloat {
         min(1, max(least, smallest / max(pointSize, 1)))
     }

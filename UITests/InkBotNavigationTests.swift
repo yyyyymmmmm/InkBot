@@ -16,7 +16,7 @@ final class InkBotNavigationTests: XCTestCase {
         guard URL(string: fixture.url)?.host == "127.0.0.1" else { throw XCTSkip("Local fixtures only") }
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugAppearance", directoryAppearance,
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugAppearance", directoryAppearance,
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launchEnvironment = ["HQN_SIGNIN_URL": fixture.url, "HQN_SIGNIN_USERNAME": fixture.username, "HQN_SIGNIN_PASSWORD": fixture.password]
         app.launch()
@@ -343,7 +343,7 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
@@ -383,7 +383,7 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
@@ -423,7 +423,7 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
@@ -521,7 +521,7 @@ final class InkBotNavigationTests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let menu = app.buttons["inkbot.navigation"].firstMatch
@@ -555,7 +555,7 @@ final class InkBotNavigationTests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES"]
         func openSettings() throws {
             app.launch()
             let drawer = app.buttons["inkbot.navigation"].firstMatch
@@ -595,8 +595,8 @@ final class InkBotNavigationTests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
-                               "-HQDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-InkBotDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         func capture(_ name: String) {
             let image = XCTAttachment(screenshot: app.screenshot())
@@ -622,7 +622,7 @@ final class InkBotNavigationTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         capture("07-notifications")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.hqOpenAppearance(timeout: 8))
+        XCTAssertTrue(app.inkBotOpenAppearance(timeout: 8))
         Thread.sleep(forTimeInterval: 0.7)
         capture("08-appearance")
         XCTAssertFalse(app.buttons["appearance.customColors"].exists)
@@ -631,7 +631,7 @@ final class InkBotNavigationTests: XCTestCase {
             XCTAssertFalse(app.buttons["appearance.theme." + id].exists)
         }
         for id in ["notion", "github", "codex", "claude", "vscode", "deepseek", "paper", "ios"] {
-            let choice = app.hqAppearance(app.buttons["appearance.theme." + id].firstMatch)
+            let choice = app.inkBotAppearance(app.buttons["appearance.theme." + id].firstMatch)
             XCTAssertTrue(choice.isHittable, id)
             choice.tap()
             XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 5), id)
@@ -640,7 +640,7 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertFalse(app.switches["appearance.replyBubbles"].exists)
         XCTAssertFalse(app.staticTexts["回复气泡"].exists)
         XCTAssertFalse(app.buttons["appearance.advanced"].exists)
-        let iconRow = app.hqAppearance(app.buttons["settings.app-icon"].firstMatch)
+        let iconRow = app.inkBotAppearance(app.buttons["settings.app-icon"].firstMatch)
         XCTAssertTrue(iconRow.isHittable)
         for id in ["theme.replyBubbles", "theme.density", "settings.tab-order", "settings.appearance-reset"] {
             XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, id)
@@ -666,8 +666,8 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone drawer")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
-                               "-HQDebugAppearance", "dark", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-InkBotDebugAppearance", "dark", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let menu = app.buttons["inkbot.navigation"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
@@ -708,8 +708,8 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone edge treatment")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
-                               "-HQDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-InkBotDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let list = app.collectionViews["sessions.list"].firstMatch
         if !list.waitForExistence(timeout: 3) {
@@ -769,8 +769,8 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone tab bar")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
-                               "-InkBotLongTaskList", "YES", "-HQDebugAppearance", "light",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-InkBotLongTaskList", "YES", "-InkBotDebugAppearance", "light",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let library = app.tabButton(id: "tab-artifacts", label: "资料库")
@@ -800,9 +800,9 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone layout")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
-        if readOnly { app.launchArguments += ["-HQPagesReadOnly", "YES"] }
+        if readOnly { app.launchArguments += ["-InkBotPagesReadOnly", "YES"] }
         app.launch()
         let tasks = app.tabButton(id: "tab-jobs", label: "任务")
         XCTAssertTrue(tasks.waitForExistence(timeout: 8))
@@ -814,7 +814,7 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone task overview")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-InkBotDemoMissingTasksPlugin", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
@@ -894,8 +894,8 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone work pages")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotWorkReview", "YES",
-                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-HQDebugAppearance",appearance]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotWorkReview", "YES",
+                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-InkBotDebugAppearance",appearance]
         if files { app.launchArguments += ["-InkBotFileReview", "YES"] }
         app.launch()
         app.tabButton(id: library ? "tab-artifacts" : "tab-jobs", label: library ? "资料库" : "任务").tap()
@@ -970,8 +970,8 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone only")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotWorkReview", "YES",
-                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-HQDebugAppearance","light",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotWorkReview", "YES",
+                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-InkBotDebugAppearance","light",
                                "-InkBotFileReview","YES","-InkBotWorkspaceReview","YES"]
         app.launch()
         let table = app.tables["more.files"].firstMatch
@@ -1010,8 +1010,8 @@ final class InkBotNavigationTests: XCTestCase {
         #if targetEnvironment(simulator)
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone work pages")
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotEmptyWorkReview", "YES",
-                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-HQDebugAppearance","light"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotEmptyWorkReview", "YES",
+                               "-AppleLanguages","(zh-Hans)", "-AppleLocale","zh_CN","-InkBotDebugAppearance","light"]
         app.launch()
         app.tabButton(id: "tab-jobs", label: "任务").tap()
         let create = app.buttons["新建定时任务"].firstMatch
@@ -1420,7 +1420,7 @@ final class InkBotNavigationTests: XCTestCase {
         }
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launchEnvironment = ["HQN_SIGNIN_URL": gateway.url, "HQN_SIGNIN_USERNAME": gateway.username, "HQN_SIGNIN_PASSWORD": gateway.password]
         app.launch()
         let tab = app.tabButton(id: "tab-jobs", label: "任务")
@@ -1479,7 +1479,7 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone layout")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let tasks = app.tabButton(id: "tab-jobs", label: "任务")
@@ -1527,8 +1527,8 @@ final class InkBotNavigationTests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotShortList", "YES",
-                               "-HQDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotShortList", "YES",
+                               "-InkBotDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let sessions = app.collectionViews["sessions.list"].firstMatch
         if app.buttons["pane.navigationToggle"].firstMatch.exists { throw XCTSkip("Phone layout only") }
@@ -1572,8 +1572,8 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone lists")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
-                               "-HQDebugSessionsPreview", preview ? "YES" : "NO", "-HQDebugAppearance", directoryAppearance,
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-InkBotDebugSessionsPreview", preview ? "YES" : "NO", "-InkBotDebugAppearance", directoryAppearance,
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] + extra
         app.launch()
         let list = app.collectionViews["sessions.list"].firstMatch
@@ -1735,7 +1735,7 @@ final class InkBotNavigationTests: XCTestCase {
     }
 
     @MainActor func testListRunningAgentOpensItsWork() throws {
-        let app = try listDemo(["-HQDebugSessionsRunning", "demo-chat-1"])
+        let app = try listDemo(["-InkBotDebugSessionsRunning", "demo-chat-1"])
         let working = app.cells["session-row-demo-chat-1"].firstMatch
         XCTAssertTrue(working.waitForExistence(timeout: 6))
         listShot(app, "working-a")
@@ -1796,9 +1796,9 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Phone list only")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotListPreview", "YES",
-                               "-HQDebugSessionsRunning", "demo-chat-1", "-HQDebugSessionsPreview", "YES",
-                               "-HQDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotListPreview", "YES",
+                               "-InkBotDebugSessionsRunning", "demo-chat-1", "-InkBotDebugSessionsPreview", "YES",
+                               "-InkBotDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         func capture(_ name: String) {
             let shot = XCTAttachment(screenshot: app.screenshot())
@@ -1832,7 +1832,7 @@ final class InkBotNavigationTests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-HQDebugAppearance", "light",
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotDebugAppearance", "light",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launchArguments += ["-inkbot.library.grid", "NO"]
         app.launch()
@@ -2049,8 +2049,8 @@ final class InkBotNavigationTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone header only")
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
-                               "-HQDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-InkBotDebugAppearance", "light", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let list = app.collectionViews[fromBots ? "bots.list" : "sessions.list"].firstMatch
         if !list.waitForExistence(timeout: 2) {

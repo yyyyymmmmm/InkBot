@@ -121,7 +121,7 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
     private let caption = UILabel()
     private let field = UITextView()
     private let placeholder = UILabel()
-    private let sendButton = UIButton(type: .system).hqPad()
+    private let sendButton = UIButton(type: .system).inkBotPad()
     private let target: PageComment.Target
     private let onSend: (String) -> Void
     private let onClose: () -> Void
@@ -156,12 +156,12 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
         super.viewDidLoad()
         view.accessibilityIdentifier = "page.comment.box"
         caption.text = target.caption
-        caption.font = HQFont.preferred(.footnote)
+        caption.font = InkBotFont.preferred(.footnote)
         caption.textColor = ChatPalette.label2
         caption.lineBreakMode = .byTruncatingTail
         caption.adjustsFontForContentSizeCategory = true
 
-        field.font = HQFont.preferred(.body)
+        field.font = InkBotFont.preferred(.body)
         field.adjustsFontForContentSizeCategory = true
         field.backgroundColor = .clear
         field.textColor = ChatPalette.label

@@ -1,13 +1,13 @@
 // [share] End-to-end tests for the Share extension (docs/spec/3x-share.md §7, §10.3) against this stream's stand-in
 // gateway (scripts/fixtures/share-gateway.py). Run with scripts/e2e-share.sh: it starts the gateway on :9910 and a
 // second one on :9914, builds the original identity (only that build embeds the extension), installs the app and the
-// test-only host app HQShareProbe, and passes the credentials file (TEST_RUNNER_HQN_UI_CREDENTIALS), the second
+// test-only host app InkBotShareProbe, and passes the credentials file (TEST_RUNNER_HQN_UI_CREDENTIALS), the second
 // gateway's (TEST_RUNNER_HQN_SHARE_B), the invented media (TEST_RUNNER_HQN_SHARE_MEDIA), the simulator's App Group
 // container (TEST_RUNNER_HQN_SHARE_GROUP) and the screenshot folder (TEST_RUNNER_HQN_UI_SHOTS). Without them every
 // test skips.
 //
-// Every test starts from a clean phone (`-HQDebugResetAccounts YES`) and signs in through the form once. A share is
-// made the way a person makes one: HQShareProbe presents the real system share sheet with the items the test names,
+// Every test starts from a clean phone (`-InkBotDebugResetAccounts YES`) and signs in through the form once. A share is
+// made the way a person makes one: InkBotShareProbe presents the real system share sheet with the items the test names,
 // "InkBot" is tapped among its apps, and the extension's own sheet is driven by its accessibility identifiers.
 // What reached the gateway is read back from the fixture's ledger; what the app and the sheet leave for each other is
 // read from the App Group folder.
@@ -29,7 +29,7 @@ final class ShareEndToEndTests: XCTestCase {
     /// A test changed the simulator's type size (put back in tearDown).
     private var resized = false
     private var app: XCUIApplication!
-    /// The app whose share sheet is up: HQShareProbe, or Safari / Photos in the opt-in tests.
+    /// The app whose share sheet is up: InkBotShareProbe, or Safari / Photos in the opt-in tests.
     private var host: XCUIApplication!
     private var hostIsProbe = true
 
@@ -990,7 +990,7 @@ final class ShareEndToEndTests: XCTestCase {
 
     @MainActor private func launch(reset: Bool) {
         let app = XCUIApplication()
-        app.launchArguments = reset ? ["-HQDebugResetAccounts", "YES"] : []
+        app.launchArguments = reset ? ["-InkBotDebugResetAccounts", "YES"] : []
         app.launch()
         self.app = app
     }

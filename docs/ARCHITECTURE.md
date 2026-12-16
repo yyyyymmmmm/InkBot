@@ -21,7 +21,7 @@ Apple 客户端使用 Swift 6、UIKit 与 SwiftUI。用根目录的 `project.yml
 
 ## 通信与数据
 
-`HermesKit/Net`、`Gateways`、`OpenClaw` 包含不同网关的连接和适配逻辑。`HermesKit/Store`、`Drafts`、`Offline` 分别涉及状态、草稿和离线恢复。变更协议或本地持久化时，应验证账户隔离、已有记录回读、断线重连和切换网关。旧插件的识别表见 `HermesKit/Plugins/HQPlugins.swift`。过滤退役的推荐项不应卸载服务器上的插件。
+`HermesKit/Net`、`Gateways`、`OpenClaw` 包含不同网关的连接和适配逻辑。`HermesKit/Store`、`Drafts`、`Offline` 分别涉及状态、草稿和离线恢复。变更协议或本地持久化时，应验证账户隔离、已有记录回读、断线重连和切换网关。旧插件的识别表见 `HermesKit/Plugins/InkBotPlugins.swift`。过滤退役的推荐项不应卸载服务器上的插件。
 
 [协议参考](spec/)保留上游数据格式、版本差异、测试场景和兼容依据。文中的旧产品名、历史目录、里程碑和验收数字只描述对应版本。当前入口及构建以本仓库代码、工程配置和[开发与验收](../InkBot-开发与验收.md)为准。网关能力对照见 [Hermes 兼容清单](hermes-upstream-parity.md)。
 

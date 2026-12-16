@@ -7,7 +7,7 @@ import XCTest
 final class UpdateMemberTapTests: XCTestCase {
     @MainActor func testTapOpensTheLinesSheetAndClosingLeavesTheChat() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoChat", "1", "-HQDemoAutoOpen", "-HQDemoBotExchange"]
+        app.launchArguments = ["-InkBotDemoChat", "1", "-InkBotDemoAutoOpen", "-InkBotDemoBotExchange"]
         app.launch()
 
         // The line is a button that says how many updates it holds and which ("3 updates: To Home, Hermes, From Home").

@@ -85,8 +85,8 @@ import UIKit
     }
 
     @Test func flightAndComposerGrowthShareTheSameTransaction() async throws {
-        UserDefaults.standard.set(true, forKey: "HQDebugInlineCameraPreview")
-        defer { UserDefaults.standard.removeObject(forKey: "HQDebugInlineCameraPreview") }
+        UserDefaults.standard.set(true, forKey: "InkBotDebugInlineCameraPreview")
+        defer { UserDefaults.standard.removeObject(forKey: "InkBotDebugInlineCameraPreview") }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         let presenter = UIViewController()

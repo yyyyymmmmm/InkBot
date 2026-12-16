@@ -74,15 +74,15 @@ import UIKit
         view.picked = false
         view.softPaperPicked = false
         view.paint()
-        let tintColor = HQPalette.tint.resolvedColor(with: view.traitCollection).cgColor
+        let tintColor = InkBotPalette.tint.resolvedColor(with: view.traitCollection).cgColor
         #expect(view.arcLayer.strokeColor == tintColor)
 
         view.picked = true
-        let onTintColor = HQPalette.onTint.resolvedColor(with: view.traitCollection).cgColor
+        let onTintColor = InkBotPalette.onTint.resolvedColor(with: view.traitCollection).cgColor
         #expect(view.arcLayer.strokeColor == onTintColor)
 
         view.softPaperPicked = true
-        let labelColor = HQPalette.label.resolvedColor(with: view.traitCollection).cgColor
+        let labelColor = InkBotPalette.label.resolvedColor(with: view.traitCollection).cgColor
         #expect(view.arcLayer.strokeColor == labelColor)
     }
 

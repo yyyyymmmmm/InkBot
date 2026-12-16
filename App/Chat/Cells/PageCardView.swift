@@ -131,13 +131,13 @@ final class PageCardView: UIControl {
     override var isHighlighted: Bool { didSet { alpha = PointerEffects.dim(isHighlighted, to: 0.6) } }
 
     func configure(_ ref: MediaRef, context: MediaContext?, style: ChatStyle, folded: Bool = false, building: Bool = false) {
-        layer.cornerRadius = HQShape.radius(12, .surface)
+        layer.cornerRadius = InkBotShape.radius(12, .surface)
         layer.cornerCurve = .continuous
         nameLabel.font = style.bodyBold
         hintLabel.font = style.time
         let nextThemeKey = HTMLPageSheet.themeKey(traitCollection)
         #if DEBUG
-        let building = building || UserDefaults.standard.bool(forKey: "HQDebugPageBuilding")   // the wait, held for a picture
+        let building = building || UserDefaults.standard.bool(forKey: "InkBotDebugPageBuilding")   // the wait, held for a picture
         #endif
         let same = self.ref == ref && self.context == context && themeKey == nextThemeKey && self.folded == folded && self.building == building
         self.folded = folded
@@ -208,7 +208,7 @@ final class PageCardView: UIControl {
         // [page-fail] No chat context (a group room) or no gateway path: nothing will ever be pictured, so no shimmer.
         guard let ref, let context, let path = ref.attachment.gatewayPath else { show(nil, failed: true); return }
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugPageSkeleton") { show(nil); return }   // the wait, held for a picture
+        if UserDefaults.standard.bool(forKey: "InkBotDebugPageSkeleton") { show(nil); return }   // the wait, held for a picture
         #endif
         let snapshots = PageSnapshots.shared
         let traits = traitCollection
@@ -237,9 +237,9 @@ final class PageCardView: UIControl {
         }
         if image != nil {
             skeleton.vanish(animated: fresh)
-            if fresh, first, !HQMotion.reduced {
+            if fresh, first, !InkBotMotion.reduced {
                 picture.alpha = 0
-                UIView.animate(withDuration: HQMotion.fade) { self.picture.alpha = 1 }   // motion-ok: a fade
+                UIView.animate(withDuration: InkBotMotion.fade) { self.picture.alpha = 1 }   // motion-ok: a fade
             }
         } else if failed {
             skeleton.vanish()
@@ -270,7 +270,7 @@ final class PageCardView: UIControl {
         failedGlyph.frame = CGRect(x: 0, y: 0, width: w, height: h)
         pinBadge.frame = CGRect(x: w - 30, y: dp(8), width: dp(22), height: dp(22))
         pinBadge.layer.cornerRadius = dp(12)
-        rule.frame = CGRect(x: 0, y: h, width: w, height: HQShape.pixel(traitCollection.displayScale))
+        rule.frame = CGRect(x: 0, y: h, width: w, height: InkBotShape.pixel(traitCollection.displayScale))
         let g: CGFloat = dp(18)
         let lineH = nameLabel.font?.lineHeight ?? 20
         glyph.frame = CGRect(x: Self.padH, y: h + Self.padV + (lineH - g) / 2, width: g, height: g)

@@ -167,7 +167,7 @@ struct VerificationRoundTwoScreenTests {
         // [desktoplook] The page is the sheet page: clear on half-height glass (spec 06 §8 rule 0, SheetGlassTests), and
         // off the glass the themed grouped colour, which IS iOS's grouped colour in the standard look
         // (GroupedPageTests.theStandardGroupedPageIsExactlyTheSystems): compared as drawn, in light and dark.
-        #expect(root.view.backgroundColor == HQPalette.sheetPage)
+        #expect(root.view.backgroundColor == InkBotPalette.sheetPage)
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
             let drawn = ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) { root.view.backgroundColor?.resolvedColor(with: traits) }

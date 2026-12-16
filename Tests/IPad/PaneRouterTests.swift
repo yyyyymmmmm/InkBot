@@ -265,7 +265,7 @@ import UIKit
         defer { rig.close() }
         #if targetEnvironment(macCatalyst)
         // The opening size excludes the sidebar, workspace bar, canvas lip, list and divider.
-        let pixel = HQShape.pixel(rig.split.traitCollection.displayScale)
+        let pixel = InkBotShape.pixel(rig.split.traitCollection.displayScale)
         for size in [CGSize(width: 1024, height: 768), CGSize(width: 1366, height: 1024)] {
             rig.split.setDebugSize(width: size.width, height: size.height)
             let canvas = CGSize(width: size.width - (size.width >= 1060 ? MacSidebar.width : 0) - MacGlassShell.canvasInset,

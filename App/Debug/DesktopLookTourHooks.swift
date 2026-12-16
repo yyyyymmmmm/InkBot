@@ -1,13 +1,13 @@
 // desktoplook2: DEBUG launch hook for the screenshot tour of every screen (scripts/desktoplook2-tour.sh). It only
 // navigates, as a person would; nothing is drawn differently.
 //
-// - `-HQDebugTour <screen>`   bots | sessions | session (the top session open) | jobs | tab3 | more | settings | theme | chat | room | botinfo | editbot | changeface
-//                             | morescrolled | morepage (a row of More pushed: `-HQDebugTourItem "section,item"`, default the first) | sheet (Kanban's New Task)
-//                             | task (Kanban's task sheet; `-HQDebugTourTask <id>`, default: the running one)
-// - `-HQDebugTourBot <id>`    the bot for chat / botinfo / editbot / changeface (default: the first listed)
-// - [page-tabs] `-HQDebugTourItem <tab>` with theme (chats | backgrounds: [theme-pages] Chat Bubbles or Backgrounds, which
+// - `-InkBotDebugTour <screen>`   bots | sessions | session (the top session open) | jobs | tab3 | more | settings | theme | chat | room | botinfo | editbot | changeface
+//                             | morescrolled | morepage (a row of More pushed: `-InkBotDebugTourItem "section,item"`, default the first) | sheet (Kanban's New Task)
+//                             | task (Kanban's task sheet; `-InkBotDebugTourTask <id>`, default: the running one)
+// - `-InkBotDebugTourBot <id>`    the bot for chat / botinfo / editbot / changeface (default: the first listed)
+// - [page-tabs] `-InkBotDebugTourItem <tab>` with theme (chats | backgrounds: [theme-pages] Chat Bubbles or Backgrounds, which
 //                             were its tabs) or botinfo (about | brain | chats | artifacts | settings): the page opens on that tab
-// - [desktop-frost] `kanbanabout` (Kanban's How Kanban Works sheet); `-HQDebugTourScroll <points>` then scrolls the
+// - [desktop-frost] `kanbanabout` (Kanban's How Kanban Works sheet); `-InkBotDebugTourScroll <points>` then scrolls the
 //                             topmost screen's first list down that far (content under its bar)
 // - [improve-24] `chatinfo` | `commands` (a bot's chat, then ⋯ › Info or the ☰ Commands sheet) | `newchat` (Sessions'
 //                             compose: the Choose a Bot / New Chat sheet) | `focus` (a bot's chat, the field focused)
@@ -18,16 +18,16 @@
 //                             | `audiopreview` (a bot's chat, then a 12 s voice memo in its preview sheet)
 // - [glass-phone] `glassdock` (a bot's chat with a sample two-question dock in the composer's place) | `glassreply` /
 //                             `glassreplyarmed` (a bot's chat, its newest bot bubble held mid Swipe to Reply, short of
-//                             the threshold / armed) | `glasstray` (a bot's chat; add `-HQDebugAttach` for tiles);
-//                             `-HQDebugGlassScroll <points>` then moves the transcript toward older rows (rows behind)
-// - [custom-providers] `settings-providers` (Settings › Providers) | `settings-provider` (a provider’s page; `-HQDebugTourItem
+//                             the threshold / armed) | `glasstray` (a bot's chat; add `-InkBotDebugAttach` for tiles);
+//                             `-InkBotDebugGlassScroll <points>` then moves the transcript toward older rows (rows behind)
+// - [custom-providers] `settings-providers` (Settings › Providers) | `settings-provider` (a provider’s page; `-InkBotDebugTourItem
 //                             <catalog id>`, default the first; `new`: Add Provider’s empty page; [provider-manager]
-//                             `-HQDebugProviderPrompt rename|model:<id>` opens that rename over it) | [provider-add] `settings-providers-add`
-//                             (Providers with its Add Provider chooser over it; `-HQDebugTourItem <preset id>`: that preset's page)
+//                             `-InkBotDebugProviderPrompt rename|model:<id>` opens that rename over it) | [provider-add] `settings-providers-add`
+//                             (Providers with its Add Provider chooser over it; `-InkBotDebugTourItem <preset id>`: that preset's page)
 // - [glass-audit] `account` (Bots' Account sheet) | `secretkey` (an API key sheet over a list) | `starnode` (a Star Map
 //                             star's sheet, made-up text) | `htmlstatus` (a live page with its talk-back pill showing)
-// - [plugin-pages] `plugins` with `-HQDebugTourItem page:<plugin name>`: that page plugin's page, opened in InkBot;
-//                             `installed:<plugin name>`: an installed plugin's own page; `-HQDebugPluginPageClick <words>` presses a page's button
+// - [plugin-pages] `plugins` with `-InkBotDebugTourItem page:<plugin name>`: that page plugin's page, opened in InkBot;
+//                             `installed:<plugin name>`: an installed plugin's own page; `-InkBotDebugPluginPageClick <words>` presses a page's button
 
 #if DEBUG
 import SwiftUI
@@ -43,7 +43,7 @@ struct GlassAuditHost: View {
         List {
             Section("Toolsets") { ForEach(["Web Search", "Browser", "Image Generation", "Terminal", "GitHub", "Home Assistant", "Spotify", "Weather", "Notion", "Linear", "Gmail", "Calendar"], id: \.self) { Text($0) } }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .task { try? await Task.sleep(for: .seconds(1.2)); pick = Pick() }
         .sheet(item: $pick) { _ in
             if star, let client = MorePages.context?.client {
@@ -72,15 +72,15 @@ enum DesktopLookTourHooks {
     }
 
     static func applyAfterLaunch(_ root: MainTabController) {
-        guard let screen = UserDefaults.standard.string(forKey: "HQDebugTour"), !screen.isEmpty else { return }
-        let wanted = UserDefaults.standard.string(forKey: "HQDebugTourBot")
+        guard let screen = UserDefaults.standard.string(forKey: "InkBotDebugTour"), !screen.isEmpty else { return }
+        let wanted = UserDefaults.standard.string(forKey: "InkBotDebugTourBot")
         after(1.2) { go(screen, bot: wanted, root: root, attempts: 40) }
-        // [backdrop-still] `-HQDebugPopAt <seconds>`: the page on show goes back then (a slide the other way).
-        let popAt = UserDefaults.standard.double(forKey: "HQDebugPopAt")
+        // [backdrop-still] `-InkBotDebugPopAt <seconds>`: the page on show goes back then (a slide the other way).
+        let popAt = UserDefaults.standard.double(forKey: "InkBotDebugPopAt")
         if popAt > 0 { after(popAt) { (root.selectedViewController as? UINavigationController)?.popViewController(animated: true) } }
-        // [glass] `-HQDebugTourDetent large`: the open sheet then grows to full height (glass → solid)
-        if UserDefaults.standard.string(forKey: "HQDebugTourDetent") == "large" { after(5.5) { growSheet(root) } }
-        let scroll = UserDefaults.standard.double(forKey: "HQDebugTourScroll")
+        // [glass] `-InkBotDebugTourDetent large`: the open sheet then grows to full height (glass → solid)
+        if UserDefaults.standard.string(forKey: "InkBotDebugTourDetent") == "large" { after(5.5) { growSheet(root) } }
+        let scroll = UserDefaults.standard.double(forKey: "InkBotDebugTourScroll")
         if scroll != 0 { after(4.0) { scrollTop(root, by: scroll) } }
     }
 
@@ -163,7 +163,7 @@ enum DesktopLookTourHooks {
                 guard let nav = root.selectedViewController as? UINavigationController,
                       let kanban = nav.viewControllers.first as? KanbanViewController else { return }
                 let tasks = kanban.store.board?.columns.flatMap(\.tasks) ?? []
-                let id = UserDefaults.standard.string(forKey: "HQDebugTourTask")
+                let id = UserDefaults.standard.string(forKey: "InkBotDebugTourTask")
                     ?? tasks.first(where: { $0.status == "running" })?.id ?? tasks.first?.id
                 if let id { kanban.openTask(id) }
             }
@@ -177,9 +177,9 @@ enum DesktopLookTourHooks {
                       let list = firstCollection(in: nav.topViewController?.view) else { return }
                 list.setContentOffset(CGPoint(x: 0, y: 500 - list.adjustedContentInset.top), animated: true)
             }
-        case "pluginpage":   // [plugin-pages-more] More › Plugin Pages › `-HQDebugTourItem <plugin name>`, as a tap on its row opens it
+        case "pluginpage":   // [plugin-pages-more] More › Plugin Pages › `-InkBotDebugTourItem <plugin name>`, as a tap on its row opens it
             root.select(.more)
-            let name = UserDefaults.standard.string(forKey: "HQDebugTourItem") ?? ""
+            let name = UserDefaults.standard.string(forKey: "InkBotDebugTourItem") ?? ""
             @MainActor func open(_ tries: Int) {
                 guard let nav = root.selectedViewController as? UINavigationController else { return }
                 guard let page = PluginPagesMore.open(name, profile: nil) else {
@@ -194,8 +194,8 @@ enum DesktopLookTourHooks {
             after(0.8) {
                 guard let nav = root.selectedViewController as? UINavigationController,
                       let list = firstCollection(in: nav.topViewController?.view) else { return }
-                // `-HQDebugTourItem "section,item"` pushes another row (default the first).
-                let pick = (UserDefaults.standard.string(forKey: "HQDebugTourItem") ?? "0,0").split(separator: ",").compactMap { Int($0) }
+                // `-InkBotDebugTourItem "section,item"` pushes another row (default the first).
+                let pick = (UserDefaults.standard.string(forKey: "InkBotDebugTourItem") ?? "0,0").split(separator: ",").compactMap { Int($0) }
                 let path = IndexPath(item: pick.count > 1 ? pick[1] : 0, section: pick.first ?? 0)
                 if list.numberOfSections > path.section, list.numberOfItems(inSection: path.section) > path.item {
                     list.delegate?.collectionView?(list, didSelectItemAt: path)
@@ -270,17 +270,17 @@ enum DesktopLookTourHooks {
             after(0.8) {
                 guard let nav = root.selectedViewController as? UINavigationController else { return }
                 nav.pushViewController(PasswordsPageController(router: SettingsRouter(services: services, navigation: nav)), animated: false)
-                // [1password-allow] `-HQDebugTourItem allow`: the Allow in 1Password page over it.
-                guard UserDefaults.standard.string(forKey: "HQDebugTourItem") == "allow" else { return }
+                // [1password-allow] `-InkBotDebugTourItem allow`: the Allow in 1Password page over it.
+                guard UserDefaults.standard.string(forKey: "InkBotDebugTourItem") == "allow" else { return }
                 after(2.0) { nav.pushViewController(OnePasswordAllowView.controller { _, _ in }, animated: false) }
             }
-        case "connectors":   // [connectors-ux] More › Connectors; `-HQDebugTourItem <name>` then opens that connector or app
+        case "connectors":   // [connectors-ux] More › Connectors; `-InkBotDebugTourItem <name>` then opens that connector or app
             root.select(.more)
             after(0.8) {
                 guard let nav = root.selectedViewController as? UINavigationController else { return }
                 let page = CapabilitiesViewController(services: services, profile: nil, tab: .connectors)
                 nav.pushViewController(page, animated: false)
-                guard let item = UserDefaults.standard.string(forKey: "HQDebugTourItem"), !item.isEmpty else { return }
+                guard let item = UserDefaults.standard.string(forKey: "InkBotDebugTourItem"), !item.isEmpty else { return }
                 @MainActor func open(_ tries: Int) {
                     let model = page.model
                     let router = page.rootView.router
@@ -303,13 +303,13 @@ enum DesktopLookTourHooks {
                 }
                 after(0.5) { open(20) }
             }
-        case "plugins":   // [find-plugins] Settings-style Plugins page; `-HQDebugTourItem find|kind:<shelf>|search:<words>|<catalog name>`
+        case "plugins":   // [find-plugins] Settings-style Plugins page; `-InkBotDebugTourItem find|kind:<shelf>|search:<words>|<catalog name>`
             root.select(.more)
             after(0.8) {
                 guard let nav = root.selectedViewController as? UINavigationController else { return }
                 let page = CapabilitiesViewController(services: services, profile: nil, tab: .plugins)
                 nav.pushViewController(page, animated: false)
-                guard let item = UserDefaults.standard.string(forKey: "HQDebugTourItem"), !item.isEmpty else { return }
+                guard let item = UserDefaults.standard.string(forKey: "InkBotDebugTourItem"), !item.isEmpty else { return }
                 @MainActor func open(_ tries: Int) {
                     let model = page.model
                     let router = page.rootView.router
@@ -367,8 +367,8 @@ enum DesktopLookTourHooks {
             }
         case "settings":
             SettingsScreens.presentSettings(from: root, services: services)
-        case "settings-root":   // [composio-row] Settings on one of its own pages: `-HQDebugTourItem capabilities|composio|vault|…`
-            let item = UserDefaults.standard.string(forKey: "HQDebugTourItem") ?? ""
+        case "settings-root":   // [composio-row] Settings on one of its own pages: `-InkBotDebugTourItem capabilities|composio|vault|…`
+            let item = UserDefaults.standard.string(forKey: "InkBotDebugTourItem") ?? ""
             #if targetEnvironment(macCatalyst)
             // The Mac's Settings is a window of its own: the page is pushed there, on that window's router.
             if MacSettingsWindow.open(then: { router in after(1.5) { SettingsNavigator.openRoot(item, router: router) } }) { break }
@@ -391,7 +391,7 @@ enum DesktopLookTourHooks {
                 after(1.0) {
                     SettingsNavigator.openRoot("providers", router: router)
                     guard screen == "settings-provider" else { return }
-                    let item = UserDefaults.standard.string(forKey: "HQDebugTourItem")
+                    let item = UserDefaults.standard.string(forKey: "InkBotDebugTourItem")
                     if item == "new" {
                         let model = CustomProvidersModel(api: router.gatewaySettings?.settingsAPI,
                                                          readOnly: router.gatewaySettings?.isReadOnlyGateway ?? false,
@@ -400,13 +400,13 @@ enum DesktopLookTourHooks {
                         return
                     }
                     // [provider-manager] A provider's page by its catalog id (`custom:together`, `anthropic`), default the
-                    // first; `-HQDebugProviderPrompt rename|model:<id>` then opens that prompt over it.
+                    // first; `-InkBotDebugProviderPrompt rename|model:<id>` then opens that prompt over it.
                     let model = ProvidersModel(router: router)
                     Task { @MainActor in
                         await model.load()
                         guard let row = model.rows.first(where: { $0.id == (item ?? $0.id) }) else { return }
                         ProviderPages.open(row.id, model: model, router: router)
-                        guard let prompt = UserDefaults.standard.string(forKey: "HQDebugProviderPrompt") else { return }
+                        guard let prompt = UserDefaults.standard.string(forKey: "InkBotDebugProviderPrompt") else { return }
                         try? await Task.sleep(for: .seconds(1.2))
                         if prompt == "rename" {
                             ProviderPages.rename(row, model: model, router: router)
@@ -421,7 +421,7 @@ enum DesktopLookTourHooks {
                 after(1.0) {
                     router.jump?(.gateway)   // [Mac UI check 2026-11-13] as Add Provider… does (`MacSettingsWindow.open(category:)`)
                     router.push("Providers", ProvidersPageView(router: router, startAdding: true))
-                    guard let id = UserDefaults.standard.string(forKey: "HQDebugTourItem"),
+                    guard let id = UserDefaults.standard.string(forKey: "InkBotDebugTourItem"),
                           let preset = ProviderPreset.all.first(where: { $0.id == id }) else { return }
                     let env = EnvKeysModel(api: router.gatewaySettings?.settingsAPI, readOnly: false)
                     let custom = CustomProvidersModel(api: router.gatewaySettings?.settingsAPI, readOnly: false, account: services.account?.id)
@@ -440,8 +440,8 @@ enum DesktopLookTourHooks {
         case "theme":
             SettingsScreens.presentSettings(from: root, services: services) { navigation in
                 _ = navigation.viewControllers.first
-                // [theme-pages] `-HQDebugTourItem chats|backgrounds`: Chat Bubbles or Backgrounds, which were its tabs.
-                let page = ThemeDebugHooks.themePage(services: services, name: UserDefaults.standard.string(forKey: "HQDebugTourItem") ?? "themes")
+                // [theme-pages] `-InkBotDebugTourItem chats|backgrounds`: Chat Bubbles or Backgrounds, which were its tabs.
+                let page = ThemeDebugHooks.themePage(services: services, name: UserDefaults.standard.string(forKey: "InkBotDebugTourItem") ?? "themes")
                 page.navigationItem.largeTitleDisplayMode = .never
                 navigation.pushViewController(page, animated: false)
             }
@@ -450,8 +450,8 @@ enum DesktopLookTourHooks {
             if screen == "chat" {
                 root.botsViewController.open(bot.id)
             } else {
-                // [page-tabs] `-HQDebugTourItem brain|chats|artifacts|settings`: Bot Info on that tab.
-                let tab = UserDefaults.standard.string(forKey: "HQDebugTourItem").flatMap(BotInfoTab.init(rawValue:)) ?? .about
+                // [page-tabs] `-InkBotDebugTourItem brain|chats|artifacts|settings`: Bot Info on that tab.
+                let tab = UserDefaults.standard.string(forKey: "InkBotDebugTourItem").flatMap(BotInfoTab.init(rawValue:)) ?? .about
                 BotInfoSheet.present(bot: bot, from: root, services: services, start: screen == "editbot" ? .editBot : screen == "changeface" ? .face : .info, tab: tab)
             }
         case "chatinfo", "commands", "focus", "models", "prompts", "errordetails", "selecttext", "talkinfo",
@@ -475,9 +475,9 @@ enum DesktopLookTourHooks {
                 case "talkinfo": TalkIntroSheet.present(.info, name: "Hermes", from: chat)
                 case "promptsheet":
                     // Not the account's store: nothing is answered, and the sheet goes with the app.
-                    // [1password-allow] `-HQDebugTourItem onepassword`: the 1Password unlock sheet (Allow in 1Password
+                    // [1password-allow] `-InkBotDebugTourItem onepassword`: the 1Password unlock sheet (Allow in 1Password
                     // opens on the Allow in 1Password page when the gateway's add-on can ask).
-                    let item = UserDefaults.standard.string(forKey: "HQDebugTourItem") ?? ""
+                    let item = UserDefaults.standard.string(forKey: "InkBotDebugTourItem") ?? ""
                     // `savelogin`: the login card (it opens on moving the login out of 1Password where the add-on can).
                     let prompt = item == "savelogin"
                         ? ValuePrompt(id: "tour-login", kind: .vaultSaveLogin,
@@ -523,9 +523,9 @@ enum DesktopLookTourHooks {
                 } else if screen != "glasstray" {
                     holdReplySwipe(in: chat.view, pull: screen == "glassreplyarmed" ? 96 : 52)
                 }
-                // `-HQDebugGlassScroll <points>`: the transcript moves that far toward older rows, so rows sit behind
+                // `-InkBotDebugGlassScroll <points>`: the transcript moves that far toward older rows, so rows sit behind
                 // the dock or the tray (the table is flipped: a larger offset is older).
-                let shift = UserDefaults.standard.double(forKey: "HQDebugGlassScroll")
+                let shift = UserDefaults.standard.double(forKey: "InkBotDebugGlassScroll")
                 guard shift != 0 else { return }
                 after(0.8) {
                     guard let table = firstTable(in: chat.view) else { return }
@@ -579,8 +579,8 @@ enum DesktopLookTourHooks {
                             choices: ["main (Recommended)", "release/2026-11", "feat/glass-phone"], multiSelect: false),
             ClarifyQuestion(qid: "q1", question: "Anything else for the release notes?", choices: nil, multiSelect: false),
         ])
-        // `-HQDebugGlassDockPage 1`: open on the second question (Back shows).
-        return QuestionDockView(prompt: prompt, draft: ClarifyDraft(page: UserDefaults.standard.integer(forKey: "HQDebugGlassDockPage")))
+        // `-InkBotDebugGlassDockPage 1`: open on the second question (Back shows).
+        return QuestionDockView(prompt: prompt, draft: ClarifyDraft(page: UserDefaults.standard.integer(forKey: "InkBotDebugGlassDockPage")))
     }
 
     /// [glass-phone] The newest visible bot bubble, held mid swipe.

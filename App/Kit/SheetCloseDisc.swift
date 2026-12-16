@@ -3,7 +3,7 @@
 // its siblings), the same glyph that VoiceOver called Cancel (Commands, Models), a 56 pt glass disc with a small glyph
 // sitting lower (Add context), and a 15 pt semibold glyph on a disc of its own (the model sheet); in the Desktop Look an
 // outlined box, a grey disc and the bar's bare glyph. The system bar's ✕ is the one every sheet closes with
-// (`UIBarButtonItem.hqClose`), so a sheet that draws its own header (Add context, the model sheet) uses this disc,
+// (`UIBarButtonItem.inkBotClose`), so a sheet that draws its own header (Add context, the model sheet) uses this disc,
 // drawn as that ✕ is: the bar's glyph (`SheetCloseDiscTests` pins it to the bar's own), 44 pt, 16 pt in from the
 // sheet's top and leading edges, the label ink, on Liquid Glass in the iOS look and bare in the Desktop Look (the look
 // takes the bars' capsules away, `DesktopBars`). Its glyph grows with the text size as far as the bar's does, and it
@@ -29,7 +29,7 @@ import UIKit
     static let largest = UIContentSizeCategory.extraExtraLarge
 
     /// The title beside the disc: the bar's title in each look (the iOS look's Headline, the Desktop Look's bar title).
-    static var titleFont: UIFont { Theme.isDesktop ? ThemeChrome.barTitleFont : HQFont.style(.headline) }
+    static var titleFont: UIFont { Theme.isDesktop ? ThemeChrome.barTitleFont : InkBotFont.style(.headline) }
 
     enum Glyph {
         /// Closes the sheet.
@@ -50,11 +50,11 @@ import UIKit
         CGRect(x: rightToLeft ? width - inset - side : inset, y: inset, width: side, height: side)
     }
 
-    /// The disc's look: Liquid Glass (Paper: its soft grey disc, `hqGlass`), or in the Desktop Look the glyph alone.
+    /// The disc's look: Liquid Glass (Paper: its soft grey disc, `inkBotGlass`), or in the Desktop Look the glyph alone.
     static func configuration(_ glyph: Glyph, desktop: Bool = Theme.isDesktop) -> UIButton.Configuration {
-        var config: UIButton.Configuration = desktop ? .plain() : .hqGlass()
+        var config: UIButton.Configuration = desktop ? .plain() : .inkBotGlass()
         config.image = image(glyph)
-        config.baseForegroundColor = HQPalette.label
+        config.baseForegroundColor = InkBotPalette.label
         config.cornerStyle = .capsule
         config.contentInsets = .zero
         if desktop { config.background.backgroundColor = .clear }
@@ -72,7 +72,7 @@ final class SheetCloseButton: UIButton {
     init(_ glyph: SheetCloseDisc.Glyph, action: UIAction?) {
         self.glyph = glyph
         super.init(frame: CGRect(x: 0, y: 0, width: SheetCloseDisc.side, height: SheetCloseDisc.side))
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         restyle()
         name()
         if let action { addAction(action, for: .primaryActionTriggered) }

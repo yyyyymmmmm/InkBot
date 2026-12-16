@@ -3,7 +3,7 @@ using Hermes.Core.Transcripts;
 
 namespace Hermes.Core.Settings;
 
-/// Surface role for Hermes Look border-radius scaling (App/Theme/ThemeShapes.swift `HQShape.Role`).
+/// Surface role for Hermes Look border-radius scaling (App/Theme/ThemeShapes.swift `InkBotShape.Role`).
 public enum ShapeRole { Inline, Control, Tile, Card, Bubble, Field, Capsule, Group, Sheet }
 
 /// What the person chose (HermesKit/Theme/ThemeState.swift; spec 3x-desktoplook §4.4, §5.6, §6, §7). Kept on this PC
@@ -63,7 +63,7 @@ public sealed record ThemeState
     /// [glass-bubbles] Hermes Look keeps its own boxes (`appliedBubbleStyle`).
     public BubbleStyle AppliedBubbleStyle => DesktopLook ? BubbleStyle.Solid : BubbleStyle;
 
-    /// Role-scaled Hermes Look corner radius from `baseRadius` (App/Theme/ThemeShapes.swift `HQShape.desktopRadius`).
+    /// Role-scaled Hermes Look corner radius from `baseRadius` (App/Theme/ThemeShapes.swift `InkBotShape.desktopRadius`).
     public static double DesktopShapeRadius(ShapeRole role, double baseRadius)
     {
         var r = Math.Max(0, baseRadius);
@@ -77,7 +77,7 @@ public sealed record ThemeState
         };
     }
 
-    /// Returns `nativeBase` when Native Look is active, else role-scaled `DesktopRadius` matching `HQShape.desktopRadius`.
+    /// Returns `nativeBase` when Native Look is active, else role-scaled `DesktopRadius` matching `InkBotShape.desktopRadius`.
     public double ShapeRadius(ShapeRole role, double nativeBase) =>
         DesktopLook ? DesktopShapeRadius(role, DesktopRadius) : nativeBase;
 }

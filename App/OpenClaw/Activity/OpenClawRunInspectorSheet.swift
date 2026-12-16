@@ -261,8 +261,8 @@ struct OpenClawRunInspectorPanel: View {
             VStack(alignment: .leading, spacing: dp(14)) {
                 HStack(spacing: dp(6)) {
                     Text("Run inspector")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                     Button { model.shareSummary() } label: { Image(systemName: "square.and.arrow.up") }
@@ -369,13 +369,13 @@ struct OpenClawRunInspectorBody: View {
         OCNotice(String(localized: "Best-effort audit warning: for operational diagnostics, not a lossless compliance record."), tone: .warn)
         OCCard(spacing: 4) {
             Text(coverageLabel)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(coverageTone == .neutral ? Color.hqLabel : coverageTone.color)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(coverageTone == .neutral ? Color.inkBotLabel : coverageTone.color)
             Text(model.identityState.isEmpty
                  ? "Inspection coverage."
                  : "Inspection coverage. Evidence state: \(OpenClawActivityWords.status(model.identityState)).")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if !model.coverageSummary.isEmpty {
                 OCHint(model.coverageSummary)
@@ -428,13 +428,13 @@ struct OpenClawRunInspectorBody: View {
                         HStack(spacing: dp(8)) {
                             Text(candidate.label)
                                 .font(OCLook.mono)
-                                .foregroundStyle(Color.hqLabel)
+                                .foregroundStyle(Color.inkBotLabel)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Image(systemName: "chevron.right")
-                                .font(Font.hq(.footnote, weight: .semibold))
-                                .foregroundStyle(Color.hqLabel3)
+                                .font(Font.inkBot(.footnote, weight: .semibold))
+                                .foregroundStyle(Color.inkBotLabel3)
                                 .accessibilityHidden(true)
                         }
                         .padding(.horizontal, dp(16))
@@ -462,8 +462,8 @@ struct OpenClawRunInspectorBody: View {
             if model.decisions.isEmpty {
                 OCCard {
                     Text(model.loading ? String(localized: "Loading decisions…") : String(localized: "No decision receipts returned."))
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             } else {
                 ForEach(model.decisions) { decision in
@@ -492,20 +492,20 @@ private struct OpenClawRunInspectorReceipt: View {
                     OCChip(OpenClawActivityWords.status(decision.outcome), tone: OpenClawActivityWords.tone(decision.outcome))
                 }
                 Text(decision.title)
-                    .font(Font.hq(.subheadline, weight: .medium))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !decision.summary.isEmpty {
                 Text(decision.summary)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !decision.detail.isEmpty {
                 Text(decision.detail)
-                    .font(Font.hq(.caption2))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption2))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

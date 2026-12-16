@@ -26,7 +26,7 @@ public sealed class ChatInspector : IDisposable
 {
     public enum Tab { Info, Steps, Files, Helpers, Chats, Browser, Terminal, Review }
     private static readonly string[] Titles = ["Info", "Steps", "Files", "Helpers", "Chats", "Browser", "Terminal", "Review"];
-    private const string TabKey = "HQMacInspectorTab";
+    private const string TabKey = "InkBotMacInspectorTab";
     private static readonly ConditionalWeakTable<FrameworkElement, ChatInspector> Owners = new();
 
     private readonly ChatSession _session;

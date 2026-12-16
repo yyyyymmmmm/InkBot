@@ -112,12 +112,12 @@ nonisolated struct ThemeState: Sendable, Hashable {
     /// [type-body] The Mac's body text size on the screen over 15 pt. 1 again (15 pt body, Grok Bot's sizes): Mac 1002
     /// drew the app at 13 pt (owner 2026-11-14, from pictures), and in use it was too small (owner 2026-11-16: "I don't
     /// know why we're making everything so tiny so that it's hard to see"). 1 on the iPhone and iPad. A Debug build
-    /// launched with `-HQTypeBody <points>` (10 to 20) draws that size instead, to compare: `-HQTypeBody 13` is Mac
+    /// launched with `-InkBotTypeBody <points>` (10 to 20) draws that size instead, to compare: `-InkBotTypeBody 13` is Mac
     /// 1002 to 1009. The launch's own arguments, read once a launch, never saved. UI Scale multiplies on top.
     static let macBody: Double = {
         #if targetEnvironment(macCatalyst) && DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if let at = arguments.firstIndex(of: "-HQTypeBody"), at + 1 < arguments.count,
+        if let at = arguments.firstIndex(of: "-InkBotTypeBody"), at + 1 < arguments.count,
            let body = Double(arguments[at + 1]), (10...20).contains(body) { return body / 15 }
         #endif
         return 1
@@ -126,7 +126,7 @@ nonisolated struct ThemeState: Sendable, Hashable {
     /// [type-body] The chat's own factor over the app's text (owner 2026-11-14: chat messages stay 15 pt while the
     /// rest of the Mac goes to 13): the text in your and the bot's bubbles, the Markdown inside replies (headings,
     /// lists, code, tables keep their relation to the body) and what you type in the message box. 15 / 13 on the Mac
-    /// (whatever `-HQTypeBody` says, chat stays on 15 pt at UI Scale 100 %), 1 on the iPhone and iPad. Applied once,
+    /// (whatever `-InkBotTypeBody` says, chat stays on 15 pt at UI Scale 100 %), 1 on the iPhone and iPad. Applied once,
     /// where the chat's fonts are made (`ChatStyle`).
     static var chatText: Double { 1 / macBody }
 
@@ -136,7 +136,7 @@ nonisolated struct ThemeState: Sendable, Hashable {
     var scale: Double { Double(uiScalePercent) / 100 * Self.macBase(desktopLook: desktopLook) }
     /// [desktop-radius] The Hermes Look's base border radius in effect (4 pt while the look is off).
     var appliedDesktopRadius: Int { desktopLook ? desktopRadius : Self.defaultDesktopRadius }
-    /// The typeface text is drawn in (`HQFont`, `Font.hq`): the skin's own (nil is the system font).
+    /// The typeface text is drawn in (`InkBotFont`, `Font.inkBot`): the skin's own (nil is the system font).
     var effectiveSansFamily: String? { skin.sansFamily }
     /// Appearance › Corners was moved off its default. A value is stored only then (`setDesktopRadius` removes
     /// the key at the default), so the default and "never chosen" are one state.
@@ -177,14 +177,14 @@ nonisolated struct ThemeState: Sendable, Hashable {
     /// [message-colour] The Desktop Look keeps its skin's own box for your messages.
     var appliedMessageColour: MessageColour {
         #if DEBUG
-        // [Mac glass 2026-11-17] `-HQDebugHostile YES`: the chosen colour in the Desktop Look too, so its bars can be
+        // [Mac glass 2026-11-17] `-InkBotDebugHostile YES`: the chosen colour in the Desktop Look too, so its bars can be
         // photographed with a black (light) or white (dark) message under them (App/Debug/HostileContent.swift).
         if ThemeState.debugHostile { return messageColour }
         #endif
         return desktopLook ? .theme : messageColour
     }
     #if DEBUG
-    private static let debugHostile = UserDefaults.standard.bool(forKey: "HQDebugHostile")
+    private static let debugHostile = UserDefaults.standard.bool(forKey: "InkBotDebugHostile")
     #endif
     /// [plain-replies] Replies drawn with no bubble: in the Desktop Look unless High Contrast boxes them while Reply
     /// Bubbles is on, and in the iOS look when Reply Bubbles is off.

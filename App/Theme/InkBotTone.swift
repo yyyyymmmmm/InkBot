@@ -1,11 +1,11 @@
 // [design-system] Semantic tones, overlay z-index contract, and container-width breakpoints built on top of
-// `HQScale` (`HQSpace`, `HQRadius`, `HQAlpha`) and `HQSemanticTint`.
+// `InkBotScale` (`InkBotSpace`, `InkBotRadius`, `InkBotAlpha`) and `InkBotSemanticTint`.
 
 import SwiftUI
 import UIKit
 
 /// Explicit z-index stacking contract for overlays inside a shared coordinate space.
-nonisolated enum HQLayer {
+nonisolated enum InkBotLayer {
     static let base: Double = 0
     static let sticky: Double = 10
     static let dropdown: Double = 40
@@ -17,7 +17,7 @@ nonisolated enum HQLayer {
 
 /// Container-width breakpoints (native SwiftUI equivalent of CSS `@container` queries so reusable cards and rows
 /// adapt to their own available width in split panes, inspectors, and popovers instead of platform checks).
-nonisolated enum HQContainerWidth {
+nonisolated enum InkBotContainerWidth {
     /// Narrow column: compact inspector, narrow iPhone, or tight card (< 360 pt).
     static let compact: CGFloat = 360
     /// Medium column: standard iPhone / sheet / side panel (< 520 pt).
@@ -26,8 +26,8 @@ nonisolated enum HQContainerWidth {
     static let wide: CGFloat = 720
 }
 
-/// Semantic tone shared across `HQBadge`, `HQBanner`, `HQConfirmDialog`, and status indicators.
-nonisolated enum HQTone: String, CaseIterable, Sendable, Hashable {
+/// Semantic tone shared across `InkBotBadge`, `InkBotBanner`, `InkBotConfirmDialog`, and status indicators.
+nonisolated enum InkBotTone: String, CaseIterable, Sendable, Hashable {
     case neutral
     case accent
     case success
@@ -36,41 +36,41 @@ nonisolated enum HQTone: String, CaseIterable, Sendable, Hashable {
 
     @MainActor var uiColor: UIColor {
         switch self {
-        case .neutral: HQPalette.label2
-        case .accent: HQPalette.tintText
-        case .success: HQPalette.green
-        case .warning: HQPalette.orange
-        case .danger: HQPalette.red
+        case .neutral: InkBotPalette.label2
+        case .accent: InkBotPalette.tintText
+        case .success: InkBotPalette.green
+        case .warning: InkBotPalette.orange
+        case .danger: InkBotPalette.red
         }
     }
 
     @MainActor var foregroundColor: Color {
         switch self {
-        case .neutral: Color.hqLabel2
-        case .accent: Color.hqTintText
-        case .success: Color.hqGreen
-        case .warning: Color.hqOrange
-        case .danger: Color.hqRed
+        case .neutral: Color.inkBotLabel2
+        case .accent: Color.inkBotTintText
+        case .success: Color.inkBotGreen
+        case .warning: Color.inkBotOrange
+        case .danger: Color.inkBotRed
         }
     }
 
     @MainActor var softFillColor: Color {
         switch self {
-        case .neutral: Color.hqControl
-        case .accent: Color(uiColor: HQSemanticTint.fill(HQPalette.tint))
-        case .success: Color(uiColor: HQSemanticTint.fill(HQPalette.green))
-        case .warning: Color(uiColor: HQSemanticTint.fill(HQPalette.orange))
-        case .danger: Color(uiColor: HQSemanticTint.fill(HQPalette.red))
+        case .neutral: Color.inkBotControl
+        case .accent: Color(uiColor: InkBotSemanticTint.fill(InkBotPalette.tint))
+        case .success: Color(uiColor: InkBotSemanticTint.fill(InkBotPalette.green))
+        case .warning: Color(uiColor: InkBotSemanticTint.fill(InkBotPalette.orange))
+        case .danger: Color(uiColor: InkBotSemanticTint.fill(InkBotPalette.red))
         }
     }
 
     @MainActor var borderColor: Color {
         switch self {
-        case .neutral: Color.hqStroke
-        case .accent: Color(uiColor: HQSemanticTint.border(HQPalette.tint))
-        case .success: Color(uiColor: HQSemanticTint.border(HQPalette.green))
-        case .warning: Color(uiColor: HQSemanticTint.border(HQPalette.orange))
-        case .danger: Color(uiColor: HQSemanticTint.border(HQPalette.red))
+        case .neutral: Color.inkBotStroke
+        case .accent: Color(uiColor: InkBotSemanticTint.border(InkBotPalette.tint))
+        case .success: Color(uiColor: InkBotSemanticTint.border(InkBotPalette.green))
+        case .warning: Color(uiColor: InkBotSemanticTint.border(InkBotPalette.orange))
+        case .danger: Color(uiColor: InkBotSemanticTint.border(InkBotPalette.red))
         }
     }
 

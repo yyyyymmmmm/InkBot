@@ -84,7 +84,7 @@ private extension AttachmentPrepareError {
             await screen?.menus?.setEffort(level)
         }
         screen.menus?.warmUpModels { [weak sheet] in sheet?.bridge.refreshModelCard() }
-        if !UIDevice.current.userInterfaceIdiom.hqPadLike {
+        if !UIDevice.current.userInterfaceIdiom.inkBotPadLike {
             let navigation = ComposerContextNavigation(context: sheet)
             sheet.bridge.onCamera = { [weak self, weak navigation] in
                 guard let self, self.canAttach, let navigation else { return }
@@ -662,15 +662,15 @@ nonisolated enum LibraryImport {
 }
 
 #if DEBUG
-/// `-HQDebugAttach "<abs path>,<abs path>"`: attaches those files once the chat opens, through the pickers' own import
+/// `-InkBotDebugAttach "<abs path>,<abs path>"`: attaches those files once the chat opens, through the pickers' own import
 /// code (images go the photo path, others as files). Once per launch. UI tests and screenshots only.
 @MainActor enum DebugAttach {
     private static var used = false
 
     static func applyIfAsked(_ controller: ChatAttachmentsController) {
-        guard !used, let raw = UserDefaults.standard.string(forKey: "HQDebugAttach"), !raw.isEmpty else { return }
+        guard !used, let raw = UserDefaults.standard.string(forKey: "InkBotDebugAttach"), !raw.isEmpty else { return }
         used = true
-        let delay = UserDefaults.standard.double(forKey: "HQDebugAttachDelay")
+        let delay = UserDefaults.standard.double(forKey: "InkBotDebugAttachDelay")
         let urls = raw.split(separator: ",").map { URL(fileURLWithPath: String($0).trimmingCharacters(in: .whitespaces)) }
         DispatchQueue.main.asyncAfter(deadline: .now() + (delay > 0 ? delay : 0.8)) { [weak controller] in
             // The pickers hand over copies; so does this (the import deletes the copy it was given).

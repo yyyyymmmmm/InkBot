@@ -248,7 +248,7 @@ extension ChatViewController {
     }
 
     #if DEBUG
-    /// `-HQDemoAskOther`: the newest ask card's "Something else…", as tapped (`-HQDemoAskOtherText <words>` types them).
+    /// `-InkBotDemoAskOther`: the newest ask card's "Something else…", as tapped (`-InkBotDemoAskOtherText <words>` types them).
     func debugAskOther(typing words: String?) {
         let input = AskAnswering.shared.rowsInput(session.messages, scope: scope)
         for m in session.messages.reversed() where m.role == .assistant {
@@ -263,7 +263,7 @@ extension ChatViewController {
         }
     }
 
-    /// [asks v2] `-HQDemoAskPick <n>`: the newest waiting ask card's choice n (1-based) picked, as tapped.
+    /// [asks v2] `-InkBotDemoAskPick <n>`: the newest waiting ask card's choice n (1-based) picked, as tapped.
     func debugAskPick(_ n: Int) {
         let input = AskAnswering.shared.rowsInput(session.messages, scope: scope)
         for m in session.messages.reversed() where m.role == .assistant {

@@ -22,7 +22,7 @@ internal static class PluginUpdateFlow
     public static async Task UpdateSingleAsync(XamlRoot? root, CapabilitiesModel model, PluginInfo plugin, string profile)
     {
         if (InkBotPlugins.Retired(plugin.Name)) return;
-        if (AddOnChanges.IsHQPlugin(plugin.Name) && CapabilitiesServices.Client is { } client)
+        if (AddOnChanges.IsInkBotPlugin(plugin.Name) && CapabilitiesServices.Client is { } client)
         {
             await AddOnUpdateDialog.ShowAsync(root, client, plugin.Name, plugin.Version);
             await model.ReloadPlugins();
@@ -126,7 +126,7 @@ internal static class PluginUpdateFlow
             foreach (var p in plugins)
             {
                 if (!p.UpdateAvailable || InkBotPlugins.Retired(p.Name)) continue;
-                if (!AddOnChanges.IsHQPlugin(p.Name) && PluginUpdateReminder.NeedsComputer(p.Name, p.NewVersion))
+                if (!AddOnChanges.IsInkBotPlugin(p.Name) && PluginUpdateReminder.NeedsComputer(p.Name, p.NewVersion))
                     continue;
                 if (PluginUpdateReminder.IsConfirmedCurrent(profile, p.Name, p.NewVersion))
                     continue;
@@ -174,7 +174,7 @@ internal static class PluginUpdateFlow
         var thirdParty = new List<(string Profile, PluginInfo Plugin)>();
         foreach (var entry in outdated)
         {
-            if (AddOnChanges.IsHQPlugin(entry.Plugin.Name))
+            if (AddOnChanges.IsInkBotPlugin(entry.Plugin.Name))
             {
                 if (handledHq.Add(entry.Plugin.Name))
                     await AddOnUpdateDialog.ShowAsync(root, client, entry.Plugin.Name, entry.Plugin.Version);
@@ -583,7 +583,7 @@ internal static class PluginUpdateFlow
     {
         if (plugin.NewVersion is { Length: > 0 } raw && !AddOnChanges.IsCommitSha(raw))
             return raw;
-        if (AddOnChanges.IsHQPlugin(plugin.Name))
+        if (AddOnChanges.IsInkBotPlugin(plugin.Name))
         {
             var known = AddOnChanges.BestTargetVersion(
                 AddOnChanges.Newest(AddOnChanges.BuiltInChanges(plugin.Name, plugin.Version, limit: 1)),

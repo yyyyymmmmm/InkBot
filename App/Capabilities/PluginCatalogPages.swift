@@ -75,7 +75,7 @@ struct PluginFindSection: View {
                     Button { router.push(MarketplaceController(model: model, router: router, kind: .plugins)) } label: {
                         marketHeader
                     }
-                    .buttonStyle(HQPressStyle.card)
+                    .buttonStyle(InkBotPressStyle.card)
                     .accessibilityIdentifier("plugins.find.all")
                     if let entries = catalog.entries {
                         let categories = Set(entries.map(\.category))
@@ -100,7 +100,7 @@ struct PluginFindSection: View {
                 let picks = category == nil ? PluginCatalogEntry.picks(matches, count: 8) : Array(filtered.prefix(8))
                 Section {
                     if filtered.isEmpty {
-                        Text("No catalog plugins available").foregroundStyle(Color.hqLabel2)
+                        Text("No catalog plugins available").foregroundStyle(Color.inkBotLabel2)
                             .accessibilityIdentifier("plugins.find.none")
                     }
                     ForEach(picks) { entry in
@@ -128,11 +128,11 @@ struct PluginFindSection: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("plugins.find.more")
                     }
-                } header: { HQSectionLabel { Text("Discover Plugins") } }
+                } header: { InkBotSectionLabel { Text("Discover Plugins") } }
             } else if model.plugins != nil, model.shownPlugins.isEmpty {
                 Section {
                     Text("No Results for “\(query)”")
-                        .foregroundStyle(Color.hqLabel2).padding(.vertical, dp(4))
+                        .foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(4))
                         .accessibilityIdentifier("plugins.no-results")
                 }
             }
@@ -140,10 +140,10 @@ struct PluginFindSection: View {
             Section {
                 if !query.isEmpty, model.plugins != nil, model.shownPlugins.isEmpty {
                     Text("No installed plugins match “\(query)”.")
-                        .foregroundStyle(Color.hqLabel2).padding(.vertical, dp(4))
+                        .foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(4))
                         .accessibilityIdentifier("plugins.no-results")
                 }
-                Text(error).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                 Button("Try Again") { Task { await catalog.load(force: true) } }
                     .accessibilityIdentifier("plugins.find.retry")
             }
@@ -156,14 +156,14 @@ struct PluginFindSection: View {
         HStack(spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(10)) {
                 Text("Plugin Marketplace")
-                    .font(Font.hq(.title2, weight: .hqBold))
+                    .font(Font.inkBot(.title2, weight: .inkBotBold))
                 HStack(spacing: dp(4)) {
                     if let count = catalog.entries?.count {
                         Text("Browse \(count) plugins")
                     } else { Text("Open the Marketplace") }
-                    Image(systemName: "chevron.forward").font(Font.hq(.caption, weight: .semibold))
+                    Image(systemName: "chevron.forward").font(Font.inkBot(.caption, weight: .semibold))
                 }
-                .font(Font.hq(.subheadline, weight: .medium))
+                .font(Font.inkBot(.subheadline, weight: .medium))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .multilineTextAlignment(.leading)
@@ -174,7 +174,7 @@ struct PluginFindSection: View {
                     RoundedRectangle(cornerRadius: dp(16)).fill(Color.indigo)
                         .overlay {
                             Image(systemName: "puzzlepiece.extension.fill")
-                                .font(Font.hq(.largeTitle, weight: .medium)).foregroundStyle(.white)
+                                .font(Font.inkBot(.largeTitle, weight: .medium)).foregroundStyle(.white)
                         }
                         .rotationEffect(.degrees(12))
                 }
@@ -183,7 +183,7 @@ struct PluginFindSection: View {
                 .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(Color.hqLabel)
+        .foregroundStyle(Color.inkBotLabel)
         .padding(dp(20))
         .background(LinearGradient(colors: [Color.indigo.opacity(scheme == .dark ? 0.2 : 0.1), Color.purple.opacity(0.24)],
                                    startPoint: .leading, endPoint: .trailing),
@@ -199,14 +199,14 @@ struct PluginFindSection: View {
             category = option
         } label: {
             Text(option?.title ?? String(localized: "All"))
-                .font(Font.hq(.footnote, weight: active ? .semibold : .medium))
-                .foregroundStyle(active ? Color.hqGroupedCard : Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? Color.inkBotGroupedCard : Color.inkBotLabel)
                 .padding(.horizontal, dp(12)).padding(.vertical, dp(8))
                 .frame(minWidth: dp(44), minHeight: dp(36))
-                .background(active ? Color.hqLabel : Color.hqGroupedCard, in: Capsule())
+                .background(active ? Color.inkBotLabel : Color.inkBotGroupedCard, in: Capsule())
                 .frame(minHeight: dp(44)).contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle.tile)
+        .buttonStyle(InkBotPressStyle.tile)
         .accessibilityIdentifier("plugins.category.\(option?.rawValue ?? "all")")
         .accessibilityAddTraits(active ? .isSelected : [])
     }
@@ -237,37 +237,37 @@ struct PluginCatalogRow: View {
                 let edged = !typeSize.isAccessibilitySize
                 VStack(alignment: .leading, spacing: dp(2)) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-                        Text(entry.title).font(Font.hq(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.hqLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
+                        Text(entry.title).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
                             .lineLimit(edged ? 1 : nil).layoutPriority(2)
                         if let tier = entry.tierWord { PluginTierBadge(words: tier).layoutPriority(1) }
                         if edged {
                             if !entry.maintainer.isEmpty {
-                                Text(entry.maintainer).font(Font.hq(.caption)).foregroundStyle(Color(uiColor: HQPalette.cardNote))
+                                Text(entry.maintainer).font(Font.inkBot(.caption)).foregroundStyle(Color(uiColor: InkBotPalette.cardNote))
                                     .lineLimit(1).truncationMode(.tail)
                             }
                             Spacer(minLength: 4)
                             Group {
                                 if installed {
-                                    Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.hqGreen).labelStyle(.titleAndIcon)
+                                    Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.inkBotGreen).labelStyle(.titleAndIcon)
                                 } else if let stars = entry.stars {
-                                    Text("\(Image(systemName: "star.fill")) \(stars.starWords)").foregroundStyle(Color(uiColor: HQPalette.cardNote))
+                                    Text("\(Image(systemName: "star.fill")) \(stars.starWords)").foregroundStyle(Color(uiColor: InkBotPalette.cardNote))
                                 }
                             }
-                            .font(Font.hq(.caption)).lineLimit(1).fixedSize().layoutPriority(3)
+                            .font(Font.inkBot(.caption)).lineLimit(1).fixedSize().layoutPriority(3)
                         }
                     }
                     let summary = entry.shortPurpose ?? entry.summary
                     if !summary.isEmpty {
-                        Text(PluginCatalogEntry.styled(summary)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(PluginCatalogEntry.styled(summary)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : Density.compact ? 1 : 2)   // [ui-sizing] Compact: one line
                     }
                     if !edged {
                         if installed {
-                            Label("Installed", systemImage: "checkmark.circle.fill").font(Font.hq(.caption)).foregroundStyle(Color.hqGreen)
+                            Label("Installed", systemImage: "checkmark.circle.fill").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotGreen)
                                 .labelStyle(.titleAndIcon)
                         } else if let line = byline {
                             // Mac polish #68: label 2 in the iOS look (label 3 read about 2.2:1); the Desktop Look's 3.
-                            line.font(Font.hq(.caption)).foregroundStyle(Color(uiColor: HQPalette.cardNote)).lineLimit(1)
+                            line.font(Font.inkBot(.caption)).foregroundStyle(Color(uiColor: InkBotPalette.cardNote)).lineLimit(1)
                         }
                     }
                 }
@@ -277,7 +277,7 @@ struct PluginCatalogRow: View {
             .padding(.vertical, dp(4))
             .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle.dims(0.72))
+        .buttonStyle(InkBotPressStyle.dims(0.72))
         .accessibilityIdentifier("plugin-catalog-row-\(entry.name)")
     }
 
@@ -301,7 +301,7 @@ struct PluginTierBadge: View {
     private var certified: Bool { words == String(localized: "Certified") }
 
     var body: some View {
-        HQBadge(
+        InkBotBadge(
             text: words,
             tone: certified ? .success : .accent,
             style: .soft,
@@ -323,10 +323,10 @@ extension PluginCatalogEntry {
 
 // MARK: - A plugin's page
 
-final class PluginCatalogEntryController: UIHostingController<HQScaledRoot<PluginCatalogEntryView>> {
+final class PluginCatalogEntryController: UIHostingController<InkBotScaledRoot<PluginCatalogEntryView>> {
     init(model: CapabilitiesModel, entry: PluginCatalogEntry, router: SettingsRouter) {
         let page = PluginCatalogEntryModel(parent: model, entry: entry)
-        super.init(rootView: HQScaledRoot(PluginCatalogEntryView(page: page, router: router)))
+        super.init(rootView: InkBotScaledRoot(PluginCatalogEntryView(page: page, router: router)))
         title = DeviceWord.isMac ? entry.title : nil
         navigationItem.largeTitleDisplayMode = .never
         page.host = self
@@ -551,11 +551,11 @@ struct PluginCatalogEntryView: View {
             }
             if let disclosure = entry.disclosure {
                 Section {
-                    Text(PluginCatalogEntry.styled(disclosure)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                    Text(PluginCatalogEntry.styled(disclosure)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .padding(.vertical, dp(4))
                         .accessibilityIdentifier("plugin-catalog.shares")
-                } header: { HQSectionLabel { Text("What It Shares") } } footer: { HQSectionFooter {
+                } header: { InkBotSectionLabel { Text("What It Shares") } } footer: { InkBotSectionFooter {
                     Text(String(localized: "From the plugin’s catalog listing, which Nous checks."))
                 } }
             }
@@ -578,13 +578,13 @@ struct PluginCatalogEntryView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("plugin-catalog.all-by-maker")
                     }
-                } header: { HQSectionLabel { Text("More by \(entry.maintainer)") } } footer: { HQSectionFooter {
+                } header: { InkBotSectionLabel { Text("More by \(entry.maintainer)") } } footer: { InkBotSectionFooter {
                     Text("\(page.allByMaker.count) \(page.allByMaker.count == 1 ? String(localized: "plugin") : String(localized: "plugins")) by \(entry.maintainer) in the catalog.")
                 } }
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .task { await page.loadBanner() }
         .accessibilityIdentifier("plugin-catalog.page")
@@ -598,7 +598,7 @@ struct PluginCatalogEntryView: View {
                 HStack(alignment: .center, spacing: dp(14)) {
                     PluginIcon(name: entry.name, category: entry.category, size: 60)
                     VStack(alignment: .leading, spacing: dp(6)) {
-                        Text(entry.title).font(Font.hq(.title3, weight: .hqBold)).foregroundStyle(Color.hqLabel)
+                        Text(entry.title).font(Font.inkBot(.title3, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: dp(6)) { badge; kindText }
@@ -609,19 +609,19 @@ struct PluginCatalogEntryView: View {
                 }
                 let about = entry.about
                 if let purpose = entry.shortPurpose {
-                    Text(purpose).font(Font.hq(.body, weight: .medium)).foregroundStyle(Color.hqLabel)
+                    Text(purpose).font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel)
                 }
                 if !about.isEmpty {
                     let long = about.count > 420 || (entry.shortPurpose != nil && about.count > 140)
-                    Text(PluginCatalogEntry.styled(about)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text(PluginCatalogEntry.styled(about)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(long && !page.expanded ? 3 : nil)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                     if long {
-                        Button(page.expanded ? "Less" : String(localized: "More")) { HQMotion.withAnimation(.snappy) { page.expanded.toggle() } }
-                            .font(Font.hq(.subheadline, weight: .semibold))
+                        Button(page.expanded ? "Less" : String(localized: "More")) { InkBotMotion.withAnimation(.snappy) { page.expanded.toggle() } }
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
                             .buttonStyle(.borderless)
-                            .foregroundStyle(Color.hqTint)
+                            .foregroundStyle(Color.inkBotTint)
                             .accessibilityIdentifier("plugin-catalog.more")
                     }
                 }
@@ -636,7 +636,7 @@ struct PluginCatalogEntryView: View {
 
     private var kindText: some View {
         Text(entry.maintainer.isEmpty ? entry.category.title : String(localized: "\(entry.category.title) · by \(entry.maintainer)"))
-            .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+            .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
     }
 
     // MARK: Install
@@ -651,45 +651,45 @@ struct PluginCatalogEntryView: View {
             VStack(spacing: dp(10)) {
                 if let installed = page.installed {
                     Label("Installed for \(page.parent.botName)", systemImage: "checkmark.circle.fill")
-                        .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqGreen)
+                        .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotGreen)
                         .accessibilityIdentifier("plugin-catalog.installed")
                     if let dashboard = page.parent.dashboardPage(for: installed) {
                         // [plugin-pages] A plugin that adds a page opens it first; Plugins is still a tap away.
                         Button {
                             PluginPagesSection.open(dashboard, model: page.parent, router: router)
                         } label: {
-                            Text("Open \(dashboard.label)").font(Font.hq(.body, weight: .semibold))
+                            Text("Open \(dashboard.label)").font(Font.inkBot(.body, weight: .semibold))
                                 .frame(maxWidth: .infinity, minHeight: dp(34))
                         }
-                        .hqGlassProminentButtonStyle()
+                        .inkBotGlassProminentButtonStyle()
                         .accessibilityIdentifier("plugin-catalog.open-page")
                         Button { page.openInstalled(router: router) } label: {
-                            Text("Open in Plugins").font(Font.hq(.subheadline, weight: .semibold))
+                            Text("Open in Plugins").font(Font.inkBot(.subheadline, weight: .semibold))
                         }
                         .buttonStyle(.borderless)
-                        .foregroundStyle(Color.hqTint)
+                        .foregroundStyle(Color.inkBotTint)
                         .accessibilityIdentifier("plugin-catalog.open")
                     } else {
                         Button { page.openInstalled(router: router) } label: {
-                            Text("Open in Plugins").font(Font.hq(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(34))
+                            Text("Open in Plugins").font(Font.inkBot(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(34))
                         }
-                        .hqBorderedButtonStyle()
+                        .inkBotBorderedButtonStyle()
                         .accessibilityIdentifier("plugin-catalog.open")
                     }
                 } else {
                     Button { page.install(router: router) } label: {
                         HStack(spacing: dp(8)) {
-                            if page.installing { ProgressView().tint(Color.hqOnTintFill) }
+                            if page.installing { ProgressView().tint(Color.inkBotOnTintFill) }
                             Text(page.installing ? String(localized: "Installing…") : String(localized: "Install for \(page.parent.botName)"))
-                                .font(Font.hq(.body, weight: .semibold))
+                                .font(Font.inkBot(.body, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity, minHeight: dp(34))
                     }
-                    .hqGlassProminentButtonStyle()
+                    .inkBotGlassProminentButtonStyle()
                     .disabled(!page.canInstall)
                     .accessibilityIdentifier("plugin-catalog.install")
                     if let note = installNote {
-                        Text(note.words).font(Font.hq(.subheadline)).foregroundStyle(note.color)
+                        Text(note.words).font(Font.inkBot(.subheadline)).foregroundStyle(note.color)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("plugin-catalog.note")
                     }
@@ -711,21 +711,21 @@ struct PluginCatalogEntryView: View {
         if page.uncertain {
             return ("Hermes is still working on it, or the install stopped. The Plugins list will show it once it’s done.", .orange)
         }
-        if page.parent.pluginsUnavailable { return ("This gateway’s Hermes is too old to install plugins here. Update Hermes on \(HostWord.updateTarget).", Color.hqLabel2) }
-        if page.parent.readOnly { return ("This gateway is read-only. Install from a gateway you can change.", Color.hqLabel2) }
-        if !page.parent.isConnected { return (String(localized: "Waiting for your gateway…"), Color.hqLabel2) }
+        if page.parent.pluginsUnavailable { return ("This gateway’s Hermes is too old to install plugins here. Update Hermes on \(HostWord.updateTarget).", Color.inkBotLabel2) }
+        if page.parent.readOnly { return ("This gateway is read-only. Install from a gateway you can change.", Color.inkBotLabel2) }
+        if !page.parent.isConnected { return (String(localized: "Waiting for your gateway…"), Color.inkBotLabel2) }
         if page.parent.pluginsError != nil || page.parent.refreshFailed == .plugins {
-            return (String(localized: "Couldn’t Load Plugins"), Color.hqLabel2)
+            return (String(localized: "Couldn’t Load Plugins"), Color.inkBotLabel2)
         }
-        if page.parent.plugins == nil { return (String(localized: "Loading plugins…"), Color.hqLabel2) }
+        if page.parent.plugins == nil { return (String(localized: "Loading plugins…"), Color.inkBotLabel2) }
         if page.installing {
-            return (page.checkingInstallation ? "正在核对已安装的插件…" : "Hermes 正在下载并检查插件…", Color.hqLabel2)
+            return (page.checkingInstallation ? "正在核对已安装的插件…" : "Hermes 正在下载并检查插件…", Color.inkBotLabel2)
         }
-        if entry.addsDashboardPage { return ("It adds a page you can open in InkBot.", Color.hqLabel2) }
-        if entry.category == .desktop { return ("This one adds to the Hermes desktop app on \(HostWord.phrase). It won’t show in InkBot.", Color.hqLabel2) }
+        if entry.addsDashboardPage { return ("It adds a page you can open in InkBot.", Color.inkBotLabel2) }
+        if entry.category == .desktop { return ("This one adds to the Hermes desktop app on \(HostWord.phrase). It won’t show in InkBot.", Color.inkBotLabel2) }
         if !entry.requiresEnv.isEmpty {
             let keys = entry.requiresEnv.prefix(3).joined(separator: ", ")
-            return ("It needs \(entry.requiresEnv.count == 1 ? "a key" : "keys") once it’s installed: \(keys).", Color.hqLabel2)
+            return ("It needs \(entry.requiresEnv.count == 1 ? "a key" : "keys") once it’s installed: \(keys).", Color.inkBotLabel2)
         }
         return nil
     }
@@ -751,7 +751,7 @@ struct PluginCatalogEntryView: View {
             }
             if let docs = entry.docsURL { link("Learn More", docs, id: "plugin-catalog.learn-more") }
             if let site = entry.pageURL { link("See in the Hermes Marketplace", site, id: "plugin-catalog.website") }
-        } header: { HQSectionLabel { Text("Details") } } footer: { HQSectionFooter {
+        } header: { InkBotSectionLabel { Text("Details") } } footer: { InkBotSectionFooter {
             Text(trustWords)
         } }
     }
@@ -764,8 +764,8 @@ struct PluginCatalogEntryView: View {
 
     private func detail(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(label).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
-            Text(value).foregroundStyle(Color.hqLabel).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(label).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+            Text(value).foregroundStyle(Color.inkBotLabel).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, dp(4))
         .accessibilityElement(children: .combine)
@@ -776,9 +776,9 @@ struct PluginCatalogEntryView: View {
             if let host = page.host { LinkOpener.open(url, from: host) }
         } label: {
             HStack {
-                Text(title).foregroundStyle(Color.hqTint)
+                Text(title).foregroundStyle(Color.inkBotTint)
                 Spacer()
-                Image(systemName: "arrow.up.right").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+                Image(systemName: "arrow.up.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
             }
             .contentShape(Rectangle())
         }

@@ -121,7 +121,7 @@ final class ModelPricesPageModel {
     func copy(_ text: String) {
         UIPasteboard.general.string = text
         Haptics.play(.success)
-        HQToast.copied(over: host?.view)
+        InkBotToast.copied(over: host?.view)
     }
 
     func retry() {
@@ -143,9 +143,9 @@ struct ModelPricesView: View {
             if model.fallbackFailed && !model.fallbackBusy && !sections.isEmpty {
                 Section {
                     HStack(spacing: dp(10)) {
-                        Text("List prices couldn’t be reached.").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text("List prices couldn’t be reached.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         Spacer(minLength: 8)
-                        Button("Try Again") { model.retryFallback() }.hqBorderedButtonStyle()
+                        Button("Try Again") { model.retryFallback() }.inkBotBorderedButtonStyle()
                     }
                     .accessibilityIdentifier("prices.fallbackFailed")
                 }
@@ -154,7 +154,7 @@ struct ModelPricesView: View {
                 Section {
                     HStack(spacing: dp(10)) {
                         ProgressView().controlSize(.small)
-                        Text("Looking up list prices…").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text("Looking up list prices…").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
@@ -162,16 +162,16 @@ struct ModelPricesView: View {
                 Section {
                     ForEach(section.rows) { row in PriceRowView(row: row, copy: model.copy) }
                 } header: {
-                    HQSectionLabel { Text(section.title) }
-                } footer: { HQSectionFooter {
+                    InkBotSectionLabel { Text(section.title) }
+                } footer: { InkBotSectionFooter {
                     if let footer = section.footer {
-                        Text(footer).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text(footer).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                 } }
                 .accessibilityIdentifier("prices.section.\(section.id)")
             }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .modifier(PricesMacSearchPlacement(text: $model.query))
         .refreshable { await model.reload() }
@@ -184,7 +184,7 @@ struct ModelPricesView: View {
             Section {
                 HStack(spacing: dp(10)) {
                     ProgressView().controlSize(.small)
-                    Text("Loading models…").foregroundStyle(Color.hqLabel2)
+                    Text("Loading models…").foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(4))
                 .accessibilityIdentifier("prices.loading")
@@ -192,18 +192,18 @@ struct ModelPricesView: View {
         case .failed(let reason):
             Section {
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text("Couldn’t load the models.").foregroundStyle(Color.hqLabel)
-                    Text(reason).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
-                    Button("Try Again") { model.retry() }.hqBorderedButtonStyle()
+                    Text("Couldn’t load the models.").foregroundStyle(Color.inkBotLabel)
+                    Text(reason).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                    Button("Try Again") { model.retry() }.inkBotBorderedButtonStyle()
                 }
                 .padding(.vertical, dp(4))
                 .accessibilityIdentifier("prices.failed")
             }
         case .ready:
             if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
-                Section { Text("No signed-in provider lists models.").foregroundStyle(Color.hqLabel2) }
+                Section { Text("No signed-in provider lists models.").foregroundStyle(Color.inkBotLabel2) }
             } else {
-                HQEmptyState.searchView(model.query)
+                InkBotEmptyState.searchView(model.query)
                     .listRowBackground(Color.clear)
             }
         }
@@ -220,12 +220,12 @@ struct PriceRowView: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(row.name).foregroundStyle(Color.hqLabel).lineLimit(2)
+                Text(row.name).foregroundStyle(Color.inkBotLabel).lineLimit(2)
                 // Mac polish #68: "No price listed" in the second grey too; the faintest (about 2.1:1 in the iOS look) is
                 // for glyphs and dividers, not words.
                 Text(row.detail)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .monospacedDigit()
             }
             Spacer(minLength: 8)
@@ -233,9 +233,9 @@ struct PriceRowView: View {
                 // [mac] Stress test 2026-10-28 #74: a lone ✓ on a price list didn't say what it marked. On the Mac it
                 // says so, in the words Usage & Limits uses for the chat's own provider.
                 if DeviceWord.isMac {
-                    Text("This Chat").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                    Text("This Chat").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                 } else {
-                    Image(systemName: "checkmark").foregroundStyle(Color.hqTint).accessibilityHidden(true)
+                    Image(systemName: "checkmark").foregroundStyle(Color.inkBotTint).accessibilityHidden(true)
                 }
             }
         }
@@ -267,7 +267,7 @@ private struct PricesMacSearchPlacement: ViewModifier {
                         .padding(.horizontal, MacInset.side)
                         .padding(.top, dp(8))
                         .padding(.bottom, dp(4))
-                        .background(Color.hqGroupedPage)   // solid-ok: the Desktop Look has no glass
+                        .background(Color.inkBotGroupedPage)   // solid-ok: the Desktop Look has no glass
                 }
         } else if DeviceWord.isMac {
             // [glass-mac] Owner 2026-10-30 "more Liquid Glass": in the iOS look the field is a glass capsule over the
@@ -293,29 +293,29 @@ struct PricesMacSearch: View {
 
     var body: some View {
         HStack(spacing: dp(6)) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
             // Mac polish #69: the hint words in the second grey, as the bar's search fields (not the system's faint one).
-            TextField("Search Models", text: $text, prompt: Text("Search Models").foregroundStyle(Color.hqLabel2))
+            TextField("Search Models", text: $text, prompt: Text("Search Models").foregroundStyle(Color.inkBotLabel2))
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .accessibilityIdentifier("sheet.search")
             if !text.isEmpty {
                 Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.inkBotLabel3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear Text")
                 .help("Clear Text")
             }
         }
-        .font(Font.hq(.body))
+        .font(Font.inkBot(.body))
         .modifier(PricesMacSearchBox())
         .padding(.vertical, dp(4))
     }
 }
 
-/// [glass-mac] The Mac search field's box: a glass capsule in the iOS look (`hqGlassEffect`, untinted), and in the
+/// [glass-mac] The Mac search field's box: a glass capsule in the iOS look (`inkBotGlassEffect`, untinted), and in the
 /// Desktop Look the solid rounded box with its line it always had.
 private struct PricesMacSearchBox: ViewModifier {
     func body(content: Content) -> some View {
@@ -324,13 +324,13 @@ private struct PricesMacSearchBox: ViewModifier {
             content
                 .padding(.horizontal, dp(8))
                 .padding(.vertical, dp(6))
-                .background(RoundedRectangle(cornerRadius: dp(6), style: .continuous).fill(Color.hqGroupedCard))
-                .overlay(RoundedRectangle(cornerRadius: dp(6), style: .continuous).strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+                .background(RoundedRectangle(cornerRadius: dp(6), style: .continuous).fill(Color.inkBotGroupedCard))
+                .overlay(RoundedRectangle(cornerRadius: dp(6), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
         } else {
             content
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(8))
-                .hqGlassEffect(in: Capsule())
+                .inkBotGlassEffect(in: Capsule())
         }
     }
 }

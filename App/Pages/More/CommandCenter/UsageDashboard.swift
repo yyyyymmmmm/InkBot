@@ -36,10 +36,10 @@ struct UsageDashboard: View {
                     // [macpass r4 tools] Nothing used in this period: the headline and its switch stay where they were.
                     // [Mac AAA 2026-11-16] The state stood 48 pt under the headline, 240 pt higher than every other
                     // page's: it now has the room down to as far from the foot as it starts from the top, so its middle
-                    // is the page's, lifted as every state is (`hqMacEmptyPlacement`).
+                    // is the page's, lifted as every state is (`inkBotMacEmptyPlacement`).
                     let above = MacInset.top(otherwise: 18) + headlineHeight + MacIdiom.pt(16)
-                    HQEmptyStateView(symbol: "chart.bar", title: "No Usage Yet", text: "Usage shows up after your bots have worked.", placement: .inline)
-                    .hqMacEmptyPlacement()
+                    InkBotEmptyStateView(symbol: "chart.bar", title: "No Usage Yet", text: "Usage shows up after your bots have worked.", placement: .inline)
+                    .inkBotMacEmptyPlacement()
                     .frame(maxWidth: .infinity)
                     .containerRelativeFrame(.vertical) { height, _ in max(220, height - 2 * above) }
                     .accessibilityIdentifier("more-usage.empty")
@@ -62,7 +62,7 @@ struct UsageDashboard: View {
             .padding(.trailing, DeviceWord.isMac ? MacInset.side + ScrollBarLane.listTrailing : 24)
             .padding(.top, MacInset.top(otherwise: 18)).padding(.bottom, dp(28))
         }
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
         .refreshable { await model.read() }
         .accessibilityIdentifier("more-usage.dashboard")
     }
@@ -72,20 +72,20 @@ struct UsageDashboard: View {
     private var headline: some View {
         HStack(alignment: .center, spacing: dp(14)) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text("Last \(model.shownDays) Days").font(Font.hq(.title2, weight: .hqBold)).foregroundStyle(Color.hqLabel)
+                Text("Last \(model.shownDays) Days").font(Font.inkBot(.title2, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
-                Text("Every bot on this gateway, together.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text("Every bot on this gateway, together.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 if model.refreshFailed {
                     HStack(spacing: dp(10)) {
-                        Text(model.refreshFailedText).font(Font.hq(.footnote)).foregroundStyle(Color.hqOrange)
-                        Button("Try Again") { model.retry() }.hqMacBordered().fixedSize()
+                        Text(model.refreshFailedText).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotOrange)
+                        Button("Try Again") { model.retry() }.inkBotMacBordered().fixedSize()
                     }
                     .accessibilityIdentifier("more-usage.refresh-failed")
                 }
             }
             Spacer(minLength: 12)
             if model.busy { ProgressView().controlSize(.small) }
-            HQSegmentedPicker(String(localized: "Period"), options: [7, 30, 90].map { (title: "\($0) Days", value: $0) }, selection: $model.days, ticks: false)   // `days` ticks as it changes
+            InkBotSegmentedPicker(String(localized: "Period"), options: [7, 30, 90].map { (title: "\($0) Days", value: $0) }, selection: $model.days, ticks: false)   // `days` ticks as it changes
                 .labelsHidden()
             .frame(width: dp(330))
             // [macpass r4 tools] On the Mac the normal look's segments are radio buttons with no selected state:
@@ -128,16 +128,16 @@ struct UsageDashboard: View {
                 if let day = hovered {
                     let countText = model.isOpenClaw ? "\(day.sessions) messages" : UsageFormat.sessions(day.sessions)
                     Text("\(day.date.formatted(Self.dayFormat)) · \(UsageFormat.compact(day.tokens)) tokens · \(countText)")
-                        .foregroundStyle(Color.hqLabel).monospacedDigit()
+                        .foregroundStyle(Color.inkBotLabel).monospacedDigit()
                 } else if metric == .tokens {
                     HStack(spacing: dp(14)) {
-                        key(model.isOpenClaw ? String(localized: "Input + Cache") : String(localized: "Read"), Color.hqTint)
-                        key(model.isOpenClaw ? String(localized: "Output") : String(localized: "Written"), Color.hqTint.opacity(0.4))
+                        key(model.isOpenClaw ? String(localized: "Input + Cache") : String(localized: "Read"), Color.inkBotTint)
+                        key(model.isOpenClaw ? String(localized: "Output") : String(localized: "Written"), Color.inkBotTint.opacity(0.4))
                     }
                 }
             }
-            .font(Font.hq(.footnote))
-            HQSegmentedPicker(String(localized: "Show"), options: [(title: String(localized: "Tokens"), value: Metric.tokens), (title: secondMetricTitle, value: Metric.sessions)], selection: $metric)
+            .font(Font.inkBot(.footnote))
+            InkBotSegmentedPicker(String(localized: "Show"), options: [(title: String(localized: "Tokens"), value: Metric.tokens), (title: secondMetricTitle, value: Metric.sessions)], selection: $metric)
                 .labelsHidden()
             .frame(width: dp(220))
             .accessibilityIdentifier("more-usage.metric")
@@ -150,7 +150,7 @@ struct UsageDashboard: View {
     private func key(_ word: String, _ color: Color) -> some View {
         HStack(spacing: dp(6)) {
             RoundedRectangle(cornerRadius: dp(2)).fill(color).frame(width: dp(10), height: dp(10))
-            Text(word).foregroundStyle(Color.hqLabel2)
+            Text(word).foregroundStyle(Color.inkBotLabel2)
         }
         .accessibilityElement(children: .combine)
     }
@@ -162,7 +162,7 @@ struct UsageDashboard: View {
         let top = max(1, rows.map(\.tokens).max() ?? 1)
         let all = max(1, usage.models.reduce(0) { $0 + $1.tokens })
         return MacDashCard(title: String(localized: "By Model")) {
-            Text("\(usage.models.count) \(usage.models.count == 1 ? "model" : "models")").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Text("\(usage.models.count) \(usage.models.count == 1 ? "model" : "models")").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         } content: {
             VStack(spacing: dp(14)) {
                 ForEach(rows) { row in
@@ -180,7 +180,7 @@ struct UsageDashboard: View {
         let rows = Array(usage.skills.prefix(12))
         let top = max(1, rows.map(\.count).max() ?? 1)
         return MacDashCard(title: model.isOpenClaw ? String(localized: "Top Tools") : String(localized: "Top Skills")) {
-            Text("by how often bots used them").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Text("by how often bots used them").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         } content: {
             VStack(spacing: dp(14)) {
                 ForEach(rows) { row in
@@ -195,12 +195,12 @@ struct UsageDashboard: View {
         if !extra.quotas.isEmpty {
             MacDashCard(title: String(localized: "Provider Quotas")) {
                 Text(extra.quotasRefreshing ? String(localized: "Refreshing…") : String(localized: "Live plan windows"))
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             } content: {
                 VStack(alignment: .leading, spacing: dp(12)) {
                     ForEach(extra.quotas) { prov in
                         VStack(alignment: .leading, spacing: dp(6)) {
-                            Text(prov.displayName).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                            Text(prov.displayName).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                             ForEach(prov.windows) { w in
                                 share(
                                     name: w.label,
@@ -216,11 +216,11 @@ struct UsageDashboard: View {
         }
         MacDashCard(title: String(localized: "Cache & Agent Breakdown")) {
             Text("Input \(UsageFormat.compact(extra.totalInput)) · Output \(UsageFormat.compact(extra.totalOutput)) · Cache \(UsageFormat.compact(extra.totalCacheRead + extra.totalCacheWrite))")
-                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         } content: {
             VStack(spacing: dp(10)) {
                 if extra.byAgent.isEmpty {
-                    Text("No per-agent breakdown yet.").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text("No per-agent breakdown yet.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 } else {
                     let top = max(1, extra.byAgent.map(\.tokens).max() ?? 1)
                     ForEach(extra.byAgent.prefix(8)) { row in
@@ -240,18 +240,18 @@ struct UsageDashboard: View {
     private func share(name: String, value: String, part: Double, note: String?) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
-                Text(name).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).lineLimit(1)
+                Text(name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(value).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).monospacedDigit()
+                Text(value).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).monospacedDigit()
             }
-            Capsule().fill(Color(uiColor: HQPalette.separator)).frame(height: dp(6))
+            Capsule().fill(Color(uiColor: InkBotPalette.separator)).frame(height: dp(6))
                 .overlay(alignment: .leading) {
                     GeometryReader { box in
-                        Capsule().fill(Color.hqTint).frame(width: max(6, box.size.width * min(1, max(0, part))))
+                        Capsule().fill(Color.inkBotTint).frame(width: max(6, box.size.width * min(1, max(0, part))))
                     }
                 }
                 .accessibilityHidden(true)
-            if let note { Text(note).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(1) }
+            if let note { Text(note).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(1) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -270,12 +270,12 @@ struct UsageDashChart: View {
                 let dim = hovered == nil || hovered?.id == day.id ? 1.0 : 0.35
                 if metric == .tokens {
                     BarMark(x: .value("Day", day.date, unit: .day), y: .value(String(localized: "Tokens"), day.input))
-                        .foregroundStyle(Color.hqTint).opacity(dim)
+                        .foregroundStyle(Color.inkBotTint).opacity(dim)
                     BarMark(x: .value(String(localized: "Day"), day.date, unit: .day), y: .value(String(localized: "Tokens"), day.output))
-                        .foregroundStyle(Color.hqTint.opacity(0.4)).opacity(dim)
+                        .foregroundStyle(Color.inkBotTint.opacity(0.4)).opacity(dim)
                 } else {
                     BarMark(x: .value(String(localized: "Day"), day.date, unit: .day), y: .value(String(localized: "Sessions"), day.sessions))
-                        .foregroundStyle(Color.hqTint).opacity(dim)
+                        .foregroundStyle(Color.inkBotTint).opacity(dim)
                 }
             }
         }
@@ -285,14 +285,14 @@ struct UsageDashChart: View {
                 AxisValueLabel {
                     if let count = value.as(Int.self) { Text(UsageFormat.compact(count)) }
                 }
-                .font(Font.hq(.caption))   // Mac polish 2026-11-06 #103: the app's caption, not the chart's smaller one
+                .font(Font.inkBot(.caption))   // Mac polish 2026-11-06 #103: the app's caption, not the chart's smaller one
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 8)) { _ in
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                    .font(Font.hq(.caption))
+                    .font(Font.inkBot(.caption))
             }
         }
         .chartOverlay { proxy in

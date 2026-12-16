@@ -13,13 +13,13 @@ extension KanbanViewController: ListPaneContent {}
     static func inset(_ width: CGFloat) -> CGFloat { InkBotSpacing.inset(width) }
     static var height: CGFloat { max(44, ceil(font(.regular).lineHeight) + 26) }
     static func font(_ weight: UIFont.Weight) -> UIFont {
-        HQFont.scaled(15, weight: weight, like: .subheadline)
+        InkBotFont.scaled(15, weight: weight, like: .subheadline)
     }
 }
 
 /// Both phone lists keep segment labels readable by allowing horizontal overflow.
 final class InkBotListSegments: UIScrollView {
-    let control = HQSegmentedControl(items: [])
+    let control = InkBotSegmentedControl(items: [])
     private var titles: [String] = []
     private var revealSelection = true
 
@@ -28,7 +28,7 @@ final class InkBotListSegments: UIScrollView {
         showsHorizontalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
         control.autoWidths = false
-        HQSegmentStyle.skin(control)
+        InkBotSegmentStyle.skin(control)
         addSubview(control)
         control.addAction(UIAction { [weak self] _ in
             self?.revealSelection = true
@@ -43,10 +43,10 @@ final class InkBotListSegments: UIScrollView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func updateFonts() {
-        HQSegmentStyle.macTitles(control)
+        InkBotSegmentStyle.macTitles(control)
         for state in [UIControl.State.normal, .selected] {
             var attributes = control.titleTextAttributes(for: state) ?? [:]
-            attributes[.font] = HQFont.scaled(13, weight: state == .selected ? .semibold : .medium,
+            attributes[.font] = InkBotFont.scaled(13, weight: state == .selected ? .semibold : .medium,
                                               like: .footnote, category: traitCollection.preferredContentSizeCategory)
             control.setTitleTextAttributes(attributes, for: state)
         }
@@ -112,19 +112,19 @@ private final class InkBotWorkCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundColor = HQPalette.panePage
+        backgroundColor = InkBotPalette.panePage
         symbol.contentMode = .center
-        symbol.tintColor = HQPalette.label
+        symbol.tintColor = InkBotPalette.label
         name.numberOfLines = 2
         detail.numberOfLines = 2
-        detail.textColor = HQPalette.label2
+        detail.textColor = InkBotPalette.label2
         tail.textAlignment = .natural
         tail.setContentCompressionResistancePriority(.required, for: .horizontal)
         tail.setContentHuggingPriority(.required, for: .horizontal)
         for label in [name, detail, tail] { label.adjustsFontForContentSizeCategory = true }
-        name.font = HQFont.scaled(17, weight: .medium, like: .body)
+        name.font = InkBotFont.scaled(17, weight: .medium, like: .body)
         detail.font = InkBotListMetrics.font(.regular)
-        tail.font = HQFont.scaled(13, like: .footnote)
+        tail.font = InkBotFont.scaled(13, like: .footnote)
         words.axis = .vertical
         words.spacing = InkBotSpacing.titleGap
         words.addArrangedSubview(name)
@@ -135,7 +135,7 @@ private final class InkBotWorkCell: UITableViewCell {
         face.frame = CGRect(x: 4, y: 4, width: 36, height: 36)
         emoji.frame = face.frame
         emoji.textAlignment = .center
-        emoji.font = HQFont.scaled(22, like: .title2, cap: 34)
+        emoji.font = InkBotFont.scaled(22, like: .title2, cap: 34)
         symbol.addSubview(face)
         symbol.addSubview(emoji)
         content.addArrangedSubview(words)
@@ -200,13 +200,13 @@ private final class InkBotWorkCell: UITableViewCell {
     }
 
     func display(title: String, subtitle: String, icon: String, trailing: String?, alert: Bool) {
-        symbol.tintColor = alert ? HQPalette.red : icon == "checkmark.circle" ? HQPalette.green : HQPalette.tint
+        symbol.tintColor = alert ? InkBotPalette.red : icon == "checkmark.circle" ? InkBotPalette.green : InkBotPalette.tint
         symbol.image = UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular))
         name.text = title
         detail.text = subtitle
         tail.text = trailing
         tail.isHidden = trailing?.isEmpty != false
-        tail.textColor = alert ? HQPalette.red : HQPalette.label
+        tail.textColor = alert ? InkBotPalette.red : InkBotPalette.label
         updateTextLayout()
         accessibilityLabel = [title, subtitle, trailing].compactMap { $0 }.joined(separator: ", ")
     }
@@ -372,17 +372,17 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 layout {
                     VStack(alignment: .leading, spacing: dp(4)) {
                         Text(row.title)
-                            .font(Font.hq(.body, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.body, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         Text(row.detail)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(row.group == .attention ? Color.hqRed : Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(row.group == .attention ? Color.inkBotRed : Color.inkBotLabel2)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     status
-                        .font(Font.hq(.footnote, weight: .medium))
+                        .font(Font.inkBot(.footnote, weight: .medium))
                         .layoutPriority(1)
                 }
                 .padding(.vertical, dp(13))
@@ -392,7 +392,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 }
             }
             .padding(.horizontal, dp(14))
-            .background(Color.hqGroupedCard, in: UnevenRoundedRectangle(
+            .background(Color.inkBotGroupedCard, in: UnevenRoundedRectangle(
                 topLeadingRadius: first ? corner : 0, bottomLeadingRadius: last ? corner : 0,
                 bottomTrailingRadius: last ? corner : 0, topTrailingRadius: first ? corner : 0))
             .contentShape(Rectangle())
@@ -403,18 +403,18 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         @ViewBuilder private var status: some View {
             if row.group == .attention {
                 Image(systemName: "exclamationmark.triangle")
-                    .font(Font.hq(.body, weight: .medium)).foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotRed)
                     .accessibilityLabel("Review Needed")
             } else if row.group == .running {
-                ProgressView().controlSize(.small).tint(Color.hqTint)
+                ProgressView().controlSize(.small).tint(Color.inkBotTint)
                     .accessibilityLabel("Task Running")
             } else if let date = row.date {
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: dp(3)) {
                     Text(JobWords.edgeDay(date, Date(), calendar: .current))
-                        .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     Text(date.formatted(date: .omitted, time: .shortened))
-                        .font(Font.hq(.subheadline, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(Color.inkBotLabel)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel([row.group == .recent ? String(localized: "Last Run") : String(localized: "Next Run"),
@@ -490,7 +490,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = phone ? HQPalette.paneGroupedPage : HQPalette.panePage
+        view.backgroundColor = phone ? InkBotPalette.paneGroupedPage : InkBotPalette.panePage
         list.backgroundColor = view.backgroundColor
         if phone { list.separatorStyle = .none }
         list.frame = view.bounds
@@ -503,7 +503,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             return self?.springActions(at: path)
         }
         list.sectionHeaderTopPadding = 0
-        list.separatorColor = HQPalette.separator
+        list.separatorColor = InkBotPalette.separator
         list.separatorInsetReference = .fromCellEdges
         list.register(UITableViewCell.self, forCellReuseIdentifier: "schedule")
         list.register(InkBotWorkCell.self, forCellReuseIdentifier: "work")
@@ -522,7 +522,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 self.list.setContentOffset(CGPoint(x: 0, y: -self.list.adjustedContentInset.top), animated: false)
             }, for: .valueChanged)
             heading.text = String(localized: "Task Overview")
-            heading.textColor = HQPalette.label
+            heading.textColor = InkBotPalette.label
             heading.accessibilityTraits.insert(.header)
             filters.addSubview(heading)
             filters.addSubview(statusStrip)
@@ -660,7 +660,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         var top: CGFloat = 0
         if phone {
             heading.isHidden = searchCapsule?.searchController?.isActive == true
-            heading.font = HQFont.scaled(26, weight: .bold, like: .title1)
+            heading.font = InkBotFont.scaled(26, weight: .bold, like: .title1)
             heading.frame = CGRect(x: inset, y: InkBotSpacing.titleGap, width: max(0, width - 2 * inset),
                                    height: ceil(heading.font.lineHeight))
             top = heading.isHidden ? 0 : heading.frame.maxY
@@ -673,7 +673,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         if picking {
             searchScope.setTitle(ScopeMenu.title(scope: jobs.scope, bots: context?.bots ?? []), for: .normal)
             searchScope.setImage(UIImage(systemName: "line.3.horizontal.decrease.circle"), for: .normal)
-            searchScope.tintColor = HQPalette.tintText
+            searchScope.tintColor = InkBotPalette.tintText
             searchScope.frame = CGRect(x: inset, y: top, width: max(0, width - 2 * inset), height: height)
         }
         if !picking, let bot = selectedProfile, let context {
@@ -681,7 +681,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             if !clearScope.isHidden, clearScope.configuration?.title == name,
                clearScope.frame == CGRect(x: 0, y: top, width: width, height: height) { return }
             var config = UIButton.Configuration.plain()
-            config.baseForegroundColor = HQPalette.tintText
+            config.baseForegroundColor = InkBotPalette.tintText
             config.image = UIImage(systemName: "xmark.circle.fill")
             config.imagePadding = 6
             config.title = name
@@ -1015,7 +1015,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 config.imagePlacement = .top
             }
             config.titleAlignment = .center
-            config.baseForegroundColor = create || error != nil ? HQPalette.tintText : HQPalette.label2
+            config.baseForegroundColor = create || error != nil ? InkBotPalette.tintText : InkBotPalette.label2
             let retry = UIButton(configuration: config)
             retry.addAction(UIAction { [weak self] _ in if let self { if create { self.jobs.actions.newJob(from: self) } else { self.refresh() } } }, for: .primaryActionTriggered)
             retry.titleLabel?.numberOfLines = 3
@@ -1068,21 +1068,21 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             let title = UILabel()
             title.font = InkBotListMetrics.font(.semibold)
             title.text = String(localized: "Start from a Template")
-            title.textColor = HQPalette.label2
+            title.textColor = InkBotPalette.label2
             title.accessibilityTraits.insert(.header)
             stack.addArrangedSubview(title)
             return stack
         }
         guard !phone, status == .enabled else { return nil }
         let header = UIView()
-        header.backgroundColor = HQPalette.panePage
+        header.backgroundColor = InkBotPalette.panePage
         let (group, rows) = sections[section]
         let label = UIButton(type: .system)
         label.contentHorizontalAlignment = .leading
         let recent = group == .recent
         label.setTitle(group.title + "  " + String(recent ? recentCount : rows.count) + (recent ? "    " + String(localized: "View All") + " ›" : folded.contains(group) ? "  ›" : "  ﹀"), for: .normal)
         label.titleLabel?.font = InkBotListMetrics.font(.semibold)
-        label.tintColor = HQPalette.label2
+        label.tintColor = InkBotPalette.label2
         label.accessibilityIdentifier = "inkbot.group.\(group)"
         label.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -1209,7 +1209,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             guard let self, self.context?.readOnly == false, self.jobs.actions.canEdit, let current = self.jobs.store.job(key: row.key) else { return }
             self.jobs.actions.togglePause(current, from: self)
         }
-        run.backgroundColor = HQPalette.tint
+        run.backgroundColor = InkBotPalette.tint
         pause.backgroundColor = .systemOrange
         let actions = UISwipeActionsConfiguration(actions: row.group == .running || row.group == .recent ? [run] : [pause, run])
         actions.performsFirstActionWithFullSwipe = false

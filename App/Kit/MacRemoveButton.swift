@@ -11,7 +11,7 @@ struct MacRemoveButton: View {
     var body: some View {
         if DeviceWord.isMac {
             Button(action: action) {
-                Image(systemName: "minus.circle.fill").foregroundStyle(Color.hqRed)
+                Image(systemName: "minus.circle.fill").foregroundStyle(Color.inkBotRed)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Remove")

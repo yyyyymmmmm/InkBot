@@ -62,7 +62,7 @@ public class DesktopLookTests
     {
         Assert.Null(SelectionAndBarsWalkProof.MarkFill(Tint.Alpha(0.24), Tint, LabelLight, dark: false, emphasized: true));
         Assert.Null(SelectionAndBarsWalkProof.MarkFill(LabelLight.Alpha(0.09), Tint, LabelLight, dark: false, emphasized: false));
-        // The shell's old HQChosenRowBrush: the chosen row at 22 %.
+        // The shell's old InkBotChosenRowBrush: the chosen row at 22 %.
         Assert.Contains("accent", SelectionAndBarsWalkProof.MarkFill(Tint.Alpha(0.22), Tint, LabelLight, false, true));
         Assert.Contains("grey", SelectionAndBarsWalkProof.MarkFill(Tint.Alpha(0.24), Tint, LabelLight, false, false));
     }

@@ -274,7 +274,7 @@ nonisolated enum MermaidRenderer {
         let pad: CGFloat = 24
         let rankGap: CGFloat = horizontal ? 50 : 44
         let peerGap: CGFloat = 22
-        let font = HQFont.face(ofSize: 13.5, weight: .medium)
+        let font = InkBotFont.face(ofSize: 13.5, weight: .medium)
 
         func nodeSize(_ n: MermaidDiagram.FlowNode) -> CGSize {
             if n.shape == .circle && (n.label == "Start" || n.label == "End" || n.label == "●") {
@@ -301,7 +301,7 @@ nonisolated enum MermaidRenderer {
         // for the words and a piece of the line on each side of them.
         var gapAfter = Array(repeating: rankGap, count: layers.count)
         if horizontal {
-            let edgeFont = HQFont.face(ofSize: 11, weight: .medium)
+            let edgeFont = InkBotFont.face(ofSize: 11, weight: .medium)
             for e in edges where !e.label.isEmpty {
                 guard let a = rank[e.from], let b = rank[e.to], abs(a - b) == 1, gapAfter.indices.contains(min(a, b)) else { continue }
                 let words = min(180, ceil((e.label as NSString).size(withAttributes: [.font: edgeFont]).width))
@@ -497,9 +497,9 @@ nonisolated enum MermaidRenderer {
     }
 
     private static func drawFlowchart(_ layout: FlowLayout, edges: [MermaidDiagram.FlowEdge], palette: Palette, cg: CGContext) {
-        let labelFont = HQFont.face(ofSize: 13.5, weight: .medium)
-        let edgeFont = HQFont.face(ofSize: 11, weight: .medium)
-        let sgFont = HQFont.face(ofSize: 11, weight: .semibold)
+        let labelFont = InkBotFont.face(ofSize: 13.5, weight: .medium)
+        let edgeFont = InkBotFont.face(ofSize: 11, weight: .medium)
+        let sgFont = InkBotFont.face(ofSize: 11, weight: .semibold)
 
         // Subgraphs behind edges and nodes.
         for sg in layout.subgraphBoxes {
@@ -771,7 +771,7 @@ nonisolated enum MermaidRenderer {
         let rowH: CGFloat = 42
         // Columns stand far enough apart for the longest words between two neighbours, up to a point; past it the
         // words are cut with an ellipsis rather than run over the next lifeline.
-        let msgFont = HQFont.face(ofSize: 11, weight: .medium)
+        let msgFont = InkBotFont.face(ofSize: 11, weight: .medium)
         var place: [String: Int] = [:]
         for (i, p) in participants.enumerated() { place[p] = i }
         var widest: CGFloat = 0
@@ -794,8 +794,8 @@ nonisolated enum MermaidRenderer {
 
     private static func drawSequence(_ layout: SequenceLayout, palette: Palette, cg: CGContext) {
         let pad: CGFloat = 24
-        let headFont = HQFont.face(ofSize: 12, weight: .semibold)
-        let msgFont = HQFont.face(ofSize: 11, weight: .medium)
+        let headFont = InkBotFont.face(ofSize: 12, weight: .semibold)
+        let msgFont = InkBotFont.face(ofSize: 11, weight: .medium)
         let topY = pad
         let bottomY = layout.size.height - pad
 
@@ -875,7 +875,7 @@ nonisolated enum MermaidRenderer {
         guard total > 0, total.isFinite else { return }
         var top: CGFloat = 18
         if !title.isEmpty {
-            let titleFont = HQFont.face(ofSize: 14, weight: .semibold)
+            let titleFont = InkBotFont.face(ofSize: 14, weight: .semibold)
             let attrs: [NSAttributedString.Key: Any] = [.font: titleFont, .foregroundColor: palette.textColor]
             (title as NSString).draw(at: CGPoint(x: 20, y: top), withAttributes: attrs)
             top += 28
@@ -906,7 +906,7 @@ nonisolated enum MermaidRenderer {
         // Legend on the right
         let legendX = center.x + radius + 28
         var ly = top + 14
-        let legFont = HQFont.face(ofSize: 12, weight: .medium)
+        let legFont = InkBotFont.face(ofSize: 12, weight: .medium)
         for (i, slice) in slices.enumerated() {
             let color = palette.sliceColors[i % palette.sliceColors.count]
             let swatch = CGRect(x: legendX, y: ly + 2, width: 12, height: 12)

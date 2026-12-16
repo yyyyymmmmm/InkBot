@@ -28,7 +28,7 @@ struct MacPolish2EscapeTests {
 
 struct MacPolish2TabShortcutTests {
     /// The Mac's places: Bots, Sessions, Jobs, Artifacts, nine Tools (any tags but More's), then More.
-    let places = [HQTab.bots, .sessions, .jobs, .workspace].map(\.rawValue) + Array(100..<109) + [HQTab.more.rawValue]
+    let places = [InkBotTab.bots, .sessions, .jobs, .workspace].map(\.rawValue) + Array(100..<109) + [InkBotTab.more.rawValue]
 
     /// #18: on the Mac More takes no number, so ⌘9 picks the last Tool (with more than nine places), never More.
     @Test func moreTakesNoNumberOnTheMac() {
@@ -38,7 +38,7 @@ struct MacPolish2TabShortcutTests {
         #expect(TabShortcut.place(forShortcut: 8, keys: 9, tags: places, numbersMore: false) == more - 1)
         for key in 0..<9 { #expect(TabShortcut.place(forShortcut: key, keys: 9, tags: places, numbersMore: false) != more) }
         // Five places and More: ⌘6 is More's number no longer, and nothing else has it.
-        let few = Array(places.prefix(5)) + [HQTab.more.rawValue]
+        let few = Array(places.prefix(5)) + [InkBotTab.more.rawValue]
         #expect(TabShortcut.place(forShortcut: 4, keys: 9, tags: few, numbersMore: false) == 4)
         #expect(TabShortcut.place(forShortcut: 5, keys: 9, tags: few, numbersMore: false) == nil)
     }
@@ -48,15 +48,15 @@ struct MacPolish2TabShortcutTests {
     @Test func placesPastTheNumbersAreListed() {
         let more = places.count - 1
         #expect(TabShortcut.unnumbered(keys: 9, tags: places, numbersMore: false) == Array(8..<(more - 1)))
-        let few = Array(places.prefix(5)) + [HQTab.more.rawValue]
+        let few = Array(places.prefix(5)) + [InkBotTab.more.rawValue]
         #expect(TabShortcut.unnumbered(keys: 9, tags: few, numbersMore: false).isEmpty)
-        let tabs = HQTab.allCases.map(\.rawValue)
+        let tabs = InkBotTab.allCases.map(\.rawValue)
         #expect(TabShortcut.unnumbered(keys: 5, tags: tabs, numbersMore: true) == Array(5..<tabs.count))
     }
 
     /// The iPhone and iPad keep their numbers: five keys, More among them.
     @Test func theIPadNumbersEveryTab() {
-        let tabs = HQTab.allCases.map(\.rawValue)
+        let tabs = InkBotTab.allCases.map(\.rawValue)
         for key in 0..<5 { #expect(TabShortcut.place(forShortcut: key, keys: 5, tags: tabs, numbersMore: true) == key) }
         #expect(TabShortcut.place(forShortcut: 5, keys: 5, tags: tabs, numbersMore: true) == nil)
     }

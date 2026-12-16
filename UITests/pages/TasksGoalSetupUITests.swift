@@ -68,7 +68,7 @@ extension PagesTests {
         let name = Self.lookName
 
         // Today's shelf: the goal's next step is the plan to look at.
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let shelf = app.buttons["goal-shelf-\(Self.setupGoal)"].firstMatch
         XCTAssertTrue(shelf.waitForExistence(timeout: 20), "the goal on Today's shelf")
         XCTAssertTrue(shelf.label.contains("plan to look at"), shelf.label)
@@ -84,8 +84,8 @@ extension PagesTests {
 
         // The goal's page: the plan's card with Built on and the four rows.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQDebugHapticsProbe", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenGoal", Self.setupGoal])
+        app = launchSignedIn(Self.look + ["-InkBotDebugHapticsProbe", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenGoal", Self.setupGoal])
         let card = app.descendants(matching: .any)["goal.offer-card.plan"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20), "the waiting plan on the goal's page")
         let builtOn = app.descendants(matching: .any)["goal.offer-card.built-on"].firstMatch
@@ -189,7 +189,7 @@ extension PagesTests {
 
         // Reopened: the chat's bar still has the goal's name now, and the stored reply shows once.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Draw every day"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Draw every day"])
         XCTAssertTrue(app.descendants(matching: .any)["task.message"].firstMatch.waitForExistence(timeout: 20), "the goal's page again")
         app.descendants(matching: .any)["task.message"].firstMatch.tap()
         XCTAssertTrue(reply.waitForExistence(timeout: 15), "the reply, read from the chat")
@@ -219,7 +219,7 @@ extension PagesTests {
 
         // A relaunch never tells it again.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", Self.setupGoal])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", Self.setupGoal])
         XCTAssertTrue(app.descendants(matching: .any)["goal.title"].firstMatch.waitForExistence(timeout: 20))
         // The lead's reply wrote where it stands (goals_update); read again, the page shows it.
         XCTAssertTrue(app.descendants(matching: .any)["goal.stands.text"].firstMatch.waitForExistence(timeout: 20),
@@ -229,7 +229,7 @@ extension PagesTests {
 
         // A plan with neither (the seeded tomatoes plan): no Built on, no set-up rows.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Grow our own tomatoes"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Grow our own tomatoes"])
         let plain = app.descendants(matching: .any)["goal.offer-card.plan"].firstMatch
         XCTAssertTrue(plain.waitForExistence(timeout: 20))
         XCTAssertFalse(app.descendants(matching: .any)["goal.offer-card.built-on"].exists)
@@ -237,7 +237,7 @@ extension PagesTests {
 
         // New Goal: its placeholder and the lead's line.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesForgetGoalPlanWith", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesNewGoal", "YES"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesForgetGoalPlanWith", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesNewGoal", "YES"])
         let field = app.descendants(matching: .any)["goals.new.title"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 20), "New Goal")
         XCTAssertTrue(field.placeholderValue == "What's your goal? Like “Run a 5K”" || (field.value as? String) == "What's your goal? Like “Run a 5K”",

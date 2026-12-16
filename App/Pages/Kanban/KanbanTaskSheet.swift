@@ -239,7 +239,7 @@ final class KanbanTaskModel {
         let work = DispatchWorkItem { [weak self] in self?.notice = nil }
         noticeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
     }
 
     private func run(_ key: String, _ write: @escaping (KanbanAPI, String) async throws -> Void, done: (() -> Void)? = nil) {
@@ -362,14 +362,14 @@ final class KanbanTaskModel {
             }
         })
         sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        sheet.popoverPresentationController?.sourceItem = controller.navigationItem.hqOwnRightItem   // [mac] #55: ⋯, not Done
+        sheet.popoverPresentationController?.sourceItem = controller.navigationItem.inkBotOwnRightItem   // [mac] #55: ⋯, not Done
         controller.present(sheet, animated: true)
     }
 
     func copy(_ text: String, _ what: String) {
         UIPasteboard.general.string = text
         PagesHaptics.success()
-        HQToast.copied(String(localized: "Copied \(what)"), in: controller)   // [toast] the one "Copied"
+        InkBotToast.copied(String(localized: "Copied \(what)"), in: controller)   // [toast] the one "Copied"
     }
 
     func askPriority() {
@@ -467,19 +467,19 @@ enum KanbanTaskSheet {
     }
 }
 
-final class KanbanTaskHostController: UIHostingController<HQScaledRoot<KanbanTaskView>> {
+final class KanbanTaskHostController: UIHostingController<InkBotScaledRoot<KanbanTaskView>> {
     let model: KanbanTaskModel
     /// [mac] The board beside the task in the right pane: Archive's notice shows over it.
     weak var board: UIViewController?
 
     init(model: KanbanTaskModel, sheet: Bool = true) {
         self.model = model
-        super.init(rootView: HQScaledRoot(KanbanTaskView(model: model)))
+        super.init(rootView: InkBotScaledRoot(KanbanTaskView(model: model)))
         model.controller = self
         title = String(localized: "Task")
         if sheet {
             // [mac] Stress test 2026-10-28 #55: Done trailing on the Mac, after ⋯.
-            navigationItem.hqPlaceClose(UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in
+            navigationItem.inkBotPlaceClose(UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in
                 self?.dismiss(animated: true)
             }))
         }
@@ -519,7 +519,7 @@ final class KanbanTaskHostController: UIHostingController<HQScaledRoot<KanbanTas
         }
         if Theme.isDesktop {
             let rest = ThemeChrome.solidBar(solid: true)
-            rest.backgroundColor = HQPalette.groupedPage
+            rest.backgroundColor = InkBotPalette.groupedPage
             navigationItem.standardAppearance = ThemeChrome.solidBar(frosted: true)
             navigationItem.compactAppearance = ThemeChrome.solidBar(frosted: true)
             navigationItem.scrollEdgeAppearance = rest
@@ -550,7 +550,7 @@ final class KanbanTaskHostController: UIHostingController<HQScaledRoot<KanbanTas
     override func viewDidLoad() {
         super.viewDidLoad()
         view.accessibilityIdentifier = "kanban.task"
-        if model.panel { view.backgroundColor = HQPalette.panePage }
+        if model.panel { view.backgroundColor = InkBotPalette.panePage }
         // The keyboard's overlap is this page's own bottom safe area (the SwiftUI list ignores the keyboard region): in
         // a page sheet SwiftUI's avoidance fell ~80 pt short, so a field scrolled "above the keyboard" sat under its
         // suggestion bar (verify round 1).
@@ -613,30 +613,30 @@ struct KanbanTaskView: View {
                     Section {
                         VStack(alignment: .leading, spacing: dp(4)) {
                             Text("Couldn’t Load This Task")
-                            Text("Check your connection, then try again.").font(Font.hq(.footnote)).foregroundStyle(Color.hqRed)
+                            Text("Check your connection, then try again.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
                         }
-                    } footer: { HQSectionFooter { Text(error) }}
+                    } footer: { InkBotSectionFooter { Text(error) }}
                 }
-                .hqGroupedPage()   // [desktoplook] the page follows the skin
+                .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             } else {
-                HStack(spacing: dp(8)) { ProgressView(); Text("Loading…").foregroundStyle(Color.hqLabel2) }
+                HStack(spacing: dp(8)) { ProgressView(); Text("Loading…").foregroundStyle(Color.inkBotLabel2) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .overlay(alignment: .top) {
             if let notice = model.notice {
                 Text(notice)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, dp(14)).padding(.vertical, dp(8))
-                    .hqGlassEffect(in: .capsule)
+                    .inkBotGlassEffect(in: .capsule)
                     .padding(.top, dp(6))
                     .padding(.horizontal, dp(24))
                     .transition(.opacity)
                     .accessibilityIdentifier("kanban.task.notice")
             }
         }
-        .animation(.easeInOut(duration: HQMotion.fade), value: model.notice)   // motion-ok: the notice fades (opacity transition)
+        .animation(.easeInOut(duration: InkBotMotion.fade), value: model.notice)   // motion-ok: the notice fades (opacity transition)
         .onChange(of: model.feed) { _, next in
             if next != .comments { model.dictation.cancel(why: "switched away from comments") }
             model.restartLog()
@@ -659,35 +659,35 @@ struct KanbanTaskView: View {
             .listSectionSeparator(.hidden, edges: .all)
 
             if !detail.parents.isEmpty {
-                Section { links(detail.parents, detail) } header: { HQSectionLabel { Text("Waiting On") } }
+                Section { links(detail.parents, detail) } header: { InkBotSectionLabel { Text("Waiting On") } }
             }
             if !detail.children.isEmpty {
-                Section { links(detail.children, detail) } header: { HQSectionLabel { Text("Holding Up") } }
+                Section { links(detail.children, detail) } header: { InkBotSectionLabel { Text("Holding Up") } }
             }
 
             if let result = task.result, !result.isEmpty {
-                Section { FoldedMarkdown(text: result) } header: { HQSectionLabel { Label("Result", systemImage: "checkmark.seal") } }
+                Section { FoldedMarkdown(text: result) } header: { InkBotSectionLabel { Label("Result", systemImage: "checkmark.seal") } }
             }
 
             descriptionSection(task)
 
             // While the task runs the latest update is in the working card at the top.
             if !model.running, let summary = Self.latestUpdate(task) {
-                Section { FoldedMarkdown(text: summary) } header: { HQSectionLabel { Text("Latest Update") } }
+                Section { FoldedMarkdown(text: summary) } header: { InkBotSectionLabel { Text("Latest Update") } }
             }
             if let failure = task.lastFailureError, !failure.isEmpty {
                 Section {
-                    let shape = RoundedRectangle(cornerRadius: HQShape.radius(8, .card), style: .continuous)
+                    let shape = RoundedRectangle(cornerRadius: InkBotShape.radius(8, .card), style: .continuous)
                     Text(failure)
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkBotRed)
                         .lineSpacing(2)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(dp(10))
-                        .background(shape.fill(Color.hqRed.opacity(0.08)))
-                        .overlay(shape.strokeBorder(Color.hqRed.opacity(0.24), lineWidth: HQShape.hairline))
-                } header: { HQSectionLabel { Text("Last Error") } }
+                        .background(shape.fill(Color.inkBotRed.opacity(0.08)))
+                        .overlay(shape.strokeBorder(Color.inkBotRed.opacity(0.24), lineWidth: InkBotShape.hairline))
+                } header: { InkBotSectionLabel { Text("Last Error") } }
             }
 
             historySection(detail)
@@ -696,26 +696,26 @@ struct KanbanTaskView: View {
                 Section {
                     ForEach(attachments) { attachment in
                         Button { model.openAttachment(attachment) } label: {
-                            let iconBox = RoundedRectangle(cornerRadius: HQShape.radius(panel ? dp(6) : dp(8), .inline), style: .continuous)
+                            let iconBox = RoundedRectangle(cornerRadius: InkBotShape.radius(panel ? dp(6) : dp(8), .inline), style: .continuous)
                             HStack(spacing: panel ? dp(10) : dp(12)) {
                                 ZStack {
-                                    iconBox.fill(Color.hqTint.opacity(0.12))
+                                    iconBox.fill(Color.inkBotTint.opacity(0.12))
                                     Image(systemName: Self.fileSymbol(attachment.filename))
-                                        .font(panel ? Font.hq(.caption, weight: .medium) : Font.hq(.subheadline, weight: .medium))
-                                        .foregroundStyle(Color.hqTint)
+                                        .font(panel ? Font.inkBot(.caption, weight: .medium) : Font.inkBot(.subheadline, weight: .medium))
+                                        .foregroundStyle(Color.inkBotTint)
                                 }
                                 .frame(width: panel ? dp(24) : dp(28), height: panel ? dp(24) : dp(28))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(attachment.filename)
-                                        .font(panel ? Font.hqWeighted(InspectorLook.textFont, .medium) : Font.hq(.body, weight: .medium))
-                                        .foregroundStyle(Color.hqLabel)
+                                        .font(panel ? Font.inkBotWeighted(InspectorLook.textFont, .medium) : Font.inkBot(.body, weight: .medium))
+                                        .foregroundStyle(Color.inkBotLabel)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
                                     if let size = attachment.size, size > 0 {
                                         Text(Self.fileSize(size))
-                                            .font(Font.hq(.caption))
+                                            .font(Font.inkBot(.caption))
                                             .monospacedDigit()
-                                            .foregroundStyle(Color.hqLabel3)
+                                            .foregroundStyle(Color.inkBotLabel3)
                                     }
                                 }
                                 Spacer(minLength: 8)
@@ -726,7 +726,7 @@ struct KanbanTaskView: View {
                         }
                     }
                     if model.canAddAttachment { KanbanAddAttachmentRow(model: model) }   // [morepages] §4
-                } header: { HQSectionLabel { Text("Attachments") } } footer: { HQSectionFooter {
+                } header: { InkBotSectionLabel { Text("Attachments") } } footer: { InkBotSectionFooter {
                     if attachments.isEmpty { Text("Files you add here go to the bot with the task.") }
                 } }
             }
@@ -740,13 +740,13 @@ struct KanbanTaskView: View {
                 } label: {
                     Label {
                         Text(model.estimate ?? (model.busy.contains("estimate") ? "Estimating…" : "Estimate Effort"))
-                            .font(panel ? Font.hqWeighted(InspectorLook.textFont, .medium) : Font.hq(.body))
-                            .foregroundStyle(model.estimate == nil ? Color.hqTintText : Color.hqLabel)
+                            .font(panel ? Font.inkBotWeighted(InspectorLook.textFont, .medium) : Font.inkBot(.body))
+                            .foregroundStyle(model.estimate == nil ? Color.inkBotTintText : Color.inkBotLabel)
                     } icon: {
                         if model.busy.contains("estimate") {
                             ProgressView().controlSize(.small)
                         } else {
-                            Image(systemName: "gauge.with.dots.needle.33percent").foregroundStyle(Color.hqTint)
+                            Image(systemName: "gauge.with.dots.needle.33percent").foregroundStyle(Color.inkBotTint)
                         }
                     }
                     // [Mac UI check 2026-11-13] In the panel (a plain list, no section gap) it sat tight under Task ID.
@@ -754,7 +754,7 @@ struct KanbanTaskView: View {
                 }
                 .disabled(model.busy.contains("estimate") || model.estimate != nil)
                 .id(Self.estimateId)
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 if model.estimate == nil { Text("Asks a model for a rough size of the work.") }
             } }
         }.modifier(TaskPanelRows(panel: panel)) }
@@ -785,11 +785,11 @@ struct KanbanTaskView: View {
             reveal(.comment, proxy)
         }
         #if DEBUG
-        // -HQDebugTour task -HQDebugTourTaskScroll YES | end: the history box (or the last box) in view, for the screenshot tour.
-        // -HQDebugTourTaskComment <text>: a comment already typed.
+        // -InkBotDebugTour task -InkBotDebugTourTaskScroll YES | end: the history box (or the last box) in view, for the screenshot tour.
+        // -InkBotDebugTourTaskComment <text>: a comment already typed.
         .onAppear {
-            if let text = UserDefaults.standard.string(forKey: "HQDebugTourTaskComment") { model.comment = text }
-            switch UserDefaults.standard.string(forKey: "HQDebugTourTaskScroll") {
+            if let text = UserDefaults.standard.string(forKey: "InkBotDebugTourTaskComment") { model.comment = text }
+            switch UserDefaults.standard.string(forKey: "InkBotDebugTourTaskScroll") {
             case "end"?:
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { proxy.scrollTo(Self.estimateId, anchor: .bottom) }
             case "YES"?: reveal(.comment, proxy, delay: 0.6)
@@ -824,8 +824,8 @@ struct KanbanTaskView: View {
                     .padding(.bottom, panel ? dp(8) : dp(6))
             }
             Text(task.title.isEmpty ? task.id : task.title)
-                .font(panel ? Font.hq(.title3, weight: .semibold) : Font.hqSystem(.title2, design: .default, weight: .bold))
-                .foregroundStyle(Color.hqLabel)
+                .font(panel ? Font.inkBot(.title3, weight: .semibold) : Font.inkBotSystem(.title2, design: .default, weight: .bold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineSpacing(1.5)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -833,8 +833,8 @@ struct KanbanTaskView: View {
                 .accessibilityIdentifier("kanban.task.title")
             if let made = madeLine(task) {
                 Text(made)
-                    .font(panel ? Font.inspectorDetail : Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(panel ? Font.inspectorDetail : Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .padding(.top, dp(6))
             }
         }
@@ -884,8 +884,8 @@ struct KanbanTaskView: View {
                         let line = KanbanModel.statusLine(task.status, worker: nil)
                         if !line.isEmpty {
                             Text(line)
-                                .font(panel ? Font.inspectorDetail : Font.hq(.subheadline))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(panel ? Font.inspectorDetail : Font.inkBot(.subheadline))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, panel ? 0 : dp(4))
                         }
@@ -897,8 +897,8 @@ struct KanbanTaskView: View {
                             .padding(.horizontal, dp(12))
                             .padding(.vertical, dp(10))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(cardShape.fill(Color.hqTint.opacity(0.08)))
-                            .overlay(cardShape.strokeBorder(Color.hqTint.opacity(0.18), lineWidth: HQShape.hairline))
+                            .background(cardShape.fill(Color.inkBotTint.opacity(0.08)))
+                            .overlay(cardShape.strokeBorder(Color.inkBotTint.opacity(0.18), lineWidth: InkBotShape.hairline))
                     } else {
                         actionBlock
                     }
@@ -906,7 +906,7 @@ struct KanbanTaskView: View {
             } else if quick == nil, task.status != "running", diagnostics.isEmpty, !unassignedReady {
                 let line = KanbanModel.statusLine(task.status, worker: task.assignee.map(model.botName))
                 if !line.isEmpty {
-                    Text(line).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text(line).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, panel ? 0 : dp(4))
                 }
             }
@@ -919,14 +919,14 @@ struct KanbanTaskView: View {
             // A Mac push button, the default one: as wide as its words, at the panel's leading edge.
             Button { model.move(quick.to) } label: {
                 Text(model.busy.contains("move") ? "Moving…" : quick.label)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqOnTintFill)   // [paper-ink]
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotOnTintFill)   // [paper-ink]
                     .padding(.horizontal, dp(14))
                     .frame(minHeight: MacForm.controlHeight)
-                    .background(RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : MacPush.radius, style: .continuous).fill(Color.hqTintFill))
+                    .background(RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : MacPush.radius, style: .continuous).fill(Color.inkBotTintFill))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.popUp)
+            .buttonStyle(InkBotPressStyle.popUp)
             .disabled(model.busy.contains("move"))
             .opacity(model.busy.contains("move") ? 0.6 : 1)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -941,12 +941,12 @@ struct KanbanTaskView: View {
             model.move(quick.to)
         } label: {
             Text(model.busy.contains("move") ? "Moving…" : quick.label)
-                .font(Font.hq(.body, weight: .semibold))
+                .font(Font.inkBot(.body, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: dp(44))
         }
-        .hqProminentButtonStyle()
+        .inkBotProminentButtonStyle()
         .buttonBorderShape(.capsule)
-        .tint(Color.hqTint)
+        .tint(Color.inkBotTint)
         .disabled(model.busy.contains("move"))
         .accessibilityIdentifier("kanban.task.primary")
     }
@@ -958,18 +958,18 @@ struct KanbanTaskView: View {
                 if let who = task.assignee { HeadImage(raw: model.head(who), profile: who, size: panel ? 36 : 40) }
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(task.assignee.map { "\(model.botName($0)) is working on it" } ?? "A bot is working on it")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     TimelineView(.everyMinute) { context in
                         let running = KanbanModel.runningFor(task.currentRunStartedAt ?? task.startedAt, now: context.date)
                         HStack(spacing: dp(6)) {
                             Circle()
-                                .fill(Color.hqGreen)
+                                .fill(Color.inkBotGreen)
                                 .frame(width: dp(6), height: dp(6))
                             Text(running.isEmpty ? String(localized: "Started just now") : "\(running) so far")
-                                .font(Font.hq(.footnote, weight: .medium))
+                                .font(Font.inkBot(.footnote, weight: .medium))
                                 .monospacedDigit()
-                                .foregroundStyle(Color.hqGreen)
+                                .foregroundStyle(Color.inkBotGreen)
                         }
                     }
                 }
@@ -979,14 +979,14 @@ struct KanbanTaskView: View {
             if let summary = Self.latestUpdate(task) {
                 SettingsHairline()   // [Mac AAA 2026-11-16] whole pixels on the Mac; the iPhone keeps its Divider
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text("Latest Update").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                    Text("Latest Update").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                     FoldedMarkdown(text: summary, lines: 6)
                 }
             }
         }
         .padding(dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .taskCard(tint: .hqGreen)
+        .taskCard(tint: .inkBotGreen)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("kanban.task.working")
     }
@@ -994,22 +994,22 @@ struct KanbanTaskView: View {
     /// A finished task: when, and Reopen beside it.
     private func doneCard(_ done: Double, quick: (to: String, label: String)) -> some View {
         HStack(spacing: dp(12)) {
-            Image(systemName: "checkmark.circle.fill").font(Font.hq(.title2)).foregroundStyle(Color.hqGreen)
+            Image(systemName: "checkmark.circle.fill").font(Font.inkBot(.title2)).foregroundStyle(Color.inkBotGreen)
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text("Finished").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                Text(Self.when(done)).font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                Text("Finished").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                Text(Self.when(done)).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
             }
             Spacer(minLength: 8)
             Button { model.move(quick.to) } label: {
-                Text(model.busy.contains("move") ? "Moving…" : quick.label).font(Font.hq(.subheadline, weight: .semibold))
+                Text(model.busy.contains("move") ? "Moving…" : quick.label).font(Font.inkBot(.subheadline, weight: .semibold))
             }
-            .hqRowActionButtonStyle()
+            .inkBotRowActionButtonStyle()
             .disabled(model.busy.contains("move"))
             .accessibilityIdentifier("kanban.task.primary")
         }
         .padding(dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .taskCard(tint: .hqGreen)
+        .taskCard(tint: .inkBotGreen)
     }
 
     /// Assigned To and Priority, side by side (stacked at accessibility sizes), each a menu.
@@ -1019,13 +1019,13 @@ struct KanbanTaskView: View {
             // Two rows of an inspector: the label, and the value as a pop-up button with its icon inside the box.
             VStack(spacing: dp(8)) {
                 HStack(alignment: .center) {
-                    Text("Assigned To").foregroundStyle(Color.hqLabel2)
+                    Text("Assigned To").foregroundStyle(Color.inkBotLabel2)
                     Spacer(minLength: 12)
                     if model.busy.contains("assign") { ProgressView().controlSize(.mini) }
                     assignTile(task)
                 }
                 HStack(alignment: .center) {
-                    Text("Priority").foregroundStyle(Color.hqLabel2)
+                    Text("Priority").foregroundStyle(Color.inkBotLabel2)
                     Spacer(minLength: 12)
                     if model.busy.contains("priority") { ProgressView().controlSize(.mini) }
                     priorityTile(task)
@@ -1058,17 +1058,17 @@ struct KanbanTaskView: View {
             HStack(spacing: dp(6)) {
                 value()
                 if busy { ProgressView().controlSize(.mini) }
-                else { Image(systemName: "chevron.down").font(Font.hq(.caption2, weight: .bold)).foregroundStyle(Color.hqLabel2) }
+                else { Image(systemName: "chevron.down").font(Font.inkBot(.caption2, weight: .bold)).foregroundStyle(Color.inkBotLabel2) }
             }
-            .font(Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(1)
             .padding(.horizontal, dp(12))
             .padding(.vertical, dp(6))
             .frame(minHeight: dp(32))
-            .background(Capsule().fill(Color.hqFill3))
-            .overlay(Capsule().strokeBorder(Color(uiColor: HQPalette.cardEdge), lineWidth: HQShape.hairline))
-            .hqPointerFill(Capsule())
+            .background(Capsule().fill(Color.inkBotFill3))
+            .overlay(Capsule().strokeBorder(Color(uiColor: InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline))
+            .inkBotPointerFill(Capsule())
             .frame(minHeight: dp(44))
             .contentShape(Rectangle())
         } else {
@@ -1077,27 +1077,27 @@ struct KanbanTaskView: View {
     }
 
     private func bigTile(_ label: String, busy: Bool = false, @ViewBuilder value: () -> some View) -> some View {
-        let shape = RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous)
         return VStack(alignment: .leading, spacing: dp(6)) {
             HStack(spacing: dp(4)) {
-                Text(label).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text(label).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: 4)
                 if busy { ProgressView().controlSize(.mini) }
-                else { Image(systemName: "chevron.up.chevron.down").font(Font.hq(.caption2, weight: .semibold)).foregroundStyle(Color.hqLabel3) }
+                else { Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption2, weight: .semibold)).foregroundStyle(Color.inkBotLabel3) }
             }
             // One height for every value, so a tile with a bot's face and one with words are the same size.
             HStack(spacing: dp(8)) { value() }
                 .frame(minHeight: dp(24))
-                .font(Font.hq(.body, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.body, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
         }
         .padding(.horizontal, dp(14))
         .padding(.vertical, dp(12))
         .frame(maxWidth: .infinity, alignment: .leading)
         .taskCard()
-        .overlay { if !Theme.isDesktop { shape.strokeBorder(Color(uiColor: HQPalette.cardEdge), lineWidth: HQShape.hairline) } }
-        .hqPointerFill(shape)
+        .overlay { if !Theme.isDesktop { shape.strokeBorder(Color(uiColor: InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline) } }
+        .inkBotPointerFill(shape)
         .contentShape(shape)
     }
 
@@ -1116,7 +1116,7 @@ struct KanbanTaskView: View {
                     if let who = task.assignee {
                         HeadImage(raw: model.head(who), profile: who, size: dp(18))
                     } else {
-                        KanbanUnassignedAvatar(size: 18, cornerRadius: HQShape.radius(5, .inline), strokeWidth: 1, dash: [2, 2])
+                        KanbanUnassignedAvatar(size: 18, cornerRadius: InkBotShape.radius(5, .inline), strokeWidth: 1, dash: [2, 2])
                     }
                 }
             } else {
@@ -1125,8 +1125,8 @@ struct KanbanTaskView: View {
                         HeadImage(raw: model.head(who), profile: who, size: chips ? 18 : 24)
                         Text(model.botName(who))
                     } else {
-                        Image(systemName: "person.crop.circle.badge.questionmark").foregroundStyle(Color.hqLabel3)
-                        Text(nobody).foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "person.crop.circle.badge.questionmark").foregroundStyle(Color.inkBotLabel3)
+                        Text(nobody).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
@@ -1150,16 +1150,16 @@ struct KanbanTaskView: View {
                 PanelPopUpFace(text: current == 0 ? "None" : String(current), dimmed: current == 0, isEnabled: !busy) {
                     if current > 0 {
                         Image(systemName: "flag.fill")
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(current >= 3 ? Color.hqOrange : Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(current >= 3 ? Color.inkBotOrange : Color.inkBotLabel2)
                     }
                 }
             } else {
                 tile(String(localized: "Priority"), busy: busy) {
                     if current == 0 {
-                        Text("None").foregroundStyle(Color.hqLabel2)
+                        Text("None").foregroundStyle(Color.inkBotLabel2)
                     } else {
-                        Image(systemName: "flag.fill").font(Font.hq(.subheadline)).foregroundStyle(current >= 3 ? Color.hqOrange : Color.hqLabel2)
+                        Image(systemName: "flag.fill").font(Font.inkBot(.subheadline)).foregroundStyle(current >= 3 ? Color.inkBotOrange : Color.inkBotLabel2)
                         Text(String(current)).monospacedDigit()
                     }
                 }
@@ -1182,23 +1182,23 @@ struct KanbanTaskView: View {
                 Button { model.copy(path, "path") } label: {
                     HStack(spacing: dp(10)) {
                         VStack(alignment: .leading, spacing: dp(2)) {
-                            Text("Workspace").foregroundStyle(panel ? Color.hqLabel2 : Color.hqLabel)
-                            Text(path).font(Font.hqSystem(.footnote, design: .monospaced)).foregroundStyle(panel ? Color.hqLabel : Color.hqLabel2)
+                            Text("Workspace").foregroundStyle(panel ? Color.inkBotLabel2 : Color.inkBotLabel)
+                            Text(path).font(Font.inkBotSystem(.footnote, design: .monospaced)).foregroundStyle(panel ? Color.inkBotLabel : Color.inkBotLabel2)
                                 .lineLimit(2).truncationMode(.head)
                         }
                         Spacer(minLength: 8)
                         Image(systemName: "doc.on.doc")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotTint)
                     }
                     .contentShape(Rectangle())
                 }
                 .accessibilityHint("Copies the path")
             }
             LabeledContent("Task ID") {
-                Text(task.id).font(Font.hqSystem(.footnote, design: .monospaced)).foregroundStyle(Color.hqLabel2).textSelection(.enabled)
+                Text(task.id).font(Font.inkBotSystem(.footnote, design: .monospaced)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
             }
-        } header: { HQSectionLabel { Text("Details") } }
+        } header: { InkBotSectionLabel { Text("Details") } }
     }
 
     /// Human-readable file size for attachment rows.
@@ -1226,7 +1226,7 @@ struct KanbanTaskView: View {
         guard let field else { return }
         let id = field == .comment ? Self.commentBoxId : Self.bodyEditorId
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            if animated { HQMotion.withAnimation(.easeOut(duration: HQMotion.pane)) { proxy.scrollTo(id, anchor: .bottom) } }
+            if animated { InkBotMotion.withAnimation(.easeOut(duration: InkBotMotion.pane)) { proxy.scrollTo(id, anchor: .bottom) } }
             else { proxy.scrollTo(id, anchor: .bottom) }
         }
     }
@@ -1251,8 +1251,8 @@ struct KanbanTaskView: View {
             // area is 44 pt tall even where the capsule is 32. Tinted with the status's own colour, as on the board.
             HStack(spacing: dp(6)) {
                 Circle().fill(tone).frame(width: statusDot, height: statusDot)
-                Text(KanbanModel.label(task.status)).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                Image(systemName: "chevron.down").font(Font.hq(.caption2, weight: .bold)).foregroundStyle(Color.hqLabel2)
+                Text(KanbanModel.label(task.status)).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                Image(systemName: "chevron.down").font(Font.inkBot(.caption2, weight: .bold)).foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.horizontal, panel ? dp(10) : dp(12))
             .padding(.vertical, panel ? dp(4) : dp(6))
@@ -1262,13 +1262,13 @@ struct KanbanTaskView: View {
                 if Theme.isDesktop {
                     let shape = RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous)
                     shape.fill(tone.opacity(0.10))
-                        .overlay(shape.strokeBorder(tone.opacity(0.56), lineWidth: HQShape.hairline))
+                        .overlay(shape.strokeBorder(tone.opacity(0.56), lineWidth: InkBotShape.hairline))
                 } else {
                     Capsule().fill(tone.opacity(0.12))
-                        .overlay(Capsule().strokeBorder(tone.opacity(0.32), lineWidth: HQShape.hairline))
+                        .overlay(Capsule().strokeBorder(tone.opacity(0.32), lineWidth: InkBotShape.hairline))
                 }
             }
-            .hqPointerFill(HQPill(desktop: Theme.isDesktop))
+            .inkBotPointerFill(InkBotPill(desktop: Theme.isDesktop))
             .frame(minHeight: panel ? dp(30) : dp(44))
             .contentShape(Rectangle())
         }
@@ -1281,23 +1281,23 @@ struct KanbanTaskView: View {
     private func links(_ ids: [String], _ detail: KanbanTaskDetail) -> some View {
         ForEach(ids, id: \.self) { id in
             let linked = model.store.board?.task(id)
-            let tone = linked.map { KanbanTone.color($0.status) } ?? Color.hqLabel3
+            let tone = linked.map { KanbanTone.color($0.status) } ?? Color.inkBotLabel3
             Button { model.open(id) } label: {
                 HStack(spacing: dp(10)) {
                     Circle().fill(tone).frame(width: statusDot, height: statusDot)
                     Text(detail.linkTitles[id] ?? linked?.title ?? id)
-                        .font(panel ? Font.hqWeighted(InspectorLook.textFont, .medium) : Font.hq(.body))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(panel ? Font.inkBotWeighted(InspectorLook.textFont, .medium) : Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2)
                     Spacer(minLength: 8)
                     if let linked {
                         Text(KanbanModel.label(linked.status))
-                            .font(Font.hq(.caption, weight: .medium))
+                            .font(Font.inkBot(.caption, weight: .medium))
                             .foregroundStyle(tone)
                             .padding(.horizontal, dp(8))
                             .padding(.vertical, dp(2))
                             .background {
-                                let badge = HQPill(desktop: Theme.isDesktop)
+                                let badge = InkBotPill(desktop: Theme.isDesktop)
                                 badge.fill(tone.opacity(0.12))
                             }
                             .fixedSize()
@@ -1319,17 +1319,17 @@ struct KanbanTaskView: View {
                     // A fixed eight lines that scroll inside (it doesn't grow under the keyboard as the words run on).
                     // [ui-sizing 2026-11-09] Eight lines of its own font (it had none, so neither UI Scale nor the skin), not
                     // eight 22 pt lines: at larger text about five showed.
-                    .font(panel ? Font.inspectorText : Font.hq(.body))
+                    .font(panel ? Font.inspectorText : Font.inkBot(.body))
                     .scrollContentBackground(.hidden)
                     .padding(panel ? dp(8) : 0)
-                    .frame(height: 8 * HQFont.preferred(.body).lineHeight)
+                    .frame(height: 8 * InkBotFont.preferred(.body).lineHeight)
                     .background {
                         if panel { editorShape.fill(MacField.fill) }
                     }
                     .overlay {
                         if panel {
-                            editorShape.strokeBorder(focus == .body ? Color.hqTint.opacity(0.68) : MacField.stroke,
-                                                     lineWidth: focus == .body ? HQShape.line(1.25) : HQShape.hairline)
+                            editorShape.strokeBorder(focus == .body ? Color.inkBotTint.opacity(0.68) : MacField.stroke,
+                                                     lineWidth: focus == .body ? InkBotShape.line(1.25) : InkBotShape.hairline)
                         }
                     }
                     .focused($focus, equals: .body)
@@ -1340,10 +1340,10 @@ struct KanbanTaskView: View {
             } else {
                 Button { model.editing = "" } label: {
                     Label("Add a Description", systemImage: "text.alignleft")
-                        .foregroundStyle(Color.hqTintText)
+                        .foregroundStyle(Color.inkBotTintText)
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             HStack(spacing: dp(12)) {
                 Text("Description")
                 Spacer()
@@ -1351,16 +1351,16 @@ struct KanbanTaskView: View {
                     if !(task.body ?? "").isEmpty {
                         Button("Edit") { model.editing = task.body ?? "" }
                             .textCase(nil)
-                            .foregroundStyle(Color.hqTintText)
+                            .foregroundStyle(Color.inkBotTintText)
                     }
                 } else {
                     Button("Cancel") { model.editing = nil }
                         .textCase(nil)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                     Button("Save") { model.saveBody() }
                         .textCase(nil)
-                        .hqWeight(.semibold)
-                        .foregroundStyle(Color.hqTintText)
+                        .inkBotWeight(.semibold)
+                        .foregroundStyle(Color.inkBotTintText)
                         .disabled(model.busy.contains("body"))
                         .keyboardShortcut(.return, modifiers: .command)   // ⌘Return saves the description, as in New Job
                 }
@@ -1382,21 +1382,21 @@ struct KanbanTaskView: View {
                                                         line: KanbanModel.eventText(kind: event.kind, payload: event.payload), botName: model.botName)
                     HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                         Image(systemName: Self.eventSymbol(event.kind))
-                            .font(Font.hq(.footnote, weight: .medium))
+                            .font(Font.inkBot(.footnote, weight: .medium))
                             .foregroundStyle(Self.eventTone(event.kind))
                             .frame(width: dp(20))
                         VStack(alignment: .leading, spacing: dp(2)) {
                             Text(line.label)
-                                .foregroundStyle(Color.hqLabel)
+                                .foregroundStyle(Color.inkBotLabel)
                             if let more = line.detail {
-                                Text(more).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                Text(more).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                         Spacer(minLength: 8)
                         Text(KanbanModel.ago(event.createdAt))
-                            .font(Font.hq(.footnote))
+                            .font(Font.inkBot(.footnote))
                             .monospacedDigit()
-                            .foregroundStyle(Color.hqLabel3)
+                            .foregroundStyle(Color.inkBotLabel3)
                             .fixedSize()
                     }
                     .padding(.vertical, dp(2))
@@ -1408,53 +1408,53 @@ struct KanbanTaskView: View {
                     let live = ["running", "started", "claimed"].contains(outcome)
                     HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                         Image(systemName: failed ? "xmark.circle.fill" : live ? "circle.dotted" : "checkmark.circle.fill")
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(failed ? Color.hqRed : live ? Color.hqTint : Color.hqGreen)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(failed ? Color.inkBotRed : live ? Color.inkBotTint : Color.inkBotGreen)
                             .frame(width: dp(20))
                         VStack(alignment: .leading, spacing: dp(2)) {
                             Text(outcome.replacingOccurrences(of: "_", with: " ").capitalized + (run.profile.map { " · \(model.botName($0))" } ?? ""))
-                                .hqWeight(.medium)
-                                .foregroundStyle(failed ? Color.hqRed : Color.hqLabel)
+                                .inkBotWeight(.medium)
+                                .foregroundStyle(failed ? Color.inkBotRed : Color.inkBotLabel)
                             if let note = run.error ?? run.summary {
-                                Text(note).font(Font.hq(.footnote)).foregroundStyle(run.error != nil ? Color.hqRed : Color.hqLabel2)
+                                Text(note).font(Font.inkBot(.footnote)).foregroundStyle(run.error != nil ? Color.inkBotRed : Color.inkBotLabel2)
                             }
                         }
                         Spacer(minLength: 8)
                         Text(KanbanModel.ago(run.endedAt ?? run.startedAt))
-                            .font(Font.hq(.footnote))
+                            .font(Font.inkBot(.footnote))
                             .monospacedDigit()
-                            .foregroundStyle(Color.hqLabel3)
+                            .foregroundStyle(Color.inkBotLabel3)
                             .fixedSize()
                     }
                     .padding(.vertical, dp(2))
                 }
             case .log:
-                let logShape = RoundedRectangle(cornerRadius: HQShape.radius(8, .card), style: .continuous)
+                let logShape = RoundedRectangle(cornerRadius: InkBotShape.radius(8, .card), style: .continuous)
                 Text(model.log.content)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineSpacing(2)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(dp(10))
-                    .background(logShape.fill(Color(uiColor: HQPalette.sheetCode)))
-                    .overlay(logShape.strokeBorder(Color(uiColor: Theme.isDesktop ? UIColor(Color.hqStroke) : HQPalette.cardEdge), lineWidth: HQShape.hairline))
+                    .background(logShape.fill(Color(uiColor: InkBotPalette.sheetCode)))
+                    .overlay(logShape.strokeBorder(Color(uiColor: Theme.isDesktop ? UIColor(Color.inkBotStroke) : InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline))
             }
         } header: {
             // The picker is the box's header, standing on the page above it, the box's full width. As a clear row
             // inside the box the box lost its top corners and a stray separator ran under it; as a one-row section
             // the row's rounded mask cut the ends off the look's square strip.
             if feeds.count > 1 {
-                HQSegmentedPicker(String(localized: "Task history"), options: feeds.map { feed in
+                InkBotSegmentedPicker(String(localized: "Task history"), options: feeds.map { feed in
                     (feed == .comments ? (detail.comments.isEmpty ? "Comments" : "Comments \(detail.comments.count)") : feed.rawValue.capitalized, feed)
                 }, selection: $model.feed)   // [desktoplook3]
                 .textCase(nil)
                 .padding(.top, dp(8))
                 .listRowInsets(EdgeInsets(top: 0, leading: panel ? InspectorLook.margin : 0, bottom: dp(10), trailing: panel ? InspectorLook.margin : 0))
             } else {
-                HQSectionLabel { Text("Comments") }
+                InkBotSectionLabel { Text("Comments") }
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             if shown == .comments {
                 Text(model.running ? String(localized: "The bot reads new comments while it works.") : String(localized: "Comments are part of what the bot reads when it picks this up."))
             }
@@ -1476,11 +1476,11 @@ struct KanbanTaskView: View {
 
     private static func eventTone(_ kind: String) -> Color {
         switch kind {
-        case "completed", "done": return .hqGreen
-        case "blocked": return .hqOrange
-        case "failed", "crashed": return .hqRed
-        case "claimed", "started", "running", "spawned": return .hqTint
-        default: return .hqLabel2
+        case "completed", "done": return .inkBotGreen
+        case "blocked": return .inkBotOrange
+        case "failed", "crashed": return .inkBotRed
+        case "claimed", "started", "running", "spawned": return .inkBotTint
+        default: return .inkBotLabel2
         }
     }
 
@@ -1489,10 +1489,10 @@ struct KanbanTaskView: View {
     private func author(_ name: String, size: CGFloat) -> some View {
         if name == "desktop" {
             ZStack {
-                Circle().fill(Color.hqTint.opacity(0.12))
+                Circle().fill(Color.inkBotTint.opacity(0.12))
                 Image(systemName: "person.fill")
-                    .hqSymbolFont(max(11, (size * 0.48).rounded()), weight: .semibold, cap: size * 0.62)
-                    .foregroundStyle(Color.hqTintText)
+                    .inkBotSymbolFont(max(11, (size * 0.48).rounded()), weight: .semibold, cap: size * 0.62)
+                    .foregroundStyle(Color.inkBotTintText)
             }
             .frame(width: size, height: size)
         } else {
@@ -1510,12 +1510,12 @@ struct KanbanTaskView: View {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                         Text(comment.author == "desktop" ? "You" : model.botName(comment.author))
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         Text(KanbanModel.ago(comment.createdAt))
-                            .font(Font.hq(.footnote))
+                            .font(Font.inkBot(.footnote))
                             .monospacedDigit()
-                            .foregroundStyle(Color.hqLabel3)
+                            .foregroundStyle(Color.inkBotLabel3)
                     }
                     FoldedMarkdown(text: comment.body)
                 }
@@ -1555,14 +1555,14 @@ struct KanbanTaskView: View {
                             model.dictation.begin()
                         } label: {
                             Image(systemName: "mic")
-                                .hqSymbolFont(panel ? 15 : 18, weight: .medium, cap: 26)
-                                .foregroundStyle(dictateOn ? Color.hqTint : Color.hqLabel3)
+                                .inkBotSymbolFont(panel ? 15 : 18, weight: .medium, cap: 26)
+                                .foregroundStyle(dictateOn ? Color.inkBotTint : Color.inkBotLabel3)
                                 .frame(width: panel ? dp(28) : dp(34), height: panel ? dp(28) : dp(34))
                                 .contentShape(Circle())
                         }
-                        .hqPointerFill(Circle(), on: dictateOn)
+                        .inkBotPointerFill(Circle(), on: dictateOn)
                         .disabled(!dictateOn)
-                        .hqIconLabel(String(localized: "Dictate"))
+                        .inkBotIconLabel(String(localized: "Dictate"))
                         .accessibilityHint("Say your comment. The words go in this field.")
                         .accessibilityIdentifier("kanban.task.dictate")
                     }
@@ -1570,31 +1570,31 @@ struct KanbanTaskView: View {
                         model.sendComment(requeue: false)
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
-                            .hqSymbolFont(panel ? 24 : 28, cap: 40)
-                            .foregroundStyle(canSend ? Color.hqTint : Color.hqLabel3.opacity(0.56))
+                            .inkBotSymbolFont(panel ? 24 : 28, cap: 40)
+                            .foregroundStyle(canSend ? Color.inkBotTint : Color.inkBotLabel3.opacity(0.56))
                             .frame(width: panel ? dp(28) : dp(34), height: panel ? dp(28) : dp(34))
                             .contentShape(Circle())
                     }
-                    .hqPointerFill(Circle(), on: canSend)
+                    .inkBotPointerFill(Circle(), on: canSend)
                     .disabled(!canSend)
-                    .hqIconLabel(running ? String(localized: "Send") : String(localized: "Comment"))
+                    .inkBotIconLabel(running ? String(localized: "Send") : String(localized: "Comment"))
                     .accessibilityIdentifier("kanban.task.send")
                 }
             }
             // Only once there is a comment to post: greyed out under an empty field it read as more placeholder text.
             if running && !model.comment.pgTrim.isEmpty {
-                let requeueShape = HQPill(desktop: Theme.isDesktop)
+                let requeueShape = InkBotPill(desktop: Theme.isDesktop)
                 Button { model.sendComment(requeue: true) } label: {
                     Label("Post and Start Over", systemImage: "arrow.counterclockwise")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTintText)
                         .padding(.horizontal, dp(12))
                         .padding(.vertical, dp(6))
-                        .background(requeueShape.fill(Color.hqTint.opacity(0.12)))
-                        .overlay(requeueShape.strokeBorder(Color.hqTint.opacity(0.24), lineWidth: HQShape.hairline))
+                        .background(requeueShape.fill(Color.inkBotTint.opacity(0.12)))
+                        .overlay(requeueShape.strokeBorder(Color.inkBotTint.opacity(0.24), lineWidth: InkBotShape.hairline))
                         .contentShape(requeueShape)
                 }
-                .hqPointerFill(requeueShape)
+                .inkBotPointerFill(requeueShape)
                 .disabled(sending || dictating)
                 .accessibilityIdentifier("kanban.task.requeue")
             }
@@ -1613,7 +1613,7 @@ private extension View {
     /// A row standing on the page: no fill, no separator, no outline in the look.
     func taskBareRow(top: CGFloat, bottom: CGFloat, side: CGFloat = 0) -> some View {
         self
-            .hqDesktopBareRow()
+            .inkBotDesktopBareRow()
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden, edges: .all)
             .listRowInsets(EdgeInsets(top: top, leading: side, bottom: bottom, trailing: side))
@@ -1651,13 +1651,13 @@ private struct PanelPopUpFace<Leading: View>: View {
                 leading()
                     .opacity(enabled ? 1 : 0.55)
                 Text(text)
-                    .foregroundStyle(enabled ? (dimmed ? Color.hqLabel2 : Color.hqLabel) : MacField.dimmed)
+                    .foregroundStyle(enabled ? (dimmed ? Color.inkBotLabel2 : Color.inkBotLabel) : MacField.dimmed)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Image(systemName: "chevron.up.chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(enabled ? Color.hqLabel2 : MacField.dimmed)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(enabled ? Color.inkBotLabel2 : MacField.dimmed)
                 .fixedSize()
                 .accessibilityHidden(true)
         }
@@ -1666,8 +1666,8 @@ private struct PanelPopUpFace<Leading: View>: View {
         .padding(.vertical, dp(4))
         .frame(minHeight: MacForm.controlHeight)
         .background(shape.fill(MacField.fill))
-        .overlay(shape.strokeBorder(MacField.stroke, lineWidth: HQShape.hairline))
-        .hqPointerFill(shape, on: enabled)
+        .overlay(shape.strokeBorder(MacField.stroke, lineWidth: InkBotShape.hairline))
+        .inkBotPointerFill(shape, on: enabled)
         .contentShape(shape)
     }
 }
@@ -1681,7 +1681,7 @@ private struct TaskListLook: ViewModifier {
             content
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .background(Color(uiColor: HQPalette.panePage))
+                .background(Color(uiColor: InkBotPalette.panePage))
                 // [Mac UI check 2026-11-13] No outline round its sections in the Desktop Look either (as in the iOS look):
                 // the look's boxes followed the plain list's full-width rows and ran edge to edge past the inset controls.
                 .background { if Theme.isDesktop { TaskPanelNoBoxes() } }
@@ -1690,7 +1690,7 @@ private struct TaskListLook: ViewModifier {
                 .environment(\.defaultMinListRowHeight, 30)
         } else {
             content
-                .hqGroupedPage()   // [desktoplook] the page follows the skin
+                .inkBotGroupedPage()   // [desktoplook] the page follows the skin
                 .listStyle(.insetGrouped)
         }
     }
@@ -1755,9 +1755,9 @@ private struct TaskPanelNoBoxes: UIViewRepresentable {
 private struct TaskPanelFact: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            configuration.label.foregroundStyle(Color.hqLabel2)
+            configuration.label.foregroundStyle(Color.inkBotLabel2)
             Spacer(minLength: 12)
-            configuration.content.foregroundStyle(Color.hqLabel).multilineTextAlignment(.trailing)
+            configuration.content.foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.trailing)
         }
     }
 }
@@ -1776,17 +1776,17 @@ private struct TaskPanelField: ViewModifier {
                 .padding(.horizontal, dp(10))
                 .padding(.vertical, dp(6))
                 .background(shape.fill(MacField.fill))
-                .overlay(shape.strokeBorder(focused ? Color.hqTint.opacity(0.68) : MacField.stroke,
-                                            lineWidth: focused ? HQShape.line(1.25) : HQShape.hairline))
+                .overlay(shape.strokeBorder(focused ? Color.inkBotTint.opacity(0.68) : MacField.stroke,
+                                            lineWidth: focused ? InkBotShape.line(1.25) : InkBotShape.hairline))
         } else {
             let radius = Theme.isDesktop ? DesktopRows.radius : 14
             let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
             content
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(6))
-                .background(shape.fill(Color.hqFill3.opacity(Theme.isDesktop ? 0.55 : 0.65)))
-                .overlay(shape.strokeBorder(focused ? Color.hqTint.opacity(0.56) : Color(uiColor: Theme.isDesktop ? UIColor(Color.hqStroke) : HQPalette.cardEdge),
-                                            lineWidth: focused ? HQShape.line(1.25) : HQShape.hairline))
+                .background(shape.fill(Color.inkBotFill3.opacity(Theme.isDesktop ? 0.55 : 0.65)))
+                .overlay(shape.strokeBorder(focused ? Color.inkBotTint.opacity(0.56) : Color(uiColor: Theme.isDesktop ? UIColor(Color.inkBotStroke) : InkBotPalette.cardEdge),
+                                            lineWidth: focused ? InkBotShape.line(1.25) : InkBotShape.hairline))
         }
     }
 }
@@ -1799,14 +1799,14 @@ private struct TaskCard: ViewModifier {
             let shape = RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : panel ? dp(10) : dp(16), style: .continuous)
             if let tint {
                 shape.fill(tint.opacity(0.08))
-                    .overlay { shape.strokeBorder(tint.opacity(Theme.isDesktop ? 0.35 : 0.24), lineWidth: HQShape.hairline) }
+                    .overlay { shape.strokeBorder(tint.opacity(Theme.isDesktop ? 0.35 : 0.24), lineWidth: InkBotShape.hairline) }
             } else if Theme.isDesktop {
-                shape.fill(Color.hqGroupedCard).overlay { shape.strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline) }
+                shape.fill(Color.inkBotGroupedCard).overlay { shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline) }
             } else {
                 // The list's own row colour, so a card sits on the page as the boxes below it do (the skin's card
                 // colour is the page's own grey in the standard look).
-                shape.fill(Color(uiColor: HQPalette.card))
-                    .overlay { if panel { shape.strokeBorder(Color(uiColor: HQPalette.cardEdge), lineWidth: HQShape.hairline) } }
+                shape.fill(Color(uiColor: InkBotPalette.card))
+                    .overlay { if panel { shape.strokeBorder(Color(uiColor: InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline) } }
             }
         }
     }
@@ -1840,22 +1840,22 @@ private struct TaskCallout: View {
     }
 
     var body: some View {
-        let tone: Color = severity == "error" ? .hqRed : .hqOrange
+        let tone: Color = severity == "error" ? .inkBotRed : .inkBotOrange
         let long = detail.count > 180
         VStack(alignment: .leading, spacing: dp(10)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Image(systemName: severity == "error" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(tone)
-                Text(title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(tone)
+                Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(tone)
             }
             if !detail.isEmpty {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(long && !open ? String(detail.prefix(180)) + "…" : detail)
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                         .lineSpacing(1.5)
                     if long {
                         Button(open ? String(localized: "Show Less") : String(localized: "Show More")) { Haptics.play(.selection); open.toggle() }
-                            .font(Font.hq(.footnote, weight: .semibold)).tint(tone).buttonStyle(.borderless)
+                            .font(Font.inkBot(.footnote, weight: .semibold)).tint(tone).buttonStyle(.borderless)
                     }
                 }
             }
@@ -1866,27 +1866,27 @@ private struct TaskCallout: View {
                         if panel {
                             Button { model.move(primary.to) } label: {
                                 Text(model.busy.contains("move") ? "Moving…" : primary.label)
-                                    .font(Font.hq(.subheadline, weight: .semibold))
-                                    .foregroundStyle(Color.hqOnTintFill)
+                                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotOnTintFill)
                                     .padding(.horizontal, dp(14))
                                     .frame(minHeight: MacForm.controlHeight)
-                                    .background(RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : MacPush.radius, style: .continuous).fill(Color.hqTintFill))
+                                    .background(RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : MacPush.radius, style: .continuous).fill(Color.inkBotTintFill))
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(HQPressStyle.popUp)
+                            .buttonStyle(InkBotPressStyle.popUp)
                             .disabled(model.busy.contains("move"))
                             .opacity(model.busy.contains("move") ? 0.6 : 1)
                             .accessibilityIdentifier("kanban.task.primary")
                         } else {
                             Button { model.move(primary.to) } label: {
                                 Text(model.busy.contains("move") ? "Moving…" : primary.label)
-                                    .font(Font.hq(.subheadline, weight: .semibold))
+                                    .font(Font.inkBot(.subheadline, weight: .semibold))
                                     .frame(maxWidth: actions.isEmpty ? .infinity : nil, minHeight: dp(30))
                                     .padding(.horizontal, actions.isEmpty ? 0 : dp(6))
                             }
-                            .hqProminentButtonStyle()
+                            .inkBotProminentButtonStyle()
                             .buttonBorderShape(.capsule)
-                            .tint(Color.hqTint)
+                            .tint(Color.inkBotTint)
                             .disabled(model.busy.contains("move"))
                             .accessibilityIdentifier("kanban.task.primary")
                         }
@@ -1900,12 +1900,12 @@ private struct TaskCallout: View {
                             }
                         } label: {
                             if action.kind == "cli_hint", let command = action.command {
-                                Label { VStack(alignment: .leading) { Text(action.label); Text("Copies \(command)").font(Font.hq(.caption)) } } icon: { Image(systemName: "doc.on.doc") }
+                                Label { VStack(alignment: .leading) { Text(action.label); Text("Copies \(command)").font(Font.inkBot(.caption)) } } icon: { Image(systemName: "doc.on.doc") }
                             } else {
-                                Text(action.label).font(Font.hq(.subheadline, weight: .semibold)).frame(minHeight: panel ? dp(24) : dp(30))
+                                Text(action.label).font(Font.inkBot(.subheadline, weight: .semibold)).frame(minHeight: panel ? dp(24) : dp(30))
                             }
                         }
-                        .hqBorderedButtonStyle()
+                        .inkBotBorderedButtonStyle()
                         .buttonBorderShape(.capsule)
                         .tint(tone)
                     }
@@ -1934,8 +1934,8 @@ struct FoldedMarkdown: View {
             AttributedTextView(text: attributed, maxLines: open ? 0 : lines)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             if open || AttributedTextView.exceeds(attributed, lines: lines, width: width) {
-                Button(open ? String(localized: "Show Less") : String(localized: "Show More")) { Haptics.play(.selection); HQMotion.withAnimation(.snappy) { open.toggle() } }
-                    .font(Font.hq(.footnote, weight: .semibold))
+                Button(open ? String(localized: "Show Less") : String(localized: "Show More")) { Haptics.play(.selection); InkBotMotion.withAnimation(.snappy) { open.toggle() } }
+                    .font(Font.inkBot(.footnote, weight: .semibold))
                     .buttonStyle(.borderless)
             }
         }

@@ -384,13 +384,13 @@ struct OpenClawConfigNodeEditor: View {
             let flip = {
                 if flippedGroups.contains(field.id) { flippedGroups.remove(field.id) } else { flippedGroups.insert(field.id) }
             }
-            if HQMotion.reduced { flip() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { flip() } }
+            if InkBotMotion.reduced { flip() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { flip() } }
         } label: {
             HStack(alignment: .center, spacing: dp(12)) {
                 OpenClawConfigRowNames(title: field.title, help: field.help, strong: true)
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .rotationEffect(.degrees(open ? 90 : 0))
                     .accessibilityHidden(true)
             }
@@ -632,12 +632,12 @@ private struct OpenClawConfigRowNames: View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text(title)
                 .font(strong ? OCLook.rowTitle.weight(.semibold) : OCLook.rowTitle)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if !help.isEmpty {
                 Text(help)
                     .font(OCLook.rowNote)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -694,7 +694,7 @@ private struct OpenClawConfigTextCell: View {
                     swapping = focused
                     revealed.toggle()
                 } label: {
-                    Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(Color.hqLabel2)
+                    Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(Color.inkBotLabel2)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(revealed ? "Hide value" : "Show value")
@@ -768,7 +768,7 @@ private struct OpenClawConfigListCell: View {
                         next.remove(at: index)
                         onChange(next)
                     } label: {
-                        Image(systemName: "xmark").foregroundStyle(Color.hqRed)
+                        Image(systemName: "xmark").foregroundStyle(Color.inkBotRed)
                     }
                     .buttonStyle(.plain)
                     .disabled(disabled)
@@ -792,7 +792,7 @@ private struct OpenClawConfigListCell: View {
                         adding = false
                         newText = ""
                     } label: {
-                        Image(systemName: "xmark").foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "xmark").foregroundStyle(Color.inkBotLabel2)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Cancel")

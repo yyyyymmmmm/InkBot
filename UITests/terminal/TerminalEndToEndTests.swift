@@ -20,7 +20,7 @@ final class TerminalEndToEndTests: XCTestCase {
     // MARK: 1. Turn on, type, Select Text, paste (bracketed and asked), Copy All, leave and come back, End / New Shell
 
     @MainActor func test1_TypeCopyPasteAndComeBack() throws {
-        launch(reset: true, extra: ["-HQDebugResetTerminal", "YES"])
+        launch(reset: true, extra: ["-InkBotDebugResetTerminal", "YES"])
         openTerminal(expectQuestion: true)
         waitLive()
         attach("1-live")
@@ -97,7 +97,7 @@ final class TerminalEndToEndTests: XCTestCase {
 
     @MainActor func test2_Looks() throws {
         for (desktop, dark) in [(false, false), (false, true), (true, false), (true, true)] {
-            launch(reset: true, extra: ["-HQDebugDesktopLook", desktop ? "YES" : "NO", "-hqn.appearance", dark ? "dark" : "light"])
+            launch(reset: true, extra: ["-InkBotDebugDesktopLook", desktop ? "YES" : "NO", "-hqn.appearance", dark ? "dark" : "light"])
             openTerminal(expectQuestion: nil)
             waitLive()
             app.typeText("clear; printf '\\e[1mHQ\\e[0m  \\e[31mred \\e[32mgreen \\e[33myellow \\e[34mblue \\e[35mmagenta\\e[0m\\n'; ls -G; echo $SHELL\n")
@@ -171,7 +171,7 @@ final class TerminalEndToEndTests: XCTestCase {
     @MainActor func test5_BlockedLooks() throws {
         try account.control("/__fixture/terminal", ["plugin": "ready", "supported": true, "off": false, "blocked": true])
         for (desktop, dark) in [(false, false), (false, true), (true, false), (true, true)] {
-            launch(reset: true, extra: ["-HQDebugDesktopLook", desktop ? "YES" : "NO", "-hqn.appearance", dark ? "dark" : "light"])
+            launch(reset: true, extra: ["-InkBotDebugDesktopLook", desktop ? "YES" : "NO", "-hqn.appearance", dark ? "dark" : "light"])
             openTerminal(expectQuestion: nil)
             let shown = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Terminal Blocked on the Way")).firstMatch
             XCTAssertTrue(shown.waitForExistence(timeout: 10))
@@ -185,7 +185,7 @@ final class TerminalEndToEndTests: XCTestCase {
     // MARK: 6. A tester and the owner (2026-11-04): esc, ctrl, tab and the arrows always at hand (layout A), and tabs
 
     @MainActor func test6_KeyBarAndTabs() throws {
-        launch(reset: true, extra: ["-HQDebugResetTerminal", "YES"])
+        launch(reset: true, extra: ["-InkBotDebugResetTerminal", "YES"])
         openTerminal(expectQuestion: true)
         waitLive()
         XCTAssertTrue(app.buttons["terminal.key.left"].waitForExistence(timeout: 5))
@@ -311,7 +311,7 @@ final class TerminalEndToEndTests: XCTestCase {
         app.terminate()
 
         // The strip in the Desktop Look, light.
-        launch(reset: false, extra: ["-HQDebugDesktopLook", "YES", "-hqn.appearance", "light"])
+        launch(reset: false, extra: ["-InkBotDebugDesktopLook", "YES", "-hqn.appearance", "light"])
         openTerminal(expectQuestion: nil)
         waitLive()
         app.navigationBars.buttons["terminal.newTab"].tap()
@@ -328,7 +328,7 @@ final class TerminalEndToEndTests: XCTestCase {
 
     @MainActor private func launch(reset: Bool, extra: [String] = []) {
         let app = XCUIApplication()
-        app.launchArguments = (reset ? ["-HQDebugResetAccounts", "YES"] : []) + ["-HQTerminalNoLock", "YES", "-HQDebugPushAnyTopic", "YES", "-HQDebugAnimationWatch", "YES", "-HQDebugNoPushOffer", "YES"] + extra
+        app.launchArguments = (reset ? ["-InkBotDebugResetAccounts", "YES"] : []) + ["-InkBotTerminalNoLock", "YES", "-InkBotDebugPushAnyTopic", "YES", "-InkBotDebugAnimationWatch", "YES", "-InkBotDebugNoPushOffer", "YES"] + extra
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username, "HQN_SIGNIN_PASSWORD": account.password]
         app.launch()
         self.app = app

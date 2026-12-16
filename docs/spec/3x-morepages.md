@@ -93,7 +93,7 @@ Every call below exists in the gateway as it is installed (`AG/hermes_cli/web_ro
   `GatewayClient.call`. **Hermes answers error 4000 for any param key it does not know**: send exactly the keys
   listed here, nothing more. Profile scope on REST is the query item `profile=<id>` (`V/api/client.ts:49-80`); leave it
   out for the default bot.
-- A read-only gateway (`PagesServices.readOnlyGateway`, or `-HQPagesReadOnly YES` in DEBUG) hides every write control
+- A read-only gateway (`PagesServices.readOnlyGateway`, or `-InkBotPagesReadOnly YES` in DEBUG) hides every write control
   in this spec; pages still read.
 - Offline: a page that has shown data keeps showing it with the link subtitle ("Offline" / "Reconnecting…"); writes
   are disabled while offline and say why in a footer ("You can change this once your gateway is back.").
@@ -143,7 +143,7 @@ per-session `found[key]` guard (`:408-418`) already keep one record per key. The
   skipping silently. In `unique`, when a duplicate key is dropped across pages of the same session, add its count to
   the kept (newest) record.
 - Row (`ArtifactsViewController` file/link rows, kinds `.file` and `.link` only): a trailing secondary label
-  `×N` (footnote, `HQPalette.label2`, monospaced digits), left of the ⋯ button, only when `repeats > 1`. It never
+  `×N` (footnote, `InkBotPalette.label2`, monospaced digits), left of the ⋯ button, only when `repeats > 1`. It never
   truncates the name: name wraps to two lines first.
 - VoiceOver: the row's label ends ", N times".
 - No wire change: the data comes from the same `GET /api/sessions/<id>/messages` pages the index already reads.
@@ -301,7 +301,7 @@ the existing `GET /attachments/<id>`. `POST /__fixture/fail {"method":"POST","pa
 1. Unit: the multipart body is byte-exact (golden file); unsafe names are refused; a 26 MB file is refused before
    upload; 413/400/404 map to the texts above; the body file is always removed.
 2. UI (`testU3_AddAttachment`): task sheet → Add Attachment → Choose File (the test seeds a file in the app's
-   Documents through `-HQPagesSeedFile`) → row reads "Adding…" → the file appears in the list → tapping it opens
+   Documents through `-InkBotPagesSeedFile`) → row reads "Adding…" → the file appears in the list → tapping it opens
    Quick Look. The fixture's state shows exactly one POST with a `file` part and no other field.
 3. Uploading the same name twice lists `brief.pdf` and `brief (1).pdf`.
 4. Read-only gateway: no Add Attachment row.
@@ -980,7 +980,7 @@ and memories for your work, they appear here." More's row is "Star Map" (`S/ui-n
   category names as labels at each cluster's centre. One-finger pan, pinch zoom (0.5×–4×), double-tap zoom to a
   cluster; labels of stars appear above 1.6×. Tapping a star (44 pt hit target at any zoom, nearest wins) opens its
   sheet. Reduce Motion: no fly-in. The canvas draws only what is in view; target 60 fps with 2,000 nodes on the
-  simulator's iPhone 17 Pro (`-HQStarMapProbe` prints frame times, as `ChatPerfProbe` does).
+  simulator's iPhone 17 Pro (`-InkBotStarMapProbe` prints frame times, as `ChatPerfProbe` does).
 - **List**: sections by category ("Category · N"), rows "label" with "Used N times" / "Not used yet" and a pin mark;
   then a **Memory** section with the `memory` cards (title, body folded at 4 lines with Show More). This is also the
   VoiceOver path: with VoiceOver on, the page opens on List, and the Map exposes one element per cluster ("Coding,

@@ -69,7 +69,7 @@ final class LocalPhotoViewer: UIViewController, UIScrollViewDelegate {
         let close = PhotoViewerChrome.close(action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         close.accessibilityLabel = String(localized: "Close")
         close.accessibilityIdentifier = "file.photo.close"
-        navigationItem.hqPlaceClose(close)
+        navigationItem.inkBotPlaceClose(close)
         let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: nil)
         share.primaryAction = UIAction(image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak share] _ in
             guard let self else { return }
@@ -146,7 +146,7 @@ final class LocalPhotoViewer: UIViewController, UIScrollViewDelegate {
     }
 
     private func singleTapped() {
-        if PhotoViewerChrome.barsStay || HQAccessibility.voiceOver { return }
+        if PhotoViewerChrome.barsStay || InkBotAccessibility.voiceOver { return }
         let hidden = !(navigationController?.isNavigationBarHidden ?? false)
         navigationController?.setNavigationBarHidden(hidden, animated: true)
         navigationController?.setToolbarHidden(hidden, animated: true)

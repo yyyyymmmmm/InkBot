@@ -50,11 +50,11 @@ import UIKit
     }
 
     #if DEBUG && !targetEnvironment(macCatalyst)
-    /// `-HQDebugWidgetRefreshInBackground YES`: the background refresh's own work, run 3 s after the app goes to the
+    /// `-InkBotDebugWidgetRefreshInBackground YES`: the background refresh's own work, run 3 s after the app goes to the
     /// background, inside the few seconds iOS gives any app leaving the screen. The simulator can't schedule a
     /// `BGAppRefreshTask`, so the test invokes the same refresh directly.
     private static func debugRefreshInBackground() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugWidgetRefreshInBackground") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugWidgetRefreshInBackground") else { return }
         let time = BackgroundTime.begin("widgets.debug-refresh") {
             AppLog.note("widgets", "debug background refresh: out of time")
         }

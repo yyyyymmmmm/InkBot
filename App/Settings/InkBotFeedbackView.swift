@@ -62,7 +62,7 @@ struct InkBotFeedbackView: View {
                 }.disabled(busy)
                 Section {
                     if let failure {
-                        Text(verbatim: failure).foregroundStyle(Color.hqLabel2)
+                        Text(verbatim: failure).foregroundStyle(Color.inkBotLabel2)
                     }
                     Button {
                         sending = true
@@ -74,7 +74,7 @@ struct InkBotFeedbackView: View {
                         }.frame(maxWidth: .infinity)
                     }
                     .controlSize(.large)
-                    .hqProminentButtonStyle()
+                    .inkBotProminentButtonStyle()
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -84,9 +84,9 @@ struct InkBotFeedbackView: View {
                 }
             }
             if !service.records.isEmpty { history }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
-        .tint(Color.hqTint)
+        .tint(Color.inkBotTint)
         .navigationTitle("Feedback")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refresh() }
@@ -109,10 +109,10 @@ struct InkBotFeedbackView: View {
                 }
             } label: {
                 SettingsRowLabel(title: String(localized: "Feedback type"), systemImage: "tag")
-                    .font(Font.hq(.body))
+                    .font(Font.inkBot(.body))
             }
-            .tint(Color.hqLabel2)
-            TextField(category.prompt, text: $message, prompt: Text(verbatim: category.prompt).foregroundColor(.hqLabel2), axis: .vertical)
+            .tint(Color.inkBotLabel2)
+            TextField(category.prompt, text: $message, prompt: Text(verbatim: category.prompt).foregroundColor(.inkBotLabel2), axis: .vertical)
                 .lineLimit(4...10)
                 .padding(.vertical, dp(6))
                 .accessibilityLabel("Feedback details")
@@ -130,7 +130,7 @@ struct InkBotFeedbackView: View {
                                 .clipShape(.rect(cornerRadius: 8))
                                 .overlay(alignment: .topTrailing) {
                                     Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
-                                        .foregroundStyle(Color.hqLabel, .background)
+                                        .foregroundStyle(Color.inkBotLabel, .background)
                                 }
                         }
                         .buttonStyle(.borderless)
@@ -145,16 +145,16 @@ struct InkBotFeedbackView: View {
                     PhotosPicker(selection: $selection, maxSelectionCount: 3 - screenshots.count, matching: .images) {
                         addLabel
                     }
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                 }
             }
         } header: {
-            HQSectionLabel {
+            InkBotSectionLabel {
                 HStack {
                     Text("Feedback details")
                     Spacer()
                     Text(verbatim: "\(message.count) / 2000")
-                        .font(Font.hq(.footnote)).monospacedDigit()
+                        .font(Font.inkBot(.footnote)).monospacedDigit()
                         .accessibilityHidden(true)
                 }
             }
@@ -164,8 +164,8 @@ struct InkBotFeedbackView: View {
     private var privacy: some View {
         Section {
             HStack(spacing: dp(12)) {
-                Image(systemName: "envelope").frame(width: dp(28)).foregroundStyle(Color.hqLabel).accessibilityHidden(true)
-                TextField("Email or WeChat ID", text: $contact, prompt: Text("Email or WeChat ID").foregroundColor(.hqLabel2))
+                Image(systemName: "envelope").frame(width: dp(28)).foregroundStyle(Color.inkBotLabel).accessibilityHidden(true)
+                TextField("Email or WeChat ID", text: $contact, prompt: Text("Email or WeChat ID").foregroundColor(.inkBotLabel2))
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .onChange(of: contact) { _, value in
                         if value.count > 120 { contact = String(value.prefix(120)) }
@@ -179,13 +179,13 @@ struct InkBotFeedbackView: View {
             }
             if let diagnostics {
                 DisclosureGroup("Preview diagnostics", isExpanded: $preview) {
-                    Text(verbatim: diagnostics).font(Font.hqMono(.footnote)).textSelection(.enabled)
+                    Text(verbatim: diagnostics).font(Font.inkBotMono(.footnote)).textSelection(.enabled)
                 }
             }
         } header: {
-            HQSectionLabel { Text("Additional information (optional)") }
+            InkBotSectionLabel { Text("Additional information (optional)") }
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 Text("Feedback may be forwarded to third-party services. Remove sensitive information from your message and screenshots.")
             }
         }
@@ -208,11 +208,11 @@ struct InkBotFeedbackView: View {
                     HStack {
                         Text(verbatim: record.category.title)
                         Spacer()
-                        Text(verbatim: status(record.status)).foregroundStyle(Color.hqLabel2)
+                        Text(verbatim: status(record.status)).foregroundStyle(Color.inkBotLabel2)
                     }
                     Text(verbatim: [record.date.formatted(date: .abbreviated, time: .shortened), record.ticket]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).textSelection(.enabled)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
                     if !record.replies.isEmpty {
                         DisclosureGroup("Developer reply") {
                             ForEach(Array(record.replies.enumerated()), id: \.offset) { _, reply in
@@ -222,7 +222,7 @@ struct InkBotFeedbackView: View {
                     }
                 }
             }
-        } header: { HQSectionLabel { Text("Recent submissions") } }
+        } header: { InkBotSectionLabel { Text("Recent submissions") } }
     }
 
     private func status(_ raw: String) -> String {

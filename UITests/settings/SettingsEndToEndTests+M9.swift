@@ -6,7 +6,7 @@
 import XCTest
 
 extension SettingsEndToEndTests {
-    /// The DEBUG probe's count of cues that would have played (`-HQDebugHapticsProbe YES`).
+    /// The DEBUG probe's count of cues that would have played (`-InkBotDebugHapticsProbe YES`).
     @MainActor func hapticCount(_ app: XCUIApplication) -> Int {
         let probe = app.descendants(matching: .any)["debug.haptics"]
         guard probe.waitForExistence(timeout: 5), let value = probe.value as? String,
@@ -30,7 +30,7 @@ extension SettingsEndToEndTests {
     // MARK: - M9A Haptics switch
 
     @MainActor func testM9A_HapticsSwitchMutesEveryCueAndIsKept() throws {
-        let app = launchSignedIn(["-HQDebugHapticsProbe", "YES"])
+        let app = launchSignedIn(["-InkBotDebugHapticsProbe", "YES"])
         XCTAssertGreaterThanOrEqual(hapticCount(app), 0, "the probe is up")
 
         // On (default): opening a bot's chat gives its soft tap; a Settings switch of ours gives a selection tick.
@@ -68,7 +68,7 @@ extension SettingsEndToEndTests {
 
         // Kept across a relaunch (saved sign-in), and still silent.
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES", "-HQDebugHapticsProbe", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES", "-InkBotDebugHapticsProbe", "YES"] + appearanceArguments
         app.launch()
         if !ivy.waitForExistence(timeout: 20), app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() }
         XCTAssertTrue(ivy.waitForExistence(timeout: 10), "signed in still")
@@ -114,7 +114,7 @@ extension SettingsEndToEndTests {
     /// Low Power Mode cannot be switched in the Simulator: the DEBUG build flips its own reading on the Darwin
     /// notification `hqn.power.toggle` (the same one `xcrun simctl spawn <UDID> notifyutil -p hqn.power.toggle` posts).
     @MainActor func testM9C_SavingPowerStillsDecorationAndLetsItMoveAgain() throws {
-        let app = launchSignedIn(["-HQDebugExposeStatus", "YES", "-HQDebugPowerSaving", "NO"])
+        let app = launchSignedIn(["-InkBotDebugExposeStatus", "YES", "-InkBotDebugPowerSaving", "NO"])
         let power = app.descendants(matching: .any)["debug.power"]
         XCTAssertTrue(appears(power, app, "m9c-power", timeout: 8), "the probe is up")
         XCTAssertEqual(power.value as? String, "normal moving", "heads and skeletons may move")
@@ -167,7 +167,7 @@ extension SettingsEndToEndTests {
         XCTAssertTrue(waitUntil(timeout: 3) { row.label.contains("97 MB") }, "the row follows: \(row.label)")
 
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 20))
         if !app.tabBars.buttons["More"].isHittable, app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() }
@@ -276,7 +276,7 @@ extension SettingsEndToEndTests {
 
         // Kept across a relaunch; Clear removes it.
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 20))
         openSection(app, "workspace")

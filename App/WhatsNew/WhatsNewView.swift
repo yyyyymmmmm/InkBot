@@ -24,10 +24,10 @@ struct WhatsNewView: View {
                 VStack(alignment: .leading, spacing: dp(16)) {
                     ForEach(Array(release.features.enumerated()), id: \.element.id) { index, feature in
                         featureRow(feature)
-                            .opacity(appeared || HQMotion.reduced ? 1 : 0)
-                            .offset(y: appeared || HQMotion.reduced ? 0 : dp(12))
+                            .opacity(appeared || InkBotMotion.reduced ? 1 : 0)
+                            .offset(y: appeared || InkBotMotion.reduced ? 0 : dp(12))
                             .animation(
-                                HQMotion.swiftUI(.easeOut(duration: HQMotion.move).delay(Double(index) * 0.055), fades: true),
+                                InkBotMotion.swiftUI(.easeOut(duration: InkBotMotion.move).delay(Double(index) * 0.055), fades: true),
                                 value: appeared
                             )
                     }
@@ -47,11 +47,11 @@ struct WhatsNewView: View {
                 .padding(.top, dp(16))
                 .padding(.trailing, dp(16))
         }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .onAppear {
             guard !appeared else { return }
-            HQMotion.withAnimation(.easeOut(duration: HQMotion.move), fades: true) {
+            InkBotMotion.withAnimation(.easeOut(duration: InkBotMotion.move), fades: true) {
                 appeared = true
             }
         }
@@ -64,30 +64,30 @@ struct WhatsNewView: View {
                 InkBotAppMark(side: side)
                     .overlay {
                         RoundedRectangle(cornerRadius: side * 0.2237, style: .continuous)
-                            .strokeBorder(Color(uiColor: HQPalette.cardEdge), lineWidth: HQShape.hairline)
+                            .strokeBorder(Color(uiColor: InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline)
                     }
                     .shadow(color: Color.black.opacity(0.18), radius: 14, y: 6)
                     .padding(.bottom, dp(4))
             }
 
             Text("Version \(release.versionLabel)")
-                .font(Font.hq(.caption, weight: .semibold))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(.caption, weight: .semibold))
+                .foregroundStyle(Color.inkBotTintText)
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(4))
-                .background(Color.hqTint.opacity(0.12), in: HQPill())
+                .background(Color.inkBotTint.opacity(0.12), in: InkBotPill())
                 .accessibilityIdentifier("whats-new.version")
 
             Text(release.title)
-                .font(Font.hq(.largeTitle, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.largeTitle, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("whats-new.title")
 
             Text(release.subtitle)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, dp(8))
@@ -98,7 +98,7 @@ struct WhatsNewView: View {
 
     private func featureRow(_ feature: WhatsNewFeature) -> some View {
         let accentColor = color(for: feature.accent)
-        let corner = HQShape.radius(12, .tile)
+        let corner = InkBotShape.radius(12, .tile)
         return HStack(alignment: .top, spacing: dp(14)) {
             if !typeSize.isAccessibilitySize {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
@@ -106,7 +106,7 @@ struct WhatsNewView: View {
                     .frame(width: min(badgeSide, 52), height: min(badgeSide, 52))
                     .overlay {
                         Image(systemName: feature.symbol)
-                            .hqSymbolFont(19, weight: .semibold, cap: 24)
+                            .inkBotSymbolFont(19, weight: .semibold, cap: 24)
                             .foregroundStyle(accentColor)
                     }
                     .accessibilityHidden(true)
@@ -114,12 +114,12 @@ struct WhatsNewView: View {
 
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(feature.title)
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(feature.detail)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -131,7 +131,7 @@ struct WhatsNewView: View {
     private var footer: some View {
         VStack(spacing: 0) {
             LinearGradient(
-                colors: [Color.hqPage.opacity(0), Color.hqPage],
+                colors: [Color.inkBotPage.opacity(0), Color.inkBotPage],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -144,11 +144,11 @@ struct WhatsNewView: View {
                     onContinue()
                 } label: {
                     Text(continueTitle)
-                        .font(Font.hq(.headline))
+                        .font(Font.inkBot(.headline))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(10))
                 }
-                .hqGlassProminentButtonStyle()
+                .inkBotGlassProminentButtonStyle()
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("whats-new.continue")
                 .frame(maxWidth: dp(460))
@@ -157,15 +157,15 @@ struct WhatsNewView: View {
                 .padding(.bottom, dp(14))
             }
             .frame(maxWidth: .infinity)
-            .background(Color.hqPage.ignoresSafeArea(edges: .bottom))
+            .background(Color.inkBotPage.ignoresSafeArea(edges: .bottom))
         }
     }
 
     private func color(for accent: WhatsNewFeature.Accent) -> Color {
         switch accent {
-        case .tint: Color.hqTint
-        case .emerald: Color.hqGreen
-        case .amber: Color.hqOrange
+        case .tint: Color.inkBotTint
+        case .emerald: Color.inkBotGreen
+        case .amber: Color.inkBotOrange
         case .indigo: Color(red: 0.36, green: 0.45, blue: 0.95)
         case .violet: Color(red: 0.65, green: 0.40, blue: 0.95)
         }
@@ -182,10 +182,10 @@ struct WhatsNewCloseButton: View {
             action()
         } label: {
             Image(systemName: "xmark")
-                .hqSymbolFont(14, weight: .semibold, cap: 18)
-                .foregroundStyle(Color.hqLabel2)
+                .inkBotSymbolFont(14, weight: .semibold, cap: 18)
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: dp(32), height: dp(32))
-                .background(Color.hqFill3, in: Circle())
+                .background(Color.inkBotFill3, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

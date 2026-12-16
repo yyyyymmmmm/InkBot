@@ -308,7 +308,7 @@ final class ModelPanelView: UIView {
         switchButton.addTarget(self, action: #selector(allTapped), for: .touchUpInside)
         switchButton.pressed = { [weak self] down in
             guard let self else { return }
-            HQMotion.animate(down ? 0.08 : 0.25) {
+            InkBotMotion.animate(down ? 0.08 : 0.25) {
                 for view in [self.nameLabel, self.tagPill, self.makerLabel, self.switchChevrons] as [UIView] { view.alpha = PointerEffects.dim(down, to: 0.5) }
             }
         }
@@ -364,7 +364,7 @@ final class ModelPanelView: UIView {
         }])
         execSettings.isHidden = true
         execError.numberOfLines = 0
-        execError.font = HQFont.preferred(.footnote)
+        execError.font = InkBotFont.preferred(.footnote)
         execError.adjustsFontForContentSizeCategory = true
         execError.textColor = ChatPalette.red
         execError.isHidden = true
@@ -382,7 +382,7 @@ final class ModelPanelView: UIView {
 
     private func restyle() {
         // Words on the glass itself take the primary ink (label 2 measured 3.2:1 over the blurred chat).
-        nameLabel.font = Self.font(nameStyle, .hqBold)
+        nameLabel.font = Self.font(nameStyle, .inkBotBold)
         nameLabel.textColor = ChatPalette.label
         makerLabel.font = Self.font(style == .sheet ? .footnote : .subheadline, .medium)
         makerLabel.textColor = style == .sheet ? ChatPalette.label2 : ChatPalette.label
@@ -396,8 +396,8 @@ final class ModelPanelView: UIView {
     /// The text style's size in the given weight (Dynamic Type follows; the traits in force, so a test can set them).
     /// The style's size already carries UI Scale: `face` only sets the weight (`system` scaled it twice: Mac polish #71).
     static func font(_ style: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont {
-        let base = HQFont.preferred(style, compatibleWith: UITraitCollection.current)
-        return HQFont.face(ofSize: base.pointSize, weight: weight)
+        let base = InkBotFont.preferred(style, compatibleWith: UITraitCollection.current)
+        return InkBotFont.face(ofSize: base.pointSize, weight: weight)
     }
 
     /// The accessibility text sizes, where side-by-side pieces go one (or two) to a line.
@@ -408,7 +408,7 @@ final class ModelPanelView: UIView {
     private var nameStyle: UIFont.TextStyle { style == .sheet ? .headline : .title2 }
 
     private func nameText(tagInline: Bool) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: state.name, attributes: [.font: Self.font(nameStyle, .hqBold), .foregroundColor: ChatPalette.label])
+        let text = NSMutableAttributedString(string: state.name, attributes: [.font: Self.font(nameStyle, .inkBotBold), .foregroundColor: ChatPalette.label])
         if tagInline, let tag = state.tag {
             text.append(NSAttributedString(string: " " + tag, attributes: [.font: Self.font(nameStyle, .regular), .foregroundColor: ChatPalette.label2]))
         }
@@ -430,7 +430,7 @@ final class ModelPanelView: UIView {
             factStrip.isHidden = factStrip.facts.isEmpty
         }
         if animated && modelChanged {
-            UIView.transition(with: content, duration: HQMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction], animations: changes)   // motion-ok: a cross-fade
+            UIView.transition(with: content, duration: InkBotMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction], animations: changes)   // motion-ok: a cross-fade
         } else {
             changes()
         }
@@ -616,7 +616,7 @@ final class ModelPanelView: UIView {
                                width: tagSize.width, height: tagSize.height)
         makerLabel.frame = CGRect(x: pad, y: y + nameH + dp(3), width: textW, height: makerH)   // [ui-sizing] 3 pt under the name (was 1)
         // The chevrons on the name's first line, after the name (or its tag).
-        let lineH = ceil(Self.font(.title2, .hqBold).lineHeight)
+        let lineH = ceil(Self.font(.title2, .inkBotBold).lineHeight)
         let chevronX = (pillShown ? tagPill.frame.maxX : nameLabel.frame.maxX) + dp(6)
         switchChevrons.frame = CGRect(x: chevronX, y: y, width: chevronW, height: min(nameH, lineH))
         // The button takes the name and maker and the room beside them, up to the face.
@@ -690,7 +690,7 @@ final class ModelPanelView: UIView {
         let top = y + max(0, ((side - wordsH) / 2).rounded())
         let nameX = ((width - nameW - 6 - chevronW) / 2).rounded()
         nameLabel.frame = CGRect(x: nameX, y: top, width: nameW, height: nameH)
-        let lineH = ceil(Self.font(nameStyle, .hqBold).lineHeight)
+        let lineH = ceil(Self.font(nameStyle, .inkBotBold).lineHeight)
         switchChevrons.frame = CGRect(x: nameX + nameW + 6, y: top, width: chevronW, height: min(nameH, lineH))
         makerLabel.frame = CGRect(x: textX, y: top + nameH + dp(2), width: textW, height: makerH)
         switchButton.frame = CGRect(x: textX - 4, y: y - 4, width: textW + 8, height: max(side, wordsH) + dp(8))
@@ -791,12 +791,12 @@ final class ModelPanelView: UIView {
         clip.frame = CGRect(origin: .zero, size: rest.size)
         let start = chipFrame() ?? rest.insetBy(dx: rest.width * 0.3, dy: rest.height * 0.45)
         Haptics.play(.soft)
-        guard !HQMotion.reduced else {
+        guard !InkBotMotion.reduced else {
             card.frame = rest
             scroll.frame = card.bounds
             updateFade()
             card.alpha = 0
-            HQMotion.animate(HQMotion.fade) { [self] in
+            InkBotMotion.animate(InkBotMotion.fade) { [self] in
                 card.alpha = 1
                 dim.alpha = 1
             }
@@ -817,16 +817,16 @@ final class ModelPanelView: UIView {
             }
         }
         clip.frame = CGRect(origin: .zero, size: rest.size)
-        HQMotion.spring(duration: 0.62, damping: 0.8, changes: { [self] in
+        InkBotMotion.spring(duration: 0.62, damping: 0.8, changes: { [self] in
             card.frame = rest
             scroll.frame = CGRect(origin: .zero, size: rest.size)
         }, completion: { [weak self] _ in self?.updateFade() })
-        HQMotion.animate(HQMotion.move) { [self] in
+        InkBotMotion.animate(InkBotMotion.move) { [self] in
             dim.alpha = 1
             if !DeviceWord.isMac { blur.effect = UIBlurEffect(style: .systemUltraThinMaterial) }   // [Mac UI check 2026-11-13] L10
         }
         for (i, block) in blocks.enumerated() {
-            HQMotion.spring(duration: 0.55, damping: 0.86, delay: 0.08 + Double(i) * 0.045) {
+            InkBotMotion.spring(duration: 0.55, damping: 0.86, delay: 0.08 + Double(i) * 0.045) {
                 for view in block {
                     view.alpha = strength[ObjectIdentifier(view)] ?? 1
                     view.transform = .identity
@@ -862,11 +862,11 @@ final class ModelPanelView: UIView {
     func sheetAppearing() {
         Haptics.play(.soft)
         loadApprovalsIfUnknown()
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         let now = CACurrentMediaTime()
         for (i, block) in blocks.enumerated() {
             for view in block {
-                let fade = CABasicAnimation(keyPath: "opacity")   // motion-ok: guarded by HQMotion.reduced above
+                let fade = CABasicAnimation(keyPath: "opacity")   // motion-ok: guarded by InkBotMotion.reduced above
                 fade.fromValue = 0
                 fade.duration = 0.28
                 let rise = CASpringAnimation(perceptualDuration: 0.55, bounce: 0.18)   // motion-ok: guarded above
@@ -896,7 +896,7 @@ final class ModelPanelView: UIView {
     private func endSheet() {
         chip?.isSelected = false
         guard let backdrop else { return }
-        HQMotion.animate(HQMotion.fade, changes: { backdrop.alpha = 0 }, completion: { _ in backdrop.removeFromSuperview() })
+        InkBotMotion.animate(InkBotMotion.fade, changes: { backdrop.alpha = 0 }, completion: { _ in backdrop.removeFromSuperview() })
     }
 
     func close(then: (() -> Void)? = nil) {
@@ -925,8 +925,8 @@ final class ModelPanelView: UIView {
             actions.closed(then != nil)
             then?()
         }
-        guard !HQMotion.reduced, let end = chipFrame() else {
-            HQMotion.animate(HQMotion.fade, changes: { [self] in
+        guard !InkBotMotion.reduced, let end = chipFrame() else {
+            InkBotMotion.animate(InkBotMotion.fade, changes: { [self] in
                 card.alpha = 0
                 dim.alpha = 0
                 blur.effect = nil
@@ -935,10 +935,10 @@ final class ModelPanelView: UIView {
             return
         }
         let size = card.bounds.size
-        HQMotion.animate(HQMotion.quick) { [self] in
+        InkBotMotion.animate(InkBotMotion.quick) { [self] in
             for view in blocks.flatMap({ $0 }) { view.alpha = 0 }
         }
-        HQMotion.spring(duration: 0.46, damping: 0.9, changes: { [self] in
+        InkBotMotion.spring(duration: 0.46, damping: 0.9, changes: { [self] in
             card.transform = .identity
             card.frame = end
             scroll.frame = CGRect(origin: CGPoint(x: (end.width - size.width) / 2, y: end.height - size.height), size: size)
@@ -969,7 +969,7 @@ final class ModelPanelView: UIView {
                 card.transform = .identity
                 close()
             } else {
-                HQMotion.spring(duration: 0.45, damping: 0.8) { [self] in
+                InkBotMotion.spring(duration: 0.45, damping: 0.8) { [self] in
                     card.transform = .identity
                     dim.alpha = 1
                 }
@@ -993,7 +993,7 @@ final class ModelPanelView: UIView {
             }
             return
         }
-        HQMotion.spring(duration: 0.45, damping: 0.85, changes: { [self] in
+        InkBotMotion.spring(duration: 0.45, damping: 0.85, changes: { [self] in
             let rest = restingFrame()
             card.frame = rest
             clip.frame = card.bounds
@@ -1260,8 +1260,8 @@ final class PanelFace: UIControl {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
-            HQMotion.spring(duration: 0.3, damping: 0.9) { [self] in
-                if HQMotion.reduced { alpha = isHighlighted ? 0.6 : 1 } else { holder.transform = isHighlighted ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity }
+            InkBotMotion.spring(duration: 0.3, damping: 0.9) { [self] in
+                if InkBotMotion.reduced { alpha = isHighlighted ? 0.6 : 1 } else { holder.transform = isHighlighted ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity }
             }
         }
     }
@@ -1285,7 +1285,7 @@ final class PanelFace: UIControl {
             setTempo(1, reset: false)
             face.posedMood = mood
         }
-        setTempo(mood == nil || HQMotion.decorativeStill ? 1 : tempo, reset: false)
+        setTempo(mood == nil || InkBotMotion.decorativeStill ? 1 : tempo, reset: false)
     }
 
     /// Runs the face's animations at `speed` without a jump: the holder's clock carries on from where it is.
@@ -1388,7 +1388,7 @@ final class ThinkingBar: UIControl {
     /// The panel opening: the bar fills with the drive running gently.
     private var filling = false
     /// The fill draws (not under Reduce Motion or while the phone saves power).
-    private var drawsDrive: Bool { fill != nil && !HQMotion.decorativeStill }
+    private var drawsDrive: Bool { fill != nil && !InkBotMotion.decorativeStill }
 
     /// The bar 22 pt thick (owner 2026-10-31: "I also want the effort selector bar to be wider"), the knob 34 and the
     /// level dots 6, as on the ring before it.
@@ -1572,7 +1572,7 @@ final class ThinkingBar: UIControl {
         knob.layer.shadowRadius = 5 + 7 * glow
         CATransaction.commit()
         comets.lit = x(at: position) - shape.from
-        comets.energy = drawsDrive || HQMotion.reduced ? 0 : energy   // the clock runs under Reduce Motion only for the beat
+        comets.energy = drawsDrive || InkBotMotion.reduced ? 0 : energy   // the clock runs under Reduce Motion only for the beat
         comets.phase = phase
         comets.level = levelFraction
         comets.setNeedsDisplay()
@@ -1603,7 +1603,7 @@ final class ThinkingBar: UIControl {
         stop = next
         target = stopPosition(stop)
         relabel(animated: animated && changed)
-        guard animated, !HQMotion.reduced, window != nil else {
+        guard animated, !InkBotMotion.reduced, window != nil else {
             position = target
             velocity = 0
             setNeedsLayout()
@@ -1626,12 +1626,12 @@ final class ThinkingBar: UIControl {
         text.append(NSAttributedString(string: line, attributes: [.font: ModelPanelView.font(.subheadline, .regular), .foregroundColor: ChatPalette.label]))
         guard force || valueLabel.attributedText?.string != text.string else { return }
         // Only the words cross-fade.
-        guard animated, !HQMotion.reduced else {
+        guard animated, !InkBotMotion.reduced else {
             valueLabel.attributedText = text
             setNeedsLayout()
             return
         }
-        UIView.transition(with: valueLabel, duration: HQMotion.quick, options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]) {   // motion-ok: a cross-fade, guarded above
+        UIView.transition(with: valueLabel, duration: InkBotMotion.quick, options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]) {   // motion-ok: a cross-fade, guarded above
             self.valueLabel.attributedText = text
         }
         setNeedsLayout()
@@ -1815,7 +1815,7 @@ final class ThinkingBar: UIControl {
         if script?.dropsOnLift == true { rev?.dropOut() }
         rev?.end()
         target = stopPosition(stop)
-        if snap || HQMotion.reduced || link == nil {
+        if snap || InkBotMotion.reduced || link == nil {
             position = target
             draw()
         }
@@ -1849,7 +1849,7 @@ final class ThinkingBar: UIControl {
             energy = min(1.6, energy + 0.45)
             sendActions(for: .valueChanged)
         }
-        if HQMotion.reduced { draw() }
+        if InkBotMotion.reduced { draw() }
     }
 
     override func accessibilityIncrement() { step(1) }
@@ -1881,7 +1881,7 @@ final class ThinkingBar: UIControl {
     /// Recordings of the drive: down to Off, a slow climb to the top, a hold there, then back down to High.
     func debugWarp() {
         let high = stops.firstIndex(of: "high").map(stopPosition) ?? 0.6
-        if UserDefaults.standard.bool(forKey: "HQDebugWarpDown") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugWarpDown") {
             debugSweep(legs: [(0, 0.7), (0, 0.4), (1, 3.6), (1, 1.6), (high, 1.4), (high, 0.3)])
         } else {
             // Lets go at the top: the drop.
@@ -1890,10 +1890,10 @@ final class ThinkingBar: UIControl {
         }
     }
 
-    /// -HQDebugWarpFreeze <stage:value>: runs the sweep at a fixed 1/120 s a frame and holds on that moment, for exact
+    /// -InkBotDebugWarpFreeze <stage:value>: runs the sweep at a fixed 1/120 s a frame and holds on that moment, for exact
     /// screenshots. climb:<heat>, breath:<charge>, hit:<seconds>, cruise:<seconds>, pass:<share>, drop:<seconds>.
     private func debugFrozenNow() -> Bool {
-        guard let wanted = UserDefaults.standard.string(forKey: "HQDebugWarpFreeze"), let script else { return false }
+        guard let wanted = UserDefaults.standard.string(forKey: "InkBotDebugWarpFreeze"), let script else { return false }
         let parts = wanted.split(separator: ":")
         guard parts.count == 2, let value = Double(parts[1]) else { return false }
         let v = CGFloat(value), s = script.state
@@ -1946,7 +1946,7 @@ final class ThinkingBar: UIControl {
 
     /// As the panel opens, the bar fills from empty up to the level, the lights running with it.
     func fillUp(after delay: TimeInterval) {
-        guard !HQMotion.reduced, stops.count > 1, target > 0 else { return }
+        guard !InkBotMotion.reduced, stops.count > 1, target > 0 else { return }
         position = 0
         velocity = 0
         setNeedsLayout()
@@ -1973,10 +1973,10 @@ final class ThinkingBar: UIControl {
 
     private func startLink() {
         // Under Reduce Motion the clock still runs while a finger holds the bar, for the drive's beat (felt, not seen).
-        guard !HQMotion.reduced || (dragging && rev != nil), link == nil, window != nil, !AppVisibility.shared.isOccludedOrAway else { return }
+        guard !InkBotMotion.reduced || (dragging && rev != nil), link == nil, window != nil, !AppVisibility.shared.isOccludedOrAway else { return }
         lastTickTimestamp = nil
-        let link = CADisplayLink(target: BarLinkProxy(self), selector: #selector(BarLinkProxy.tick(_:)))   // motion-ok: guarded by HQMotion.reduced above
-        link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+        let link = CADisplayLink(target: BarLinkProxy(self), selector: #selector(BarLinkProxy.tick(_:)))   // motion-ok: guarded by InkBotMotion.reduced above
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -1992,7 +1992,7 @@ final class ThinkingBar: UIControl {
         lastTickTimestamp = link.timestamp
         var dt = CGFloat(min(1.0 / 30, max(0, rawDt)))
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "HQDebugWarpFreeze") != nil {
+        if UserDefaults.standard.string(forKey: "InkBotDebugWarpFreeze") != nil {
             if debugFrozen { return }
             dt = 1.0 / 120
         }
@@ -2004,7 +2004,7 @@ final class ThinkingBar: UIControl {
         runDrive(dt)
         if dragging {
             energy = max(energy, 1)
-        } else if HQMotion.reduced {
+        } else if InkBotMotion.reduced {
             position = target
             velocity = 0
             energy = 0
@@ -2203,8 +2203,8 @@ final class PillLabel: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = HQPalette.glassPane   // [glass-design] frosted: the panel is glass in every look
-        hqGlassEdge(always: true)   // [glass-design] its thin edge on the panel's glass
+        backgroundColor = InkBotPalette.glassPane   // [glass-design] frosted: the panel is glass in every look
+        inkBotGlassEdge(always: true)   // [glass-design] its thin edge on the panel's glass
         label.textAlignment = .center
         addSubview(label)
         isUserInteractionEnabled = false
@@ -2262,7 +2262,7 @@ final class FactStrip: UIView {
     var tiles = false {
         didSet {
             guard tiles != oldValue else { return }
-            backgroundColor = tiles ? .clear : HQPalette.glassPane
+            backgroundColor = tiles ? .clear : InkBotPalette.glassPane
             if tiles {   // no strip, so no edge: after the edge's own repaint on a look change
                 layer.borderWidth = 0
                 registerForTraitChanges([GlassSheetTrait.self, UITraitUserInterfaceStyle.self]) { (strip: FactStrip, _) in strip.layer.borderWidth = 0 }
@@ -2275,10 +2275,10 @@ final class FactStrip: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = HQPalette.glassPane   // [glass-design] frosted: the panel is glass in every look
-        layer.cornerRadius = HQShape.radius(14, .card)
+        backgroundColor = InkBotPalette.glassPane   // [glass-design] frosted: the panel is glass in every look
+        layer.cornerRadius = InkBotShape.radius(14, .card)
         layer.cornerCurve = .continuous
-        hqGlassEdge(always: true)   // [glass-design] its thin edge on the panel's glass
+        inkBotGlassEdge(always: true)   // [glass-design] its thin edge on the panel's glass
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -2373,7 +2373,7 @@ final class FactColumn: UIControl {
             backgroundColor = tile ? ModelCardSheet.cardFill : .clear
             layer.cornerRadius = tile ? ModelCardSheet.tileRadius : 0
             layer.cornerCurve = .continuous
-            if tile { hqGlassEdge() }   // [popup-consistency] the cards' thin edge, as Commands' rows
+            if tile { inkBotGlassEdge() }   // [popup-consistency] the cards' thin edge, as Commands' rows
             relabel()
         }
     }
@@ -2394,7 +2394,7 @@ final class FactColumn: UIControl {
             guard let self, self.opens else { return nil }
             let box = self.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            let radius = self.tile ? ModelCardSheet.tileRadius : HQShape.radius(8, .control)
+            let radius = self.tile ? ModelCardSheet.tileRadius : InkBotShape.radius(8, .control)
             return PointerEffects.Outline(rect: box, radius: radius, strong: false)
         }
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitPreferredContentSizeCategory.self]) { (column: FactColumn, _) in column.relabel() }
@@ -2407,14 +2407,14 @@ final class FactColumn: UIControl {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue, leadsTo != nil else { return }
-            HQMotion.animate(HQMotion.quick) { self.alpha = self.isHighlighted ? 0.5 : 1 }
+            InkBotMotion.animate(InkBotMotion.quick) { self.alpha = self.isHighlighted ? 0.5 : 1 }
         }
     }
 
     private var opens: Bool { leadsTo != nil && isEnabled }
 
     private func relabel() {
-        valueLabel.font = ModelPanelView.font(tile ? .body : .subheadline, tile ? .hqBold : .semibold)
+        valueLabel.font = ModelPanelView.font(tile ? .body : .subheadline, tile ? .inkBotBold : .semibold)
         valueLabel.textColor = ChatPalette.label
         dot.isHidden = !(tile && fact?.title == "Status" && fact?.value == "Available")
         if !dot.isHidden, dot.superview == nil {
@@ -2425,7 +2425,7 @@ final class FactColumn: UIControl {
         let captionFont = ModelPanelView.font(.footnote, .regular)
         valueLabel.text = fact?.value
         let caption = NSMutableAttributedString(string: fact?.caption ?? "", attributes: [.font: captionFont, .foregroundColor: ChatPalette.label2])
-        if opens, let chevron = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.system(ofSize: captionFont.pointSize * 0.8, weight: .semibold))) {
+        if opens, let chevron = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.system(ofSize: captionFont.pointSize * 0.8, weight: .semibold))) {
             caption.append(NSAttributedString(string: "\u{2009}"))
             caption.append(NSAttributedString(attachment: NSTextAttachment(image: chevron.withTintColor(ChatPalette.label2, renderingMode: .alwaysOriginal))))
         }
@@ -2435,7 +2435,7 @@ final class FactColumn: UIControl {
         let rowFont = ModelPanelView.font(.subheadline, .regular), rowBold = ModelPanelView.font(.subheadline, .semibold)
         rowCaption = NSAttributedString(string: fact?.caption ?? "", attributes: [.font: rowFont, .foregroundColor: ChatPalette.label2])
         let value = NSMutableAttributedString(string: fact?.value ?? "", attributes: [.font: rowBold, .foregroundColor: ChatPalette.label])
-        if opens, let chevron = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.system(ofSize: rowFont.pointSize * 0.8, weight: .semibold))) {
+        if opens, let chevron = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.system(ofSize: rowFont.pointSize * 0.8, weight: .semibold))) {
             value.append(NSAttributedString(string: "\u{2009}\u{2009}"))
             value.append(NSAttributedString(attachment: NSTextAttachment(image: chevron.withTintColor(ChatPalette.label2, renderingMode: .alwaysOriginal))))
         }
@@ -2526,8 +2526,8 @@ final class ContextCard: UIControl {
     /// The sheet's card (Thinking's fill and corners), else the iPad card's frosted strip.
     var onSheet = false {
         didSet {
-            backgroundColor = onSheet ? ModelCardSheet.cardFill : HQPalette.glassPane
-            layer.cornerRadius = onSheet ? ModelCardSheet.cardRadius : HQShape.radius(14, .card)
+            backgroundColor = onSheet ? ModelCardSheet.cardFill : InkBotPalette.glassPane
+            layer.cornerRadius = onSheet ? ModelCardSheet.cardRadius : InkBotShape.radius(14, .card)
             relabel()
         }
     }
@@ -2541,10 +2541,10 @@ final class ContextCard: UIControl {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = HQPalette.glassPane
-        layer.cornerRadius = HQShape.radius(14, .card)
+        backgroundColor = InkBotPalette.glassPane
+        layer.cornerRadius = InkBotShape.radius(14, .card)
         layer.cornerCurve = .continuous
-        hqGlassEdge()
+        inkBotGlassEdge()
         titleLabel.text = String(localized: "Context")
         figureLabel.textAlignment = .right
         for view in [titleLabel, figureLabel, track] as [UIView] {
@@ -2570,7 +2570,7 @@ final class ContextCard: UIControl {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue, opens else { return }
-            HQMotion.animate(HQMotion.quick) { self.alpha = self.isHighlighted ? 0.5 : 1 }
+            InkBotMotion.animate(InkBotMotion.quick) { self.alpha = self.isHighlighted ? 0.5 : 1 }
         }
     }
 
@@ -2588,7 +2588,7 @@ final class ContextCard: UIControl {
         }
         figure.append(NSAttributedString(string: context?.used ?? "", attributes: [.font: body, .foregroundColor: ChatPalette.label]))
         figure.append(NSAttributedString(string: String(localized: " of \(context?.window ?? "")"), attributes: [.font: quiet, .foregroundColor: ChatPalette.label2]))
-        if tapOpens, let chevron = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.system(ofSize: quiet.pointSize * 0.8, weight: .semibold))) {
+        if tapOpens, let chevron = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.system(ofSize: quiet.pointSize * 0.8, weight: .semibold))) {
             figure.append(NSAttributedString(string: "\u{2009}\u{2009}"))
             figure.append(NSAttributedString(attachment: NSTextAttachment(image: chevron.withTintColor(ChatPalette.label2, renderingMode: .alwaysOriginal))))
         }
@@ -2642,7 +2642,7 @@ final class TitleSwitch: UIButton {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         PointerEffects.surface(self, radius: 8)   // [mac] Feel list B: lit under the pointer, deeper while pressed
     }
 
@@ -2663,7 +2663,7 @@ final class TitleSwitch: UIButton {
 final class PanelRow: UIButton {
     enum End { case toggle, menu }
     /// Fast on: the switch on.
-    var lit = false { didSet { if lit != oldValue { toggle?.setOn(lit, animated: window != nil && !HQMotion.reduced) } } }
+    var lit = false { didSet { if lit != oldValue { toggle?.setOn(lit, animated: window != nil && !InkBotMotion.reduced) } } }
     /// What it's set to ("Smart", "Off", "Not on this model"); spoken as the row's value.
     var value: String? {
         didSet {
@@ -2705,7 +2705,7 @@ final class PanelRow: UIButton {
         chevrons = end == .menu ? UIImageView(image: UIImage(systemName: "chevron.forward")) : nil
         toggle = end == .toggle ? UISwitch() : nil
         super.init(frame: .zero)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         PointerEffects.surface(self)   // [mac] Feel list B: lit under the pointer, deeper while pressed
         icon.contentMode = .center
         nameWords.text = name
@@ -2756,7 +2756,7 @@ final class PanelRow: UIButton {
         didSet {
             guard isHighlighted != oldValue else { return }
             if DeviceWord.isMac { return }   // [mac] the press is the hover's fill, deeper (`PointerEffects.surface`)
-            HQMotion.animate(isHighlighted ? 0.08 : 0.25) {
+            InkBotMotion.animate(isHighlighted ? 0.08 : 0.25) {
                 self.backgroundColor = self.isHighlighted ? ChatPalette.label.withAlphaComponent(0.08) : .clear
             }
         }
@@ -2868,10 +2868,10 @@ final class PanelGroup: UIView {
     init(rows: [PanelRow]) {
         self.rows = rows
         super.init(frame: .zero)
-        backgroundColor = HQPalette.glassPane   // [glass-design] frosted: the panel is glass in every look
-        layer.cornerRadius = HQShape.radius(14, .card)
+        backgroundColor = InkBotPalette.glassPane   // [glass-design] frosted: the panel is glass in every look
+        layer.cornerRadius = InkBotShape.radius(14, .card)
         layer.cornerCurve = .continuous
-        hqGlassEdge(always: true)   // [glass-design] its thin edge on the panel's glass
+        inkBotGlassEdge(always: true)   // [glass-design] its thin edge on the panel's glass
         clipsToBounds = true
         rows.forEach { addSubview($0) }
         lines = rows.dropFirst().map { _ in UIView() }
@@ -2889,7 +2889,7 @@ final class PanelGroup: UIView {
     func onSheet() {
         backgroundColor = ModelCardSheet.cardFill
         layer.cornerRadius = ModelCardSheet.cardRadius
-        hqGlassEdge()
+        inkBotGlassEdge()
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize {
@@ -2903,7 +2903,7 @@ final class PanelGroup: UIView {
             let h = row.sizeThatFits(bounds.size).height
             row.frame = CGRect(x: 0, y: y, width: bounds.width, height: h)
             // [mac-polish-1209] One whole screen pixel on the Mac (was half a pixel off, two soft rows at 1x).
-            if i > 0 { lines[i - 1].frame = HQShape.rule(x: 14 + 26 + 12, y: y, width: bounds.width - 52, scale: traitCollection.displayScale, in: self) }
+            if i > 0 { lines[i - 1].frame = InkBotShape.rule(x: 14 + 26 + 12, y: y, width: bounds.width - 52, scale: traitCollection.displayScale, in: self) }
             y += h
         }
     }

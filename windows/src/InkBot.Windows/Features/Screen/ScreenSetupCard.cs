@@ -50,8 +50,8 @@ internal sealed class ScreenSetupCard : Grid
     {
         State = state;
         CornerRadius = new CornerRadius(22);
-        Background = Kit.Brush("HQPromptCardBrush");
-        BorderBrush = Kit.Brush("HQPromptEdgeBrush");
+        Background = Kit.Brush("InkBotPromptCardBrush");
+        BorderBrush = Kit.Brush("InkBotPromptEdgeBrush");
         BorderThickness = new Thickness(1);
         Padding = new Thickness(16, 4, 16, 8);
         AutomationProperties.SetAutomationId(this, state.Look.AutomationId);

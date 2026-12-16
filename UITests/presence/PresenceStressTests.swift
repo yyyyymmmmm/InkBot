@@ -500,7 +500,7 @@ final class PresenceStressTests: PresenceUITestCase {
     @MainActor func test23_WatchWithAnAlertOverAnotherViewer() throws {
         presence(["browsers": [["profile": "ivy", "active": true, "url": "https://example.test/sign-in"],
                                ["profile": "default", "active": true, "url": "https://docs.example.test/guide"]]])
-        launch(["-HQDebugScreenRow", "YES"])
+        launch(["-InkBotDebugScreenRow", "YES"])
         bind("ivy")
         bind("default")
         toolStart("ivy", "browser_navigate")

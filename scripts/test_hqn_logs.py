@@ -153,7 +153,7 @@ class MacRecordTests(unittest.TestCase):
                 path.parent.mkdir(parents=True)
                 path.write_text('')
                 return path
-            mac = archive(main, 'HQOriginal-mac-447.xcarchive', 'Hermes HQ')
+            mac = archive(main, 'InkBotOriginal-mac-447.xcarchive', 'Hermes HQ')
             phone = archive(pathlib.Path(root) / 'hermes-hq-native-wt' / 'ship', 'HQNative-455.xcarchive', 'InkBot')
             self.assertEqual(hqn.dsym('447', True, repo=here), mac)
             self.assertIsNone(hqn.dsym('447', False, repo=here))

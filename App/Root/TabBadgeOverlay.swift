@@ -13,8 +13,8 @@ enum TabBadgeStyle {
 
     static func apply(to label: UILabel, item: UITabBarItem) {
         let pending = item.badgeColor != nil
-        label.backgroundColor = pending ? HQPalette.orange : HQPalette.tintFill
-        label.textColor = pending ? pendingInk : HQPalette.onTintFill
+        label.backgroundColor = pending ? InkBotPalette.orange : InkBotPalette.tintFill
+        label.textColor = pending ? pendingInk : InkBotPalette.onTintFill
     }
 }
 
@@ -425,9 +425,9 @@ final class TabBadgeOverlay: UIView {
         calm = 0
         guard wait == nil, window != nil, bar?.isHidden == false, AppVisibility.shared.isVisible else { return }
         // motion-ok: moves nothing; it only notices when iOS's own bar animation has finished
-        let proxy = HQDisplayLinkProxy(owner: self) { overlay, link in overlay.step(link) }
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))
-        link.preferredFrameRateRange = HQMotion.smoothFrameRate
+        let proxy = InkBotDisplayLinkProxy(owner: self) { overlay, link in overlay.step(link) }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))
+        link.preferredFrameRateRange = InkBotMotion.smoothFrameRate
         link.add(to: .main, forMode: .common)
         wait = link
         waitStart = CACurrentMediaTime()

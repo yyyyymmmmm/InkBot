@@ -159,7 +159,7 @@ final class AddToGroupModel {
     }
 }
 
-final class AddToGroupController: UIHostingController<HQScaledRoot<AddToGroupView>> {
+final class AddToGroupController: UIHostingController<InkBotScaledRoot<AddToGroupView>> {
     let model: AddToGroupModel
     private var observer: UUID?
     private var timer: Timer?
@@ -183,12 +183,12 @@ final class AddToGroupController: UIHostingController<HQScaledRoot<AddToGroupVie
     init(bot: Bot, services: any GroupServices, inSheet: Bool) {
         let model = AddToGroupModel(bot: bot, services: services)
         self.model = model
-        super.init(rootView: HQScaledRoot(AddToGroupView(model: model)))
+        super.init(rootView: InkBotScaledRoot(AddToGroupView(model: model)))
         model.host = self
         title = String(localized: "\(bot.name) · Groups")
         navigationItem.largeTitleDisplayMode = .never
         if !inSheet {
-            let done = UIBarButtonItem.hqClose(.done, action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+            let done = UIBarButtonItem.inkBotClose(.done, action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
             done.accessibilityIdentifier = "add-to-group.done"
             navigationItem.rightBarButtonItem = done
         }
@@ -239,18 +239,18 @@ struct AddToGroupView: View {
         List {
             Section {
                 Text("A bot can be in several group chats.")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: 0, trailing: dp(4)))
-                    .hqDesktopBareRow()   // [macpass-chat r4] no box round the line in the Desktop Look
+                    .inkBotDesktopBareRow()   // [macpass-chat r4] no box round the line in the Desktop Look
             }
             .listSectionSpacing(.compact)
 
             Section {
                 ForEach(rows) { row in roomRow(row) }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 if !inAny {
                     Text(GroupJoinRules.emptyLine(bot: model.botName, anyRooms: !rows.isEmpty))
                         .accessibilityIdentifier("add-to-group.empty")
@@ -274,9 +274,9 @@ struct AddToGroupView: View {
                 }
                 .disabled(GroupKeys.cleanName(model.newName).isEmpty || model.working || !model.online)
                 .accessibilityIdentifier("add-to-group.create")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 if let problem = model.problem {
-                    Text(problem).foregroundStyle(Color.hqRed).accessibilityIdentifier("add-to-group.problem")
+                    Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("add-to-group.problem")
                 }
             } }
 
@@ -294,7 +294,7 @@ struct AddToGroupView: View {
                 }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
@@ -307,10 +307,10 @@ struct AddToGroupView: View {
         HStack(spacing: dp(12)) {
             GroupAvatar(image: row.image, faces: row.faces, size: dp(40))
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(row.name).foregroundStyle(Color.hqLabel)
+                Text(row.name).foregroundStyle(Color.inkBotLabel)
                 Text(GroupJoinRules.subtitle(member: row.member, count: row.count))
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             Spacer(minLength: 8)
             if busy {

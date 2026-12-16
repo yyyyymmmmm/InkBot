@@ -12,7 +12,7 @@ extension SettingsEndToEndTests {
         return element.exists ? element.label : ""
     }
 
-    @MainActor func launchExtras() -> XCUIApplication { launchSignedIn(["-HQDebugResetBotMutes", "YES"]) }
+    @MainActor func launchExtras() -> XCUIApplication { launchSignedIn(["-InkBotDebugResetBotMutes", "YES"]) }
 
     /// Drags a row sideways by `dx` points (short of a full swipe): its swipe actions show.
     /// Bot Info's first recent chat (scrolled to; the list draws its rows lazily).
@@ -238,7 +238,7 @@ extension SettingsEndToEndTests {
         if let size {
             // The sign-in form is driven at the standard size; then the app comes back signed in at the large one.
             app.terminate()
-            app.launchArguments = appearanceArguments + ["-HQDebugNoDrag", "YES", "-UIPreferredContentSizeCategoryName", size]
+            app.launchArguments = appearanceArguments + ["-InkBotDebugNoDrag", "YES", "-UIPreferredContentSizeCategoryName", size]
             app.launch()
             XCTAssertTrue(waitUntil(timeout: 25) { app.cells["bot-row-ivy"].exists }, "the Bots list shows at \(size)")
         }

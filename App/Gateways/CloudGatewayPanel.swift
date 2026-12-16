@@ -112,13 +112,13 @@ private struct CloudPowerLabel: View {
 
     var body: some View {
         Label(title, systemImage: symbol)
-            .font(Font.hq(.body, weight: .semibold))
-            .foregroundStyle(enabled ? tint : Color.hqLabel3)
+            .font(Font.inkBot(.body, weight: .semibold))
+            .foregroundStyle(enabled ? tint : Color.inkBotLabel3)
             .frame(maxWidth: .infinity, minHeight: dp(34))
     }
 }
 
-/// [macpass r4 tools] A row whose words carry their own colour (`hqLabel`, the tint) stayed full strength when it was
+/// [macpass r4 tools] A row whose words carry their own colour (`inkBotLabel`, the tint) stayed full strength when it was
 /// off: while the agent started or stopped, Name, Size, Disk, Variables and a blue Update Hermes looked ready to use and
 /// did nothing. Off, the row fades as the Team Gateway switch beside them does.
 private struct CloudRowDim: ViewModifier {
@@ -141,7 +141,7 @@ struct CloudGatewayPanel: View {
                 case .loading: checkingRow
                 default: missingRow
                 }
-            } header: { HQSectionLabel { Text(CloudCopy.panelTitle) } }
+            } header: { InkBotSectionLabel { Text(CloudCopy.panelTitle) } }
         }
     }
 
@@ -150,26 +150,26 @@ struct CloudGatewayPanel: View {
             HStack(alignment: .top, spacing: dp(12)) {
                 CloudTile(symbol: "cloud.fill")
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(CloudCopy.panelSignInTitle).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                    Text(CloudCopy.panelSignInTitle).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                     Text(CloudCopy.panelSignInDetail)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if !model.failure.isEmpty {
-                Text(model.failure).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed).fixedSize(horizontal: false, vertical: true)
+                Text(model.failure).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed).fixedSize(horizontal: false, vertical: true)
             }
             Button { model.signIn() } label: {
                 HStack(spacing: dp(8)) {
                     if model.phase == .signingIn { ProgressView().controlSize(.small) }
-                    Text(CloudCopy.panelSignIn).font(Font.hq(.body, weight: .semibold))
+                    Text(CloudCopy.panelSignIn).font(Font.inkBot(.body, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity, minHeight: dp(34))
             }
-            .hqBorderedButtonStyle(prominent: true)
-            .tint(Color.hqTint)
-            .hqInkLabel()   // [paper-ink]
+            .inkBotBorderedButtonStyle(prominent: true)
+            .tint(Color.inkBotTint)
+            .inkBotInkLabel()   // [paper-ink]
             .disabled(model.phase == .signingIn)
             .accessibilityIdentifier("gateway.cloud.sign-in")
             NousOtherAccountLink(id: "gateway.cloud.other-account", action: model.useOtherAccount)
@@ -181,7 +181,7 @@ struct CloudGatewayPanel: View {
     private var checkingRow: some View {
         HStack(spacing: dp(10)) {
             ProgressView()
-            Text(CloudCopy.panelChecking).font(Font.hq(.body)).foregroundStyle(Color.hqLabel2)
+            Text(CloudCopy.panelChecking).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
         }
         .padding(.vertical, dp(4))
     }
@@ -189,18 +189,18 @@ struct CloudGatewayPanel: View {
     private var missingRow: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text(model.failure.isEmpty ? CloudCopy.panelMissingTitle : model.failure)
-                .font(Font.hq(.headline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.headline))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if model.failure.isEmpty {
                 Text(CloudCopy.panelMissingDetail(host.host ?? host.absoluteString))
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button(CloudCopy.panelOtherAccount) { model.useOtherAccount() }
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotTintText)
                 .buttonStyle(.borderless)
         }
         .padding(.vertical, dp(4))
@@ -225,23 +225,23 @@ private struct CloudPanelAgent: View {
                 HeadImage(head: Head.defaultHead(profile: agent.name), size: min(face, 84), working: busy != nil)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(agent.name).font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text(agent.name).font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                         CloudStatusMark(color: CloudCopy.statusColor(agent), busy: busy != nil, diameter: 7)
                         Text(busy?.words ?? CloudCopy.statusLine(agent))
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(busy != nil ? Color.hqTintText : Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(busy != nil ? Color.inkBotTintText : Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                             .contentTransition(.opacity)
                     }
                     if let busy {
                         TimelineView(.periodic(from: busy.started, by: 1)) { context in
                             Text("\(CloudCopy.elapsed(max(0, Int(context.date.timeIntervalSince(busy.started))))) so far")
-                                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3).monospacedDigit()
+                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3).monospacedDigit()
                         }
                     } else if let line = costLine(size, up: up) {
-                        Text(line).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3).monospacedDigit()
+                        Text(line).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3).monospacedDigit()
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -253,8 +253,8 @@ private struct CloudPanelAgent: View {
 
             if let note = warning {
                 Text(note.text)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(note.red ? Color.hqRed : Color.hqOrange)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(note.red ? Color.inkBotRed : Color.inkBotOrange)
                     .fixedSize(horizontal: false, vertical: true)
                     .listRowSeparator(.hidden)
             }
@@ -265,25 +265,25 @@ private struct CloudPanelAgent: View {
                     powerButton(CloudCopy.startWord, "play.fill", Color.green, "gateway.cloud.start") { model.startOnly(agent) }
                         .disabled(!model.can(.start))
                 } else {
-                    powerButton(CloudCopy.stopWord, "stop.fill", Color.hqOrange, "gateway.cloud.stop") { model.askStop(agent) }
+                    powerButton(CloudCopy.stopWord, "stop.fill", Color.inkBotOrange, "gateway.cloud.stop") { model.askStop(agent) }
                         .disabled(!model.can(.stop) || agent.isFailed)
                 }
-                powerButton(CloudCopy.restartWord, "arrow.clockwise", Color.hqTint, "gateway.cloud.restart") { model.askRestart(agent) }
+                powerButton(CloudCopy.restartWord, "arrow.clockwise", Color.inkBotTint, "gateway.cloud.restart") { model.askRestart(agent) }
                     .disabled(!up || !model.can(.restart))
             }
             .disabled(busy != nil)
             .padding(.vertical, dp(4))
             .listRowSeparator(.hidden)
-        } header: { HQSectionLabel { Text(CloudCopy.panelTitle) } } footer: {
+        } header: { InkBotSectionLabel { Text(CloudCopy.panelTitle) } } footer: {
             // What Stop saves or Start costs; nothing while a change is under way.
             if busy == nil {
-                HQSectionFooter { Text(agent.isStopped && !agent.isSleeping ? CloudCopy.startDetail(size) : CloudCopy.stopDetail(size)) }
+                InkBotSectionFooter { Text(agent.isStopped && !agent.isSleeping ? CloudCopy.startDetail(size) : CloudCopy.stopDetail(size)) }
             }
         }
 
         Section {
             Button { model.askRename(agent) } label: {
-                LabeledContent { Text(agent.name).foregroundStyle(Color.hqLabel2) } label: { Text(CloudCopy.name).foregroundStyle(Color.hqLabel) }
+                LabeledContent { Text(agent.name).foregroundStyle(Color.inkBotLabel2) } label: { Text(CloudCopy.name).foregroundStyle(Color.inkBotLabel) }
                     .modifier(CloudRowDim())
             }
             .disabled(!model.can(.rename))
@@ -303,13 +303,13 @@ private struct CloudPanelAgent: View {
                 // and the action is a push button at its trailing end (it asks first, so "Update…").
                 HStack(spacing: dp(12)) {
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(CloudCopy.updateWord).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
-                        Text(CloudCopy.updateDetail(agent)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text(CloudCopy.updateWord).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                        Text(CloudCopy.updateDetail(agent)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
                     Button("Update…") { model.askUpdate(agent) }
-                        .hqMacPushButton()
+                        .inkBotMacPushButton()
                         .fixedSize()
                         .accessibilityLabel(CloudCopy.updateWord)
                         .accessibilityIdentifier("gateway.cloud.update")
@@ -317,8 +317,8 @@ private struct CloudPanelAgent: View {
             } else if model.can(.updateImage) {
                 Button { model.askUpdate(agent) } label: {
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(CloudCopy.updateWord).font(Font.hq(.body)).foregroundStyle(Color.hqTintText)
-                        Text(CloudCopy.updateDetail(agent)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text(CloudCopy.updateWord).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotTintText)
+                        Text(CloudCopy.updateDetail(agent)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .modifier(CloudRowDim())
@@ -326,14 +326,14 @@ private struct CloudPanelAgent: View {
                 .accessibilityIdentifier("gateway.cloud.update")
             }
             if !agent.region.isEmpty {
-                LabeledContent { Text(CloudCopy.regionWord(agent.region)).foregroundStyle(Color.hqLabel2) } label: {
-                    Text(CloudCopy.region).foregroundStyle(Color.hqLabel)
+                LabeledContent { Text(CloudCopy.regionWord(agent.region)).foregroundStyle(Color.inkBotLabel2) } label: {
+                    Text(CloudCopy.region).foregroundStyle(Color.inkBotLabel)
                 }
             }
             if !agent.version.isEmpty {
-                LabeledContent { Text(agent.version).foregroundStyle(Color.hqLabel2) } label: { Text(CloudCopy.version).foregroundStyle(Color.hqLabel) }
+                LabeledContent { Text(agent.version).foregroundStyle(Color.inkBotLabel2) } label: { Text(CloudCopy.version).foregroundStyle(Color.inkBotLabel) }
             }
-        } header: { HQSectionLabel { Text(CloudCopy.agentLabel) } }
+        } header: { InkBotSectionLabel { Text(CloudCopy.agentLabel) } }
         .disabled(busy != nil)
     }
 
@@ -341,7 +341,7 @@ private struct CloudPanelAgent: View {
         Button(action: action) {
             CloudPowerLabel(title: title, symbol: symbol, tint: tint)
         }
-        .hqBorderedButtonStyle(prominent: false)
+        .inkBotBorderedButtonStyle(prominent: false)
         .tint(tint)
         .accessibilityIdentifier(id)
     }
@@ -387,8 +387,8 @@ private struct CloudPanelAgent: View {
             }
         } label: {
             LabeledContent {
-                Text(agent.diskGB.map { "\($0) GB" } ?? CloudCopy.unknownDisk).foregroundStyle(Color.hqLabel2)
-            } label: { Text(CloudCopy.disk).foregroundStyle(Color.hqLabel) }
+                Text(agent.diskGB.map { "\($0) GB" } ?? CloudCopy.unknownDisk).foregroundStyle(Color.inkBotLabel2)
+            } label: { Text(CloudCopy.disk).foregroundStyle(Color.inkBotLabel) }
             .modifier(CloudRowDim())
         }
         .disabled(offers.isEmpty || !model.can(.growDisk) || agent.canGrowDisk == false)
@@ -403,11 +403,11 @@ private struct CloudPanelAgent: View {
         let note = !platforms.isEmpty ? CloudCopy.teamGatewayLinked(platforms) : enabled ? CloudCopy.teamGatewayLink : CloudCopy.teamGatewayDetail
         return Toggle(isOn: on) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(CloudCopy.teamGateway).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
-                Text(note).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                Text(CloudCopy.teamGateway).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                Text(note).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tint(Color.hqTint)
+        .tint(Color.inkBotTint)
         .accessibilityIdentifier("gateway.cloud.team-gateway")
     }
 }
@@ -423,8 +423,8 @@ struct CloudGatewayDeleteSection: View {
                 Button(CloudCopy.deleteTitle + "…", role: .destructive) { model.onRoute?(.delete(agent.id)) }
                     .disabled(model.busy[agent.id] != nil)
                     .accessibilityIdentifier("gateway.cloud.delete")
-                    .hqMacFormButton(destructive: true)
-            } footer: { HQSectionFooter { Text(CloudCopy.panelDeleteFoot) } }
+                    .inkBotMacFormButton(destructive: true)
+            } footer: { InkBotSectionFooter { Text(CloudCopy.panelDeleteFoot) } }
         }
     }
 }

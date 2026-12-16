@@ -585,8 +585,8 @@ internal static class ProactivityBetaPane
             switch (phase)
             {
                 case PhaseKind.Loading: return (Glyph, "TextFillColorTertiaryBrush", "Checking…", "TextFillColorTertiaryBrush");
-                case PhaseKind.NotInstalled: return (Glyph, "HQOrangeBrush", "Not installed", "TextFillColorTertiaryBrush");
-                case PhaseKind.NeedsRestart: return (Glyph, "HQOrangeBrush", "Almost ready", "SystemFillColorCautionBrush");
+                case PhaseKind.NotInstalled: return (Glyph, "InkBotOrangeBrush", "Not installed", "TextFillColorTertiaryBrush");
+                case PhaseKind.NeedsRestart: return (Glyph, "InkBotOrangeBrush", "Almost ready", "SystemFillColorCautionBrush");
                 case PhaseKind.Failed: return (Glyph, "TextFillColorTertiaryBrush", "Can’t check right now", "SystemFillColorCriticalBrush");
             }
             if (status is not { } s) return (Glyph, "TextFillColorTertiaryBrush", "Checking…", "TextFillColorTertiaryBrush");
@@ -596,8 +596,8 @@ internal static class ProactivityBetaPane
                 ProactivityTone.Off => (Glyph, "TextFillColorTertiaryBrush", headline.Words, "TextFillColorTertiaryBrush"),
                 ProactivityTone.Warn => (GWarn, "SystemFillColorCautionBrush", headline.Words, "SystemFillColorCautionBrush"),
                 ProactivityTone.Quiet => (GQuiet, "AccentFillColorDefaultBrush", headline.Words, "TextFillColorTertiaryBrush"),
-                ProactivityTone.Busy => (Glyph, "HQOrangeBrush", headline.Words, "TextFillColorSecondaryBrush"),
-                _ => (Glyph, "HQOrangeBrush", headline.Words, "SystemFillColorSuccessBrush"),
+                ProactivityTone.Busy => (Glyph, "InkBotOrangeBrush", headline.Words, "TextFillColorSecondaryBrush"),
+                _ => (Glyph, "InkBotOrangeBrush", headline.Words, "SystemFillColorSuccessBrush"),
             };
         }
 
@@ -943,7 +943,7 @@ internal static class ProactivityBetaPane
             };
 
             var waiting = Metric(s.Waiting == 0 ? "0" : s.Waiting.ToString(), "Waiting",
-                s.Waiting > 0 ? "HQOrangeBrush" : "TextFillColorPrimaryBrush", "proactivity.waiting");
+                s.Waiting > 0 ? "InkBotOrangeBrush" : "TextFillColorPrimaryBrush", "proactivity.waiting");
             var open = Metric(s.OpenLoops.ToString(), "Open Items", "TextFillColorPrimaryBrush", "proactivity.open-items");
             // [proactivity-080] The same label shown and spoken: "Nudges Today" (or "Suggestions Today").
             var today = Metric(ProactivityBeta.MessagesTodayWords(s), ProactivityBeta.UsageTodayLabel(s),

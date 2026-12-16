@@ -101,7 +101,7 @@ nonisolated enum MemoLoadFailures {
                 guard self.path == path, self.startGeneration == generation, !Task.isCancelled else { return }
                 let player = boxed.value
                 player.delegate = self
-                // [talk] Silent in a DEBUG build on the Simulator unless asked (`-HQDebugTalkSpeaker audible`).
+                // [talk] Silent in a DEBUG build on the Simulator unless asked (`-InkBotDebugTalkSpeaker audible`).
                 if EngineSpeechOutput.silent.withLock({ $0 }) { player.volume = 0 }
                 self.player = player
                 self.duration = player.duration

@@ -7,8 +7,8 @@ using Microsoft.UI.Xaml.Media;
 
 namespace InkBot.Features.Settings;
 
-/// The Settings window's form, as the Mac draws it (App/Mac/MacForm, SettingsRowLabel, NavRow, HQSectionLabel,
-/// HQSectionFooter): a readable column of cards, each a run of rows with a symbol, a title (and its note under it), and
+/// The Settings window's form, as the Mac draws it (App/Mac/MacForm, SettingsRowLabel, NavRow, InkBotSectionLabel,
+/// InkBotSectionFooter): a readable column of cards, each a run of rows with a symbol, a title (and its note under it), and
 /// the control at the trailing edge; a quiet label over a card and a small note under it. Row ids ("row:…") let a search
 /// result scroll to its row and mark it.
 internal static class Kit
@@ -244,7 +244,7 @@ internal static class Kit
             if (row is not Panel and not Control) return;
             var before = row is Panel p ? p.Background : ((Control)row).Background;
             void Paint(Brush? b) { if (row is Panel pp) pp.Background = b; else ((Control)row).Background = b; }
-            Paint(B("HQChosenRowBrush"));
+            Paint(B("InkBotChosenRowBrush"));
             await Task.Delay(1400);
             if (!row.IsLoaded || Services.AppShutdown.Stopping) return;
             Paint(before);

@@ -55,12 +55,12 @@ relay, or a plugin. No Hermes change is needed.
   `H/hermes_cli/web_models.py:98-99` (`ManagedDirectoryCreate{path}`), `:176-178` (`FsWriteText{path,content}`).
 - Owner notes: `MEM/desktop-look.md`, `MEM/ui-scale-setting.md`, `MEM/high-contrast-option.md`,
   `MEM/desktop-look-reply-time.md`, `MEM/desktop-hq-theme.md`.
-- Native: `docs/ARCHITECTURE.md`, `SP06` §1, `SP1S` §3.5, `App/Root/HQPalette.swift`, `App/Chat/ChatPalette.swift`,
+- Native: `docs/ARCHITECTURE.md`, `SP06` §1, `SP1S` §3.5, `App/Root/InkBotPalette.swift`, `App/Chat/ChatPalette.swift`,
   `App/Chat/ChatStyle.swift`, `App/Settings/AppearanceSetting.swift`, `App/Settings/SettingsRootView.swift`,
   `HermesKit/Net/AccountREST.swift`, `HermesKit/Contracts+settings.swift:126-150`, `scripts/fixtures/settings-gateway.py`.
 
 Size of the job, measured on `m9/train` at the start: 175 Swift files in `App/`; 662 palette references in 75 files
-(`HQPalette.` / `ChatPalette.` / `.hq…`); 57 direct system-colour references; 351 font call sites; 105 corner-radius
+(`InkBotPalette.` / `ChatPalette.` / `.hq…`); 57 direct system-colour references; 351 font call sites; 105 corner-radius
 sites; 25 glass sites in 19 files.
 
 ---
@@ -101,7 +101,7 @@ what gets built.
 
 ### 3.1 Principle
 
-Today every colour is a dynamic `UIColor` in `HQPalette` / `ChatPalette` (light/dark by trait), every size comes from
+Today every colour is a dynamic `UIColor` in `InkBotPalette` / `ChatPalette` (light/dark by trait), every size comes from
 Dynamic Type, shapes are constants (`ChatMetrics`), and chrome is system glass. The layer keeps those names and makes
 what they return depend on one more input: the **theme state** = (skin, Desktop Look on/off, High Contrast on/off,
 UI Scale percent). With the default state (`nous`, off, off, 100) every provider returns what it returns today.
@@ -119,14 +119,14 @@ HermesKit/Theme/
   ThemeState.swift      ThemeState (skin, desktopLook, highContrast, uiScalePercent), ThemeStore (UserDefaults keys,
                         load, save, the Nous hand-off of §5.6, migration of §4.4)
   ThemeTable.swift      nonisolated, lock-protected: generation Int -> ThemeSet; `current`; read by colour providers
-                        on any thread (SwiftUI resolves colours off main: see HQPalette.swift:7-9)
+                        on any thread (SwiftUI resolves colours off main: see InkBotPalette.swift:7-9)
 App/Theme/
   Theme.swift           @MainActor @Observable `Theme.shared`: state, set(...), applies to every window, posts
                         `Theme.didChange`; `Theme.isDesktop`, `Theme.scale`
   ThemeTrait.swift      UITraitDefinition `ThemeGenerationTrait` (Int, affectsColorAppearance = true) + the SwiftUI
                         bridged environment key
-  ThemeFonts.swift      HQFont: the one place fonts are made (UIKit and SwiftUI), §3.4
-  ThemeShapes.swift     HQShape: corner radii, row heights, face sizes, gutters, hairlines (§3.5)
+  ThemeFonts.swift      InkBotFont: the one place fonts are made (UIKit and SwiftUI), §3.4
+  ThemeShapes.swift     InkBotShape: corner radii, row heights, face sizes, gutters, hairlines (§3.5)
   ThemeChrome.swift     bars, tab bar, sheets, glass-or-solid helper (§5.2)
   DesktopTabBar.swift   the docked tab bar of the Desktop Look (§5.3)
 App/Settings/Theme/
@@ -169,27 +169,27 @@ App/Resources/DesktopTheme/hermes-hq-theme.js      byte copy of R/desktop-plugin
   pre-paint script (`desktop-look.ts:4`) and what native `DispatchUIScale` exists for
   (`HermesViewController.swift:905-907`).
 
-### 3.4 Fonts (`HQFont`)
+### 3.4 Fonts (`InkBotFont`)
 
 One factory, used by UIKit and SwiftUI:
 
 ```swift
-nonisolated enum HQFont {
+nonisolated enum InkBotFont {
     /// What UIFont.preferredFont(forTextStyle:compatibleWith:) returns today when the look is off and the scale is 100.
     static func preferred(_ style: UIFont.TextStyle, compatibleWith traits: UITraitCollection? = nil,
                           weight: UIFont.Weight? = nil, design: Design = .sans) -> UIFont
     static func system(ofSize: CGFloat, weight: UIFont.Weight = .regular, design: Design = .sans) -> UIFont  // fixed sizes
 }
-extension View { func hqFont(_ style: Font.TextStyle, weight: Font.Weight? = nil, design: HQFont.Design = .sans) -> some View }
+extension View { func inkBotFont(_ style: Font.TextStyle, weight: Font.Weight? = nil, design: InkBotFont.Design = .sans) -> some View }
 ```
 
-- Look off: returns the system font unchanged (`.hqFont(.body)` applies plain `.font(.body)`). **Identity is a hard
+- Look off: returns the system font unchanged (`.inkBotFont(.body)` applies plain `.font(.body)`). **Identity is a hard
   requirement** (§3.6).
 - Look on: size = `desktopSize(style) × DynamicTypeRatio(category) × scale`, where `desktopSize` is the table in §5.1,
   `DynamicTypeRatio = preferredFont(.body, category).pointSize / 17` (the web's `--ios-s`,
   `HermesViewController.swift:209`), and `scale = uiScalePercent / 100`. Typeface = the skin's (§4.2).
 - All 351 font call sites move to the factory in slice B (a mechanical edit: `UIFont.preferredFont(forTextStyle: x…)` →
-  `HQFont.preferred(x…)`, `.font(.body)` → `.hqFont(.body)`, `UIFont.systemFont(ofSize:…)` → `HQFont.system(…)`).
+  `InkBotFont.preferred(x…)`, `.font(.body)` → `.inkBotFont(.body)`, `UIFont.systemFont(ofSize:…)` → `InkBotFont.system(…)`).
   `Tests/Theme/ThemeLintTests.swift` reads the `App/` sources (path from `#filePath`) and fails on a raw
   `preferredFont(`, `.font(.` or `systemFont(` outside `App/Theme/`, with an allow-list file
   `Tests/Theme/font-allowlist.txt` for sites that must stay fixed (e.g. head drawings, the launch screen), each line
@@ -202,20 +202,20 @@ extension View { func hqFont(_ style: Font.TextStyle, weight: Font.Weight? = nil
 - **[portal]** One state is not drawn from this section's stylesheet: the Hermes Look on the Hermes side under Nous
   (the look's default) or Hermes Portal (`ThemeState.isPortalDesktop`). It is drawn as the redesigned Hermes Agent
   desktop app, and both skins draw it identically. There the typeface is the desktop's Mona Sans, the one font file the
-  app bundles for the look (`ThemeState.effectiveSansFamily`, `HQFont.portalSans`): its weights are the desktop's
+  app bundles for the look (`ThemeState.effectiveSansFamily`, `InkBotFont.portalSans`): its weights are the desktop's
   (regular 500, medium and semibold 600, bold 700; light 300), digit fonts take its fixed-width figures, an italic is
   the face slanted (it has no italic), and scripts it lacks fall to the system font. SwiftUI text asks the font
-  factory for its weight (`Font.hq(_:weight:)`, `Text.hqWeight`, `View.hqWeight`): the face's axis is set when a font
-  is made, and `.weight`, `.bold()` and `.fontWeight` on the finished font do not move it. `Font.hqMono` is the system
+  factory for its weight (`Font.inkBot(_:weight:)`, `Text.inkBotWeight`, `View.inkBotWeight`): the face's axis is set when a font
+  is made, and `.weight`, `.bold()` and `.fontWeight` on the finished font do not move it. `Font.inkBotMono` is the system
   monospace, as code is. Under Bold Text the app steps the face one step up the same ladder itself (500 to 600, 600 to
-  700, 700 to 800), since iOS does not make a bundled font heavier. The accessibility fonts (`HQFont.scaled`, `style`,
+  700, 700 to 800), since iOS does not make a bundled font heavier. The accessibility fonts (`InkBotFont.scaled`, `style`,
   `digits`) are set in it at the sizes they always had. Colours are
   `ThemeResolver.portalDesktop`, corners `ThemeState.portalOwnShape`, the text box `PortalComposer`, the Mac's chrome
   `PortalChrome`. Every other skin in the look, the OpenClaw Look and the Native Look are as this spec describes.
 
-### 3.5 Shapes and metrics (`HQShape`)
+### 3.5 Shapes and metrics (`InkBotShape`)
 
-`HQShape` holds what `ChatMetrics` and scattered literals hold today, as computed statics reading
+`InkBotShape` holds what `ChatMetrics` and scattered literals hold today, as computed statics reading
 `ThemeTable.current.metrics`. Look off: today's values. Look on: §5.1's table. Every `cornerRadius` /
 `RoundedRectangle` / `Capsule()` site (105) names a role (`.bubble`, `.card`, `.control`, `.field`, `.capsule`,
 `.tile`, `.group`, `.sheet`, `.inline`); a switch and its knob, circular unread badges and round avatars-as-circles
@@ -226,8 +226,8 @@ that the web keeps round (`phone-ui-desktop.css:63-64`) use `.round`, which neve
 With the default state, the app must be pixel-identical to the train before this stream:
 
 1. `Tests/Theme/ThemeIdentityTests`: for the default state, every token of `ThemeResolver` equals the literal it
-   replaces (the hex values now in `HQPalette.swift` and `ChatPalette.swift`, copied into the test), every `HQFont`
-   call equals the system call it replaces at all 12 Dynamic Type sizes, and every `HQShape` value equals the old
+   replaces (the hex values now in `InkBotPalette.swift` and `ChatPalette.swift`, copied into the test), every `InkBotFont`
+   call equals the system call it replaces at all 12 Dynamic Type sizes, and every `InkBotShape` value equals the old
    constant.
 2. `UITests/desktoplook/LookOffSnapshotTests`: before the first code change, the builder records screenshots of 12
    screens on `HQN-m9-desktoplook` against the fixture (Bots, Sessions, a chat with a code block and a table, chat
@@ -274,7 +274,7 @@ exists (skips otherwise) and compares every seed, so a typo cannot ship.
 | `catppuccin` | Catppuccin | Soothing pastels — Latte and Mocha | system | `:183-239` |
 | `everforest` | Everforest | Warm, low-contrast forest greens | system | `:241-297` |
 | `solarized` | Solarized | Fixed-contrast light and dark | system | `:299-355` |
-| `paper` | Paper | Warm ivory and ink, easy on the eyes | system | the app's own (2026-11-16): `scripts/fixtures/desktop-tokens.py` `APP_ONLY`; Claude's ivory `#F8F9F3` (sampled from the owner's screenshots) and black `#000000` in dark (owner's pick over Claude's charcoal), Claude's near-black pill as the accent (ivory in dark), and in the iOS look its own warm surfaces, replies on the page and a soft paper box for your message (`HermesKit/Theme/SkinOwnLooks.swift`). It keeps iOS's Liquid Glass chrome as Claude's own app does: glass text box, glass pills, glass bar buttons, sheets and tab bar (owner 2026-11-17, after build 1051's solid chrome: "TOO much like paper and not like a Claude mimic"; the solid version, `Theme.solidChrome`, is DEBUG-only behind `-HQDebugPaperSolid`). Plain ink row icons, ink words on the accent, its own outlined card for questions and drafts |
+| `paper` | Paper | Warm ivory and ink, easy on the eyes | system | the app's own (2026-11-16): `scripts/fixtures/desktop-tokens.py` `APP_ONLY`; Claude's ivory `#F8F9F3` (sampled from the owner's screenshots) and black `#000000` in dark (owner's pick over Claude's charcoal), Claude's near-black pill as the accent (ivory in dark), and in the iOS look its own warm surfaces, replies on the page and a soft paper box for your message (`HermesKit/Theme/SkinOwnLooks.swift`). It keeps iOS's Liquid Glass chrome as Claude's own app does: glass text box, glass pills, glass bar buttons, sheets and tab bar (owner 2026-11-17, after build 1051's solid chrome: "TOO much like paper and not like a Claude mimic"; the solid version, `Theme.solidChrome`, is DEBUG-only behind `-InkBotDebugPaperSolid`). Plain ink row icons, ink words on the accent, its own outlined card for questions and drafts |
 | `rose-pine` | Rosé Pine | Muted pine, rosé and iris — Dawn and Main | system | the app's own (2026-11-01): `scripts/fixtures/desktop-tokens.py` `APP_ONLY`, from rosepinetheme.com/en/palette; iris accent, and in the iOS look its own surfaces, soft iris box for your message and Rosé Pine code colours (`HermesKit/Theme/SkinOwnLooks.swift`, owner's mockup 2026-11-02) |
 | `nous-alt` | Nous Alt | Glass neutrals, cream on mission-blue | system | `:357-411` |
 | `midnight` | Midnight | Deep blue-violet with cool accents | system | `:413-439` |
@@ -451,14 +451,14 @@ Native rule from the owner: "native Liquid Glass only; never fake glass with blu
 there is **no glass and no imitation of it**: surfaces are opaque fills with a 1 pt stroke. Implementation
 (`ThemeChrome`):
 
-- A helper `HQSurface.apply(to: UIVisualEffectView / view, role:)` and SwiftUI `.hqSurface(role)`: look off → today's
+- A helper `InkBotSurface.apply(to: UIVisualEffectView / view, role:)` and SwiftUI `.inkBotSurface(role)`: look off → today's
   `UIGlassEffect` / `.glassEffect()` exactly as written now; look on → `effect = nil`, `backgroundColor = editor`
   (or `elevated` for floating panels), `layer.borderWidth = 1 / displayScale… 1 pt`, `borderColor = strokeSecondary`,
-  radius from `HQShape`. All 25 glass sites in 19 files route through it (lint test: no `UIGlassEffect(` or
+  radius from `InkBotShape`. All 25 glass sites in 19 files route through it (lint test: no `UIGlassEffect(` or
   `.glassEffect(` outside `App/Theme/`).
 - Navigation bars: look on → `UINavigationBarAppearance.configureWithOpaqueBackground()`, `backgroundColor = page`,
   `shadowColor = .clear` for standard, scroll-edge and compact (one surface, no hairline: owner 2026-10-03 "lines at
-  top/bottom/above composer removed"). `ListBarAppearance.apply` (`HQPalette.swift:48-60`) gets the look branch. Bar
+  top/bottom/above composer removed"). `ListBarAppearance.apply` (`InkBotPalette.swift:48-60`) gets the look branch. Bar
   button items: `hidesSharedBackground = true` and a plain tint of `label2` (`:187`), prominent ones `onTint` on
   `tint` (`:189`); a press shows `rowActive` in a 4 pt box, no scale (`:184,188`).
 - Sheets: opaque `elevated` page, `preferredCornerRadius = 8`, no side or foot line (`:372-375`; the web's fix for
@@ -508,7 +508,7 @@ tab bar: "owner picked raised panel".
 - **Grouped lists (Settings, More, Bot Info, pages).** A group is a 1 pt `strokeSecondary` outlined box, 4 pt radius,
   on the page colour, not a filled card (`:139-148`); rows 44 pt min with 10 pt gaps; inner dividers `strokeTertiary`
   inset 46 pt. Icons: small monochrome glyphs in `label2` (20 pt box, 16 pt glyph, × scale), no coloured tile
-  (`:157-167`). SwiftUI `List` screens get this through one modifier (`.hqGroupedList()`), which in the look off
+  (`:157-167`). SwiftUI `List` screens get this through one modifier (`.inkBotGroupedList()`), which in the look off
   returns today's inset-grouped style untouched.
 - **Controls.** Switch on = `tintText` instead of green (`:268-270,312`). Segmented controls: outlined strip (1 pt
   `strokeSecondary`, 3 pt radius, 2 pt padding), chosen segment `rowActive` fill with `label` semibold, others
@@ -519,7 +519,7 @@ tab bar: "owner picked raised panel".
 - **Queue card, activity shelf, question dock, memo notice** above the composer: square-cornered bordered boxes
   (`editor`, 1 pt `strokeSecondary`, 4 pt), flush with the message bar (`:300-304`).
 - Screens added by other m9 streams (voice dock, share, screen viewer, groups, photo heads, browser viewer, …) get
-  the look for free where they use `HQPalette` / `HQFont` / `HQShape` / `HQSurface`; the lint tests (§3.4, §5.2)
+  the look for free where they use `InkBotPalette` / `InkBotFont` / `InkBotShape` / `InkBotSurface`; the lint tests (§3.4, §5.2)
   make a new screen that bypasses them fail the build's tests. Full-screen media surfaces (the browser viewer's
   stage, the screen viewer, the image viewer) keep their black stage in both looks.
 
@@ -654,7 +654,7 @@ does not apply natively.
   `ui-scale.ts:21`); the **choice** is kept while the look is off and comes back with it. A stored value outside
   0.8…1.6 or not a number is treated as 100 (`DispatchUIScale.clamped`); a stored value inside the range that is not
   a preset (e.g. 120) is applied as is and the control shows no selection (`ui-scale-row.tsx:17`).
-- What multiplies: every `HQFont` size (on top of Dynamic Type, never instead of it), faces (36 / 48 / 20 pt), list,
+- What multiplies: every `InkBotFont` size (on top of Dynamic Type, never instead of it), faces (36 / 48 / 20 pt), list,
   bar and tab icons, the 60 pt roster row height, reply action icons, Kanban faces, profile chips. What does not:
   gutters, hairlines, corner radii, the 44 pt minimum tap target, the 16 pt text field floor.
 - Layout: the change runs the same path as a Dynamic Type change (`ChatStyleCache`, `TextLayout` purge, list
@@ -718,7 +718,7 @@ Look tab. Themes is: Desktop Look (its switch and note) first, the grid, then Hi
 Look; UI Scale alone in the iOS look on the Mac), then Hermes HQ Themes for Desktop. The Desktop Look has Themes only, so
 it shows no tab strip. `theme:look` (search for Desktop Look) opens Theme on Themes.
 
-`ThemeSettingsView` is an inset-grouped `List` (through `.hqGroupedList()`), sections top to bottom:
+`ThemeSettingsView` is an inset-grouped `List` (through `.inkBotGroupedList()`), sections top to bottom:
 
 1. **Desktop Look** toggle (`theme.desktopLook`), footer = its description.
 2. (look on only) **High Contrast** toggle (`theme.highContrast`), footer = its description.
@@ -921,9 +921,9 @@ scripts/e2e-desktoplook.sh <udid>
 
 ### 11.3 DEBUG launch hooks (App/Debug, DEBUG builds only)
 
-`-HQDebugSkin <id>`, `-HQDebugDesktopLook YES|NO`, `-HQDebugHighContrast YES|NO`, `-HQDebugUIScale <percent>`: set
+`-InkBotDebugSkin <id>`, `-InkBotDebugDesktopLook YES|NO`, `-InkBotDebugHighContrast YES|NO`, `-InkBotDebugUIScale <percent>`: set
 the stored state before the first frame, so UI tests and the screenshot tour (`scripts/desktoplook-shots.sh <udid>
-<out dir>`: 12 screens × the states asked for) need no tapping through Settings. `-HQDebugResetAccounts YES` also
+<out dir>`: 12 screens × the states asked for) need no tapping through Settings. `-InkBotDebugResetAccounts YES` also
 clears the six `hqn.theme.*` keys.
 
 ### 11.4 Unit and UI tests (names)
@@ -1012,7 +1012,7 @@ flaky failure once before calling it; never loosen an assertion.
 24. Look-off baseline (§3.6) after every slice, and the full existing suites (`scripts/e2e.sh`, `e2e-settings.sh`,
     `e2e-menus.sh`, `e2e-pages.sh`, `e2e-activity.sh`, `e2e-attachments.sh`, `e2e-voice.sh`, `e2e-questions.sh` on
     this stream's ports) run once with the look OFF (must pass unchanged) and once with
-    `-HQDebugDesktopLook YES` injected (must pass: same identifiers, same flows).
+    `-InkBotDebugDesktopLook YES` injected (must pass: same identifiers, same flows).
 
 ---
 

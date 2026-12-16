@@ -333,7 +333,7 @@ struct ComposerModelCard: Equatable {
     /// in Dark: every pop-up is "lighter grey glass, like Commands", so there is no page-colour wash in Dark either.
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
     }
 
     /// On the app's plain glass, as Commands (the sheet's own traits are known by now; a Light/Dark switch with it open
@@ -341,11 +341,11 @@ struct ComposerModelCard: Equatable {
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         guard let sheet = sheetPresentationController else { return }
-        sheet.hqGlassPage()
+        sheet.inkBotGlassPage()
         if !watchesStyle {
             watchesStyle = true
             registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (page: ComposerContextSheet, _) in
-                page.sheetPresentationController?.hqGlassPage()
+                page.sheetPresentationController?.inkBotGlassPage()
             }
         }
     }
@@ -359,7 +359,7 @@ struct ComposerModelCard: Equatable {
         backdropVisible = false
         if let sky = backdrop {
             backdrop = nil
-            HQMotion.animate(HQMotion.fade, changes: { sky.alpha = 0 }, completion: { _ in sky.removeFromSuperview() })
+            InkBotMotion.animate(InkBotMotion.fade, changes: { sky.alpha = 0 }, completion: { _ in sky.removeFromSuperview() })
         }
     }
 
@@ -481,7 +481,7 @@ struct ComposerModelCard: Equatable {
             }
             // Other actions keep their existing dismiss-then-present behaviour.
             controller.dismiss(animated: true) {
-                let control = UIButton(type: .system).hqPad()
+                let control = UIButton(type: .system).inkBotPad()
                 control.addAction(action, for: .touchUpInside)
                 control.sendActions(for: .touchUpInside)
             }
@@ -514,10 +514,10 @@ struct ComposerModelCard: Equatable {
             _selectedProviders = State(initialValue: selectedProviders)
         }
 
-        /// The tiles' and the card's fill and thin edge: the sheets' frosted card (`HQPalette.sheetCard`, `glassEdge`), as
+        /// The tiles' and the card's fill and thin edge: the sheets' frosted card (`InkBotPalette.sheetCard`, `glassEdge`), as
         /// Commands' rows ([popup-consistency] owner 2026-11-19: every pop-up the lighter grey glass of Commands).
-        private var cardFill: Color { Color(uiColor: HQPalette.sheetCard) }
-        static let cardEdge = Color(uiColor: HQPalette.glassEdge)
+        private var cardFill: Color { Color(uiColor: InkBotPalette.sheetCard) }
+        static let cardEdge = Color(uiColor: InkBotPalette.glassEdge)
 
         static let photosID = "composer.plus.photos"
 
@@ -532,7 +532,7 @@ struct ComposerModelCard: Equatable {
             // Do not clip the root at its safe-area bounds: that cuts off the confirmation
             // background's bottom extension and exposes a separate band below the accessory.
             // ScrollView clips its own content; the presentation clips the sheet's corners.
-            .hqGlassSheetPage()
+            .inkBotGlassSheetPage()
         }
 
         private var sheetContent: some View {
@@ -546,7 +546,7 @@ struct ComposerModelCard: Equatable {
                 if tiles.contains(where: { $0.accessibilityIdentifier == Self.photosID }) {
                     if canAttach {
                         ComposerRecentPhotosView(limit: selection.limit) { identifiers, providers in
-                            withAnimation(HQMotion.reduced ? nil : .snappy) {
+                            withAnimation(InkBotMotion.reduced ? nil : .snappy) {
                                 selection.reconcile(identifiers)
                                 selectedProviders = providers
                             }
@@ -556,7 +556,7 @@ struct ComposerModelCard: Equatable {
                             .clipShape(RoundedRectangle(cornerRadius: dp(28), style: .continuous))
                             .accessibilityIdentifier("composer.plus.recentPhotos")
                     } else {
-                        Text(ComposerPlusMenu.limitNote).font(Font(HQFont.style(.footnote))).foregroundStyle(Color.hqMuted)
+                        Text(ComposerPlusMenu.limitNote).font(Font(InkBotFont.style(.footnote))).foregroundStyle(Color.inkBotMuted)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, dp(4))
                     }
                 }
@@ -583,8 +583,8 @@ struct ComposerModelCard: Equatable {
                     VStack(spacing: dp(6)) {
                         if selection.identifiers.count == selection.limit {
                             Text("Up to \(selection.limit) items at a time")
-                                .font(Font(HQFont.style(.footnote)))
-                                .foregroundStyle(Color.hqMuted)
+                                .font(Font(InkBotFont.style(.footnote)))
+                                .foregroundStyle(Color.inkBotMuted)
                         }
                         Button {
                             guard !attaching else { return }
@@ -592,7 +592,7 @@ struct ComposerModelCard: Equatable {
                             bridge.select(selectedProviders, callback: onPhoto)
                         } label: {
                             Text(selectionTitle)
-                                .font(Font(HQFont.style(.headline)))
+                                .font(Font(InkBotFont.style(.headline)))
                                 .frame(maxWidth: .infinity, minHeight: dp(44))
                         }
                         .buttonStyle(.borderedProminent)
@@ -603,8 +603,8 @@ struct ComposerModelCard: Equatable {
                     }
                     .padding(.horizontal, SheetCloseDisc.inset)
                     .padding(.vertical, dp(12))
-                    .background { Color(uiColor: HQPalette.sheetCard).ignoresSafeArea(edges: .bottom) }
-                    .transition(HQMotion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .background { Color(uiColor: InkBotPalette.sheetCard).ignoresSafeArea(edges: .bottom) }
+                    .transition(InkBotMotion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -622,19 +622,19 @@ struct ComposerModelCard: Equatable {
                             HeadImage(raw: model.headRaw, profile: model.profile, size: dp(32))
                             HStack(spacing: dp(4)) {
                                 Text(model.name)
-                                    .font(Font(HQFont.style(.headline, cap: 22)))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font(InkBotFont.style(.headline, cap: 22)))
+                                    .foregroundStyle(Color.inkBotLabel)
                                     .lineLimit(2)
                                     .minimumScaleFactor(0.85)
                                     .fixedSize(horizontal: false, vertical: true)
                                 if !model.showsThinkingSlider, let thinking = model.thinkingLabel, !thinking.isEmpty, !model.offline {
-                                    modelBadge(thinking, ink: .hqTint)
+                                    modelBadge(thinking, ink: .inkBotTint)
                                 }
                                 if model.fastOn, !model.offline {
-                                    modelBadge(String(localized: "Fast"), ink: .hqTint)
+                                    modelBadge(String(localized: "Fast"), ink: .inkBotTint)
                                 }
                                 if model.yoloOn, !model.offline {
-                                    modelBadge("YOLO", ink: .hqOrange)
+                                    modelBadge("YOLO", ink: .inkBotOrange)
                                 }
                             }
                             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -646,7 +646,7 @@ struct ComposerModelCard: Equatable {
                         .frame(maxWidth: .infinity, minHeight: dp(48), alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(HQPressStyle(pressedFill: .hqFill3, disabled: 0.40))
+                    .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
                     .accessibilityLabel(model.spokenLabel)
                     .accessibilityHint("Opens thinking and model controls")
                     .accessibilityIdentifier("composer.plus.model")
@@ -654,23 +654,23 @@ struct ComposerModelCard: Equatable {
                     Button { bridge.openAllModels() } label: {
                         HStack(spacing: dp(4)) {
                             Image(systemName: "magnifyingglass")
-                                .font(Font(HQFont.style(.footnote, weight: .semibold, cap: 15)))
+                                .font(Font(InkBotFont.style(.footnote, weight: .semibold, cap: 15)))
                             Text("All Models")
-                                .font(Font(HQFont.style(.footnote, weight: .semibold, cap: 16)))
+                                .font(Font(InkBotFont.style(.footnote, weight: .semibold, cap: 16)))
                                 .lineLimit(1)
                         }
-                        .foregroundStyle(model.offline ? Color.hqMuted : Color.hqTintText)
+                        .foregroundStyle(model.offline ? Color.inkBotMuted : Color.inkBotTintText)
                         .padding(.horizontal, dp(10))
                         .padding(.vertical, dp(8))
                         .frame(minHeight: dp(34))
                         .contentShape(Capsule())
                     }
                     .fixedSize()
-                    .buttonStyle(HQPressStyle(shrink: 0.96,
-                                              rest: model.offline ? Color.hqFill3.opacity(0.56) : Color.hqTint.opacity(0.18),
-                                              pressedFill: Color.hqTint.opacity(0.32),
-                                              radius: HQRadius.pill,
-                                              edge: model.offline ? Content.cardEdge : Color.hqTint.opacity(0.32),
+                    .buttonStyle(InkBotPressStyle(shrink: 0.96,
+                                              rest: model.offline ? Color.inkBotFill3.opacity(0.56) : Color.inkBotTint.opacity(0.18),
+                                              pressedFill: Color.inkBotTint.opacity(0.32),
+                                              radius: InkBotRadius.pill,
+                                              edge: model.offline ? Content.cardEdge : Color.inkBotTint.opacity(0.32),
                                               disabled: 0.40))
                     .padding(.trailing, dp(12))
                     .padding(.top, dp(12))
@@ -688,8 +688,8 @@ struct ComposerModelCard: Equatable {
                                     .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - dp(2) }
                             }
                             Text(model.subtitleText)
-                                .font(Font(HQFont.style(.footnote, cap: 17)))
-                                .foregroundStyle(model.offline ? Color.hqOrange : Color.hqMuted)
+                                .font(Font(InkBotFont.style(.footnote, cap: 17)))
+                                .foregroundStyle(model.offline ? Color.inkBotOrange : Color.inkBotMuted)
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -699,14 +699,14 @@ struct ComposerModelCard: Equatable {
                         .padding(.bottom, dp(12))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(HQPressStyle(pressedFill: .hqFill3, disabled: 0.40))
+                    .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
                     .accessibilityHidden(true)
                 }
 
                 if model.showsThinkingSlider {
                     Rectangle()
                         .fill(Content.cardEdge)
-                        .frame(height: HQShape.hairline)
+                        .frame(height: InkBotShape.hairline)
                         .padding(.horizontal, dp(14))
 
                     ComposerThinkingBarView(
@@ -725,12 +725,12 @@ struct ComposerModelCard: Equatable {
             .background(cardFill, in: RoundedRectangle(cornerRadius: dp(24), style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: dp(24), style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: dp(24), style: .continuous)
-                .strokeBorder(Content.cardEdge, lineWidth: HQShape.hairline))
+                .strokeBorder(Content.cardEdge, lineWidth: InkBotShape.hairline))
         }
 
         private func modelBadge(_ text: String, ink: Color) -> some View {
             Text(text)
-                .font(Font(HQFont.style(.caption2, weight: .semibold, cap: 14)))
+                .font(Font(InkBotFont.style(.caption2, weight: .semibold, cap: 14)))
                 .foregroundStyle(ink)
                 .padding(.horizontal, dp(8))
                 .padding(.vertical, dp(2))
@@ -742,20 +742,20 @@ struct ComposerModelCard: Equatable {
             let face = VStack(spacing: dp(8)) {
                 if let image = action.image {
                     Image(uiImage: image.withRenderingMode(.alwaysTemplate))
-                        .font(Font(HQFont.scaled(24, like: .body, cap: 30)))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font(InkBotFont.scaled(24, like: .body, cap: 30)))
+                        .foregroundStyle(Color.inkBotTint)
                         .frame(height: dp(30))
                 }
                 Text(action.title)
-                    .font(Font(HQFont.style(.footnote, weight: .medium, cap: 17)))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font(InkBotFont.style(.footnote, weight: .medium, cap: 17)))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: dp(86))
             .contentShape(Rectangle())
             return Button { bridge.perform(action) } label: { face }
-                .buttonStyle(HQPressStyle(rest: cardFill, pressedFill: .hqFill3, radius: dp(24), edge: Content.cardEdge, disabled: 0.40))
+                .buttonStyle(InkBotPressStyle(rest: cardFill, pressedFill: .inkBotFill3, radius: dp(24), edge: Content.cardEdge, disabled: 0.40))
                 .disabled(action.attributes.contains(.disabled))
                 .accessibilityLabel(action.title)
                 .accessibilityHint(action.accessibilityHint ?? action.subtitle ?? "")
@@ -789,7 +789,7 @@ struct ComposerModelCard: Equatable {
             .background(cardFill, in: RoundedRectangle(cornerRadius: dp(28), style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: dp(28), style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: dp(28), style: .continuous)
-                .strokeBorder(Self.cardEdge, lineWidth: HQShape.hairline))
+                .strokeBorder(Self.cardEdge, lineWidth: InkBotShape.hairline))
         }
 
         private func rowButton(_ action: UIAction) -> some View {
@@ -797,9 +797,9 @@ struct ComposerModelCard: Equatable {
                 row(title: action.title, subtitle: action.subtitle, image: action.image,
                     trailing: action.state == .on ? "checkmark" : nil)
             }
-            .buttonStyle(HQPressStyle(pressedFill: .hqFill3, disabled: 0.40))
+            .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
             .disabled(action.attributes.contains(.disabled))
-            .foregroundStyle(action.attributes.contains(.destructive) ? Color.hqRed : Color.hqLabel)
+            .foregroundStyle(action.attributes.contains(.destructive) ? Color.inkBotRed : Color.inkBotLabel)
             .accessibilityHint(action.accessibilityHint ?? "")
             .accessibilityIdentifier(action.accessibilityIdentifier ?? "")
         }
@@ -808,18 +808,18 @@ struct ComposerModelCard: Equatable {
             HStack(spacing: dp(16)) {
                 if let image {
                     Image(uiImage: image.withRenderingMode(.alwaysTemplate))
-                        .font(Font(HQFont.scaled(20, like: .body)))
+                        .font(Font(InkBotFont.scaled(20, like: .body)))
                         .frame(width: dp(30))
                 }
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(title).font(Font(HQFont.style(.body)))
+                    Text(title).font(Font(InkBotFont.style(.body)))
                     if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(Font(HQFont.style(.footnote))).foregroundStyle(Color.hqMuted)
+                        Text(subtitle).font(Font(InkBotFont.style(.footnote))).foregroundStyle(Color.inkBotMuted)
                     }
                 }
                 Spacer(minLength: 8)
                 if let trailing {
-                    Image(systemName: trailing).font(Font(HQFont.scaled(15, weight: .semibold, like: .body))).foregroundStyle(Color.hqMuted)
+                    Image(systemName: trailing).font(Font(InkBotFont.scaled(15, weight: .semibold, like: .body))).foregroundStyle(Color.inkBotMuted)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: dp(52), alignment: .leading)
@@ -887,7 +887,7 @@ struct ComposerModelCard: Equatable {
                               from fromVC: UIViewController, to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? {
         guard fromVC is InlineCameraSheet || toVC is InlineCameraSheet else { return nil }
         return CameraTileAnimator(pushing: operation == .push, source: context.bridge.cameraTile,
-                                  reduced: HQMotion.reduced)
+                                  reduced: InkBotMotion.reduced)
     }
 
     private func resize(to page: Page) {
@@ -910,9 +910,9 @@ struct ComposerModelCard: Equatable {
             sheet.detents = [.custom(identifier: id) { min(height, $0.maximumDetentValue) }]
             sheet.selectedDetentIdentifier = id
         }
-        if HQMotion.reduced { UIView.performWithoutAnimation(changes) }
+        if InkBotMotion.reduced { UIView.performWithoutAnimation(changes) }
         else { sheet.animateChanges(changes) }
-        sheet.hqGlassPage()
+        sheet.inkBotGlassPage()
     }
 }
 
@@ -1071,7 +1071,7 @@ private struct CameraTileAnchor: UIViewRepresentable {
 /// The + button opens the context sheet. [composer-bar]
 /// The composer takes its glass away (a plain glyph on the bar); a press shows the mic's soft circle behind it.
 final class ComposerPlusButton: UIView {
-    let button = UIButton(type: .system).hqPad()
+    let button = UIButton(type: .system).inkBotPad()
     private let pressedCircle = ComposerGlassButton.makePressedCircle()
     private let glass: UIVisualEffectView = {
         let effect = UIGlassEffect(style: .regular)
@@ -1159,7 +1159,7 @@ final class ComposerPlusButton: UIView {
             }
             let side = min(dp(30), min(box.width, box.height))
             let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
         }
         button.configurationUpdateHandler = { [weak self] button in
             guard let self else { return }

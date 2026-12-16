@@ -41,7 +41,7 @@ enum TopEdgeStyle {
 enum DesktopPillBand {
     static var color: UIColor {
         #if targetEnvironment(macCatalyst)
-        Theme.isDesktop ? HQPalette.page : .clear
+        Theme.isDesktop ? InkBotPalette.page : .clear
         #else
         .clear
         #endif

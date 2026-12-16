@@ -13,7 +13,7 @@ public sealed class DesktopProof
     public const string Fixture = "http://127.0.0.1:9736";
     public const string Chat = "20260929_120000_aabbcc02";
     public const string Profile = "sam";
-    public const string Marker = "hqTestReply";
+    public const string Marker = "inkBotTestReply";
     public string Stamp { get; }
     public string AppName => AppNameFor(Stamp)!;
     // Display name only, not the Windows identity. Keep this identical when the shell starts the same executable.

@@ -1,7 +1,7 @@
-// [Mac AAA 2026-11-16] DEBUG: `-HQDebugMacShotsCore YES`, the chat pane in one run (the rich stand-in): the first
+// [Mac AAA 2026-11-16] DEBUG: `-InkBotDebugMacShotsCore YES`, the chat pane in one run (the rich stand-in): the first
 // bot's chat a screen at a time, the inspector's four tabs, Chat Info, the message box with many lines, the loading
 // skeleton, a brand-new chat's intro, then the chat in a wide (1800) and a narrow (1000) window.
-// `-HQDebugCoreSteps <list>` (comma-separated: pages, tabs, info, box, loading, intro, new, table, sizes) runs only those parts.
+// `-InkBotDebugCoreSteps <list>` (comma-separated: pages, tabs, info, box, loading, intro, new, table, sizes) runs only those parts.
 
 #if DEBUG && targetEnvironment(macCatalyst)
 import UIKit
@@ -13,7 +13,7 @@ extension MacShots {
         // Once: a second scene connecting (a sheet's window) would start a second tour beside the first.
         guard !coreTourStarted else { while true { try? await Task.sleep(for: .seconds(60)) } }
         coreTourStarted = true
-        let only = UserDefaults.standard.string(forKey: "HQDebugCoreSteps").map { Set($0.split(separator: ",").map(String.init)) }
+        let only = UserDefaults.standard.string(forKey: "InkBotDebugCoreSteps").map { Set($0.split(separator: ",").map(String.init)) }
         func runs(_ part: String) -> Bool { only?.contains(part) ?? true }
         var step = 0
         func snap(_ label: String, _ target: UIWindow? = nil, wait: Double = 1.2) async {

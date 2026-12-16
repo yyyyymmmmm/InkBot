@@ -43,7 +43,7 @@ nonisolated enum BotMessageColour {
     }
 
     #if DEBUG
-    /// `-HQDebugBotMessageColour sam=face,default=green`: choices by bot for screenshots, ahead of the stored ones.
+    /// `-InkBotDebugBotMessageColour sam=face,default=green`: choices by bot for screenshots, ahead of the stored ones.
     nonisolated(unsafe) static var debugChoices: [String: Choice] = [:]
     #endif
 

@@ -27,16 +27,16 @@ says "(rev 2)" the design differs from revision 1.
 
 | Piece | Who | Where (merged tree) | Effect on this spec |
 |---|---|---|---|
-| The power service: `PowerState.shared` (`saving`, `override`, `PowerState.changed`), `PowerPolls.period / loop / wait`, DEBUG `-HQDebugPowerSaving YES\|NO` | offline | `HermesKit/Net/PowerPolls.swift`, `App/Offline/OfflineDebug.swift:13,39` | §11 no longer adds a service. Revision 1's `HermesKit/System/PowerState.swift` and `PowerTimer` are **dropped**. |
+| The power service: `PowerState.shared` (`saving`, `override`, `PowerState.changed`), `PowerPolls.period / loop / wait`, DEBUG `-InkBotDebugPowerSaving YES\|NO` | offline | `HermesKit/Net/PowerPolls.swift`, `App/Offline/OfflineDebug.swift:13,39` | §11 no longer adds a service. Revision 1's `HermesKit/System/PowerState.swift` and `PowerTimer` are **dropped**. |
 | Fourteen polls already ×3 in saver (roster, sessions, gateway switcher, capabilities ×2, Kanban ×3, Jobs ×2, activity ×3, browser viewer) | offline | `BotStore.swift:776-786`, `SessionStore.swift:757`, `GatewaySwitcherModel.swift:63`, `CapabilitiesModel.swift:415`, `ServerIssueSweep.swift:29`, `KanbanStore.swift:141`, `KanbanTaskSheet.swift:50,69`, `JobsStore.swift:160`, `JobDetailViewController.swift:156`, `ActivityStore.swift:456,519,571`, `BrowserViewerController.swift:411` | the "optional polls ×3" half of L974 is implemented and unit-tested (`PowerPolls` tests); it still has to be *seen* for this row (§15 P3). |
-| Heads follow heat, decorative loops stop in saver (`HQMotion.decorativeStill`), three more timers, `hqn.power.toggle`, the `debug.power` probe | settings (branch `m9/settings`, commits `b3b1043`, `88e1112`; **not on the train yet**) | `docs/spec/3x-settings.md` §3 on that branch | the "decorative loops stop" half of L974 / L1015 arrives with that merge. §11 says exactly what this stream does in each order of arrival. |
+| Heads follow heat, decorative loops stop in saver (`InkBotMotion.decorativeStill`), three more timers, `hqn.power.toggle`, the `debug.power` probe | settings (branch `m9/settings`, commits `b3b1043`, `88e1112`; **not on the train yet**) | `docs/spec/3x-settings.md` §3 on that branch | the "decorative loops stop" half of L974 / L1015 arrives with that merge. §11 says exactly what this stream does in each order of arrival. |
 | The reconnect probe's counters | sessions | `SidebarProbeStats {probes, skipped, full}` (`HermesKit/Contracts+sessions.swift:95`), `SessionStore.probeStats` (`SessionStore.swift:173`) | §2.2's "Session list on reconnect" row reads them; nothing to add in `SessionStore`. |
 | Hardware Return sends, Shift / Option Return break the line, an IME composition is left alone | ipad | `ComposerTextView.pressesBegan` (`App/Chat/Attachments/ComposerTextView.swift:25`), `ReturnKey.decide` (`App/Root/KeyCommands.swift`), unit tests `Tests/IPad/PaneRulesTests.swift` | §13.3: nothing to build; one UI check left (D-13.3 resolved: theirs is kept). |
-| One announcement helper, one font factory | a11y | `HQAnnounce` (`App/Kit/Accessibility/HQAnnounce.swift`), `Font.hq(…)` / `HQFont` | "Copied" is announced with `HQAnnounce`; every new text uses `Font.hq`, never a raw `.font(.footnote)` (the a11y scan fails the build otherwise). |
+| One announcement helper, one font factory | a11y | `InkBotAnnounce` (`App/Kit/Accessibility/InkBotAnnounce.swift`), `Font.inkBot(…)` / `InkBotFont` | "Copied" is announced with `InkBotAnnounce`; every new text uses `Font.inkBot`, never a raw `.font(.footnote)` (the a11y scan fails the build otherwise). |
 | "iPhone" / "iPad" in wording | ipad | `DeviceWord.name` | any new sentence that names the device uses it (§8.6's sentences name the gateway, not the phone: unchanged). |
 | The launch and offline screens own "when is the app worth showing" | offline | `App/Offline/LaunchCoordinator.swift` (`stage = .app` `:197`, `.signIn` `:213`) | §2.3's `launch.ready` mark and §10's `Launch` interval end there, not in a view controller's `viewDidAppear`. |
 | The scene delegate lives in `App/AppDelegate.swift` | — | `restore()` `:204-211` | revision 1's `SceneDelegate.swift` references are corrected. |
-| A photo-face memory observer; a DEBUG memory warning | photoheads; talk | `App/Heads/BotFaces.swift:45`; `-HQDebugMemoryWarningAfter <s>` (`App/Debug/TalkDebugHooks.swift:73`) | §12 registers the first with `MemoryTrim` and reuses the second instead of a new Darwin notification. |
+| A photo-face memory observer; a DEBUG memory warning | photoheads; talk | `App/Heads/BotFaces.swift:45`; `-InkBotDebugMemoryWarningAfter <s>` (`App/Debug/TalkDebugHooks.swift:73`) | §12 registers the first with `MemoryTrim` and reuses the second instead of a new Darwin notification. |
 | Two more number fields; the Done bar moved onto the field | capabilities; talk | `App/Capabilities/PluginsSections.swift:464` (no Done), `ConfigPages.swift:269` | §13.2's table is redone. |
 | Two more hard-coded signpost subsystems | talk, intents | `HermesKit/Voice/TalkCapture.swift:379`, `App/Intents/AppModel+Intents.swift:112` | §10 moves `memo` and `talk` to `Signposts.subsystem`. |
 
@@ -400,7 +400,7 @@ own ("a stray quote … in one error must not swallow the lines after it").
 
 Button: `Label("Copy Diagnostics", systemImage: "doc.on.doc")`; on tap `UIPasteboard.general.string = text`,
 `.success` notification haptic, the label becomes "Copied" with a checkmark for exactly 2 s (a cancellable `Task`; a
-second tap restarts the 2 s), then goes back. VoiceOver: `HQAnnounce.say("Copied")` (the a11y stream's helper). DECISION D-4.1: the web's
+second tap restarts the 2 s), then goes back. VoiceOver: `InkBotAnnounce.say("Copied")` (the a11y stream's helper). DECISION D-4.1: the web's
 "Couldn’t copy — try again" state is not built: `UIPasteboard.general.string =` cannot fail, and a state that can never
 show is dead code.
 
@@ -554,7 +554,7 @@ trimmed and joined with " · " (or the kind when there are none), and under it `
 
 ### 6.5 Seeing it work
 
-The simulator never delivers MetricKit payloads. DEBUG-only launch argument `-HQDebugFieldFixture week` writes seven
+The simulator never delivers MetricKit payloads. DEBUG-only launch argument `-InkBotDebugFieldFixture week` writes seven
 invented entries (two builds, every key at least once, one diagnostics-only day) and three invented reports through
 `FieldHistory.record` / `CrashLog.keep` before the first frame, so the page and Copy Diagnostics can be seen and
 screenshotted. The pure pipeline is unit-tested with the web's vectors (`scripts/test-native-recovery.sh` cases in ref240
@@ -603,7 +603,7 @@ Required call sites (the builder greps for more; every `catch` that ends in a us
 
 Transport failures (offline, timeout, 5xx) are not screen faults; they are already `AppLog.error` lines.
 
-DEBUG hook for tests: `-HQDebugScreenFault "<screen>|<message>|<A,B>"` reports that fault once the main tabs show, and
+DEBUG hook for tests: `-InkBotDebugScreenFault "<screen>|<message>|<A,B>"` reports that fault once the main tabs show, and
 again 1 s later (to prove the 5 s fold). (`App/Debug/DebugHooks.swift` is the one place launch hooks are applied
 from; add a `DiagnosticsDebug.applyBeforeLaunch()` call there next to the other streams', and keep every hook of this
 stream in `App/Debug/DiagnosticsDebug.swift`, `#if DEBUG`.)
@@ -990,7 +990,7 @@ revision 1 planned a new service. Two streams got there first:
 |---|---|---|
 | The service and the poll rule (`PowerState`, `PowerPolls`) | offline (`docs/spec/3x-offline.md` §6.9) | on the train, unit-tested |
 | 14 polls routed through it | offline | on the train |
-| Heads follow heat; `HQMotion.decorativeStill`; shimmer / pulse loops stop and restart; three more timers; `ScreenPower` on the one reading; `hqn.power.toggle`; the `debug.power` probe | settings (`3x-settings.md` §3 on `m9/settings`, DECISION 3.0 "No new service and no rename") | built on `m9/settings` (`b3b1043`, `88e1112`), **not on the train yet** |
+| Heads follow heat; `InkBotMotion.decorativeStill`; shimmer / pulse loops stop and restart; three more timers; `ScreenPower` on the one reading; `hqn.power.toggle`; the `debug.power` probe | settings (`3x-settings.md` §3 on `m9/settings`, DECISION 3.0 "No new service and no rename") | built on `m9/settings` (`b3b1043`, `88e1112`), **not on the train yet** |
 | The log event, the `didBecomeActive` re-read, the leftover audit, and the proof for L974 / L1015 | **this stream** | to do |
 
 DECISION D-11.2: no second service, no `PowerTimer`, no rename, no new DEBUG names. Everything here is an addition to
@@ -1020,7 +1020,7 @@ DECISION D-11.2: no second service, no `PowerTimer`, no rename, no new DEBUG nam
 4. **The leftover audit**, run on the tree *after* `m9/settings` is merged (or after item 6 below): 
    `grep -rn "Task.sleep\|Timer.scheduledTimer\|Timer(timeInterval\|repeatForever\|CADisplayLink\|CABasicAnimation.*repeatCount" App HermesKit`.
    Classify every hit in the report as *optional poll* (must go through `PowerPolls`), *decoration* (must check
-   `HQMotion.decorativeStill` and restart on `PowerState.changed`), or *asked for / live* (untouched: send, stream,
+   `InkBotMotion.decorativeStill` and restart on `PowerState.changed`), or *asked for / live* (untouched: send, stream,
    stop, approvals, pull to refresh, sign-in, voice, Screen and browser frames, typing dots, `GlyphSpinner`, a
    speaking head, transitions). Wire any optional poll or decoration that neither stream caught. Known candidates the
    two specs do not name: the chat status line's "Working… 12s" tick (web stretches it to 3 s,
@@ -1035,7 +1035,7 @@ DECISION D-11.2: no second service, no `PowerTimer`, no rename, no new DEBUG nam
    `git merge-base --is-ancestor b3b1043 m9/train`): do not merge that branch (only Ship agents move work between
    streams) and do not wait. Build the decorative half here exactly as `3x-settings.md` §3 "Design" items 1–3 and 5–6
    specify on that branch (read it with `git show m9/settings:docs/spec/3x-settings.md`), with the **same names**
-   (`HQMotion.decorativeStill`, `HeadMotionSettings.readStill()` reading it, observer on `PowerState.changed`,
+   (`InkBotMotion.decorativeStill`, `HeadMotionSettings.readStill()` reading it, observer on `PowerState.changed`,
    `hqn.power.toggle`, the `debug.power` probe), so that when the two branches meet, the Ship agent resolves every
    conflict by taking either side. Say in the report which path was taken. §19 puts power late in this stream's order
    to make the first path the likely one.
@@ -1051,9 +1051,9 @@ DECISION D-11.2: no second service, no `PowerTimer`, no rename, no new DEBUG nam
 | Glass | untouched (system glass adapts by itself; never swap it for a blur) |
 | The log | one `power` event per real change |
 
-DEBUG (the simulator has neither state): `-HQDebugPowerSaving YES|NO` at launch (offline);
+DEBUG (the simulator has neither state): `-InkBotDebugPowerSaving YES|NO` at launch (offline);
 `xcrun simctl spawn <udid> notifyutil -p hqn.power.toggle` while running and the `debug.power` accessibility probe
-(`-HQDebugExposeStatus YES`) to read it (settings). Thermal alone cannot be forced on a simulator: it is covered by the
+(`-InkBotDebugExposeStatus YES`) to read it (settings). Thermal alone cannot be forced on a simulator: it is covered by the
 pure helper's unit test (serious → true, critical → true, fair → false, nominal → false) and by a unit test that
 `detail()` maps the four `ProcessInfo.ThermalState` cases to the four strings.
 
@@ -1105,7 +1105,7 @@ Nothing the user is looking at may change: the chat on screen keeps its rows, he
 the background to a chat that was trimmed paints from disk exactly as a cold open does (no flash, no jump; the instant-
 open rule of the architecture).
 
-DEBUG (rev 2): the talk stream already has `-HQDebugMemoryWarningAfter <seconds>`
+DEBUG (rev 2): the talk stream already has `-InkBotDebugMemoryWarningAfter <seconds>`
 (`App/Debug/TalkDebugHooks.swift:73`), which posts `UIApplication.didReceiveMemoryWarningNotification` (a public name);
 use it. For a warning *while running* (M2 opens eight chats first) add one Darwin notification next to settings'
 `hqn.power.toggle` in `OfflineDebug`: `hqn.memory.warn` posts the same public notification. The Bots list's DEBUG
@@ -1307,7 +1307,7 @@ changed (D-3.2) rather than loosening them.
 - D3 Background 5 s and return twice → "Returns to the app" starts "2"; "Last return" is "Connection kept" (within the
   grace) or "Connected in N ms" (after a drop while away).
 - D4 Startup shows App ready, App launch, Saved sign-in restore, Connection ticket, Connection handshake with numbers.
-- D5 `-HQDebugFieldFixture week` → Field metrics rows, seven kept days, three reports; unit tests for every row
+- D5 `-InkBotDebugFieldFixture week` → Field metrics rows, seven kept days, three reports; unit tests for every row
   function with the web's vectors.
 - D6 Errors: ×5 fold, time, "Before the last launch" after a relaunch with " · on <screen>" (§3).
 - D7 Copy: text shape, "Copied" 2 s, back to "Copy Diagnostics" (§4); the copied text contains none of the planted
@@ -1323,7 +1323,7 @@ changed (D-3.2) rather than loosening them.
   kinds refused, templates (`/api/sessions/20261008_x/messages?limit=1` → `/api/sessions/:id/messages`), retry delays
   (30 s, 60 s … 1800 s; 404 → 21600 s; 401/403 → 1800 s).
 - L3 Sink round trip (§8.6): sent lines == written lines, `dropped == 0`, `hq-logs.py` reads the folder.
-- L4 Sources, one check each: `main.hang` (DEBUG `-HQDebugBlockMain 600` blocks main 600 ms once → an event with
+- L4 Sources, one check each: `main.hang` (DEBUG `-InkBotDebugBlockMain 600` blocks main 600 ms once → an event with
   `ms` between 350 and 900); `scroll.jump` (DEBUG hook moves the chat's offset by 300 pt with no touch → one event with
   `dy` ≈ ±300 and a `hint`; a finger scroll of the same distance → none; following the bottom while a reply streams →
   none); `prompt` shown/gone with `ms` ≈ the fixture's `hold`; `motion.native` for `chat.open` and a sheet with `n > 0`
@@ -1360,7 +1360,7 @@ changed (D-3.2) rather than loosening them.
 **Power** (rev 2): P1 unit tests: `PowerState.saving(lowPower:thermal:)` over all eight combinations; `detail()`'s four
 thermal strings; the `power` event is recorded once per change of detail and not at all for a republish with nothing
 changed (drive a test instance through `override` and an injected detail reader); offline's `PowerPolls` tests still
-pass untouched. P2 `-HQDebugPowerSaving YES` against the fixture: the gaps between roster reads in
+pass untouched. P2 `-InkBotDebugPowerSaving YES` against the fixture: the gaps between roster reads in
 `GET /__diag/state` are ≥ 3× those with `NO` (2 minutes each); an idle head is still and a skeleton does not pulse (two
 screenshots 2 s apart are pixel-identical in those regions, looked at); typing dots and a spinner still move (two
 screenshots differ there). P3 `notifyutil -p hqn.power.toggle` while the Bots list shows: `debug.power` flips, the
@@ -1508,7 +1508,7 @@ failure with the evidence (screenshot, log excerpt, sink file).
   `scripts/release-check.sh <UDID>` (Release configuration, both identities: code that only exists inside
   `#if DEBUG`, such as this stream's hooks, breaks here and nowhere else), `scripts/check-ipad.py`, and the a11y
   stream's source scans (run by `scripts/e2e-a11y.sh`; read it for the unit-only entry point). New text must use
-  `Font.hq`, new motion must be marked the way the scan expects, or the scan fails.
+  `Font.inkBot`, new motion must be marked the way the scan expects, or the scan fails.
 - X2 The other streams' suites that this stream's edits can break, rerun on this stream's simulator and ports only:
   offline's `PowerPolls` unit tests and `scripts/e2e-offline.sh` (the power file changes), `scripts/e2e-settings.sh`
   `testG9` (Diagnostics wording), `Tests/IPad/PaneRulesTests` (Return rule), talk's unit run `scripts/talk-unit.sh`
@@ -1544,7 +1544,7 @@ failure with the evidence (screenshot, log excerpt, sink file).
 | D-10.1 | Signpost categories Launch, Session, Socket, Chat (Chat replaces the web-only Bridge / WebContent). |
 | D-11.1 | Power saver stays silent (no switch, no banner). |
 | D-11.2 | (rev 2) No second power service: offline's `PowerState` / `PowerPolls` are extended, settings' names are reused; revision 1's `HermesKit/System/PowerState.swift` and `PowerTimer` are dropped. |
-| D-12.1 | (rev 2) The memory-warning test hooks are talk's `-HQDebugMemoryWarningAfter` plus one Darwin notification `hqn.memory.warn`; no new bundle-id-named notification. |
+| D-12.1 | (rev 2) The memory-warning test hooks are talk's `-InkBotDebugMemoryWarningAfter` plus one Darwin notification `hqn.memory.warn`; no new bundle-id-named notification. |
 | D-13.3 | (rev 2, resolved) Hardware Return = send came with the ipad stream and is kept; this stream adds only the UI check. |
 | D-14.1 | No new background mode, no BGTaskScheduler (amended 2026-11-19: `fetch` + one identifier for the widgets' refresh). |
 

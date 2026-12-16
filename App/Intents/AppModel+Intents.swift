@@ -254,10 +254,10 @@ extension AppModel {
     static func tellTheSystem() {
         #if DEBUG
         // A UI test run signs in afresh for every test and would spend the ration in its first minute: only the test
-        // that looks in the Shortcuts app makes the real call (`-HQDebugQuietShortcutParameters YES` for the others).
-        if UserDefaults.standard.bool(forKey: "HQDebugQuietShortcutParameters") { return }
+        // that looks in the Shortcuts app makes the real call (`-InkBotDebugQuietShortcutParameters YES` for the others).
+        if UserDefaults.standard.bool(forKey: "InkBotDebugQuietShortcutParameters") { return }
         #endif
-        HQAppShortcuts.updateAppShortcutParameters()
+        InkBotAppShortcuts.updateAppShortcutParameters()
     }
 
     private func fire() {

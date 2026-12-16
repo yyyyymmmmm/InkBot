@@ -44,7 +44,7 @@ import UIKit
             // player on its own solid card, so the chat's bubbles never show through the words or the scrubber; the
             // Desktop Look keeps the opaque grouped page.
             sheet.prefersGrabberVisible = false
-            sheet.hqGlassPage()
+            sheet.inkBotGlassPage()
         }
         presenter.present(navigation, animated: true)
         return true
@@ -233,20 +233,20 @@ nonisolated enum AudioShape {
     }
 }
 
-final class AudioPreviewController: UIHostingController<HQScaledRoot<AudioPreviewView>> {
+final class AudioPreviewController: UIHostingController<InkBotScaledRoot<AudioPreviewView>> {
     private let model: AudioPreviewModel
 
     init(model: AudioPreviewModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(AudioPreviewView(model: model)))
+        super.init(rootView: InkBotScaledRoot(AudioPreviewView(model: model)))
         // The ✕ leads and the bar has a title, as on the chat's other sheets (ChatSheet.wrap).
         title = model.item.isMemo ? String(localized: "Voice Memo") : String(localized: "Audio")
         navigationItem.largeTitleDisplayMode = .never
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
         close.accessibilityIdentifier = "audio.preview.close"
-        navigationItem.hqPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
+        navigationItem.inkBotPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
         // [memo-slim] Share in the bar's other corner (the iPhone and iPad; the Mac's corner has Done).
         if !DeviceWord.isMac {
             let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
@@ -315,7 +315,7 @@ struct AudioPreviewView: View {
     // its 44 pt circle until that grows too.
     @ScaledMetric(relativeTo: .title) private var headerGlyph: CGFloat = dp(34)
     @ScaledMetric(relativeTo: .body) private var playGlyph: CGFloat = 20
-    @Environment(\.hqGlassSheet) private var glass
+    @Environment(\.inkBotGlassSheet) private var glass
 
     var body: some View {
         content
@@ -324,10 +324,10 @@ struct AudioPreviewView: View {
             .padding(.horizontal, glass ? GlassSheetKit.cardPadding : dp(24))
             .padding(.vertical, glass ? dp(20) : 0)
             .background(RoundedRectangle(cornerRadius: GlassSheetKit.cardRadius, style: .continuous)
-                .fill(glass ? Color(uiColor: HQPalette.sheetCard) : Color.clear))
+                .fill(glass ? Color(uiColor: InkBotPalette.sheetCard) : Color.clear))
             .overlay {   // [glass-design] the cards' thin edge on the glass
                 if glass { RoundedRectangle(cornerRadius: GlassSheetKit.cardRadius, style: .continuous)
-                    .strokeBorder(Color(uiColor: HQPalette.cardEdge), lineWidth: HQShape.hairline) }
+                    .strokeBorder(Color(uiColor: InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline) }
             }
             .padding(.horizontal, glass ? dp(20) : 0)
             .padding(.top, dp(4))
@@ -347,8 +347,8 @@ struct AudioPreviewView: View {
         VStack(alignment: .leading, spacing: 0) {
             if !model.item.isMemo {
                 Text(model.item.title)
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .padding(.bottom, dp(10))
@@ -357,8 +357,8 @@ struct AudioPreviewView: View {
             player
             ZStack(alignment: .leading) {
                 Text(AudioPreviewText.detail(bytes: model.item.bytes, name: model.item.name))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .opacity(model.phase == .ready ? 1 : 0)
                     .accessibilityHidden(model.phase != .ready)
                     .accessibilityIdentifier("audio.preview.detail")
@@ -380,7 +380,7 @@ struct AudioPreviewView: View {
                         ProgressView()
                     } else {
                         Image(systemName: model.phase == .failed ? "arrow.clockwise" : model.playing ? "pause.fill" : "play.fill")
-                            .font(Font.hqSystem(size: min(playGlyph, 30), weight: .semibold))
+                            .font(Font.inkBotSystem(size: min(playGlyph, 30), weight: .semibold))
                     }
                 }
                 .frame(width: playSide, height: playSide)
@@ -417,8 +417,8 @@ struct AudioPreviewView: View {
                 .accessibilityIdentifier("audio.preview.scrubber")
 
             Text("\(AudioPreviewText.clock(shownElapsed)) / \(AudioPreviewText.clock(model.total))")
-                .font(Font.hq(.footnote).monospacedDigit())
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote).monospacedDigit())
+                .foregroundStyle(Color.inkBotLabel2)
                 .accessibilityIdentifier("audio.preview.time")
                 .accessibilityLabel(AudioPreviewText.spokenPosition(elapsed: shownElapsed, total: model.total))
         }
@@ -433,13 +433,13 @@ struct AudioPreviewView: View {
         switch model.phase {
         case .loading:
             Text(AudioPreviewText.loading)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .accessibilityIdentifier("audio.preview.status")
         case .failed:
             Text(AudioPreviewText.failed)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .accessibilityIdentifier("audio.preview.status")
         case .ready:
             EmptyView()   // [memo-slim] the size and format show in this line's place
@@ -454,10 +454,10 @@ private struct PlayButtonFace: ViewModifier {
     func body(content: Content) -> some View {
         if solid {
             content
-                .buttonStyle(HQButtonStyle(.icon, look: .native, fill: .hqTintFill))   // the accent disc, every look
+                .buttonStyle(InkBotButtonStyle(.icon, look: .native, fill: .inkBotTintFill))   // the accent disc, every look
         } else {
             content
-                .hqGlassButtonStyle()
+                .inkBotGlassButtonStyle()
                 .buttonBorderShape(.circle)
         }
     }
@@ -476,7 +476,7 @@ struct AudioShapeBars: View {
             HStack(alignment: .center, spacing: gap) {
                 ForEach(Array(shape.enumerated()), id: \.offset) { index, level in
                     Capsule()
-                        .fill(Double(index) + 0.5 <= played * Double(count) ? Color.hqTint : Color.hqLabel3)
+                        .fill(Double(index) + 0.5 <= played * Double(count) ? Color.inkBotTint : Color.inkBotLabel3)
                         .frame(width: width, height: max(3, CGFloat(level) * geometry.size.height))
                 }
             }

@@ -163,7 +163,7 @@ nonisolated enum OrderCardLayout {
         y += 8
         let total = ShoppingCards.totalText(o)
         let strong = PromptFonts.font(.body, category, weight: .semibold)
-        line(String(localized: "Total"), strong, ink, amount: total, amountFont: HQFont.monoDigitFace(ofSize: strong.pointSize, weight: .semibold), amountColor: ink)
+        line(String(localized: "Total"), strong, ink, amount: total, amountFont: InkBotFont.monoDigitFace(ofSize: strong.pointSize, weight: .semibold), amountColor: ink)
         spoken.append(String(localized: "Total \(total)"))
         // Ship to, Pay with, Arrives: a label column, as a letter's header on the draft card.
         let details = details(o)
@@ -321,7 +321,7 @@ final class OrderCardButtons: UIView {
     }
 
     private func make(_ kind: ShoppingCards.OrderAnswer) -> UIButton {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         button.accessibilityIdentifier = "order.\(kind.rawValue)"
         button.addAction(UIAction { [weak self] _ in self?.onTap?(kind) }, for: .primaryActionTriggered)
         addSubview(button)

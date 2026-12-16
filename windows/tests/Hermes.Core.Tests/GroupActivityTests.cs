@@ -44,7 +44,7 @@ public class GroupActivityTests
     [Fact]
     public void ReducedMotionKeepsTheDotsStillAtSixtyPercent()
     {
-        // `guard !HQMotion.reduced else { … dot.alpha = 0.6 }`; on Windows, UISettings.AnimationsEnabled off.
+        // `guard !InkBotMotion.reduced else { … dot.alpha = 0.6 }`; on Windows, UISettings.AnimationsEnabled off.
         Assert.True(TypingDots.Animates(animationsEnabled: true));
         Assert.False(TypingDots.Animates(animationsEnabled: false));
         Assert.Equal(0.6, TypingDots.StillOpacity);

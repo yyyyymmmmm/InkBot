@@ -94,7 +94,7 @@ import UIKit
         }
         let panel = MacOpenQuickly(search: search, ownTab: ownTab, showMore: showMore, commands: commandList())
         shown = panel
-        host.hqShowPanel(panel)
+        host.inkBotShowPanel(panel)
     }
 
     private init(search: MoreSearchUI, ownTab: @escaping (MoreSearch.Kind, MoreSearch.Item) -> Bool, showMore: @escaping () -> Void,
@@ -138,19 +138,19 @@ import UIKit
 
         // The field in its own box, ringed in the accent while it has the caret (both looks).
         fieldBox.layer.cornerCurve = .continuous
-        fieldBox.layer.borderWidth = HQShape.line(2)
+        fieldBox.layer.borderWidth = InkBotShape.line(2)
         fieldBox.translatesAutoresizingMaskIntoConstraints = false
         panel.addSubview(fieldBox)
-        glass.tintColor = HQPalette.label2
-        glass.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: HQFont.preferred(.body))
+        glass.tintColor = InkBotPalette.label2
+        glass.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: InkBotFont.preferred(.body))
         glass.translatesAutoresizingMaskIntoConstraints = false
         glass.setContentHuggingPriority(.required, for: .horizontal)
         fieldBox.addSubview(glass)
-        field.font = HQFont.preferred(.body)
-        field.textColor = HQPalette.label
+        field.font = InkBotFont.preferred(.body)
+        field.textColor = InkBotPalette.label
         // [mac] Mac polish #69: the hint in the look's label 2, not the system's faint placeholder grey (about 2:1).
         field.attributedPlaceholder = NSAttributedString(string: MoreSearch.placeholder,
-                                                         attributes: [.foregroundColor: HQPalette.label2, .font: HQFont.preferred(.body)])
+                                                         attributes: [.foregroundColor: InkBotPalette.label2, .font: InkBotFont.preferred(.body)])
         field.accessibilityLabel = String(localized: "Open Quickly")
         field.accessibilityIdentifier = "open-quickly.field"
         field.autocapitalizationType = .none
@@ -234,7 +234,7 @@ import UIKit
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         field.becomeFirstResponder()
-        if !fadedIn { fadedIn = true; hqPanelAppeared() }
+        if !fadedIn { fadedIn = true; inkBotPanelAppeared() }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -245,11 +245,11 @@ import UIKit
     /// Light or dark changed, or the Desktop Look or UI Scale changed: the panel follows.
     private func recolor() {
         applyLook()
-        let body = HQFont.preferred(.body)
+        let body = InkBotFont.preferred(.body)
         field.font = body
         glass.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: body)
         field.attributedPlaceholder = NSAttributedString(string: MoreSearch.placeholder,
-                                                         attributes: [.foregroundColor: HQPalette.label2, .font: body])
+                                                         attributes: [.foregroundColor: InkBotPalette.label2, .font: body])
         table.reloadData()
         sizeTable()
     }
@@ -273,12 +273,12 @@ import UIKit
         // colour, so the panel had no edge over the page behind it.
         let dark = traitCollection.userInterfaceStyle == .dark
         panel.backgroundColor = desktop ? ChatPalette.elevated : .clear
-        panel.layer.cornerRadius = desktop ? HQShape.desktopRadius(.sheet) : Self.glassRadius
+        panel.layer.cornerRadius = desktop ? InkBotShape.desktopRadius(.sheet) : Self.glassRadius
         // [macpass] 2026-11-14: in the iOS look the glass under a 94 % page-coloured veil had no edge at all on a dark
         // page (black on black): the results seemed to float, a heading at the foot hung in the air. The sidebar's
         // glass panel has the same hairline (`MacSidebar`, `cardEdge`).
-        panel.layer.borderWidth = desktop ? 1 : HQShape.pixel(traitCollection.displayScale)
-        panel.layer.borderColor = (desktop ? ChatPalette.strokePrimary : HQPalette.cardEdge).resolvedColor(with: traitCollection).cgColor
+        panel.layer.borderWidth = desktop ? 1 : InkBotShape.pixel(traitCollection.displayScale)
+        panel.layer.borderColor = (desktop ? ChatPalette.strokePrimary : InkBotPalette.cardEdge).resolvedColor(with: traitCollection).cgColor
         panel.layer.shadowOpacity = desktop ? (dark ? 0.6 : 0.25) : 0   // under see-through glass a drawn shadow would darken it
         fieldBox.backgroundColor = desktop ? ChatPalette.editor : Self.well
         fieldBox.layer.cornerRadius = desktop ? DesktopRows.radius : 8
@@ -296,14 +296,14 @@ import UIKit
     private func ring() {
         let desktop = Theme.isDesktop
         fieldBox.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
-        fieldBox.layer.borderWidth = desktop ? HQShape.hairline : 0
+        fieldBox.layer.borderWidth = desktop ? InkBotShape.hairline : 0
     }
 
     // MARK: Results
 
     private func sizeTable() {
         let topOffset = max(Self.topRoom(view.bounds.height), view.safeAreaInsets.top + dp(60))
-        let fieldH = max(fieldBox.bounds.height, ceil(HQFont.preferred(.body).lineHeight) + MacIdiom.pt(20))
+        let fieldH = max(fieldBox.bounds.height, ceil(InkBotFont.preferred(.body).lineHeight) + MacIdiom.pt(20))
         let chrome = topOffset + 12 + fieldH + 6 + 6 + max(view.safeAreaInsets.bottom, 0) + 16
         let room = min(max(view.bounds.height - chrome, 100), 460)
         tableHeight.constant = groups.isEmpty ? dp(80) : min(room, table.contentSize.height + dp(6))
@@ -350,8 +350,8 @@ import UIKit
     private func emptyNote(_ query: String) -> UIView {
         let note = UILabel()
         note.text = query.isEmpty ? "No recent chats" : "No results for \u{201C}\(query)\u{201D}"
-        note.font = HQFont.preferred(.callout)
-        note.textColor = HQPalette.label2
+        note.font = InkBotFont.preferred(.callout)
+        note.textColor = InkBotPalette.label2
         note.textAlignment = .center
         return note
     }
@@ -370,35 +370,35 @@ import UIKit
     }
 
     /// [mac] Mac polish #63: a heading is the look's section label: the Desktop Look's tracked capitals, as every other
-    /// heading in that look, and More's search headings (`hqMacSectionHeader`) in the iOS look.
+    /// heading in that look, and More's search headings (`inkBotMacSectionHeader`) in the iOS look.
     func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
         guard let header = view as? UITableViewHeaderFooterView,
               let title = self.tableView(tableView, titleForHeaderInSection: section) else { return }
-        header.contentConfiguration = HQSectionHeaderStyle.content(title)   // [design-study step 2] the one section header
+        header.contentConfiguration = InkBotSectionHeaderStyle.content(title)   // [design-study step 2] the one section header
         header.accessibilityLabel = title
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
         let group = groups[indexPath.section]
-        var content = UIListContentConfiguration.subtitleCell().hqScaled()
+        var content = UIListContentConfiguration.subtitleCell().inkBotScaled()
         if group.rows.indices.contains(indexPath.row) {
             let item = group.rows[indexPath.row]
-            content.attributedText = MoreSearchUI.emphasized(item.title, terms: queryTerms, font: HQFont.preferred(.body), weight: .semibold)
-            content.textProperties.color = HQPalette.label
-            if !item.detail.isEmpty { content.secondaryAttributedText = MoreSearchUI.emphasized(item.detail, terms: queryTerms, font: HQFont.preferred(.footnote), weight: .semibold) }
-            content.secondaryTextProperties.color = HQPalette.label2
+            content.attributedText = MoreSearchUI.emphasized(item.title, terms: queryTerms, font: InkBotFont.preferred(.body), weight: .semibold)
+            content.textProperties.color = InkBotPalette.label
+            if !item.detail.isEmpty { content.secondaryAttributedText = MoreSearchUI.emphasized(item.detail, terms: queryTerms, font: InkBotFont.preferred(.footnote), weight: .semibold) }
+            content.secondaryTextProperties.color = InkBotPalette.label2
             content.secondaryTextProperties.numberOfLines = 1
             let picture = search.quickPicture(group.kind, item, side: 24, traits: tableView.traitCollection)
             content.image = picture.image
-            if picture.glyph { content.imageProperties.tintColor = HQPalette.label2 }
+            if picture.glyph { content.imageProperties.tintColor = InkBotPalette.label2 }
             cell.accessibilityIdentifier = "open-quickly.\(group.kind.rawValue).\(item.id)"
         } else {
             content.text = "Show all \(group.total) sessions"
-            content.textProperties.font = HQFont.preferred(.body)
-            content.textProperties.color = HQPalette.tintText
+            content.textProperties.font = InkBotFont.preferred(.body)
+            content.textProperties.color = InkBotPalette.tintText
             content.image = UIImage(systemName: "ellipsis")
-            content.imageProperties.tintColor = HQPalette.tintText
+            content.imageProperties.tintColor = InkBotPalette.tintText
             cell.accessibilityIdentifier = "open-quickly.sessions.show-all"
         }
         // [one-table] A command's key (and an action's, New Chat's ⌘N) as a keycap at the row's end.
@@ -489,7 +489,7 @@ import UIKit
         } else {
             words = [String(localized: "Show all \(group.total) sessions")]
         }
-        HQAnnounce.say(words.filter { !$0.isEmpty }.joined(separator: ", "))
+        InkBotAnnounce.say(words.filter { !$0.isEmpty }.joined(separator: ", "))
         table.scrollToRow(at: next, at: .none, animated: false)
     }
 
@@ -538,7 +538,7 @@ import UIKit
     }
     #endif
 
-    /// [mac-feel] Fading out after Esc or a click outside (`hqHidePanel`).
+    /// [mac-feel] Fading out after Esc or a click outside (`inkBotHidePanel`).
     private var closing = false
     /// [mac-feel] The fade-in played (once: not again when a sheet over the panel goes).
     private var fadedIn = false
@@ -547,7 +547,7 @@ import UIKit
         guard !closing else { return }
         closing = true
         pending?.cancel()
-        hqHidePanel()
+        inkBotHidePanel()
     }
 
     @objc private func tappedOutside(_ recognizer: UITapGestureRecognizer) {
@@ -595,15 +595,15 @@ final class MacKeycap: UILabel {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        font = HQFont.preferred(.footnote)
-        textColor = HQPalette.label2
+        font = InkBotFont.preferred(.footnote)
+        textColor = InkBotPalette.label2
         textAlignment = .center
-        backgroundColor = HQPalette.label.withAlphaComponent(HQAlpha.selected)
-        layer.cornerRadius = HQRadius.chip
+        backgroundColor = InkBotPalette.label.withAlphaComponent(InkBotAlpha.selected)
+        layer.cornerRadius = InkBotRadius.chip
         layer.cornerCurve = .continuous
         clipsToBounds = true
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (cap: MacKeycap, _) in
-            cap.backgroundColor = HQPalette.label.withAlphaComponent(HQAlpha.selected)
+            cap.backgroundColor = InkBotPalette.label.withAlphaComponent(InkBotAlpha.selected)
         }
     }
 
@@ -611,7 +611,7 @@ final class MacKeycap: UILabel {
 
     override var intrinsicContentSize: CGSize {
         let size = super.intrinsicContentSize
-        return CGSize(width: ceil(size.width) + 2 * dp(HQSpace.s6), height: ceil(size.height) + 2 * dp(HQSpace.s2))
+        return CGSize(width: ceil(size.width) + 2 * dp(InkBotSpace.s6), height: ceil(size.height) + 2 * dp(InkBotSpace.s2))
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize { intrinsicContentSize }
@@ -720,7 +720,7 @@ extension MacOpenQuickly {
         case "new-chat":
             // File › New Chat (⌘N): its bot and project, the right pane following (the result used the first bot).
             guard let app = UIApplication.shared.delegate as? AppDelegate else { return false }
-            app.hqNewChat(nil)
+            app.inkBotNewChat(nil)
             return true
         case "new-bot":
             // The sidebar's + New Bot.
@@ -748,22 +748,22 @@ extension MacOpenQuickly {
 extension UIViewController {
     /// [mac-feel] Shows a Mac panel over the window (⌘K, Commands, Models). It is presented at once, so its field has
     /// the caret from the first frame and a key typed straight after the shortcut lands in it; the panel fades in on
-    /// its own once it is on screen (`hqPanelAppeared`). The system's cross-dissolve gave the caret only when it ended and dropped the keys typed before then.
-    func hqShowPanel(_ panel: UIViewController) {
+    /// its own once it is on screen (`inkBotPanelAppeared`). The system's cross-dissolve gave the caret only when it ended and dropped the keys typed before then.
+    func inkBotShowPanel(_ panel: UIViewController) {
         present(panel, animated: false)
     }
 
     /// [mac-feel] From the panel's `viewDidAppear`: its short fade-in. On what the panel holds, where the layers are in
     /// the window (a fade added before that never played) and UIKit's own end of the presentation leaves them alone.
-    func hqPanelAppeared() {
-        view.subviews.forEach { $0.hqFadeIn() }
+    func inkBotPanelAppeared() {
+        view.subviews.forEach { $0.inkBotFadeIn() }
     }
 
     /// [mac-feel] The panel on show goes without a pick (Esc, a click outside): a short fade of its own, taking no more
     /// clicks. A pick does not come here: it dismisses at once, so what was picked opens without waiting for a fade.
-    func hqHidePanel(then done: (() -> Void)? = nil) {
+    func inkBotHidePanel(then done: (() -> Void)? = nil) {
         view.isUserInteractionEnabled = false
-        view.hqFadeOut {
+        view.inkBotFadeOut {
             guard self.presentingViewController != nil, !self.isBeingDismissed else { done?(); return }
             self.dismiss(animated: false, completion: done)
         }

@@ -10,7 +10,7 @@ final class ChatRefineUITests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
         app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugOpenBot", "default",
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugOpenBot", "default",
                                "-hq.chat.toolCallStyle", "bottom",
                                "-dispatch.notifications.asked", "YES"]
         app.launch()

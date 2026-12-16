@@ -39,13 +39,13 @@ public static class MarkdownRenderer
         var time = new Run
         {
             Text = "\u2002" + trailing, FontSize = chatType?.Caption2.Size ?? 11,
-            FontWeight = FontWeights.Normal, Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+            FontWeight = FontWeights.Normal, Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
         };
         if (into.Children.LastOrDefault() is RichTextBlock { Blocks.Count: > 0 } last && last.Blocks[^1] is Paragraph p)
             p.Inlines.Add(time);
         else
             into.Children.Add(new TextBlock { Text = trailing, FontSize = chatType?.Caption2.Size ?? 11, HorizontalAlignment = HorizontalAlignment.Right,
-                Foreground = ThemeBrushes.Get("HQLabel2Brush") });
+                Foreground = ThemeBrushes.Get("InkBotLabel2Brush") });
     }
 
     /// Ambient streaming flag set by `MessageView.Rebuild` while rendering an in-flight assistant turn so Mermaid

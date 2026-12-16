@@ -32,9 +32,9 @@ enum SoundsHapticsPage {
         let page = SettingsPageController(title: title, SoundsHapticsPageView(model: model, router: router, reveal: reveal))
         page.view.accessibilityIdentifier = "settings.sounds-page"
         #if targetEnvironment(macCatalyst)
-        page.view.backgroundColor = HQPalette.paneGroupedPage
+        page.view.backgroundColor = InkBotPalette.paneGroupedPage
         #else
-        page.view.backgroundColor = HQPalette.page
+        page.view.backgroundColor = InkBotPalette.page
         #endif
         return page
     }
@@ -52,14 +52,14 @@ struct SoundsHapticsPageView: View {
                 Section {
                     SoundsHapticsRowsContent(revealed: revealed)
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .accessibilityIdentifier("settings.sounds-list")
             .onAppear { model.refresh() }
             .task {
                 guard let reveal else { return }
                 try? await Task.sleep(for: .milliseconds(350))
-                HQMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
                 revealed = reveal
                 try? await Task.sleep(for: .seconds(1.4))
                 revealed = nil
@@ -110,8 +110,8 @@ struct SoundsHapticsRowsContent: View {
                     Spacer(minLength: 8)
                     Button { CompletionCue.preview(sound) } label: {
                         Image(systemName: "play.circle")
-                            .font(DeviceWord.isMac ? MacIcon.rowFont : Font.hq(.title3))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(DeviceWord.isMac ? MacIcon.rowFont : Font.inkBot(.title3))
+                            .foregroundStyle(Color.inkBotTintText)
                             .frame(minWidth: DeviceWord.isMac ? MacIcon.rowColumn : 44, minHeight: DeviceWord.isMac ? MacIcon.rowColumn : 44)
                             .contentShape(Rectangle())
                     }
@@ -123,7 +123,7 @@ struct SoundsHapticsRowsContent: View {
                             CompletionSoundVariant.preset($0).name
                         }
                         .accessibilityIdentifier("settings.sound")
-                        .hqMacSettingsControl()
+                        .inkBotMacSettingsControl()
                     } else {
                         Picker("Sound", selection: selection) {
                             ForEach(CompletionSoundVariant.presets) { preset in

@@ -156,14 +156,14 @@ struct GuideActions {
 }
 
 #if DEBUG
-/// `-HQDebugGuideOut <folder>` and `-HQDebugGuideFail copy,share,open` (App/Debug/DebugHooks.swift).
+/// `-InkBotDebugGuideOut <folder>` and `-InkBotDebugGuideFail copy,share,open` (App/Debug/DebugHooks.swift).
 enum GuideDebug {
     static func fails(_ action: String) -> Bool {
-        (UserDefaults.standard.string(forKey: "HQDebugGuideFail") ?? "").split(separator: ",").contains { $0 == action }
+        (UserDefaults.standard.string(forKey: "InkBotDebugGuideFail") ?? "").split(separator: ",").contains { $0 == action }
     }
 
     static func record(_ text: String, as name: String) {
-        guard let folder = UserDefaults.standard.string(forKey: "HQDebugGuideOut"), !folder.isEmpty else { return }
+        guard let folder = UserDefaults.standard.string(forKey: "InkBotDebugGuideOut"), !folder.isEmpty else { return }
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         try? text.write(toFile: (folder as NSString).appendingPathComponent(name), atomically: true, encoding: .utf8)
     }

@@ -102,7 +102,7 @@ import UIKit
                 apply(next, request: request, in: host)
             }
         }
-        let root = UIHostingController(rootView: HQScaledRoot(picker))
+        let root = UIHostingController(rootView: InkBotScaledRoot(picker))
         let sheet = ChatSheet.wrap(root, title: String(localized: "Pin \(request.title)"))
         ChatSheet.wrapTitle(root)
         host.present(sheet, animated: true)
@@ -111,14 +111,14 @@ import UIKit
     private static func apply(_ next: [TabChoice], request: Plan, in host: MoreViewController) {
         guard let main = current(request, in: host) else { return }
         TabOrder.setTabs(next, for: request.accountID)
-        guard main.placedTab(tagged: request.target.tag) != nil, main.placedTab(tagged: HQTab.more.rawValue) != nil else {
+        guard main.placedTab(tagged: request.target.tag) != nil, main.placedTab(tagged: InkBotTab.more.rawValue) != nil else {
             // Keep More and the previous tab if the gateway cannot build the requested layout.
             TabOrder.setTabs(request.original, for: request.accountID)
-            HQToast.show(String(localized: "Couldn’t pin \(request.title)"), in: host)
+            InkBotToast.show(String(localized: "Couldn’t pin \(request.title)"), in: host)
             return
         }
         Haptics.play(.selection)
-        HQToast.show("\(request.title) pinned to tabs", symbol: "checkmark.circle", action: (title: "Undo", run: { [weak main] in
+        InkBotToast.show("\(request.title) pinned to tabs", symbol: "checkmark.circle", action: (title: "Undo", run: { [weak main] in
             guard request.canUndo(next, on: main?.services.account?.id, current: TabOrder.tabs(for: request.accountID)) else { return }
             TabOrder.setTabs(request.original, for: request.accountID)
         }), in: host)
@@ -144,13 +144,13 @@ import UIKit
                             HStack(spacing: 12) {
                                 if let image = tab.image {
                                     Image(uiImage: image).renderingMode(.template).resizable().scaledToFit()
-                                        .frame(width: 24, height: 24).foregroundStyle(Color.hqTint).accessibilityHidden(true)
+                                        .frame(width: 24, height: 24).foregroundStyle(Color.inkBotTint).accessibilityHidden(true)
                                 }
-                                HQFormRow(value: String(localized: "Replace"), valueColor: Color.hqTint, valueFont: Font.hq(.subheadline)) {
+                                InkBotFormRow(value: String(localized: "Replace"), valueColor: Color.inkBotTint, valueFont: Font.inkBot(.subheadline)) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(tab.title).foregroundStyle(Color.hqLabel)
+                                        Text(tab.title).foregroundStyle(Color.inkBotLabel)
                                         if tab.unavailable {
-                                            Text("Not on this gateway").font(Font.hqDetail).foregroundStyle(Color.hqLabel2)
+                                            Text("Not on this gateway").font(Font.inkBotDetail).foregroundStyle(Color.inkBotLabel2)
                                         }
                                     }
                                 }
@@ -162,9 +162,9 @@ import UIKit
                         .accessibilityIdentifier("more.pin.replace.\(tab.id.key)")
                     }
                 } header: {
-                    HQSectionLabel { Text("Choose a tab to replace for \(gateway)") }
+                    InkBotSectionLabel { Text("Choose a tab to replace for \(gateway)") }
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
             .settingsList()
             .contentMargins(.top, 12, for: .scrollContent)

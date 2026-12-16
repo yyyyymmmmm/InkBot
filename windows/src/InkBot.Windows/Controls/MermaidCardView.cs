@@ -33,12 +33,12 @@ public sealed partial class MermaidCardView : UserControl
             Text = $"Mermaid · {diagram.KindLabel}",
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
-            Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+            Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
 
-        _copyIcon = new FontIcon { Glyph = "\uE8C8", FontSize = 12, Foreground = ThemeBrushes.Get("HQLabel2Brush") };
+        _copyIcon = new FontIcon { Glyph = "\uE8C8", FontSize = 12, Foreground = ThemeBrushes.Get("InkBotLabel2Brush") };
         _copyButton = new Button
         {
             Content = _copyIcon,
@@ -56,7 +56,7 @@ public sealed partial class MermaidCardView : UserControl
 
         var expandBtn = new Button
         {
-            Content = new FontIcon { Glyph = "\uE740", FontSize = 12, Foreground = ThemeBrushes.Get("HQLabel2Brush") },
+            Content = new FontIcon { Glyph = "\uE740", FontSize = 12, Foreground = ThemeBrushes.Get("InkBotLabel2Brush") },
             Width = 30,
             Height = 28,
             Padding = new Thickness(0),
@@ -115,7 +115,7 @@ public sealed partial class MermaidCardView : UserControl
         {
             Child = stack,
             CornerRadius = new CornerRadius(10),
-            Background = ThemeBrushes.Get("HQCodeFillBrush"),
+            Background = ThemeBrushes.Get("InkBotCodeFillBrush"),
             BorderBrush = ThemeBrushes.Get("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
         };

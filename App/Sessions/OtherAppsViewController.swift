@@ -38,10 +38,10 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page            // the list's page colour, in each look and theme
+        view.backgroundColor = InkBotPalette.page            // the list's page colour, in each look and theme
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        collectionView.backgroundColor = HQPalette.page
+        collectionView.backgroundColor = InkBotPalette.page
         collectionView.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.accessibilityIdentifier = "otherApps.list"
@@ -49,7 +49,7 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
         PageBackdrop.install(in: self, clearing: [collectionView]).onCardsChange = { [weak self] in BackdropCards.redraw(self?.dataSource) }   // [backdrop] Theme › App Background
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulledToRefresh() }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
         configureDataSource()
         lookObserver = NotificationCenter.default.addObserver(forName: Theme.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -95,7 +95,7 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
                 return organizer.trailingActions(for: session)
             }
             config.springRows(in: self?.collectionView)
-            config.separatorConfiguration.color = HQPalette.separator
+            config.separatorConfiguration.color = InkBotPalette.separator
             config.itemSeparatorHandler = { [weak self] indexPath, separator in
                 var separator = separator
                 separator.topSeparatorVisibility = .hidden
@@ -140,7 +140,7 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
                 SessionRowView(session: displayed, ownerName: owner.name, ownerHead: owner.head,
                                time: ListTime.string(session.lastActive), busy: busy, detail: detail, muted: muted,
                                titleLines: 2, onMore: onMore)
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "session-row-\(session.id)"
             cell.configurationUpdateHandler = { cell, state in
@@ -149,7 +149,7 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }   // [desktoplook2]
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -159,7 +159,7 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
             let section = self.sections[indexPath.section]
             let title = section.title, source = section.source
             let first = indexPath.section == 0
-            header.contentConfiguration = UIHostingConfiguration { SessionDateHeaderView(title: title, source: source, first: first) }.hqMargins().margins(.all, 0)
+            header.contentConfiguration = UIHostingConfiguration { SessionDateHeaderView(title: title, source: source, first: first) }.inkBotMargins().margins(.all, 0)
             header.backgroundConfiguration = .clear()
         }
         dataSource = UICollectionViewDiffableDataSource<String, String>(collectionView: collectionView) { collectionView, indexPath, id in
@@ -211,14 +211,14 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
         if !changed.isEmpty { snapshot.reconfigureItems(changed) }
         if redrawAll { snapshot.reloadSections(snapshot.sectionIdentifiers) }
         signatures = next
-        dataSource.apply(snapshot, animatingDifferences: animated && !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: animated && !InkBotMotion.reduced)
         let rings = Set(rows.filter { SessionRowView.showsArc($0, busy: list.isBusy(SessionsViewController.key($0))) }.map(SessionsViewController.key))
         if rings != ringedKeys {
             ringedKeys = rings
             if !Theme.isDesktop { collectionView.collectionViewLayout.invalidateLayout() }
         }
         if rows.isEmpty {
-            var empty = UIContentUnavailableConfiguration.empty().hqScaled()
+            var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
             empty.image = UIImage(systemName: "tray")
             empty.text = "No Chats From Other Apps"
             contentUnavailableConfiguration = BackdropState.wrap(empty)   // [backdrop-cards]

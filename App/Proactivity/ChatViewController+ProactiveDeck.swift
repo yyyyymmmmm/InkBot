@@ -166,7 +166,7 @@ import UIKit
         closeHideOffer(scope: scope, redraw: false)
         markHidden(id, scope: scope)
         if let client { notifyAction(client: client, profile: profile, scope: scope, cardId: id, start: false) }
-        let timed = !HQAccessibility.voiceOver
+        let timed = !InkBotAccessibility.voiceOver
         let timer = Task { [weak self] in
             guard timed else { return }
             try? await Task.sleep(for: .seconds(ProactiveDeckCards.undoSeconds))
@@ -453,7 +453,7 @@ extension ChatViewController {
             guard let self else { return }
             self.rebuildProactiveDecks(also: card.messageId)
             if !restored {
-                HQToast.show(ProactivityBeta.undoFailedWords, in: self, identifier: "proactive.deck.hidden")
+                InkBotToast.show(ProactivityBeta.undoFailedWords, in: self, identifier: "proactive.deck.hidden")
             }
         }
         // The pill goes now, even while the plugin is still answering (no-op when the card is already back).
@@ -472,7 +472,7 @@ extension ChatViewController {
             let rect = view.convert(cell.bounds, from: cell)
             if rect.minY >= view.safeAreaInsets.top && rect.maxY <= composer.frame.minY { return true }
         }
-        tableView.scrollToRow(at: path, at: .middle, animated: !HQMotion.reduced)
+        tableView.scrollToRow(at: path, at: .middle, animated: !InkBotMotion.reduced)
         return true
     }
 }

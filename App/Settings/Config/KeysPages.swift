@@ -261,12 +261,12 @@ struct EnvKeyRow: View {
                 router.push(label, EnvKeyEditor(key: info.key, label: label, model: model))
             } label: {
                 let stacked = typeSize.isAccessibilitySize
-                let labelColor = held && DeviceWord.isMac ? Color.hqLabel2 : Color.hqLabel
+                let labelColor = held && DeviceWord.isMac ? Color.inkBotLabel2 : Color.inkBotLabel
                 if stacked {
                     HStack(spacing: dp(12)) {
                         VStack(alignment: .leading, spacing: dp(2)) {
                             Text(label).foregroundStyle(labelColor).fixedSize(horizontal: false, vertical: true)
-                            Text(stateText).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                            Text(stateText).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                         }
                         Spacer(minLength: 8)
                         SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
@@ -282,7 +282,7 @@ struct EnvKeyRow: View {
                         Spacer(minLength: 12)
                         HStack(spacing: dp(4)) {
                             Text(stateText)
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
@@ -291,7 +291,7 @@ struct EnvKeyRow: View {
                     .contentShape(Rectangle())
                 }
             }
-            .hqMacFormRowHeight()
+            .inkBotMacFormRowHeight()
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("env-key.\(info.key)")
             // [provider-add] Owner 2026-11-04 ("i need to remove them"): Remove Key from the list, asked first as on
@@ -358,7 +358,7 @@ struct EnvNumberRow: View {
                     .keyboardType(.numberPad)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .hqMacFieldBox()
+                    .inkBotMacFieldBox()
                     .frame(width: MacForm.numberWidth)
                     .opacity(enabled ? 1 : 0.45)
                     .focused($focused)
@@ -367,7 +367,7 @@ struct EnvNumberRow: View {
                     .accessibilityLabel(label)
                     .accessibilityIdentifier("env-number.\(info.key)")
                 if let problem {
-                    Text(problem).font(MacType.footnoteFont).foregroundStyle(Color.hqRed)
+                    Text(problem).font(MacType.footnoteFont).foregroundStyle(Color.inkBotRed)
                 }
             }
         }
@@ -435,7 +435,7 @@ struct EnvSwitchRow: View {
                 MacFormRow(label: label) {
                     unknownMenu(word: shown) { MacPopUpFace(text: shown) }
                         .menuStyle(.button)
-                        .buttonStyle(HQPressStyle.popUp)   // [mac] Stress test 2026-10-28 round 8: no second fade
+                        .buttonStyle(InkBotPressStyle.popUp)   // [mac] Stress test 2026-10-28 round 8: no second fade
                 }
                 .accessibilityHint(text)
                 .help(text)
@@ -444,17 +444,17 @@ struct EnvSwitchRow: View {
                 let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: 0))
                 layout {
                     Text(label)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(stacked ? nil : 1)
                         .layoutPriority(1)
                     if !stacked { Spacer(minLength: 12) }
                     unknownMenu(word: word) {
                         HStack(spacing: dp(4)) {
                             Text(word).lineLimit(1)
-                            Image(systemName: "chevron.up.chevron.down").font(Font.hq(.caption, weight: .semibold))
+                            Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption, weight: .semibold))
                                 .accessibilityHidden(true)
                         }
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -503,7 +503,7 @@ struct EnvKeyEditor: View {
     /// UX #203: asked first, as Capabilities does; the saved value can't be got back from here. [provider-add] Also from
     /// the key's row on Settings › Providers.
     static func confirmRemove(_ key: String, label: String, model: EnvKeysModel) {
-        let presenter = UIApplication.shared.hqKeyWindow?.rootViewController   // [mac] the Settings window when it's in front (Mac polish #36)
+        let presenter = UIApplication.shared.inkBotKeyWindow?.rootViewController   // [mac] the Settings window when it's in front (Mac polish #36)
         TextPrompt.confirm(title: String(localized: "Remove \(label)?"), message: removeFooter(key, model: model), action: String(localized: "Remove Key"), from: presenter) {
             Task { if await model.remove(key) { Haptics.play(.success) } }
         }
@@ -525,8 +525,8 @@ struct EnvKeyEditor: View {
     private func providerStatus(_ info: EnvVarInfo) -> some View {
         HStack(spacing: dp(12)) {
             ModelSettingsIcon(provider: ProviderList.slug(forKeys: [info], catalog: []), symbol: "key")
-            HQFormRow(value: info.isSet ? String(localized: "Key saved") : String(localized: "Not Set")) {
-                Text(EnvKeys.providerName(info)).foregroundStyle(Color.hqLabel)
+            InkBotFormRow(value: info.isSet ? String(localized: "Key saved") : String(localized: "Not Set")) {
+                Text(EnvKeys.providerName(info)).foregroundStyle(Color.inkBotLabel)
             }
         }
         .accessibilityElement(children: .combine)
@@ -550,8 +550,8 @@ struct EnvKeyEditor: View {
                 if info.isSet {
                     if let value = model.revealed[key] {
                         Text(value)
-                            .font(Font.hqMono(.footnote))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBotMono(.footnote))
+                            .foregroundStyle(Color.inkBotLabel)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("env-editor.value")
                         Button("Copy") {
@@ -573,9 +573,9 @@ struct EnvKeyEditor: View {
                         }
                     }
                 }
-            } header: { HQSectionLabel {
-                if !provider { Text(key).textCase(nil).font(Font.hqMono(.footnote)) }
-            } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel {
+                if !provider { Text(key).textCase(nil).font(Font.inkBotMono(.footnote)) }
+            } } footer: { InkBotSectionFooter {
                 if info.isSet, model.revealed[key] == nil, model.canReveal {   // [morepages]
                     Text("Show a saved key a few times a minute at most; each look is logged.")
                 }
@@ -597,8 +597,8 @@ struct EnvKeyEditor: View {
                 .accessibilityIdentifier("env-editor.field")
                 if let problem {
                     Text(problem)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("env-editor.validation")
                 }
@@ -614,13 +614,13 @@ struct EnvKeyEditor: View {
                 }
                 .disabled(model.readOnly || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || problem != nil || model.busy.contains(key))
                 .accessibilityIdentifier("env-editor.save")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 if provider {
-                    Text(key).textCase(nil).font(Font.hqMono(.footnote))
+                    Text(key).textCase(nil).font(Font.inkBotMono(.footnote))
                 } else {
                     Text(info.isSet ? String(localized: "Replace") : String(localized: "Add"))
                 }
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 let note = EnvKeys.description(info.description)
                 Text(note.isEmpty ? EnvKeys.fallbackDescription(for: key) : note)
             } }
@@ -644,11 +644,11 @@ struct EnvKeyEditor: View {
                     }
                     .disabled(model.readOnly || model.busy.contains(key))
                     .accessibilityIdentifier("env-editor.remove")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(removeFooter)
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         list.inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .onChange(of: draft) { _, _ in saved = false }
@@ -690,24 +690,24 @@ struct KeysPageView: View {
                 let tools = EnvKeys.toolKeys(model.vars)
                 let other = EnvKeys.otherKeys(model.vars)
                 Section {
-                    if tools.isEmpty { Text("No tool keys on this gateway.").foregroundStyle(Color.hqLabel2) }
+                    if tools.isEmpty { Text("No tool keys on this gateway.").foregroundStyle(Color.inkBotLabel2) }
                     ForEach(tools, id: \.key) { EnvKeyRow(info: $0, model: model, router: router) }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Tools")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text("Keys your bots’ tools use (web search, image generation, voice…).")
                 } }
                 Section {
-                    if other.isEmpty { Text("No other keys on this gateway.").foregroundStyle(Color.hqLabel2) }
+                    if other.isEmpty { Text("No other keys on this gateway.").foregroundStyle(Color.inkBotLabel2) }
                     ForEach(other, id: \.key) { EnvKeyRow(info: $0, model: model, router: router) }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Other Keys")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     // Stress test 2026-10-28 #100, round 2 (both): where keys are saved is said once, at the bottom of the page.
                     Text("Other settings stored as keys, like proxies and messaging defaults. Every key on this page is saved on \(HostWord.localizedPhrase).")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         // Stress test 2026-10-28 #84, round 2 (both): set numbers and on/off keys are read so their rows show the value.

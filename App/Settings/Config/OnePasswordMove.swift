@@ -133,10 +133,10 @@ struct OnePasswordMoveView: View {
             case .found(let matches): found(matches)
             case .moving: LoadingSection(text: String(localized: "Moving it…"))
             case .done(let vault):
-                Section { Label("Moved to \(vault)", systemImage: "checkmark.circle.fill").foregroundStyle(Color.hqLabel) }
+                Section { Label("Moved to \(vault)", systemImage: "checkmark.circle.fill").foregroundStyle(Color.inkBotLabel) }
             case .failed(let why, _): failed(why)
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in
@@ -156,9 +156,9 @@ struct OnePasswordMoveView: View {
     @ViewBuilder private func signIn(_ why: String?) -> some View {
         Section {
             Text("Your bots can’t read your \(model.site) login where it is in 1Password. Sign in below to find it. You’ll see the login and approve before anything moves, and only that one login moves, into your \(model.vault) vault.")
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityIdentifier("onepassword.move.words")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("\(model.site) Login")
         } }
         Section {
@@ -169,9 +169,9 @@ struct OnePasswordMoveView: View {
                 .onSubmit(send)
                 .accessibilityIdentifier("onepassword.move.password")
             if let why {
-                Text(why).font(Font.hq(.subheadline)).foregroundStyle(Color.hqRed)
+                Text(why).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotRed)
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             #if targetEnvironment(macCatalyst)
             Text("Click the box and fill it from 1Password, or type your password.")
             #else
@@ -180,7 +180,7 @@ struct OnePasswordMoveView: View {
         } }
         Section {
             Button("Find My Login", action: send)
-                .font(Font.hq(.body, weight: .semibold))
+                .font(Font.inkBot(.body, weight: .semibold))
                 .disabled(password.isEmpty)
                 .accessibilityIdentifier("onepassword.move.find")
             Button("Type It Instead", action: typeInstead)
@@ -205,14 +205,14 @@ struct OnePasswordMoveView: View {
                 } label: {
                     HStack(spacing: dp(10)) {
                         VStack(alignment: .leading, spacing: dp(2)) {
-                            Text(match.title).foregroundStyle(Color.hqLabel).lineLimit(1)
+                            Text(match.title).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                             if !match.user.isEmpty {
-                                Text(match.user).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                                Text(match.user).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                             }
                         }
                         Spacer(minLength: 8)
-                        Text(match.vault).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1)
-                        Image(systemName: "checkmark").font(Font.hq(.body, weight: .semibold))
+                        Text(match.vault).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                        Image(systemName: "checkmark").font(Font.inkBot(.body, weight: .semibold))
                             .opacity(model.picked == match.id ? 1 : 0).accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
@@ -220,9 +220,9 @@ struct OnePasswordMoveView: View {
                 .accessibilityIdentifier("onepassword.move.item.\(match.title)")
                 .accessibilityAddTraits(model.picked == match.id ? .isSelected : [])
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text(matches.count == 1 ? String(localized: "Your \(model.site) Login") : String(localized: "Your \(model.site) Logins"))
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if let match = matches.first(where: { $0.id == model.picked }) {
                 Text(OnePasswordAllowWire.moveLine(match, to: model.vault))
             } else {
@@ -231,7 +231,7 @@ struct OnePasswordMoveView: View {
         } }
         Section {
             Button("Move to \(model.vault)") { model.move() }
-                .font(Font.hq(.body, weight: .semibold))
+                .font(Font.inkBot(.body, weight: .semibold))
                 .disabled(model.picked == nil)
                 .accessibilityIdentifier("onepassword.move.approve")
             Button("Type It Instead", action: typeInstead)
@@ -240,7 +240,7 @@ struct OnePasswordMoveView: View {
 
     @ViewBuilder private func failed(_ why: String) -> some View {
         Section {
-            Text(why).foregroundStyle(Color.hqLabel).accessibilityIdentifier("onepassword.move.failure")
+            Text(why).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("onepassword.move.failure")
             Button("Try Again") { model.again() }
             Button("Type It Instead", action: typeInstead)
         }

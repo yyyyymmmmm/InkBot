@@ -38,7 +38,7 @@ are still open there (same marks as assigned). Native line numbers quoted in §2
 | L184 "Waking up…" | The rule exists (`HermesKit/Model/RosterRules.swift:120-123`, `BotStore.secondLine(for:opening:)` at `BotStore.swift:380-384`), nothing calls it with a real `opening` | Wire it per bot with the 1 s grace |
 | L210 Recent Activity | `BotStore.recentChats(name:limit:)` (`HermesKit/Store/BotStore+Extras.swift:130-160`) and Bot Info's list exist; talk added the intro's role, description and Talk / Bot Info capsules (`App/Chat/ChatPlaceholderView.swift`) | The empty Bot Chat does not show the list |
 | L189 "Not Delivered:" | sessions built the store: `HermesKit/Chat/LostSends.swift` (persisted per account, purged on sign-out), fed by `LiveChatSession.markUnconfirmed` → `noteLostSend`, and `SessionPending` (`HermesKit/Contracts+sessions.swift:63-75`) gives the prefix | Only the Bots row: read the same store for the bot's Bot Chat |
-| L161 swipe peek | sessions built it for the Sessions list (`App/Sessions/SessionsViewController.swift:823-890`, key `hqn.sessions.swipePeek`, debug args `-HQDebugNoSwipePeek`, `-HQDebugResetSwipePeek`, `-HQDebugPeekHold`) | The same on the Bots list, sharing the code |
+| L161 swipe peek | sessions built it for the Sessions list (`App/Sessions/SessionsViewController.swift:823-890`, key `hqn.sessions.swipePeek`, debug args `-InkBotDebugNoSwipePeek`, `-InkBotDebugResetSwipePeek`, `-InkBotDebugPeekHold`) | The same on the Bots list, sharing the code |
 | L237 Undo pill | talk built the away pill and the hook: `TalkAwayPill.isShowing`, `TalkAwayPill.changed` (`hq.talk.pill.changed`), `TalkAwayPill.frameInWindow` (`App/Chat/Voice/TalkAwayPill.swift`) | The Undo pill does not read them yet; its clock restarts in full after a hold instead of resuming |
 | L128 switcher label | `GatewayTitleSwitcher.swift:94` already says "<page>, on <gateway>, N new on other gateways" | Switching and offline wording, the double "Bots" reading |
 
@@ -91,7 +91,7 @@ are still open there (same marks as assigned). Native line numbers quoted in §2
    `openChat(bot:from:)`. A group row's pick goes through groups' open (`BotsViewController.swift:812-818`) under the
    same "newest pick wins" rule. Acceptance for L174 and L227 runs on the phone simulator and once on an iPad simulator
    (`UITests/ipad` shows how to launch two panes; create "HQN-m9-botslist-pad" only for that run, shut it down after).
-7. **§16 Undo pill (L237).** No `BottomAccessoryArbiter`, no stand-in view, no `-HQDebugAwayPill`. `UndoPill` reads
+7. **§16 Undo pill (L237).** No `BottomAccessoryArbiter`, no stand-in view, no `-InkBotDebugAwayPill`. `UndoPill` reads
    `TalkAwayPill.isShowing` and observes `TalkAwayPill.changed`. Everything else in §16 stands (pending while the away
    pill shows, fade and keep the remainder if it appears, resume not restart after a hold — `restartTimer()` at
    `UndoPill.swift:150-158` restarts in full today, which is the bug to fix). groups' `showsUndo: false` notice
@@ -116,8 +116,8 @@ are still open there (same marks as assigned). Native line numbers quoted in §2
     new ones: `/__fixture/subagents` as in `scripts/fixtures/activity-gateway.py`, lost sends as
     `scripts/fixtures/sessions-gateway.py` drops them, two labelled gateways as `settings-gateway.py`. The script and
     test names in §1.2 stand. Port map unchanged (10040–10044 builders, 10045–10049 stress).
-12. **Fonts and colours.** desktoplook and a11y moved the app to `Font.hq(…)` / `HQFont` and `Color.hqLabel`,
-    `hqLabel2`, `HQPalette`. Every new label in this stream uses them (no raw `.font(.footnote)`, no `UIColor.label`),
+12. **Fonts and colours.** desktoplook and a11y moved the app to `Font.inkBot(…)` / `InkBotFont` and `Color.inkBotLabel`,
+    `inkBotLabel2`, `InkBotPalette`. Every new label in this stream uses them (no raw `.font(.footnote)`, no `UIColor.label`),
     or the desktoplook and a11y suites will flag it.
 
 ## 0B. Closest first
@@ -412,7 +412,7 @@ native behaviour every iOS list has, and a second scroller would fight it.
 
 **Fixture.** §1.2 on 10040 (14 bots, two sections) and `/__fixture/roster {"bots":60}` for a long list.
 
-**Acceptance.** `testL4_dragScrolls` (launch without `-HQDebugNoDrag`): hold the first unassigned row (touch path:
+**Acceptance.** `testL4_dragScrolls` (launch without `-InkBotDebugNoDrag`): hold the first unassigned row (touch path:
 first point repeated twice with 450 ms, the recipe in `row-drag-sections.md`), drag to 40 pt above the tab bar and
 hold 2 s → the last section's header becomes hittable; release on it → the bot is filed there (one write). Same
 upward from the bottom of a 60-bot list to the top. At accessibility size AX3 too.
@@ -426,7 +426,7 @@ not parked) slides to hint at its swipe actions, once per install; the flag (`di
 if the peek actually ran.
 
 > Revision 2: §0A item 2 replaces the file, key, timing and debug-argument details below (shared `App/Kit/SwipePeek.swift`,
-> key `hqn.bots.swipePeek`, the Sessions timings, `-HQDebugResetSwipePeek`). The conditions and DECISIONs stand.
+> key `hqn.bots.swipePeek`, the Sessions timings, `-InkBotDebugResetSwipePeek`). The conditions and DECISIONs stand.
 
 **Native design.** `App/Bots/SwipePeek.swift`, called from `BotsViewController.viewDidAppear`:
 - Conditions, all required: `UserDefaults` key `hq.bots.swipePeeked` is false; the list has at least one ordinary row
@@ -444,13 +444,13 @@ if the peek actually ran.
 - **DECISION:** with Reduce Motion or VoiceOver on, no peek and the flag stays unset (it may run later if they are
   turned off). Reason: the peek is only a motion hint; VoiceOver already lists the row's actions.
 - **DECISION:** the key is device-wide, not per gateway. Reason: "once per install" on web.
-- Debug: `-HQDebugResetPeek YES` clears the key at launch (tests only).
+- Debug: `-InkBotDebugResetPeek YES` clears the key at launch (tests only).
 
 **Wire.** None.
 
 **Acceptance.** `testL5_swipePeek`: fresh install → within 3 s of the list showing, the first row's frame minX has
 been < its resting value (sample its frame every 100 ms) and is back at rest by 3 s; relaunch → never moves in 4 s.
-With `-UIAccessibilityReduceMotionEnabled YES` (or the debug flag `-HQDebugReduceMotion YES` if the system flag is not
+With `-UIAccessibilityReduceMotionEnabled YES` (or the debug flag `-InkBotDebugReduceMotion YES` if the system flag is not
 honoured) on a fresh install → never moves and a later normal launch does peek. A tap during the peek opens the chat
 normally.
 
@@ -548,7 +548,7 @@ message", fallback "Needs attention".
   5. provider_quota_limit: `quota|out of funds|insufficient (credits?|funds|balance)|payment required|\b402\b|billing`
   6. agent_blocked: `\bblocked\b`
   7. else nil.
-- Words on the row (orange, `Color.hqOrange`, no spinner):
+- Words on the row (orange, `Color.inkBotOrange`, no spinner):
 
   | Class | Row text |
   |---|---|
@@ -940,7 +940,7 @@ into a chat, or lands on Sessions or More, can ask for these before the first ro
 
 **Fixture.** §1.2 on 10040 with `/__fixture/latency {"ms":2500}` (a slow first roster).
 
-**Acceptance.** `testL15_noBotsPage`: launch with `-HQDebugStartTab sessions` (new debug argument: selects that tab
+**Acceptance.** `testL15_noBotsPage`: launch with `-InkBotDebugStartTab sessions` (new debug argument: selects that tab
 before first appearance) → open a session's chat → its header › Bot Info → Edit Bot → the page opens, rename, Save →
 one write. Bot Info › Section › New Section… → the name alert → the section exists when the Bots tab is first shown.
 Launch restored into a chat (kill inside a chat, relaunch) with 2.5 s latency: Bot Info › Message within the first
@@ -978,7 +978,7 @@ announcement, replace-on-show. No yielding.
   the pill or its Undo button; the duration is chosen from `preferredContentSizeCategory.isAccessibilityCategory` at
   show time; the pill grows to two lines at accessibility sizes; the Undo button's label is
   `"<label>. <way back> Undo"`; the announcement posts once.
-- **DECISION:** until talk merges, the closure stays `{ false }` and a debug argument `-HQDebugAwayPill YES` installs a
+- **DECISION:** until talk merges, the closure stays `{ false }` and a debug argument `-InkBotDebugAwayPill YES` installs a
   plain stand-in view above the tab bar with a debug toggle, used only by the test below. Reason: planner note —
   "build the priority rule against a hook and say so in the report." The row is ticked for the rule; the real pairing
   is re-checked when talk lands.
@@ -988,7 +988,7 @@ announcement, replace-on-show. No yielding.
 **Acceptance.** Unit (`Tests/UndoPillTests.swift`, injected clock): 4 s vs 8 s; pause/resume keeps the remainder;
 pending while away is showing; replaced by a newer pill; dropped when the host goes. `testL16_undoPill`: hide a bot →
 the pill "Hidden" is there at 3 s and gone by 5.5 s; at AX3, there at 7 s; press and hold it for 6 s → still there,
-gone ~4 s after release; with `-HQDebugAwayPill YES` and the stand-in on, hide a bot → no Undo pill; turn the
+gone ~4 s after release; with `-InkBotDebugAwayPill YES` and the stand-in on, hide a bot → no Undo pill; turn the
 stand-in off → the pill appears and lasts its full time; Undo restores the bot.
 
 ---
@@ -1153,7 +1153,7 @@ Record for each item: pass/fail, a screenshot or a number, and the build's commi
   and still counts as shown; sheets stay; dirty text is kept; the Undo pill's clock keeps the remainder (does not
   restart, does not expire while backgrounded for less than its remainder); statuses are right within one poll of
   returning.
-- Low Power Mode on (`-HQDebugLowPower YES` if the simulator cannot toggle it): background-work polls at 15 s.
+- Low Power Mode on (`-InkBotDebugLowPower YES` if the simulator cannot toggle it): background-work polls at 15 s.
 
 **Relaunch**
 - Kill and relaunch during each state above. Expected after relaunch: "Not Delivered:" still on its row; attention

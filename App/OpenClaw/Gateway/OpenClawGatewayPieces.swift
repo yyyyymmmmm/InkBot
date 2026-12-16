@@ -181,8 +181,8 @@ struct OpenClawGatewayMeter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             Text(label)
-                .font(Font.hqSystem(.caption2, design: .monospaced))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             OpenClawGatewayBar(fraction: fraction, tone: tone)
@@ -250,7 +250,7 @@ struct OpenClawGatewaySparkline: View {
                     }
                     .stroke(tone.color, style: StrokeStyle(lineWidth: dp(1.5), lineCap: .round, lineJoin: .round))
                 } else {
-                    Rectangle().fill(OCColor.divider).frame(height: HQShape.hairline)
+                    Rectangle().fill(OCColor.divider).frame(height: InkBotShape.hairline)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
@@ -276,16 +276,16 @@ struct OpenClawGatewayDisclosure: View {
 
     var body: some View {
         Button {
-            if HQMotion.reduced { isOpen.toggle() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { isOpen.toggle() } }
+            if InkBotMotion.reduced { isOpen.toggle() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { isOpen.toggle() } }
         } label: {
             HStack(spacing: dp(6)) {
                 Image(systemName: "arrowtriangle.right.fill")
-                    .font(Font.hq(.caption2))
+                    .font(Font.inkBot(.caption2))
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .accessibilityHidden(true)
-                Text(title).font(Font.hq(.footnote))
+                Text(title).font(Font.inkBot(.footnote))
             }
-            .foregroundStyle(Color.hqLabel2)
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.vertical, dp(4))
             .contentShape(Rectangle())
         }

@@ -109,11 +109,11 @@ it has one), with the bot's name under it. Its hidden seed draws nothing.
 
 - Unit: `Tests/Chat/ThreadsTests.swift` (seed, anchor, open/folded, rows, layout); `Tests/Chat/ThreadBusySendTests.swift`
   (explicit handover hooks) and `Tests/Chat/ServerQueueTests.swift` (the normal send path).
-- No gateway: `-HQDemoChat 12 -HQDemoAutoOpen -HQDemoThreads [later]` with `-HQDemoSend <request> -HQDemoHoldStep
-  -HQDemoDraft <question> -HQDemoThreadTap <s>` and `-HQDemoThreadOpen <s>` (`App/Chat/Threads/ThreadsDemo.swift`).
+- No gateway: `-InkBotDemoChat 12 -InkBotDemoAutoOpen -InkBotDemoThreads [later]` with `-InkBotDemoSend <request> -InkBotDemoHoldStep
+  -InkBotDemoDraft <question> -InkBotDemoThreadTap <s>` and `-InkBotDemoThreadOpen <s>` (`App/Chat/Threads/ThreadsDemo.swift`).
 - Stand-in gateway: `scripts/fixtures/sessions-gateway.py` keeps a new chat's parent and seed, and
   `/__fixture/mode {"prompts":"hold","threads":"reply","answer":"…"}` holds the main reply while a thread answers;
-  the app: `-HQDebugOpenBot default -HQDebugSend <request> -HQDebugThread <question> [-HQDebugThreadOpen <s>]`.
+  the app: `-InkBotDebugOpenBot default -InkBotDebugSend <request> -InkBotDebugThread <question> [-InkBotDebugThreadOpen <s>]`.
 - §9 in the app: `UITests/sessions/SessionsTests+BusyThread.swift` on that stand-in with `{"owned":true}` (every chat
   that is not a thread refuses prompts as one held by a scheduled job does).
 

@@ -366,7 +366,7 @@ import UIKit
         let page = QuickActionsViewController(inSheet: false)
         page.loadViewIfNeeded()
         let grid = try #require(descendants(page.view).first { $0.accessibilityIdentifier == "quick-actions.grid" } as? UICollectionView)
-        let refresh = try #require(grid.hqKeyRefresh)
+        let refresh = try #require(grid.inkBotKeyRefresh)
         #expect(refresh.allControlEvents.contains(.valueChanged))
         #if targetEnvironment(macCatalyst)
         #expect(grid.refreshControl == nil)

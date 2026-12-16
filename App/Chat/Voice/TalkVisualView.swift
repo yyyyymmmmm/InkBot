@@ -85,7 +85,7 @@ final class TalkVisualView: UIView {
     func setLevel(_ level: Double) {
         self.level = max(0, min(1, level.isFinite ? level : 0))
         guard mode == .listening || mode == .speaking else { return }
-        layoutBars(animated: !HQMotion.reduced)
+        layoutBars(animated: !InkBotMotion.reduced)
     }
 
     private func height(_ index: Int) -> CGFloat {
@@ -150,14 +150,14 @@ final class TalkVisualView: UIView {
             dot.removeAnimation(forKey: "pulse")
             dot.opacity = 0.9
             // Still under Reduce Motion (§6.1), or while detached / hidden / backgrounded.
-            guard mode == .dots, !HQMotion.reduced, window != nil, !isHidden, AppVisibility.shared.isVisible else { continue }
+            guard mode == .dots, !InkBotMotion.reduced, window != nil, !isHidden, AppVisibility.shared.isVisible else { continue }
             let pulse = CAKeyframeAnimation(keyPath: "opacity")
             pulse.values = [0.3, 1, 0.3, 0.3]
             pulse.keyTimes = [0, 0.25, 0.5, 1]
             pulse.duration = 1.2
             pulse.beginTime = CACurrentMediaTime() + Double(index) * 0.2
             pulse.repeatCount = .infinity
-            pulse.preferredFrameRateRange = HQMotion.pulseFrameRate
+            pulse.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             dot.add(pulse, forKey: "pulse")
         }
         setNeedsLayout()

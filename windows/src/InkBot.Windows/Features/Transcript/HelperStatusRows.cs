@@ -392,10 +392,10 @@ public static class HelperStatusRows
 
         var dotBrushKey = child.Status switch
         {
-            SubagentStatus.Completed => "HQGreenBrush",
-            SubagentStatus.Failed => "HQRedBrush",
-            SubagentStatus.Interrupted => "HQOrangeBrush",
-            SubagentStatus.Running => "HQTintBrush",
+            SubagentStatus.Completed => "InkBotGreenBrush",
+            SubagentStatus.Failed => "InkBotRedBrush",
+            SubagentStatus.Interrupted => "InkBotOrangeBrush",
+            SubagentStatus.Running => "InkBotTintBrush",
             _ => "TextFillColorSecondaryBrush",
         };
         var text = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
@@ -485,7 +485,7 @@ public static class HelperStatusRows
             {
                 Glyph = StepGlyph(entry),
                 FontSize = 11,
-                Foreground = ThemeBrushes.Get(entry.IsError ? "HQRedBrush" : newest ? "HQTintBrush" : "TextFillColorSecondaryBrush"),
+                Foreground = ThemeBrushes.Get(entry.IsError ? "InkBotRedBrush" : newest ? "InkBotTintBrush" : "TextFillColorSecondaryBrush"),
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 2, 0, 0),
             });
@@ -495,7 +495,7 @@ public static class HelperStatusRows
                 Text = entry.Text,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = ThemeBrushes.Get(entry.IsError ? "HQRedBrush" : newest ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"),
+                Foreground = ThemeBrushes.Get(entry.IsError ? "InkBotRedBrush" : newest ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"),
             };
             Grid.SetColumn(text, 1);
             row.Children.Add(text);

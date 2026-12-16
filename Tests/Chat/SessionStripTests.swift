@@ -386,16 +386,16 @@ struct SessionStripTests {
         }
 
         let defaults = UserDefaults.standard
-        let priorPanes = defaults.object(forKey: "HQMacInspectorOpenPanes")
-        let priorTab = defaults.object(forKey: "HQMacInspectorTab")
-        let priorShown = defaults.object(forKey: "HQMacInspectorShown")
+        let priorPanes = defaults.object(forKey: "InkBotMacInspectorOpenPanes")
+        let priorTab = defaults.object(forKey: "InkBotMacInspectorTab")
+        let priorShown = defaults.object(forKey: "InkBotMacInspectorShown")
         defer {
-            if let priorPanes { defaults.set(priorPanes, forKey: "HQMacInspectorOpenPanes") } else { defaults.removeObject(forKey: "HQMacInspectorOpenPanes") }
-            if let priorTab { defaults.set(priorTab, forKey: "HQMacInspectorTab") } else { defaults.removeObject(forKey: "HQMacInspectorTab") }
-            if let priorShown { defaults.set(priorShown, forKey: "HQMacInspectorShown") } else { defaults.removeObject(forKey: "HQMacInspectorShown") }
+            if let priorPanes { defaults.set(priorPanes, forKey: "InkBotMacInspectorOpenPanes") } else { defaults.removeObject(forKey: "InkBotMacInspectorOpenPanes") }
+            if let priorTab { defaults.set(priorTab, forKey: "InkBotMacInspectorTab") } else { defaults.removeObject(forKey: "InkBotMacInspectorTab") }
+            if let priorShown { defaults.set(priorShown, forKey: "InkBotMacInspectorShown") } else { defaults.removeObject(forKey: "InkBotMacInspectorShown") }
         }
         defaults.set([MacInspector.Tab.steps.rawValue, MacInspector.Tab.files.rawValue, MacInspector.Tab.info.rawValue, MacInspector.Tab.chats.rawValue],
-                     forKey: "HQMacInspectorOpenPanes")
+                     forKey: "InkBotMacInspectorOpenPanes")
 
         let inspector = MacInspector()
         inspector.loadViewIfNeeded()

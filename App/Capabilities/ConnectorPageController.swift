@@ -65,15 +65,15 @@ struct ConnectorRow: View {
                     CatalogLogo(server: server, entry: entry, size: Theme.isDesktop ? 34 : 42)
                 }
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
             .accessibilityValue(fromCache || subtitle == Self.words(server) ? "" : Self.words(server))
             .accessibilityIdentifier("connector-row-\(server.name)")
             if switchable {
                 Toggle("", isOn: Binding(get: { server.enabled }, set: { toggle($0) }))
                     .labelsHidden()
-                    .hqMacRowSwitch()
-                    .tint(Color.hqTintFill)
+                    .inkBotMacRowSwitch()
+                    .tint(Color.inkBotTintFill)
                     .disabled(busy)
                     .accessibilityLabel(title ?? server.name)
                     .accessibilityIdentifier("mcp-switch-\(server.name)")
@@ -97,11 +97,11 @@ struct ConnectedAppLabel<Logo: View>: View {
             logo()
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(title)
-                    .font(Font.hq(.callout, weight: SkillRowMetrics.titleWeight))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Text(subtitle)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .foregroundStyle(tone.words)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : typeSize > .large || tone.isTrouble ? 2 : 1)
             }
@@ -120,7 +120,7 @@ extension View {
             self
         } else {
             self.listRowInsets(EdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(16)))
-                .alignmentGuide(.listRowSeparatorLeading) { _ in HQFont.scaled(42) + dp(12) }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in InkBotFont.scaled(42) + dp(12) }
                 .alignmentGuide(.listRowSeparatorTrailing) { $0.width + dp(16) }
         }
     }
@@ -134,12 +134,12 @@ struct ConnectorGroupHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             Text(title)
-                .font(Theme.isDesktop ? Font.hq(.headline, weight: .semibold) : Font.hqSystem(size: size, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Theme.isDesktop ? Font.inkBot(.headline, weight: .semibold) : Font.inkBotSystem(size: size, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             Spacer(minLength: 0)
             Text("\(count) total")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: true, vertical: false)
         }
         .textCase(nil)
@@ -165,17 +165,17 @@ struct CachedConnectorSections<Logo: View>: View {
         }
         Section {
             Label("This saved preview is read-only until the connection is verified.", systemImage: "lock")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("connectors.cached")
         }
         if !examples.isEmpty {
             Section {
                 ForEach(examples.prefix(2), id: \.self) { example in
-                    Text(example).font(Font.hq(.subheadline))
+                    Text(example).font(Font.inkBot(.subheadline))
                 }
-            } header: { HQSectionLabel { Text("Try asking") } }
+            } header: { InkBotSectionLabel { Text("Try asking") } }
         }
     }
 }
@@ -375,8 +375,8 @@ final class ConnectorPageModel {
 
     private func readLevels() async {
         #if DEBUG
-        // Simulator and UI tests: `-HQDebugToolLevels YES` shows the levels without an add-on behind them.
-        if UserDefaults.standard.bool(forKey: "HQDebugToolLevels") { levels = true; return }
+        // Simulator and UI tests: `-InkBotDebugToolLevels YES` shows the levels without an add-on behind them.
+        if UserDefaults.standard.bool(forKey: "InkBotDebugToolLevels") { levels = true; return }
         #endif
         guard let store, !isPlugin else { return }
         let generation = appearance
@@ -788,13 +788,13 @@ final class ConnectorPageModel {
 
 // MARK: - Page
 
-final class ConnectorPageController: UIHostingController<HQScaledRoot<ConnectorPageView>> {
+final class ConnectorPageController: UIHostingController<InkBotScaledRoot<ConnectorPageView>> {
     let page: ConnectorPageModel
 
     init(model: CapabilitiesModel, server: McpServer, router: SettingsRouter,
          installed: McpCatalogEntry? = nil, suggestion: String? = nil) {
         page = ConnectorPageModel(parent: model, server: server, installed: installed, suggestion: suggestion)
-        super.init(rootView: HQScaledRoot(ConnectorPageView(page: page, router: router)))
+        super.init(rootView: InkBotScaledRoot(ConnectorPageView(page: page, router: router)))
         title = DeviceWord.isMac ? (installed?.title ?? model.title(of: server)) : nil
         navigationItem.largeTitleDisplayMode = .never
         page.presenter = self
@@ -808,7 +808,7 @@ final class ConnectorPageController: UIHostingController<HQScaledRoot<ConnectorP
         page.lockChanged = { [weak self] in self?.updateLock() }
     }
 
-    private func pop() { hqBackOut() }
+    private func pop() { inkBotBackOut() }
 
     /// Back: the question when there are unsaved changes (the words the plugin page uses), else straight back.
     func leave() {
@@ -904,11 +904,11 @@ struct ConnectorPageView: View {
                     if !page.isPlugin, !page.readOnly { removeSection(server) }
                 }
             } else {
-                Section { Text("This connector is no longer on your gateway.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+                Section { Text("This connector is no longer on your gateway.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(24))
@@ -917,7 +917,7 @@ struct ConnectorPageView: View {
         #endif
         .accessibilityIdentifier("connector-page")
         .disabled(page.removing)
-        .hqMacForm(settings: page.parent.settingsPage)
+        .inkBotMacForm(settings: page.parent.settingsPage)
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         .onChange(of: page.parent.isConnected, initial: true) { _, online in
             if online && page.isSavedPreview { Task { await page.verifySavedPreview() } }
@@ -945,15 +945,15 @@ struct ConnectorPageView: View {
     @ViewBuilder private var actions: some View {
         if page.dirty, page.canEditTools {
             HStack(spacing: dp(12)) {
-                Text(page.draftSummary).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel).frame(maxWidth: .infinity, alignment: .leading)
+                Text(page.draftSummary).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("mcp-tools-summary")
-                Button("Discard") { page.discard() }.hqBorderedButtonStyle().disabled(page.saving)
+                Button("Discard") { page.discard() }.inkBotBorderedButtonStyle().disabled(page.saving)
                     .accessibilityIdentifier("mcp-tools-discard")
-                Button(page.saving ? String(localized: "Saving…") : String(localized: "Save")) { page.save() }.hqProminentButtonStyle().disabled(page.saving)
+                Button(page.saving ? String(localized: "Saving…") : String(localized: "Save")) { page.save() }.inkBotProminentButtonStyle().disabled(page.saving)
                     .accessibilityIdentifier("mcp-tools-save")
             }
             .padding(.horizontal, dp(16)).padding(.vertical, dp(10))
-            .hqGlassEffect(in: .rect(cornerRadius: dp(22)))
+            .inkBotGlassEffect(in: .rect(cornerRadius: dp(22)))
             .padding(.horizontal, dp(12)).padding(.bottom, dp(6))
         } else if let server = page.server, !page.readOnly, !page.removing, !page.dirty, !page.saving {
             if page.canAuthenticate, !page.needsOptionalSignIn {
@@ -984,37 +984,37 @@ struct ConnectorPageView: View {
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "checkmark.circle.fill")
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.hqGreen)
+                                .foregroundStyle(.white, Color.inkBotGreen)
                                 .background(.white, in: Circle())
-                                .font(Font.hq(.title2))
+                                .font(Font.inkBot(.title2))
                                 .offset(x: dp(4), y: dp(4))
                                 .accessibilityHidden(true)
                         }
                     Spacer()
                     Button { page.showConnected = false } label: {
                         Image(systemName: "xmark")
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .frame(width: dp(34), height: dp(34))
-                            .background(Color.hqFill3, in: Circle())
+                            .background(Color.inkBotFill3, in: Circle())
                             .frame(width: dp(44), height: dp(44))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(HQPressStyle.card)
+                    .buttonStyle(InkBotPressStyle.card)
                     .accessibilityLabel("Close")
                     .accessibilityIdentifier("connector-connected-close")
                 }
                 Text("Connected to \(title)")
-                    .font(Font.hq(.title2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                 Text("\(page.bot) can now use this connector.")
-                    .font(Font.hq(.body)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
                 Button("Try in Chat") {
                     tryAfterDismissal = true
                     page.showConnected = false
                 }
-                .buttonStyle(HQButtonStyle(.primary, size: .large, fullWidth: true))
+                .buttonStyle(InkBotButtonStyle(.primary, size: .large, fullWidth: true))
                 .disabled(!page.canTryInChat)
                 .accessibilityIdentifier("connector-connected-try-chat")
             }
@@ -1022,7 +1022,7 @@ struct ConnectorPageView: View {
         }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(dp(280)), .large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Color.hqGroupedPage)
+        .presentationBackground(Color.inkBotGroupedPage)
     }
 
     @ViewBuilder private func header(_ server: McpServer) -> some View {
@@ -1062,8 +1062,8 @@ struct ConnectorPageView: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(Font.hq(.title3, weight: .semibold))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.title3, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
             .textCase(nil)
             .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: dp(10), trailing: dp(4)))
     }
@@ -1075,18 +1075,18 @@ struct ConnectorPageView: View {
             if writable {
                 Toggle(isOn: Binding(get: { page.desiredEnabled ?? server.enabled }, set: { page.setEnabled($0) })) {
                     Label("Enable for \(page.bot)", systemImage: "person.crop.circle")
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                 }
                 .disabled(page.dirty || page.saving || (page.desiredEnabled == nil && page.parent.mcpToggling.contains(server.name)))
-                .tint(Color.hqTintFill)
+                .tint(Color.inkBotTintFill)
                 .accessibilityIdentifier("connector-page-switch")
             } else {
                 LabeledContent(page.bot, value: server.enabled ? String(localized: "Enabled") : String(localized: "Off"))
-                    .foregroundStyle(Color.hqLabel, Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel, Color.inkBotLabel2)
             }
             if let reason = page.reason, state != .off || writable {
                 Text(reason)
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .foregroundStyle(tone(state).words)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, dp(4))
@@ -1104,7 +1104,7 @@ struct ConnectorPageView: View {
                 let title = retry ? String(localized: "Try Again") : (state == .unknown ? String(localized: "Check Now") : String(localized: "Refresh Tools"))
                 Button { page.check() } label: {
                     Label(page.checking ? String(localized: "Checking…") : title, systemImage: "arrow.clockwise")
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                 }
                 .disabled(!page.confirmedEnabled || page.checking || page.toolsState == .reading || page.signingIn || page.dirty || page.saving)
                 .accessibilityIdentifier("connector-retry")
@@ -1118,11 +1118,11 @@ struct ConnectorPageView: View {
                 router.push(ConnectorAdvancedController(page: page, router: router))
             } label: {
                 HStack(spacing: dp(12)) {
-                    Image(systemName: "info.circle").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
-                    HQResponsiveRow(spacing: dp(4), verticalSpacing: dp(4)) {
-                        Text("Advanced").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                    Image(systemName: "info.circle").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
+                    InkBotResponsiveRow(spacing: dp(4), verticalSpacing: dp(4)) {
+                        Text("Advanced").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                     } trailing: {
-                        Text("The configuration and logs").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text("The configuration and logs").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     SettingsChevron()
                 }
@@ -1137,7 +1137,7 @@ struct ConnectorPageView: View {
                 }
                 .accessibilityIdentifier("connector-open-plugins")
             }
-        } header: { sectionTitle(String(localized: "About This Connection")) } footer: { HQSectionFooter {
+        } header: { sectionTitle(String(localized: "About This Connection")) } footer: { InkBotSectionFooter {
             if page.isPlugin, let plugin = server.plugin { Text("Provided by the \(plugin) plugin.") }
             else if let host = server.url.flatMap({ URL(string: $0)?.host }) { Text(host) }
         } }
@@ -1153,7 +1153,7 @@ struct ConnectorPageView: View {
                     page.remove()
                 }
             }
-            .hqMacFormButton(destructive: true)
+            .inkBotMacFormButton(destructive: true)
             .disabled(!page.canRemove)
             .accessibilityIdentifier("connector-remove")
         }
@@ -1184,25 +1184,25 @@ struct ConnectorPageView: View {
         Section {
             switch page.toolsState {
             case .idle, .reading:
-                HQDelayedProgressView(label: String(localized: "Reading the tool list"), labelFont: Font.hq(.body))
+                InkBotDelayedProgressView(label: String(localized: "Reading the tool list"), labelFont: Font.inkBot(.body))
             case .failed:
-                Text("Tool list unavailable.").foregroundStyle(Color.hqLabel2)
+                Text("Tool list unavailable.").foregroundStyle(Color.inkBotLabel2)
             case .loaded:
                 if page.tools.isEmpty {
-                    Text("This connector brings no tools.").foregroundStyle(Color.hqLabel2)
+                    Text("This connector brings no tools.").foregroundStyle(Color.inkBotLabel2)
                 } else {
                     Button {
                         toolsExpanded.toggle()
                     } label: {
                         HStack(spacing: dp(12)) {
                             VStack(alignment: .leading, spacing: dp(4)) {
-                                Text("Tool Permissions").foregroundStyle(Color.hqLabel)
-                                Text(page.permissionSummary).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                                Text("Tool Permissions").foregroundStyle(Color.inkBotLabel)
+                                Text(page.permissionSummary).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: toolsExpanded ? "chevron.up" : "chevron.down")
-                                .font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+                                .font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
                                 .accessibilityHidden(true)
                         }
                         .padding(.vertical, dp(4))
@@ -1214,7 +1214,7 @@ struct ConnectorPageView: View {
                     if toolsExpanded { toolRows }
                 }
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             if page.redacted { Text("This connector’s tool list can be changed on \(HostWord.phrase).") }
             else if toolsExpanded, page.levels, page.canEditTools, page.toolsState == .loaded, !page.tools.isEmpty {
                 if page.levelsCanAsk {
@@ -1266,7 +1266,7 @@ struct ConnectorPageView: View {
         if editable, page.search.isEmpty, page.permissionFilter == nil, !page.tools.isEmpty {
             if levels {
                 HStack(spacing: dp(12)) {
-                    Text("All Tools").font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text("All Tools").font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 8)
                     Menu {
                         ForEach(McpToolPermission.allCases, id: \.self) { level in
@@ -1279,19 +1279,19 @@ struct ConnectorPageView: View {
                     } label: {
                         HStack(spacing: dp(4)) {
                             Text("Set All")
-                            Image(systemName: "chevron.up.chevron.down").font(Font.hq(.caption2))
+                            Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption2))
                         }
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTint)
                         .padding(.horizontal, dp(10)).padding(.vertical, dp(6))
-                        .background(Color.hqTint.opacity(0.12), in: .capsule)
+                        .background(Color.inkBotTint.opacity(0.12), in: .capsule)
                     }
                     .disabled(page.saving)
                     .accessibilityLabel(String(localized: "Set permission for all tools"))
                     .accessibilityIdentifier("mcp-tools-policy-all")
                     Toggle("", isOn: Binding(get: { page.draftOff.isEmpty }, set: { page.setAll($0) }))
                         .labelsHidden()
-                        .hqMacRowSwitch()
+                        .inkBotMacRowSwitch()
                         .disabled(page.saving)
                         .accessibilityLabel(String(localized: "All Tools"))
                         .accessibilityHint("Turn every tool on or off")
@@ -1299,7 +1299,7 @@ struct ConnectorPageView: View {
                 }
             } else {
                 Toggle(isOn: Binding(get: { page.draftOff.isEmpty }, set: { page.setAll($0) })) {
-                    Text("All Tools").font(Font.hq(.body, weight: .semibold))
+                    Text("All Tools").font(Font.inkBot(.body, weight: .semibold))
                 }
                 .disabled(page.saving)
                 .accessibilityHint("Turn every tool on or off")
@@ -1307,15 +1307,15 @@ struct ConnectorPageView: View {
             }
         }
         if page.shownTools.isEmpty {
-            Text("No tool matches these filters.").foregroundStyle(Color.hqLabel2)
+            Text("No tool matches these filters.").foregroundStyle(Color.inkBotLabel2)
         }
         ForEach(page.shownTools) { tool in
             let current = page.permission(for: tool.name)
             HStack(spacing: dp(12)) {
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(tool.name).font(Font.hqMono(.body)).foregroundStyle(current == .blocked ? Color.hqLabel2 : Color.hqLabel)
+                    Text(tool.name).font(Font.inkBotMono(.body)).foregroundStyle(current == .blocked ? Color.inkBotLabel2 : Color.inkBotLabel)
                     if !tool.description.isEmpty {
-                        Text(tool.description).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(2)
+                        Text(tool.description).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
                     }
                     if levels, editable {
                         Menu {
@@ -1344,12 +1344,12 @@ struct ConnectorPageView: View {
                 if editable {
                     Toggle("", isOn: Binding(get: { current != .blocked }, set: { page.setTool(tool.name, on: $0) }))
                         .labelsHidden()
-                        .hqMacRowSwitch()   // [mac] Stress test 2026-10-28 round 6
+                        .inkBotMacRowSwitch()   // [mac] Stress test 2026-10-28 round 6
                         .disabled(page.saving)
                         .accessibilityLabel(tool.name)
                         .accessibilityIdentifier("mcp-tool-switch-\(tool.name)")
                 } else if !levels, current == .blocked {
-                    Text("Off").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Off").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .padding(.vertical, levels ? dp(4) : dp(4))
@@ -1362,11 +1362,11 @@ struct ConnectorPageView: View {
             action()
         } label: {
             Text(title)
-                .font(Font.hq(.caption, weight: .semibold))
-                .foregroundStyle(active ? Color.hqOnTintFill : Color.hqLabel2)
+                .font(Font.inkBot(.caption, weight: .semibold))
+                .foregroundStyle(active ? Color.inkBotOnTintFill : Color.inkBotLabel2)
                 .padding(.horizontal, dp(10)).padding(.vertical, dp(6))
-                .background(active ? Color.hqTintFill : Color.hqFill3, in: .capsule)
-                .hqPointerFill(Capsule())
+                .background(active ? Color.inkBotTintFill : Color.inkBotFill3, in: .capsule)
+                .inkBotPointerFill(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -1374,16 +1374,16 @@ struct ConnectorPageView: View {
 
     private func permissionBadge(_ level: McpToolPermission, interactive: Bool) -> some View {
         let tint: Color = switch level {
-        case .alwaysAllow: Color.hqLabel2
-        case .autoReview: Color.hqTint
-        case .needsApproval: Color.hqOrange
-        case .blocked: Color.hqRed
+        case .alwaysAllow: Color.inkBotLabel2
+        case .autoReview: Color.inkBotTint
+        case .needsApproval: Color.inkBotOrange
+        case .blocked: Color.inkBotRed
         }
         return HStack(spacing: dp(4)) {
-            Image(systemName: level.symbol).font(Font.hq(.caption2))
-            Text(level.title).font(Font.hq(.caption, weight: .semibold))
+            Image(systemName: level.symbol).font(Font.inkBot(.caption2))
+            Text(level.title).font(Font.inkBot(.caption, weight: .semibold))
             if interactive {
-                Image(systemName: "chevron.up.chevron.down").font(Font.hq(.caption2))
+                Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption2))
             }
         }
         .foregroundStyle(tint)

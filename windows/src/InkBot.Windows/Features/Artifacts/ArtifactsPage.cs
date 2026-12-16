@@ -411,8 +411,8 @@ public sealed partial class ArtifactsPage : Page, IKeyRefreshing
         {
             Child = head,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Look.Brush("HQListSoftCardBrush"),
-            BorderBrush = Look.Brush("HQListSoftCardStrokeBrush"),
+            Background = Look.Brush("InkBotListSoftCardBrush"),
+            BorderBrush = Look.Brush("InkBotListSoftCardStrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 3, 10, 3),
@@ -602,8 +602,8 @@ public sealed partial class ArtifactsPage : Page, IKeyRefreshing
         {
             Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(10, 10, 48, 10), MinHeight = 64, CornerRadius = new CornerRadius(10),
-            Background = missing ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : Look.Brush("HQSoftCardBrush"),
-            BorderBrush = missing ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : Look.Brush("HQSoftCardStrokeBrush"),
+            Background = missing ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : Look.Brush("InkBotSoftCardBrush"),
+            BorderBrush = missing ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : Look.Brush("InkBotSoftCardStrokeBrush"),
             BorderThickness = new Thickness(1),
         };
         if (marked)

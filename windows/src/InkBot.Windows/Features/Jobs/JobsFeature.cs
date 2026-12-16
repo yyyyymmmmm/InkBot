@@ -128,7 +128,7 @@ internal static class JobsUi
         Text = text,
         FontSize = size,
         FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
-        Foreground = color ?? Brush("HQLabelBrush"),
+        Foreground = color ?? Brush("InkBotLabelBrush"),
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
         TextTrimming = TextTrimming.CharacterEllipsis,
         MaxLines = maxLines,
@@ -138,8 +138,8 @@ internal static class JobsUi
     public static Border Card(UIElement child, Thickness? padding = null) => new()
     {
         Child = child,
-        Background = Brush("HQSoftCardBrush"),
-        BorderBrush = Brush("HQSoftCardStrokeBrush"),
+        Background = Brush("InkBotSoftCardBrush"),
+        BorderBrush = Brush("InkBotSoftCardStrokeBrush"),
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(InkBot.Features.Settings.ThemeService.State.ShapeRadius(Hermes.Core.Settings.ShapeRole.Card, 10)),
         Padding = padding ?? new Thickness(16, 10, 16, 10),

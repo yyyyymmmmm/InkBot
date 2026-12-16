@@ -5,11 +5,11 @@ import SwiftUI
 import UIKit
 
 /// A SwiftUI page on the Settings navigation stack.
-final class SettingsPageController<Content: View>: UIHostingController<HQScaledRoot<Content>> {
+final class SettingsPageController<Content: View>: UIHostingController<InkBotScaledRoot<Content>> {
     var onDisappear: (() -> Void)?
 
     init(title: String, _ content: Content) {
-        super.init(rootView: HQScaledRoot(content, softEdgeOnlyScrolled: DeviceWord.isMac))
+        super.init(rootView: InkBotScaledRoot(content, softEdgeOnlyScrolled: DeviceWord.isMac))
         self.title = title
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -18,7 +18,7 @@ final class SettingsPageController<Content: View>: UIHostingController<HQScaledR
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.paneGroupedPage
+        view.backgroundColor = InkBotPalette.paneGroupedPage
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -42,7 +42,7 @@ extension SettingsRouter {
         // [macpass-settings2] A sheet: its cards sit the sheet's own inset in, as Bot Info's do (they were 15 pt in).
         let page = SettingsPageController(title: title, view.environment(\.macFormLeastSide, MacForm.sheetSide))
         let sheet = UINavigationController(rootViewController: page)
-        page.navigationItem.leftBarButtonItem = .hqClose(.cancel, action: UIAction { [weak sheet] _ in
+        page.navigationItem.leftBarButtonItem = .inkBotClose(.cancel, action: UIAction { [weak sheet] _ in
             sheet?.dismiss(animated: true)
         })
         // [macpass-settings2] The window's tall size from the start: it followed its page, so it opened short on
@@ -87,19 +87,19 @@ struct SaveFailureSection: View {
         Section {
             VStack(alignment: .leading, spacing: dp(6)) {
                 Label("Couldn’t Save Your Change", systemImage: "exclamationmark.triangle.fill")
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotRed)
                 Text(text)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
-                if let detail, let code = HQErrorReference.code(for: detail) {
-                    HQBadge(text: code, tone: .danger, style: .soft)
+                if let detail, let code = InkBotErrorReference.code(for: detail) {
+                    InkBotBadge(text: code, tone: .danger, style: .soft)
                 }
                 if showDetail, let detail {
                     Text(detail)
-                        .font(Font.hqMono(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotMono(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .textSelection(.enabled)
                 }
                 HStack(spacing: dp(20)) {
@@ -110,13 +110,13 @@ struct SaveFailureSection: View {
                         UIPasteboard.general.string = [String(localized: "Couldn’t save your change"), text, detail ?? ""].filter { !$0.isEmpty }
                             .joined(separator: "\n")
                         Haptics.play(.success)
-                        HQToast.copied()   // [toast] the one "Copied"
+                        InkBotToast.copied()   // [toast] the one "Copied"
                     }
                     Spacer()
-                    Button("Dismiss", action: dismiss).foregroundStyle(Color.hqLabel2)
+                    Button("Dismiss", action: dismiss).foregroundStyle(Color.inkBotLabel2)
                     if let retry {
                         Button("Try Again", action: retry)
-                            .hqWeight(.semibold)
+                            .inkBotWeight(.semibold)
                             .accessibilityIdentifier("\(anchor).retry")
                     }
                 }
@@ -160,9 +160,9 @@ private struct SaveFailureFeedback: ViewModifier {
                 .onChange(of: failure) { _, now in
                     guard let now, onScreen else { return }
                     Haptics.play(.error)
-                    HQAnnounce.say(String(localized: "Couldn’t save your change. \(now)"), priority: .high)
+                    InkBotAnnounce.say(String(localized: "Couldn’t save your change. \(now)"), priority: .high)
                     // Next turn: the card's row is in the list by then.
-                    Task { @MainActor in HQMotion.withAnimation { proxy.scrollTo(anchor, anchor: .top) } }
+                    Task { @MainActor in InkBotMotion.withAnimation { proxy.scrollTo(anchor, anchor: .top) } }
                 }
         }
     }
@@ -187,7 +187,7 @@ struct LoadFailureSection: View {
 
     var body: some View {
         Section {
-            HQBanner(
+            InkBotBanner(
                 tone: .warning,
                 title: title,
                 message: text,
@@ -197,9 +197,9 @@ struct LoadFailureSection: View {
                 actionIdentifier: "settings.load-retry",
                 onAction: retry
             )
-            .listRowInsets(EdgeInsets(top: dp(HQSpace.s4), leading: dp(HQSpace.s4), bottom: dp(HQSpace.s4), trailing: dp(HQSpace.s4)))
+            .listRowInsets(EdgeInsets(top: dp(InkBotSpace.s4), leading: dp(InkBotSpace.s4), bottom: dp(InkBotSpace.s4), trailing: dp(InkBotSpace.s4)))
             .listRowBackground(Color.clear)
-            .hqDesktopBareRow()
+            .inkBotDesktopBareRow()
             .accessibilityIdentifier("settings.load-failure")
         }
     }
@@ -211,8 +211,8 @@ struct LoadingSection: View {
 
     var body: some View {
         Section {
-            HQDelayedProgressView(label: text, labelFont: Font.hq(.body))
-                .padding(.vertical, dp(HQSpace.s6))
+            InkBotDelayedProgressView(label: text, labelFont: Font.inkBot(.body))
+                .padding(.vertical, dp(InkBotSpace.s6))
                 .accessibilityIdentifier("settings.loading")
         }
     }
@@ -231,8 +231,8 @@ struct InfoRow: View {
     }
 
     var body: some View {
-        HQFormRow(value: value) {
-            Text(title).foregroundStyle(Color.hqLabel)
+        InkBotFormRow(value: value) {
+            Text(title).foregroundStyle(Color.inkBotLabel)
         }
         .accessibilityElement(children: .combine)
     }
@@ -253,7 +253,7 @@ struct ValueRow: View {
             SettingsDisclosureFace(title: title, systemImage: systemImage, value: value,
                                    showsChevron: !(opensPrompt && DeviceWord.isMac))
         }
-        .hqMacFormRowHeight()   // [mac] Stress test 2026-10-28 round 8: the form's one row height (a row with a symbol was taller)
+        .inkBotMacFormRowHeight()   // [mac] Stress test 2026-10-28 round 8: the form's one row height (a row with a symbol was taller)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
@@ -290,33 +290,33 @@ struct SwitchRow: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(title).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                Text(title).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
-                    Text(subtitle).font(Font.hqDetail).foregroundStyle(Color.hqDetail).fixedSize(horizontal: false, vertical: true)
+                    Text(subtitle).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .disabled(disabled)
-        .hqMacFormRowHeight(multiline: subtitle != nil)   // [mac] Stress test 2026-10-28 round 8: the form's one row height
+        .inkBotMacFormRowHeight(multiline: subtitle != nil)   // [mac] Stress test 2026-10-28 round 8: the form's one row height
     }
 }
 
 extension View {
     /// The page sheet's look: inset grouped, plain language rows.
-    /// [mac] Stress test 2026-10-28 #8, #51: a Mac form on the Mac (`hqMacForm`, inside the grouped page so its gap wins).
-    func settingsList() -> some View { listStyle(.insetGrouped).hqMacForm().hqGroupedPage() }   // [desktoplook] the page follows the skin
+    /// [mac] Stress test 2026-10-28 #8, #51: a Mac form on the Mac (`inkBotMacForm`, inside the grouped page so its gap wins).
+    func settingsList() -> some View { listStyle(.insetGrouped).inkBotMacForm().inkBotGroupedPage() }   // [desktoplook] the page follows the skin
 }
 
-/// [Mac AAA 2026-11-16] A row divider on whole screen pixels (`HQShape.hairline`) in the separator colour: SwiftUI's
+/// [Mac AAA 2026-11-16] A row divider on whole screen pixels (`InkBotShape.hairline`) in the separator colour: SwiftUI's
 /// `Divider()` lands between pixels at the Mac's 77 % and draws blurred.
 struct SettingsHairline: View {
-    /// [Mac AAA rest 2026-11-17] Also a vertical line (a pair's divider): the Mac's whole-pixel `HQHairline`, the
+    /// [Mac AAA rest 2026-11-17] Also a vertical line (a pair's divider): the Mac's whole-pixel `InkBotHairline`, the
     /// system's one-pixel `Divider` on the iPhone and iPad, where the polish's 1 pt lines drew three times as thick.
     var axis: Axis = .horizontal
 
     var body: some View {
         #if targetEnvironment(macCatalyst)
-        HQHairline(axis: axis)
+        InkBotHairline(axis: axis)
         #else
         Divider()   // the iPhone and iPad keep theirs (a Divider takes the axis its stack gives it)
         #endif
@@ -339,7 +339,7 @@ private struct PreferenceDraftEscape: ViewModifier {
         content.onChange(of: focused) { _, active in
             if active {
                 binding.discard = discard
-                UIApplication.shared.sendAction(#selector(UIView.hqBindDraftEscape(_:)), to: nil, from: binding, for: nil)
+                UIApplication.shared.sendAction(#selector(UIView.inkBotBindDraftEscape(_:)), to: nil, from: binding, for: nil)
             } else {
                 binding.detach()
             }
@@ -352,7 +352,7 @@ private struct PreferenceDraftEscape: ViewModifier {
     private weak var field: (UIView & UITextInput)?
     private weak var host: UIViewController?
     var discard: (() -> Void)?
-    private let command = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(UIView.hqDiscardDraft(_:)))
+    private let command = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(UIView.inkBotDiscardDraft(_:)))
     private var installed = false
 
     func attach(to field: UIView & UITextInput) {
@@ -396,12 +396,12 @@ private struct PreferenceDraftEscape: ViewModifier {
 }
 
 private extension UIView {
-    @objc func hqBindDraftEscape(_ sender: Any?) {
+    @objc func inkBotBindDraftEscape(_ sender: Any?) {
         guard let editor = self as? (UIView & UITextInput) else { return }
         (sender as? PreferenceDraftEscapeBinding)?.attach(to: editor)
     }
 
-    @objc func hqDiscardDraft(_ sender: UIKeyCommand) {
+    @objc func inkBotDiscardDraft(_ sender: UIKeyCommand) {
         guard let editor = self as? UITextInput, editor.markedTextRange == nil else { return }
         (objc_getAssociatedObject(self, &PreferenceDraftEscapeBinding.association) as? PreferenceDraftEscapeBinding)?.discard?()
     }

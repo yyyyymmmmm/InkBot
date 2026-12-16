@@ -24,7 +24,7 @@ namespace InkBot.Features.Screen;
 /// truth for the view and the pointer: touch, pen, mouse and the wheel go in through ScreenStageInput (Hermes.Core),
 /// Narrator through the peer's patterns (ScreenStageAccess), and the page's Zoom / Fit through ZoomBy / FitView. A view
 /// change animates over 0.22 s and the ring fades over 0.3 s, linear, as the Swift's layers do; with animations off
-/// in Windows both jump (`HQMotion.reduced`).
+/// in Windows both jump (`InkBotMotion.reduced`).
 internal sealed class ScreenStageView : Grid
 {
     private readonly ScreenStageState _stage;

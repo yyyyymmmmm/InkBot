@@ -7,7 +7,7 @@ import XCTest
 final class ShoppingTapTests: XCTestCase {
     @MainActor func testATapOnACardOpensItsPageInEveryLayout() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoChat", "12", "-HQDemoAutoOpen", "-HQDemoShopping"]
+        app.launchArguments = ["-InkBotDemoChat", "12", "-InkBotDemoAutoOpen", "-InkBotDemoShopping"]
         app.launch()
         let chat = app.tables["chat.table"]
         XCTAssertTrue(chat.waitForExistence(timeout: 20))

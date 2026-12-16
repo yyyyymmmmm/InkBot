@@ -47,13 +47,13 @@ struct ContextWindowView: View {
                         }
                     }
                     customRow
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(modelName.map { String(localized: "\(SettingsWords.possessive(whose)) Default Model, \($0)") } ?? String(localized: "\(SettingsWords.possessive(whose)) Default Model"))
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     VStack(alignment: .leading, spacing: dp(6)) {
-                        if let problem { Text(problem).foregroundStyle(Color.hqRed).accessibilityIdentifier("context-window.problem") }
+                        if let problem { Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("context-window.problem") }
                         else if let caution = Self.localizedCaution(current, own: own) {
-                            Text(caution).foregroundStyle(Color.hqOrange).accessibilityIdentifier("context-window.caution")
+                            Text(caution).foregroundStyle(Color.inkBotOrange).accessibilityIdentifier("context-window.caution")
                         }
                         Text("How much of a chat the model reads at once. A smaller window costs less per message, as Hermes sums up older messages sooner. Hermes needs at least \(ContextWindow.label(ContextWindow.minimum)).")
                         Text("A chat on another model uses that model’s own. New chats use the size you pick.")
@@ -62,11 +62,11 @@ struct ContextWindowView: View {
                 Section {
                     ValueRow(title: String(localized: "Compression"), value: compressionSummary) { openCompression() }
                         .accessibilityIdentifier("context-window.compression")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("When a chat nears its window, Hermes sums up its older messages to make room.")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task {
@@ -98,14 +98,14 @@ struct ContextWindowView: View {
                     set(size)
                 } label: {
                     Text(ContextWindow.label(size))
-                        .font(Font.hq(.callout, weight: .semibold))
+                        .font(Font.inkBot(.callout, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(selected ? Color.hqTintText : Color.hqLabel)
+                        .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel)
                         .frame(maxWidth: .infinity, minHeight: dp(40))
-                        .background(RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous)
-                            .fill(selected ? Color.hqTint.opacity(0.18) : Color.hqFill3))
-                        .overlay(RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous)
-                            .strokeBorder(selected ? Color.hqTint : Color.clear, lineWidth: dp(1.5)))
+                        .background(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous)
+                            .fill(selected ? Color.inkBotTint.opacity(0.18) : Color.inkBotFill3))
+                        .overlay(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous)
+                            .strokeBorder(selected ? Color.inkBotTint : Color.clear, lineWidth: dp(1.5)))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -128,44 +128,44 @@ struct ContextWindowView: View {
         } label: {
             if stacked {
                 HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-                    HQRadioMark(selected: selected)
+                    InkBotRadioMark(selected: selected)
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(title).foregroundStyle(Color.hqLabel).font(Font.hq(.body))
+                        Text(title).foregroundStyle(Color.inkBotLabel).font(Font.inkBot(.body))
                         if let detail {
-                            Text(hint ?? detail).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                            Text(hint ?? detail).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer(minLength: 0)
-                    HQCheckMark(selected: selected)
+                    InkBotCheckMark(selected: selected)
                 }
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .frame(minHeight: DeviceWord.isMac ? nil : 44)
                 .contentShape(Rectangle())
             } else {
                 HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : dp(8)) {
-                    HQRadioMark(selected: selected)
+                    InkBotRadioMark(selected: selected)
                     Text(title)
-                        .foregroundStyle(Color.hqLabel)
-                        .font(Font.hq(.body))
+                        .foregroundStyle(Color.inkBotLabel)
+                        .font(Font.inkBot(.body))
                         .lineLimit(1)
                         .layoutPriority(1)
                     Spacer(minLength: 12)
                     if let detail {
                         Text(detail)
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                             .monospacedDigit()
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
-                    HQCheckMark(selected: selected)
+                    InkBotCheckMark(selected: selected)
                 }
                 .frame(minHeight: DeviceWord.isMac ? nil : 44)
                 .contentShape(Rectangle())
             }
         }
         .modifier(OneLineRadio(oneLine: !stacked))
-        .hqRadioRow()
+        .inkBotRadioRow()
         .disabled(store.readOnly)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
@@ -178,9 +178,9 @@ struct ContextWindowView: View {
     /// Any other size, typed ("300K", "300,000"); saved on Return or when the field is left.
     private var customRow: some View {
         HStack(alignment: .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-            HQRadioMark(selected: custom != nil)
-            Text("Custom").foregroundStyle(Color.hqLabel)
-                .font(Font.hq(.body))
+            InkBotRadioMark(selected: custom != nil)
+            Text("Custom").foregroundStyle(Color.inkBotLabel)
+                .font(Font.inkBot(.body))
                 .fixedSize()
             Spacer(minLength: 8)
             TextField("Size", text: $customText, selection: $chosen, prompt: Text("e.g. 300K"))
@@ -196,10 +196,10 @@ struct ContextWindowView: View {
                 .disabled(store.readOnly)
                 .accessibilityLabel("Custom size")
                 .accessibilityIdentifier("context-window.custom")
-            HQCheckMark(selected: custom != nil)
+            InkBotCheckMark(selected: custom != nil)
         }
         .frame(minHeight: DeviceWord.isMac ? nil : 44)
-        .hqRadioRow()
+        .inkBotRadioRow()
         .onChange(of: typing) { _, now in
             guard now else { return saveCustom() }
             // After the tap has placed its caret.
@@ -246,7 +246,7 @@ struct ContextWindowView: View {
 
     private func openCompression() {
         guard let page = ConfigCatalog.page("memory.context") else { return }
-        router.push(page.title, ConfigPageView(page: page, store: store, router: router).hqMacFormSide(in: router.navigation), onDisappear: { [store] in store.flush() })
+        router.push(page.title, ConfigPageView(page: page, store: store, router: router).inkBotMacFormSide(in: router.navigation), onDisappear: { [store] in store.flush() })
     }
 
     private func loadModel() async {
@@ -260,7 +260,7 @@ struct ContextWindowView: View {
 private struct OneLineRadio: ViewModifier {
     var oneLine: Bool
     func body(content: Content) -> some View {
-        if oneLine { content.hqMacFormRowHeight() } else { content }
+        if oneLine { content.inkBotMacFormRowHeight() } else { content }
     }
 }
 
@@ -268,7 +268,7 @@ private struct OneLineRadio: ViewModifier {
 private struct MacNumberBox: ViewModifier {
     func body(content: Content) -> some View {
         if DeviceWord.isMac {
-            content.hqMacFieldBox().frame(width: MacForm.numberWidth)
+            content.inkBotMacFieldBox().frame(width: MacForm.numberWidth)
         } else {
             content
         }
@@ -293,7 +293,7 @@ extension BotModelPages {
         let router = SettingsRouter(services: services, navigation: navigation)
         let page = SettingsPageController(title: String(localized: "Context Window"),
                                           ContextWindowView(store: store, router: router, botName: isDefault(bot.id) ? nil : bot.name)
-                                            .hqMacFormSide(in: navigation))
+                                            .inkBotMacFormSide(in: navigation))
         page.onDisappear = { store.flush() }
         router.push(page)
     }

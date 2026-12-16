@@ -130,7 +130,7 @@ final class GatewayPageModel {
         if cloud == nil, let settings = services as? SettingsServices, rows.contains(where: { CloudGatewayFlow.isCloud($0.account.baseURL) }) {
             cloud = CloudGatewayFlow.settingsModel(settings: settings, services: services, router: router)
             #if DEBUG
-            if let state = UserDefaults.standard.string(forKey: "HQDebugCloudPanel"), let url = current?.account.baseURL {
+            if let state = UserDefaults.standard.string(forKey: "InkBotDebugCloudPanel"), let url = current?.account.baseURL {
                 cloud?.debugPanel(state, host: url, other: rows.first { !$0.isCurrent }?.account.baseURL)
             }
             #endif
@@ -402,13 +402,13 @@ final class GatewayPageModel {
     }
 }
 
-final class GatewayPageController: UIHostingController<HQScaledRoot<GatewayPageView>> {
+final class GatewayPageController: UIHostingController<InkBotScaledRoot<GatewayPageView>> {
     let model: GatewayPageModel
 
     init(services: any AppServices, router: SettingsRouter) {
         let model = GatewayPageModel(services: services, router: router)
         self.model = model
-        super.init(rootView: HQScaledRoot(GatewayPageView(model: model)))
+        super.init(rootView: InkBotScaledRoot(GatewayPageView(model: model)))
         title = model.pageTitle
         navigationItem.largeTitleDisplayMode = .never
         model.onTitleChange = { [weak self] title in
@@ -452,7 +452,7 @@ struct GatewayPageView: View {
             ForEach(directory.children[.gateway] ?? []) { item in
                 SettingsLink(item: item, router: model.router, moreRows: rows)
             }
-        } header: { HQSectionLabel { Text("Current Connection") } }
+        } header: { InkBotSectionLabel { Text("Current Connection") } }
     }
 
     var body: some View {
@@ -494,30 +494,30 @@ struct GatewayPageView: View {
                     if DeviceWord.isMac { Text("Add Gateway…") } else { Label("Add Gateway…", systemImage: "plus") }
                 }
                 .accessibilityIdentifier("gateway.add")
-                .hqMacPushButton(leading: true)   // [mac] Stress test 2026-10-28 #51: a push button under the list's rows, at its leading edge
-                .hqMacSettingsControl()   // [mac] Stress test 2026-10-28 round 10: 59 pt like the rows (it was 62)
+                .inkBotMacPushButton(leading: true)   // [mac] Stress test 2026-10-28 #51: a push button under the list's rows, at its leading edge
+                .inkBotMacSettingsControl()   // [mac] Stress test 2026-10-28 round 10: 59 pt like the rows (it was 62)
                 Button { model.addCloudGateway() } label: {
                     if DeviceWord.isMac { Text(CloudCopy.menuTitle) } else { Label(CloudCopy.menuTitle, systemImage: "cloud") }
                 }
                 .accessibilityIdentifier("gateway.add-cloud")
-                .hqMacPushButton(leading: true)
-                .hqMacSettingsControl()
-            } header: { HQSectionLabel {
+                .inkBotMacPushButton(leading: true)
+                .inkBotMacSettingsControl()
+            } header: { InkBotSectionLabel {
                 HStack {
                     Text("Gateways")
                     Spacer()
                     if model.rows.count >= 2 {
                         Button(model.editing ? String(localized: "Done") : String(localized: "Edit")) {
-                            HQMotion.withAnimation { model.editing.toggle() }
+                            InkBotMotion.withAnimation { model.editing.toggle() }
                         }
-                        .font(Font.hq(.subheadline, weight: model.editing ? .semibold : .regular))
+                        .font(Font.inkBot(.subheadline, weight: model.editing ? .semibold : .regular))
                         .textCase(nil)
                         .accessibilityIdentifier("gateway.edit")
                     }
                 }
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(model.footer)
-                    .foregroundStyle(model.failure == nil ? Color.hqLabel2 : Color.hqRed)
+                    .foregroundStyle(model.failure == nil ? Color.inkBotLabel2 : Color.inkBotRed)
             } }
 
             connectionSettings
@@ -526,11 +526,11 @@ struct GatewayPageView: View {
                 Section {
                     Toggle(isOn: Binding(get: { model.allGateways }, set: { model.setAllGateways($0) })) {
                         Text(model.rows.contains(where: { $0.account.isOpenClaw }) ? String(localized: "Show All Hermes Gateways Together") : String(localized: "Show All Gateways Together"))
-                            .foregroundStyle(Color.hqLabel)
+                            .foregroundStyle(Color.inkBotLabel)
                     }
-                    .tint(Color.hqTint)
+                    .tint(Color.inkBotTint)
                     .accessibilityIdentifier("gateway.all-gateways")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(model.allGatewaysFooter)
                 } }
             }
@@ -550,16 +550,16 @@ struct GatewayPageView: View {
                                 // no chevron (Rename asks in a prompt; it doesn't push a page). Mac polish #97: none yet
                                 // is tinted there too, or "Add Name…" read as a value you can't change.
                                 Text(current.label ?? String(localized: "Add Name…"))
-                                    .foregroundStyle(current.label == nil ? Color.hqTintText : Color.hqLabel2)
+                                    .foregroundStyle(current.label == nil ? Color.inkBotTintText : Color.inkBotLabel2)
                                 if !DeviceWord.isMac {
                                     Image(systemName: "chevron.forward")
-                                        .font(Font.hq(.footnote, weight: .semibold))
-                                        .foregroundStyle(Color.hqLabel3)
+                                        .font(Font.inkBot(.footnote, weight: .semibold))
+                                        .foregroundStyle(Color.inkBotLabel3)
                                         .accessibilityHidden(true)
                                 }
                             }
                         } label: {
-                            Text("Name").foregroundStyle(Color.hqLabel)
+                            Text("Name").foregroundStyle(Color.inkBotLabel)
                         }
                     }
                     .accessibilityIdentifier("gateway.name")
@@ -573,12 +573,12 @@ struct GatewayPageView: View {
                         // Saved Sign-In are (it put its value under a grey label). It still breaks between its parts.
                         LabeledContent {
                             Text(SettingsRootModel.wrappable(model.address))
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityLabel(model.address)
                         } label: {
-                            Text("Address").foregroundStyle(Color.hqLabel)
+                            Text("Address").foregroundStyle(Color.inkBotLabel)
                         }
                     } else {
                         // [gateway-rows] Owner 2026-11-10 (design pick 25): an address that fits is a value on the
@@ -586,16 +586,16 @@ struct GatewayPageView: View {
                         // it, breaking only between its parts.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: dp(12)) {
-                                Text("Address").foregroundStyle(Color.hqLabel).fixedSize()
+                                Text("Address").foregroundStyle(Color.inkBotLabel).fixedSize()
                                 Spacer(minLength: 12)
-                                Text(model.address).foregroundStyle(Color.hqLabel2).lineLimit(1).fixedSize()
+                                Text(model.address).foregroundStyle(Color.inkBotLabel2).lineLimit(1).fixedSize()
                             }
                             VStack(alignment: .leading, spacing: dp(4)) {
-                                Text("Address").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                                Text("Address").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                                 // Breaks only between the address's parts; VoiceOver and Copy get the plain address.
                                 Text(SettingsRootModel.wrappable(model.address))
-                                    .font(Font.hq(.body))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font.inkBot(.body))
+                                    .foregroundStyle(Color.inkBotLabel)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityLabel(model.address)
                             }
@@ -611,27 +611,27 @@ struct GatewayPageView: View {
                 }
                 // Stress test 2026-10-28 #85 (both): every value in one colour (the system's secondary grey differed
                 // from Name's).
-                LabeledContent { Text(model.accountName).foregroundStyle(Color.hqLabel2) } label: { Text("Account").foregroundStyle(Color.hqLabel) }
+                LabeledContent { Text(model.accountName).foregroundStyle(Color.inkBotLabel2) } label: { Text("Account").foregroundStyle(Color.inkBotLabel) }
                 // [cf-access] A Hermes of your own may stand behind Cloudflare Access; one Nous hosts never does.
                 if model.current != nil, model.currentCloudURL == nil {
                     Button { model.editAccess() } label: {
                         LabeledContent {
-                            Text(model.hasAccess ? String(localized: "On") : String(localized: "Off")).foregroundStyle(Color.hqLabel2)
+                            Text(model.hasAccess ? String(localized: "On") : String(localized: "Off")).foregroundStyle(Color.inkBotLabel2)
                         } label: {
-                            Text("Cloudflare Access").foregroundStyle(Color.hqLabel)
+                            Text("Cloudflare Access").foregroundStyle(Color.inkBotLabel)
                         }
                     }
                     .accessibilityIdentifier("gateway.access")
                     .accessibilityHint("Sets a Cloudflare Access service token for this gateway")
                 }
                 LabeledContent {
-                    Text(model.rows.first(where: \.isCurrent)?.hasSession == false ? String(localized: "None") : String(localized: "\(DeviceWord.system) Keychain")).foregroundStyle(Color.hqLabel2)
-                } label: { Text("Saved Sign-In").foregroundStyle(Color.hqLabel) }
+                    Text(model.rows.first(where: \.isCurrent)?.hasSession == false ? String(localized: "None") : String(localized: "\(DeviceWord.system) Keychain")).foregroundStyle(Color.inkBotLabel2)
+                } label: { Text("Saved Sign-In").foregroundStyle(Color.inkBotLabel) }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("gateway.keychain")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Connection")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(model.connectionFooter)
             } }
 
@@ -657,15 +657,15 @@ struct GatewayPageView: View {
                 Button("Sign Out", role: .destructive) { model.signOut() }
                     .accessibilityIdentifier("gateway.sign-out")
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.signOutFrame = $0 }
-                    .hqMacFormButton(destructive: true)   // [mac] Stress test 2026-10-28 #51: a red push button under the form, not alone in a card
+                    .inkBotMacFormButton(destructive: true)   // [mac] Stress test 2026-10-28 #51: a red push button under the form, not alone in a card
             }
             .id("gateway.sign-out")
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .refreshable { await model.refreshCloud() }
         #if DEBUG
         .task {
-            // Screenshots: `-HQDebugGatewaysScroll gateways|bottom` (App/Debug/DebugHooks.swift).
-            guard let target = UserDefaults.standard.string(forKey: "HQDebugGatewaysScroll") else { return }
+            // Screenshots: `-InkBotDebugGatewaysScroll gateways|bottom` (App/Debug/DebugHooks.swift).
+            guard let target = UserDefaults.standard.string(forKey: "InkBotDebugGatewaysScroll") else { return }
             try? await Task.sleep(for: .seconds(4))       // after the Hermes Cloud panel has drawn above
             if let first = model.rows.first?.id { proxy.scrollTo(first, anchor: .center) }
             guard target == "bottom" else { return }
@@ -702,21 +702,21 @@ struct GatewayRowView: View {
             // [mac] Stress test 2026-10-31: the Mac's option list, a radio leading the row as on every other page (#51);
             // the ✓ sat at the far end, about 600 pt from the gateway it marked.
             HStack(alignment: .firstTextBaseline, spacing: DeviceWord.isMac ? MacForm.radioGap : 0) {
-            HQRadioMark(selected: row.isCurrent)
+            InkBotRadioMark(selected: row.isCurrent)
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                     Text(SettingsRootModel.wrappable(row.title))
-                        .font(Font.hq(.body))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(row.title)
                     if row.account.isOpenClaw {
                         Text(GatewayEngine.openclaw.displayName)
-                            .font(Font.hq(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.caption2, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTintText)
                             .padding(.horizontal, dp(6))
                             .padding(.vertical, dp(2))
-                            .background(Capsule().fill(Color.hqTint.opacity(HQAlpha.border)))
+                            .background(Capsule().fill(Color.inkBotTint.opacity(InkBotAlpha.border)))
                             .accessibilityIdentifier("gateway-row-engine-openclaw")
                     }
                 }
@@ -725,8 +725,8 @@ struct GatewayRowView: View {
                     Text(SettingsRootModel.wrappable(subtitle))
                         // [mac] Stress test 2026-10-28 round 10: the subtitle size of every other Settings row (it read as
                         // body size beside them).
-                        .font(DeviceWord.isMac ? MacType.footnoteFont : Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(DeviceWord.isMac ? MacType.footnoteFont : Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(subtitle)
                 }
@@ -746,24 +746,24 @@ struct GatewayRowView: View {
             } else if row.isCurrent {
                 if !DeviceWord.isMac {
                     Image(systemName: "checkmark")
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTint)
                         .accessibilityHidden(true)
                 }
             } else if let news = GatewayNews.newsLabel(row.news) {
-                Text(news).font(Font.hq(.subheadline)).foregroundStyle(Color.hqTintText)
+                Text(news).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotTintText)
             }
             if let action = update?.update, !editing, !removing, !switching {
                 // [update-flow] Update Hermes on this gateway, in use or not: the sheet names it.
                 Button("Update", action: action)
-                    .hqMacBordered()   // [mac-ui-issues] the Mac's push button, as Add Gateway… under it (was a tinted pill)
+                    .inkBotMacBordered()   // [mac-ui-issues] the Mac's push button, as Add Gateway… under it (was a tinted pill)
                     .controlSize(.small)
                     .accessibilityLabel(String(localized: "Update Hermes on \(row.title)"))
                     .accessibilityIdentifier("gateway-row-update-\(row.title)")
             }
             if let manage, !editing, !removing {
                 Button(action: manage) {
-                    Image(systemName: "info.circle").font(Font.hq(.title3)).foregroundStyle(Color.hqTint)
+                    Image(systemName: "info.circle").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotTint)
                         .contentShape(Rectangle().inset(by: -10))   // [ui-sizing] a 44 pt touch (was ~22)
                 }
                 .buttonStyle(.borderless)
@@ -771,27 +771,27 @@ struct GatewayRowView: View {
                 .accessibilityIdentifier("gateway-row-manage-\(row.title)")
             }
         }
-        .hqRowPadding(6)   // [mac] Stress test 2026-10-28 round 10: none on the Mac, so the row is its lines and the list's room (89 pt)
+        .inkBotRowPadding(6)   // [mac] Stress test 2026-10-28 round 10: none on the Mac, so the row is its lines and the list's room (89 pt)
         .accessibilityElement(children: editing || manage != nil || update?.update != nil || update?.run != nil ? .contain : .combine)
     }
 
     private func versionText(_ update: GatewayRowUpdate) -> Text {
-        let version = Text(update.version ?? "").foregroundStyle(Color.hqLabel2)
+        let version = Text(update.version ?? "").foregroundStyle(Color.inkBotLabel2)
         guard let available = update.available else { return version }
-        let tail = Text(available).foregroundStyle(Color.hqTintText)
-        return update.version == nil ? tail : version + Text(" · ").foregroundStyle(Color.hqLabel2) + tail
+        let tail = Text(available).foregroundStyle(Color.inkBotTintText)
+        return update.version == nil ? tail : version + Text(" · ").foregroundStyle(Color.inkBotLabel2) + tail
     }
 
     /// [update-flow] "Hermes 0.22.5 · 0.23.0 available", or "Updating Studio…" with the step under way (a tap: the sheet).
     @ViewBuilder private func updateLine(_ update: GatewayRowUpdate) -> some View {
-        let font = DeviceWord.isMac ? MacType.footnoteFont : Font.hq(.footnote)
+        let font = DeviceWord.isMac ? MacType.footnoteFont : Font.inkBot(.footnote)
         if let run = update.run {
             Button { run.show(from: update.from) } label: {
                 HStack(spacing: dp(6)) {
                     if run.isRunning { ProgressView().controlSize(.mini) }
                     Text(run.isRunning ? (run.rowStatus.map { "\(run.rowTitle) \($0)" } ?? run.rowTitle) : run.headline)
                         .font(font)
-                        .foregroundStyle(Color.hqTintText)
+                        .foregroundStyle(Color.inkBotTintText)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }

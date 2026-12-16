@@ -348,8 +348,8 @@ import UIKit
         #if !targetEnvironment(macCatalyst)
         var twoPanes = SheetStyle.inTwoPanes(presenter)
         #if DEBUG
-        // `-HQDebugPanePopover YES`: as in two panes, for a demo chat (`-HQDemoChat`), which has no tabs to ask.
-        if UserDefaults.standard.bool(forKey: "HQDebugPanePopover"), UIDevice.current.userInterfaceIdiom.hqPadLike { twoPanes = true }
+        // `-InkBotDebugPanePopover YES`: as in two panes, for a demo chat (`-InkBotDemoChat`), which has no tabs to ask.
+        if UserDefaults.standard.bool(forKey: "InkBotDebugPanePopover"), UIDevice.current.userInterfaceIdiom.inkBotPadLike { twoPanes = true }
         #endif
         guard let anchor, twoPanes, presenter?.presentedViewController == nil else { return }
         if let view = anchor as? UIView, view.window == nil || view.isHidden || view.alpha < 0.05 { return }
@@ -405,7 +405,7 @@ import UIKit
 extension UINavigationBar {
     /// [ipad-polish] Where the bar's trailing-most button sits (Sessions' compose, a chat's ⋯), for a pop-over to hang
     /// under: given the bar's item itself, a pop-over grows out of the button and covers the page's title.
-    var hqTrailingButtonRect: CGRect {
+    var inkBotTrailingButtonRect: CGRect {
         let side: CGFloat = 44, inset: CGFloat = 16
         let rightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
         return CGRect(x: rightToLeft ? inset : bounds.maxX - inset - side, y: bounds.midY - side / 2, width: side, height: side)
@@ -417,7 +417,7 @@ extension UIBarButtonItem {
     /// 2026-10-28 #55: on the Mac the system's items draw as a ✕ or ✓ in a circle, and sheets and viewers closed three
     /// ways (✕, a grey Done, a glass Done). Every one now ends in a word, Cancel for a form that throws away its edits and
     /// Done otherwise, in the label colour: the Desktop Look's grey bar tint made Done read as switched off.
-    static func hqClose(_ item: SystemItem = .close, action: UIAction?) -> UIBarButtonItem {
+    static func inkBotClose(_ item: SystemItem = .close, action: UIAction?) -> UIBarButtonItem {
         #if targetEnvironment(macCatalyst)
         // [mac] Stress test 2026-10-28 #55 (round 6): a titled bar item's words are drawn by the bar, which took their
         // colour from the bar's tint chain whatever the item said (round 2's title attributes kept their font, not their
@@ -436,7 +436,7 @@ extension UIBarButtonItem {
             close.accessibilityLabel = SheetCloseDisc.Glyph.close.label
             // [theme-audit] Give the system close glyph the skin's primary ink on custom skins (including dark-only
             // skins under light system appearance) so it never inherits system black-on-dark.
-            if !Theme.isStandard(Theme.shared.state) { close.tintColor = HQPalette.label }
+            if !Theme.isStandard(Theme.shared.state) { close.tintColor = InkBotPalette.label }
         }
         return close
         #endif
@@ -446,7 +446,7 @@ extension UIBarButtonItem {
     /// #70: on the Mac drawn as Done is (`MacCloseItem`), in the label colour at Done's size, regular weight, label 3
     /// while switched off. The bar's tint drew it smaller and grey, so it read as switched off when it worked.
     /// A sheet's Done: the system's.
-    static func hqDone(action: UIAction?) -> UIBarButtonItem {
+    static func inkBotDone(action: UIAction?) -> UIBarButtonItem {
         #if targetEnvironment(macCatalyst)
         return UIBarButtonItem(systemItem: .done, primaryAction: action)
         #else
@@ -454,7 +454,7 @@ extension UIBarButtonItem {
         #endif
     }
 
-    static func hqWord(_ word: String, action: UIAction?) -> UIBarButtonItem {
+    static func inkBotWord(_ word: String, action: UIAction?) -> UIBarButtonItem {
         #if targetEnvironment(macCatalyst)
         let item = MacCloseItem(word: word, semibold: false, action: action)
         item.title = word
@@ -467,7 +467,7 @@ extension UIBarButtonItem {
 
 #if targetEnvironment(macCatalyst)
 /// [mac] Stress test 2026-10-28 #55 (round 6): a sheet's Done or Cancel as a plain button in the label colour (see
-/// `hqClose`). Switching the item off switches its button off, as a titled item's words would grey.
+/// `inkBotClose`). Switching the item off switches its button off, as a titled item's words would grey.
 final class MacCloseItem: UIBarButtonItem {
     /// The words' font: also the Find bar's Done (`ChatFindBar`), so every Done on the Mac is one size and weight.
     /// [mac] Stress test 2026-10-28 round 7: the sheet title's size (`MacType.pageTitle`), as a Mac sheet has, never
@@ -475,14 +475,14 @@ final class MacCloseItem: UIBarButtonItem {
     /// visibly bigger than the title beside it (Chat Info).
     static func font(semibold: Bool) -> UIFont {
         let title = MacType.titleWords
-        return semibold ? title : HQFont.face(ofSize: title.pointSize, weight: .regular)
+        return semibold ? title : InkBotFont.face(ofSize: title.pointSize, weight: .regular)
     }
 
     /// The button's drawing: a plain word in the label colour.
     private static func configuration(word: String, semibold: Bool) -> UIButton.Configuration {
         var config = UIButton.Configuration.plain()
         config.title = word
-        config.baseForegroundColor = HQPalette.label
+        config.baseForegroundColor = InkBotPalette.label
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: dp(8))
         let font = Self.font(semibold: semibold)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
@@ -494,7 +494,7 @@ final class MacCloseItem: UIBarButtonItem {
     }
 
     convenience init(word: String, semibold: Bool, action: UIAction?) {
-        let button = MacCloseButton(configuration: Self.configuration(word: word, semibold: semibold)).hqPad()
+        let button = MacCloseButton(configuration: Self.configuration(word: word, semibold: semibold)).inkBotPad()
         // A sheet left open across a change of theme: Done is drawn again for the new look.
         button.registerForTraitChanges([ThemeGenerationTrait.self]) { (button: MacCloseButton, _) in
             button.configuration = Self.configuration(word: word, semibold: semibold)
@@ -508,11 +508,11 @@ final class MacCloseItem: UIBarButtonItem {
             guard let button else { return nil }
             let box = button.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: box, radius: HQShape.radius(MacRadius.control, .control))
+            return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(MacRadius.control, .control))
         }
         button.configurationUpdateHandler = { button in
             button.alpha = 1
-            button.configuration?.baseForegroundColor = button.isEnabled ? HQPalette.label : HQPalette.label3
+            button.configuration?.baseForegroundColor = button.isEnabled ? InkBotPalette.label : InkBotPalette.label3
         }
         if let action { button.addAction(action, for: .primaryActionTriggered) }
         button.sizeToFit()
@@ -557,7 +557,7 @@ final class MacCloseItem: UIBarButtonItem {
 /// the trailing edge on the Mac, as a Mac sheet's default button; the iPhone keeps it leading. Sheets set their own
 /// trailing items after the frame puts Done there (Copy, Edit, ⋯, a browser's tabs), so the Mac's Done is parked on the
 /// page's item: every setter of the trailing items (`DesktopBack`'s hooks) puts it back at the edge, and readers ask for
-/// `hqOwnRightItem(s)`, the page's own items without it. A form (Cancel with Save or Add) keeps Cancel leading.
+/// `inkBotOwnRightItem(s)`, the page's own items without it. A form (Cancel with Save or Add) keeps Cancel leading.
 @MainActor enum SheetClose {
     private static let parkedKey = malloc(1)!
 
@@ -580,7 +580,7 @@ final class MacCloseItem: UIBarButtonItem {
 
 extension UINavigationItem {
     /// Puts a sheet's lone Done: leading on the iPhone, [mac] trailing-most on the Mac (#55), kept there.
-    func hqPlaceClose(_ close: UIBarButtonItem) {
+    func inkBotPlaceClose(_ close: UIBarButtonItem) {
         #if targetEnvironment(macCatalyst)
         // [mac] Stress test 2026-10-28 #55
         if let old = SheetClose.parked(on: self), old !== close {
@@ -597,13 +597,13 @@ extension UINavigationItem {
 
     /// A form's own close (Cancel or a Done that tucks, beside Save or Add) on the leading edge, replacing the frame's
     /// lone Done wherever it was (`ChatSheet.wrap` parks one on the Mac).
-    func hqPlaceFormClose(_ close: UIBarButtonItem) {
-        hqRemoveClose()
+    func inkBotPlaceFormClose(_ close: UIBarButtonItem) {
+        inkBotRemoveClose()
         leftBarButtonItem = close
     }
 
     /// Takes the lone Done away (a page pushed inside another sheet goes Back instead), wherever it sits.
-    func hqRemoveClose() {
+    func inkBotRemoveClose() {
         #if targetEnvironment(macCatalyst)
         // [mac] Stress test 2026-10-28 #55
         if let old = SheetClose.parked(on: self) {
@@ -616,37 +616,37 @@ extension UINavigationItem {
     }
 
     /// The page's own trailing items, without the Mac's parked Done (#55). The iPhone has none parked.
-    var hqOwnRightItems: [UIBarButtonItem] {
+    var inkBotOwnRightItems: [UIBarButtonItem] {
         let close = SheetClose.parked(on: self)
         return (rightBarButtonItems ?? []).filter { $0 !== close }
     }
 
     /// The page's own trailing-most item (what `rightBarButtonItem` meant before the Mac's Done joined them).
-    var hqOwnRightItem: UIBarButtonItem? { hqOwnRightItems.first }
+    var inkBotOwnRightItem: UIBarButtonItem? { inkBotOwnRightItems.first }
 }
 
 extension UISheetPresentationController {
     /// A page that has to stay opaque at every height (Webhooks): a colour effect is the system's way to an opaque
     /// grouped page. [mac] Mac sheets are solid already (and the API isn't there).
-    func hqOpaqueGroupedPage() {
+    func inkBotOpaqueGroupedPage() {
         #if !targetEnvironment(macCatalyst)
-        if #available(iOS 26.1, *) { backgroundEffect = UIColorEffect(color: HQPalette.groupedPage) }
+        if #available(iOS 26.1, *) { backgroundEffect = UIColorEffect(color: InkBotPalette.groupedPage) }
         #endif
     }
 
     /// [glass] Owner 2026-10-30 ("utilize more liquid glass, like in pop-ups"): a half-height sheet sits on the system's
     /// Liquid Glass over the chat, as iOS 26 draws it; it turns solid at full height by itself. What made these sheets
     /// opaque before (verification round 3: bubbles behind tinted the values) is handled in the page, not here: every
-    /// line people read sits on a solid card (`hqGlassReady`), so only the bar and short section labels are on glass.
+    /// line people read sits on a solid card (`inkBotGlassReady`), so only the bar and short section labels are on glass.
     /// The Desktop Look has no glass: there the sheet keeps the opaque grouped page, and turning the look on or off
     /// with the sheet open switches it (ThemeChrome.styleSheet).
     /// `everyHeight`: glass at full height too (New Job, owner 2026-10-31: "the entire pop-up should be liquid glass").
     /// iOS turns a full-height sheet solid by itself; this sheet asks for the glass as its own background instead.
-    /// [sheet-over-picture] Before `hqGlassPage()`: this sheet opens over a chat, so in Dark its glass is tinted with
+    /// [sheet-over-picture] Before `inkBotGlassPage()`: this sheet opens over a chat, so in Dark its glass is tinted with
     /// the page colour instead of going grey, or pale with a picture behind it.
-    func hqGlassOverChat() { SheetGlass.markOverChat(self) }
+    func inkBotGlassOverChat() { SheetGlass.markOverChat(self) }
 
-    func hqGlassPage(everyHeight: Bool = false) {
+    func inkBotGlassPage(everyHeight: Bool = false) {
         SheetGlass.install()
         objc_setAssociatedObject(self, SheetGlass.key, true, .OBJC_ASSOCIATION_RETAIN)
         if everyHeight { objc_setAssociatedObject(self, SheetGlass.everyHeightKey, true, .OBJC_ASSOCIATION_RETAIN) }
@@ -654,15 +654,15 @@ extension UISheetPresentationController {
     }
 }
 
-/// [glass] True inside a sheet while it sits on glass: `HQPalette.sheetPage` turns clear and grouped SwiftUI lists drop
-/// their page (`hqGroupedPage`), so the rows' solid cards float on the glass.
+/// [glass] True inside a sheet while it sits on glass: `InkBotPalette.sheetPage` turns clear and grouped SwiftUI lists drop
+/// their page (`inkBotGroupedPage`), so the rows' solid cards float on the glass.
 nonisolated struct GlassSheetTrait: UITraitDefinition {
     static let defaultValue = false
     static let affectsColorAppearance = true
-    static let name = "HQGlassSheet"
+    static let name = "InkBotGlassSheet"
 }
 
-/// [glass] The trait as SwiftUI sees it: `hqGroupedPage` drops a List's page and keeps its rows solid while it is true.
+/// [glass] The trait as SwiftUI sees it: `inkBotGroupedPage` drops a List's page and keeps its rows solid while it is true.
 struct GlassSheetEnvironmentKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -673,14 +673,14 @@ extension GlassSheetEnvironmentKey: UITraitBridgedEnvironmentKey {
 }
 
 extension EnvironmentValues {
-    var hqGlassSheet: Bool {
+    var inkBotGlassSheet: Bool {
         get { self[GlassSheetEnvironmentKey.self] }
         set { self[GlassSheetEnvironmentKey.self] = newValue }
     }
 
     /// [tasks] A List drawn on a chat's page, above its messages (the task's details on the task's chat): no page of
     /// its own, and its cards take the chat's own card fill (`ChatBaseCell.contentCardFill`), as the chat's cards do.
-    var hqChatLead: Bool {
+    var inkBotChatLead: Bool {
         get { self[ChatLeadEnvironmentKey.self] }
         set { self[ChatLeadEnvironmentKey.self] = newValue }
     }
@@ -705,7 +705,7 @@ struct ChatLeadEnvironmentKey: EnvironmentKey {
         installed = true
         let type: AnyClass = UISheetPresentationController.self
         let selector = #selector(UIPresentationController.containerViewDidLayoutSubviews)
-        let hook = #selector(UISheetPresentationController.hqGlassContainerViewDidLayoutSubviews)
+        let hook = #selector(UISheetPresentationController.inkBotGlassContainerViewDidLayoutSubviews)
         guard let original = class_getInstanceMethod(type, selector), let replacement = class_getInstanceMethod(type, hook) else { return }
         if class_addMethod(type, selector, method_getImplementation(replacement), method_getTypeEncoding(replacement)) {
             class_replaceMethod(type, hook, method_getImplementation(original), method_getTypeEncoding(original))
@@ -718,7 +718,7 @@ struct ChatLeadEnvironmentKey: EnvironmentKey {
         objc_getAssociatedObject(sheet, key) != nil
     }
 
-    /// A glass page that stays glass at full height (`hqGlassPage(everyHeight:)`).
+    /// A glass page that stays glass at full height (`inkBotGlassPage(everyHeight:)`).
     static func isGlassEveryHeight(_ sheet: UISheetPresentationController) -> Bool {
         objc_getAssociatedObject(sheet, everyHeightKey) != nil
     }
@@ -730,7 +730,7 @@ struct ChatLeadEnvironmentKey: EnvironmentKey {
         objc_setAssociatedObject(sheet, traitOnlyKey, true, .OBJC_ASSOCIATION_RETAIN)
     }
 
-    /// [sheet-over-picture] A glass page that opens over a chat (`hqGlassOverChat()`): the Add context sheet.
+    /// [sheet-over-picture] A glass page that opens over a chat (`inkBotGlassOverChat()`): the Add context sheet.
     private static let overChatKey = malloc(1)!
 
     static func markOverChat(_ sheet: UISheetPresentationController) {
@@ -765,7 +765,7 @@ struct ChatLeadEnvironmentKey: EnvironmentKey {
                 objc_setAssociatedObject(sheet, stashKey, Box(sheet.backgroundEffect), .OBJC_ASSOCIATION_RETAIN)
             }
             if ours || sheet.backgroundEffect == nil {
-                sheet.backgroundEffect = UIColorEffect(color: ours ? HQPalette.groupedPage : HQPalette.page)
+                sheet.backgroundEffect = UIColorEffect(color: ours ? InkBotPalette.groupedPage : InkBotPalette.page)
             }
         } else if ours {
             sheet.backgroundEffect = overChatEffect(sheet)
@@ -800,7 +800,7 @@ struct ChatLeadEnvironmentKey: EnvironmentKey {
 
     private static let clearedKey = malloc(1)!
 
-    /// [glass] A sheet that is glass at every height (`hqGlassPage(everyHeight:)`): the real `UIGlassEffect`, behind
+    /// [glass] A sheet that is glass at every height (`inkBotGlassPage(everyHeight:)`): the real `UIGlassEffect`, behind
     /// everything on the sheet (its bar too), with the sheet's own corners. Hidden wherever the page is opaque (the
     /// Desktop Look, the iPad's form sheet).
     private static func backdrop(_ sheet: UISheetPresentationController, shown: Bool) {
@@ -840,8 +840,8 @@ struct ChatLeadEnvironmentKey: EnvironmentKey {
 }
 
 extension UISheetPresentationController {
-    @objc dynamic func hqGlassContainerViewDidLayoutSubviews() {
-        hqGlassContainerViewDidLayoutSubviews()   // the original (the implementations were exchanged)
+    @objc dynamic func inkBotGlassContainerViewDidLayoutSubviews() {
+        inkBotGlassContainerViewDidLayoutSubviews()   // the original (the implementations were exchanged)
         SheetGlass.layout(self)
         #if targetEnvironment(macCatalyst)
         MacSheetEdges.apply(self)
@@ -1019,23 +1019,23 @@ extension UISheetPresentationController {
 #endif
 
 extension UITableViewCell {
-    /// [glass] Keeps a grouped sheet row's card painted in `HQPalette.sheetCard` (frosted on Liquid Glass, solid card
+    /// [glass] Keeps a grouped sheet row's card painted in `InkBotPalette.sheetCard` (frosted on Liquid Glass, solid card
     /// off it), preserving the system's highlight while pressed or selected. Installed once per cell so reuse never
     /// churns `configurationUpdateHandler` or leaves a detached/reloaded cell on plain-list background colour.
     /// [glass-design] Its section gets the cards' thin edge while on glass (`GlassCardOutliner`).
-    func hqSolidOnGlass() {
+    func inkBotSolidOnGlass() {
         guard objc_getAssociatedObject(self, SheetGlass.solidRowKey) == nil else { return }
         objc_setAssociatedObject(self, SheetGlass.solidRowKey, true, .OBJC_ASSOCIATION_RETAIN)
         configurationUpdateHandler = { cell, state in
             var background = UIBackgroundConfiguration.listCell().updated(for: state)
             if !state.isHighlighted && !state.isSelected {
-                background.backgroundColor = HQPalette.sheetCard
+                background.backgroundColor = InkBotPalette.sheetCard
             }
             cell.backgroundConfiguration = background
             if state.traitCollection[GlassSheetTrait.self] {
-                cell.hqEdgeOnGlass()
+                cell.inkBotEdgeOnGlass()
             } else {
-                cell.hqClearEdgeOnGlass()
+                cell.inkBotClearEdgeOnGlass()
             }
         }
         setNeedsUpdateConfiguration()

@@ -7,7 +7,7 @@ import XCTest
 
 extension PagesTests {
     @MainActor func testTasks_ZCheckOff() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let cleaning = app.cells["task-row-Pick up dry cleaning"].firstMatch
         XCTAssertTrue(cleaning.waitForExistence(timeout: 20), "your own task for today")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))

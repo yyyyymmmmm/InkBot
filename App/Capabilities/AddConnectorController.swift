@@ -95,7 +95,7 @@ struct ConnectorDraft: Equatable {
     }
 }
 
-final class AddConnectorController: UIHostingController<HQScaledRoot<AddConnectorView>>, UIAdaptivePresentationControllerDelegate {
+final class AddConnectorController: UIHostingController<InkBotScaledRoot<AddConnectorView>>, UIAdaptivePresentationControllerDelegate {
     static func present(model: CapabilitiesModel, from presenter: UIViewController, added: @escaping (String) -> Void) {
         let controller = AddConnectorController(model: model, added: added)
         let navigation = UINavigationController(rootViewController: controller)
@@ -107,14 +107,14 @@ final class AddConnectorController: UIHostingController<HQScaledRoot<AddConnecto
 
     init(model: CapabilitiesModel, added: @escaping (String) -> Void) {
         state = AddConnectorState(model: model)
-        super.init(rootView: HQScaledRoot(AddConnectorView(state: state)))
+        super.init(rootView: InkBotScaledRoot(AddConnectorView(state: state)))
         title = String(localized: "Add a Connector")
         navigationItem.largeTitleDisplayMode = .never
         state.presenter = self
         state.close = { [weak self] name in
             self?.dismiss(animated: true) { if let name { added(name) } }
         }
-        navigationItem.leftBarButtonItem = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in self?.cancel() })
+        navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in self?.cancel() })
         navigationItem.leftBarButtonItem?.accessibilityIdentifier = "add-connector.cancel"
     }
 
@@ -211,20 +211,20 @@ struct AddConnectorView: View {
                 TextField("Name", text: $state.draft.name)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityIdentifier("add-connector.name")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 if !draft.trimmedName.isEmpty, !draft.nameValid {
-                    Text("Names use 1-64 letters, digits, dots, dashes, or underscores.").foregroundStyle(Color.hqRed)
+                    Text("Names use 1-64 letters, digits, dots, dashes, or underscores.").foregroundStyle(Color.inkBotRed)
                 } else if draft.nameTaken(state.existing) {
-                    Text("That name is already used.").foregroundStyle(Color.hqRed).accessibilityIdentifier("add-connector.name-taken")
+                    Text("That name is already used.").foregroundStyle(Color.inkBotRed).accessibilityIdentifier("add-connector.name-taken")
                 } else {
                     Text("Add a connector to \(state.model.botName).")
                 }
             } }
             Section {
-                HQSegmentedPicker(String(localized: "Type"), options: [(String(localized: "Web Address"), ConnectorDraft.Kind.web), (String(localized: "Command"), ConnectorDraft.Kind.command)],
+                InkBotSegmentedPicker(String(localized: "Type"), options: [(String(localized: "Web Address"), ConnectorDraft.Kind.web), (String(localized: "Command"), ConnectorDraft.Kind.command)],
                                   selection: $state.draft.kind)   // [desktoplook3]
                 .accessibilityIdentifier("add-connector.type")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(draft.kind == .web ? String(localized: "A service on the internet.") : String(localized: "A program on the computer running Hermes."))
             } }
             if draft.kind == .web { web } else { command }
@@ -242,7 +242,7 @@ struct AddConnectorView: View {
                     }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
                 }
             } else {
             Section {
@@ -253,7 +253,7 @@ struct AddConnectorView: View {
             }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         // [macpass-settings2] On the Mac Return in a field adds, as a sheet's default button does.
         .onSubmit { if DeviceWord.isMac, state.canAdd, !state.adding { state.add() } }
         .disabled(state.adding)
@@ -277,10 +277,10 @@ struct AddConnectorView: View {
                     Button("Paste") {
                         if let text = UIPasteboard.general.string { state.draft.token = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
-                    .hqBorderedButtonStyle()
+                    .inkBotBorderedButtonStyle()
                 }
             }
-        } header: { HQSectionLabel { Text("Web Address") } }
+        } header: { InkBotSectionLabel { Text("Web Address") } }
         pairs("Headers", add: "Add Header", list: $state.draft.headers, secretValues: true)
     }
 
@@ -289,7 +289,7 @@ struct AddConnectorView: View {
             TextField("npx", text: $state.draft.command)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("add-connector.command")
-        } header: { HQSectionLabel { Text("Command") } }
+        } header: { InkBotSectionLabel { Text("Command") } }
         Section {
             ForEach($state.draft.args) { $pair in
                 HStack {
@@ -300,11 +300,11 @@ struct AddConnectorView: View {
             }
             .onDelete { state.draft.args.remove(atOffsets: $0) }
             Button("Add Argument", systemImage: "plus") { state.draft.args.append(.init()) }
-        } header: { HQSectionLabel { Text("Arguments") } }
+        } header: { InkBotSectionLabel { Text("Arguments") } }
         pairs("Environment Variables", add: "Add Environment Variable", list: $state.draft.env, secretValues: true)
         Section {
             TextField("Optional", text: $state.draft.cwd).textInputAutocapitalization(.never).autocorrectionDisabled()
-        } header: { HQSectionLabel { Text("Working Directory") } }
+        } header: { InkBotSectionLabel { Text("Working Directory") } }
     }
 
     @ViewBuilder private func pairs(_ title: String, add: String, list: Binding<[ConnectorDraft.Pair]>, secretValues: Bool) -> some View {
@@ -312,7 +312,7 @@ struct AddConnectorView: View {
             ForEach(list) { $pair in
                 HStack(spacing: dp(10)) {
                     TextField("KEY", text: $pair.key).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .font(Font.hqMono(.body)).frame(maxWidth: .infinity)
+                        .font(Font.inkBotMono(.body)).frame(maxWidth: .infinity)
                     SettingsHairline(axis: .vertical)   // [Mac AAA 2026-11-16] whole pixel on the Mac; the iPhone keeps its Divider
                     if secretValues, McpEntryMask.SECRET_KEY.test(pair.key) {
                         SecureField("value", text: $pair.value).textInputAutocapitalization(.never).autocorrectionDisabled().frame(maxWidth: .infinity)
@@ -325,6 +325,6 @@ struct AddConnectorView: View {
             }
             .onDelete { list.wrappedValue.remove(atOffsets: $0) }
             Button(add, systemImage: "plus") { list.wrappedValue.append(.init()) }
-        } header: { HQSectionLabel { Text(title) } }
+        } header: { InkBotSectionLabel { Text(title) } }
     }
 }

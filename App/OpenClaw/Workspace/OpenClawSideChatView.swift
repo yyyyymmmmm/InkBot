@@ -4,12 +4,12 @@ import SwiftUI
 import UIKit
 
 @MainActor
-final class OpenClawSideChatViewController: UIHostingController<HQScaledRoot<OpenClawSideChatView>> {
+final class OpenClawSideChatViewController: UIHostingController<InkBotScaledRoot<OpenClawSideChatView>> {
     let model: OpenClawSideChatModel
 
     init(model: OpenClawSideChatModel, onClose: @escaping () -> Void) {
         self.model = model
-        super.init(rootView: HQScaledRoot(OpenClawSideChatView(model: model, onClose: onClose)))
+        super.init(rootView: InkBotScaledRoot(OpenClawSideChatView(model: model, onClose: onClose)))
     }
 
     @available(*, unavailable)
@@ -25,12 +25,12 @@ struct OpenClawSideChatView: View {
             HStack(spacing: dp(8)) {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text("Side Chat")
-                        .font(Font.hq(.headline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.headline))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                     Text(model.sessionTitle)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,7 +85,7 @@ struct OpenClawSideChatView: View {
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .onChange(of: model.turns.last) { old, last in
                 guard let last else { return }
-                withAnimation(HQMotion.reduced || old == nil ? nil : .easeOut(duration: HQMotion.quick)) {
+                withAnimation(InkBotMotion.reduced || old == nil ? nil : .easeOut(duration: InkBotMotion.quick)) {
                     proxy.scrollTo(last.id, anchor: .bottom)
                 }
             }
@@ -122,7 +122,7 @@ struct OpenClawCompanionStatus: View {
     var body: some View {
         if model.loadingHistory || model.clearing {
             ProgressView(model.clearing ? "Clearing side chat…" : "Loading side chat…")
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .controlSize(.small)
                 .frame(maxWidth: .infinity)
         }
@@ -146,17 +146,17 @@ struct OpenClawCompanionTurnView: View {
             VStack(alignment: .leading, spacing: dp(6)) {
                 if let quote = turn.quotedSelection {
                     Text(quote)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(3)
                         .padding(.leading, dp(8))
                         .overlay(alignment: .leading) {
                             Rectangle().fill(OCColor.accent).frame(width: dp(2))
                         }
                 }
-                Text(turn.question).foregroundStyle(Color.hqLabel)
+                Text(turn.question).foregroundStyle(Color.inkBotLabel)
             }
-            .font(Font.hq(.subheadline))
+            .font(Font.inkBot(.subheadline))
             .textSelection(.enabled)
             .padding(.horizontal, dp(12))
             .padding(.vertical, dp(8))
@@ -168,11 +168,11 @@ struct OpenClawCompanionTurnView: View {
                 if turn.isPending {
                     HStack(spacing: dp(6)) {
                         ProgressView().controlSize(.small)
-                        Text("Thinking…").foregroundStyle(Color.hqLabel2)
+                        Text("Thinking…").foregroundStyle(Color.inkBotLabel2)
                     }
                 } else if let answer = turn.answer {
                     Text(answer)
-                        .foregroundStyle(turn.isError ? Color.hqRed : Color.hqLabel)
+                        .foregroundStyle(turn.isError ? Color.inkBotRed : Color.inkBotLabel)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     if turn.isError {
@@ -182,7 +182,7 @@ struct OpenClawCompanionTurnView: View {
                     }
                 }
             }
-            .font(Font.hq(.subheadline))
+            .font(Font.inkBot(.subheadline))
             .padding(.horizontal, dp(12))
             .padding(.vertical, dp(8))
             .ocCardBack(.control, fill: OCColor.inset)
@@ -206,8 +206,8 @@ struct OpenClawCompanionComposer: View {
                         .ocButton(iconOnly: true)
                         .accessibilityLabel("Remove quote")
                 }
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
             }
 
             HStack(alignment: .bottom, spacing: dp(8)) {
@@ -230,8 +230,8 @@ struct OpenClawCompanionComposer: View {
             }
             if model.trimmedDraftUTF16Count > 280 {
                 Text("\(model.trimmedDraftUTF16Count)/\(OpenClawSideChatModel.maxQuestionUTF16)")
-                    .font(Font.hq(.caption2).monospacedDigit())
-                    .foregroundStyle(model.isDraftOverLimit ? Color.hqRed : Color.hqLabel2)
+                    .font(Font.inkBot(.caption2).monospacedDigit())
+                    .foregroundStyle(model.isDraftOverLimit ? Color.inkBotRed : Color.inkBotLabel2)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
@@ -242,5 +242,5 @@ struct OpenClawCompanionComposer: View {
 extension Notification.Name {
     /// Posted when `/btw`, `/side`, or "Side Chat" is picked in an OpenClaw chat. MainTabController presents the sheet.
     /// `userInfo`: `["sessionKey": String, "title": String, "question": String?, "quote": String?]`.
-    static let hqOpenClawOpenSideChat = Notification.Name("hq.openClaw.openSideChat")
+    static let inkBotOpenClawOpenSideChat = Notification.Name("hq.openClaw.openSideChat")
 }

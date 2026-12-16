@@ -252,13 +252,13 @@ final class DeviceAccessSettingsModel {
 }
 
 /// Reloads its model when it shows and when the app comes back (iOS Settings may have changed a permission).
-class DeviceAccessPageController<Page: View>: UIHostingController<HQScaledRoot<Page>> {
+class DeviceAccessPageController<Page: View>: UIHostingController<InkBotScaledRoot<Page>> {
     let model: DeviceAccessSettingsModel
     private var observer: NSObjectProtocol?
 
     init(model: DeviceAccessSettingsModel, title: String, page: Page) {
         self.model = model
-        super.init(rootView: HQScaledRoot(page))
+        super.init(rootView: InkBotScaledRoot(page))
         self.title = title
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -329,7 +329,7 @@ struct DeviceAccessSettingsView: View {
                     }
                     .accessibilityIdentifier("device-access.kind.\(kind.rawValue)")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("What you turn on here goes to your Hermes gateway, and from there to the AI model provider it uses, only when a bot asks; the makers of InkBot never receive it, and you can turn it off anytime.")
             } }
 
@@ -340,10 +340,10 @@ struct DeviceAccessSettingsView: View {
 
             Section {
                 DeviceAccessGatewayRow(value: model.gatewayValue)
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(model.gatewayFooter)
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.list")
     }
@@ -356,19 +356,19 @@ private struct DeviceAccessGatewayRow: View {
         HStack(spacing: dp(8)) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: dp(12)) {
-                    Text("On Your Gateway").foregroundStyle(Color.hqLabel).lineLimit(1)
+                    Text("On Your Gateway").foregroundStyle(Color.inkBotLabel).lineLimit(1)
                     Spacer(minLength: 12)
-                    Text(value).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    Text(value).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                 }
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text("On Your Gateway").foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-                    Text(value).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                    Text("On Your Gateway").foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+                    Text(value).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("device-access.gateway")
     }
@@ -399,7 +399,7 @@ struct DeviceAccessKindView: View {
                         .disabled(denied && !settings.has(kind, scope.key))
                         .accessibilityIdentifier("device-access.\(kind.rawValue).\(scope.key)")
                     }
-                } footer: { HQSectionFooter { Text(model.footer(kind)) } }
+                } footer: { InkBotSectionFooter { Text(model.footer(kind)) } }
             }
 
             if kind == .drafts, !model.drafts.isEmpty {
@@ -415,7 +415,7 @@ struct DeviceAccessKindView: View {
                             }
                             .accessibilityIdentifier("device-access.draft.\(draft.id)")
                     }
-                } header: { HQSectionLabel { Text("Waiting for You") } } footer: { HQSectionFooter {
+                } header: { InkBotSectionLabel { Text("Waiting for You") } } footer: { InkBotSectionFooter {
                     Text("A draft you don’t send is cleared after a day.")
                 } }
             }
@@ -424,14 +424,14 @@ struct DeviceAccessKindView: View {
                 Section {
                     VStack(alignment: .leading, spacing: dp(6)) {
                         Text("\(kind.title) is off for \(AppIdentity.current.displayName) in \(DeviceWord.settingsApp)")
-                            .font(Font.hq(.headline))
+                            .font(Font.inkBot(.headline))
                             .fixedSize(horizontal: false, vertical: true)
                         Text("Allow it there for your bots to use it.")
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Open \(DeviceWord.settingsApp)") { model.openSettings(kind) }
-                            .hqProminentButtonStyle()
+                            .inkBotProminentButtonStyle()
                             .padding(.top, dp(6))
                             .accessibilityIdentifier("device-access.open-settings")
                     }
@@ -440,7 +440,7 @@ struct DeviceAccessKindView: View {
                     .accessibilityIdentifier("device-access.denied")
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.\(kind.rawValue).list")
     }
@@ -455,7 +455,7 @@ struct DeviceAccessKindView: View {
                 }
                 .accessibilityIdentifier("device-access.health.\(category.rawValue)")
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text([model.footer(kind), model.healthGatewayNote].compactMap { $0 }.joined(separator: " "))
         } }
 
@@ -464,7 +464,7 @@ struct DeviceAccessKindView: View {
                 Button("Turn Off All Health Data", role: .destructive) {
                     model.setHealth(Array(settings.scopes(.health)), on: false)
                 }
-                .hqMacFormButton(destructive: true)
+                .inkBotMacFormButton(destructive: true)
                 .accessibilityIdentifier("device-access.health.off-all")
             }
         }
@@ -478,7 +478,7 @@ struct DeviceAccessKindView: View {
             ForEach(levels, id: \.key) { scope in
                 precisionRow(title: scope.title, detail: Self.precisionDetail(scope.key), key: scope.key)
             }
-        } header: { HQSectionLabel { Text("Share") } } footer: { HQSectionFooter { Text(model.footer(kind)) } }
+        } header: { InkBotSectionLabel { Text("Share") } } footer: { InkBotSectionFooter { Text(model.footer(kind)) } }
 
         Section {
             Toggle(isOn: Binding(get: { settings.has(.location, "locked") }, set: { model.set(.location, "locked", on: $0) })) {
@@ -486,7 +486,7 @@ struct DeviceAccessKindView: View {
             }
             .disabled((denied && !settings.has(.location, "locked")) || settings.precision == nil)
             .accessibilityIdentifier("device-access.location.locked")
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text(Self.lockedFooter)
         } }
     }
@@ -516,18 +516,18 @@ struct DeviceAccessKindView: View {
             if let key { model.set(.location, key, on: true) } else if let current = settings.precision { model.set(.location, current, on: false) }
         } label: {
             HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-                HQRadioMark(selected: selected)
+                InkBotRadioMark(selected: selected)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     // Not `.primary`: inside a list button that resolves to the tint, and the choices read as links.
-                    Text(title).foregroundStyle(Color.hqLabel)
-                        .font(Font.hq(.body))
-                    Text(detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(title).foregroundStyle(Color.inkBotLabel)
+                        .font(Font.inkBot(.body))
+                    Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if !DeviceWord.isMac, selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
             .frame(minHeight: DeviceWord.isMac ? nil : 44)
             .contentShape(Rectangle())
         }
@@ -537,7 +537,7 @@ struct DeviceAccessKindView: View {
         .accessibilityHint(detail)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("device-access.location.\(key ?? "off")")
-        .hqRadioRow()
+        .inkBotRadioRow()
     }
 }
 
@@ -558,10 +558,10 @@ struct DeviceAccessHealthCategoryView: View {
                 Button(allOn ? String(localized: "Turn Off All") : String(localized: "Turn On All")) {
                     model.setHealth(keys, on: !allOn)
                 }
-                .hqMacFormButton()
+                .inkBotMacFormButton()
                 .disabled(denied && !allOn)
                 .accessibilityIdentifier("device-access.health.\(category.rawValue).all")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(allOn ? String(localized: "Your bots can read every kind of \(category.title) data below.")
                      : String(localized: "Turn On All asks iOS about every kind below at once."))
             } }
@@ -573,10 +573,10 @@ struct DeviceAccessHealthCategoryView: View {
                               disabled: denied && !settings.has(.health, key))
                         .accessibilityIdentifier("device-access.health.\(key)")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("Your bots can read summaries of what’s switched on, never change it.")
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.health.\(category.rawValue).list")
     }
@@ -592,9 +592,9 @@ struct DeviceAccessRecentView: View {
             if model.center.recent.isEmpty {
                 Section {
                     Text("No requests yet. When a bot uses something you share, it shows here.")
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("device-access.recent.empty")
                 }
             } else {
@@ -602,7 +602,7 @@ struct DeviceAccessRecentView: View {
                     ForEach(model.center.recent) { entry in
                         DeviceAccessRecentRow(entry: entry)
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("Kept on this \(DeviceWord.name) only: the last 50 requests.")
                 } }
 
@@ -614,7 +614,7 @@ struct DeviceAccessRecentView: View {
                     .accessibilityIdentifier("device-access.recent.clear")
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.recent.list")
     }
@@ -631,23 +631,23 @@ private struct DeviceAccessDraftRow: View {
     var body: some View {
         HStack(spacing: dp(12)) {
             Image(systemName: draft.kind == "text" ? "message" : "envelope")
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqTint)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotTint)
                 .frame(width: dp(24))
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text("To \(draft.to.joined(separator: ", "))")
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Text(draft.subject.flatMap { $0.isEmpty ? nil : $0 } ?? draft.body)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
-                Text(line).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                Text(line).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .accessibilityElement(children: .combine)
     }
 }
@@ -676,11 +676,11 @@ private struct DeviceAccessRecentRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(entry.summary).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-            Text(line).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+            Text(entry.summary).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+            Text(line).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("device-access.recent.\(entry.id)")
     }

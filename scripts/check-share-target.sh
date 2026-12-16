@@ -40,7 +40,7 @@ for key in ('CFBundleVersion', 'CFBundleShortVersionString'):
     need(share.get(key) == host.get(key), f"{key}: extension {share.get(key)} != app {host.get(key)}")
 need(share.get('CFBundleDisplayName') == host.get('CFBundleDisplayName') == 'InkBot', f"display name is {share.get('CFBundleDisplayName')!r}")
 need(share.get('CFBundlePackageType') == 'XPC!', 'not an extension package')
-for key in ('HQAppGroup', 'HQKeychainService'):
+for key in ('InkBotAppGroup', 'InkBotKeychainService'):
     need(share.get(key) and share.get(key) == host.get(key), f"{key}: extension {share.get(key)!r} != app {host.get(key)!r}")
 extension = share.get('NSExtension') or {}
 need(extension.get('NSExtensionPointIdentifier') == 'com.apple.share-services', 'not a share-services extension')

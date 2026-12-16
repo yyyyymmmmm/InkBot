@@ -1004,7 +1004,7 @@ nonisolated enum TextLayout {
     static func contextLine(_ c: ContextLineRow, gap: CGFloat, width: CGFloat, style: ChatStyle) -> RowLayout {
         let side = ChatMetrics.sideInset
         let font = style.notice
-        let strong = HQFont.face(ofSize: font.pointSize, weight: .semibold)
+        let strong = InkBotFont.face(ofSize: font.pointSize, weight: .semibold)
         let p = NSMutableParagraphStyle()
         p.alignment = c.mine ? .right : .natural
         p.lineBreakMode = .byTruncatingTail
@@ -1164,7 +1164,7 @@ nonisolated enum TextLayout {
     static func maxBubbleWidth(mine: Bool, width: CGFloat, style: ChatStyle) -> CGFloat {
         let column = width - 2 * ChatMetrics.sideInset
         if !mine {
-            if HQShape.plainReplies || ThemeTable.desktopLook || style.isAccessibilitySize { return replyWidth(width) }
+            if InkBotShape.plainReplies || ThemeTable.desktopLook || style.isAccessibilitySize { return replyWidth(width) }
             return min(floor(column * ChatMetrics.replyMaxFraction), ChatMetrics.replyMaxWidth)
         }
         return style.isAccessibilitySize ? column * 0.9 : min(column * ChatMetrics.userMaxFraction, ChatMetrics.userMaxWidth)
@@ -1227,10 +1227,10 @@ nonisolated enum TextLayout {
     static let nameFace: CGFloat = MacIdiom.pt(20)
     static let nameFaceGap: CGFloat = MacIdiom.pt(6)
     /// [desktoplook] A reply's side padding: none in the look, where its bubble is not drawn.
-    static func sidePad(mine: Bool) -> CGFloat { !mine && HQShape.plainReplies ? 0 : ChatMetrics.bubblePadH }
+    static func sidePad(mine: Bool) -> CGFloat { !mine && InkBotShape.plainReplies ? 0 : ChatMetrics.bubblePadH }
     /// [groups] A sender's name over their message: the notice's size (which already carries UI Scale), semibold. With
     /// `system` the scale went on twice and the name came out bigger than the message under it (Mac polish #71).
-    static func senderNameFont(_ style: ChatStyle) -> UIFont { HQFont.face(ofSize: style.notice.pointSize, weight: .semibold) }
+    static func senderNameFont(_ style: ChatStyle) -> UIFont { InkBotFont.face(ofSize: style.notice.pointSize, weight: .semibold) }
 
     /// [groups] An incoming bubble of a chat with senders: laid out as ever, then the sender's face and name as the
     /// first line of its text column.
@@ -1298,10 +1298,10 @@ nonisolated enum TextLayout {
         var maxText = maxBubble - 2 * padH
         // [wide-tables] A reply's table may be as wide as the column (`tableReplyWidth`); the words stay at `maxText`.
         let maxTable = b.mine ? maxText : max(maxText, tableReplyWidth(width) - 2 * padH)
-        // [desktoplook] Your own message carries no time in the look: no room is kept for one (HQShape.showsTime).
+        // [desktoplook] Your own message carries no time in the look: no room is kept for one (InkBotShape.showsTime).
         // [Mac UI check 2026-11-13] V10: a reply still streaming carries no time yet; it rode the newest line and moved
         // with every delta. It comes once the reply has finished, where a settled reply's sits.
-        let timeText = HQShape.showsTime(mine: b.mine) && !b.streaming ? b.time.map(ChatRowBuilder.clock) : nil
+        let timeText = InkBotShape.showsTime(mine: b.mine) && !b.streaming ? b.time.map(ChatRowBuilder.clock) : nil
         let timeAttr: NSAttributedString? = timeText.map {
             NSAttributedString(string: $0, attributes: [.font: style.time, .foregroundColor: b.mine ? ChatPalette.meTime : ChatPalette.label2])
         }
@@ -1374,7 +1374,7 @@ nonisolated enum TextLayout {
                 defer { if listIndent > 0, !placed.isEmpty { placed[placed.count - 1].frame.origin.x += listIndent } }
                 if alert != nil {
                     let pad: CGFloat = dp(10)
-                    let titleH = ceil(HQFont.scaled(13, weight: .semibold, like: .footnote, cap: 22, category: style.category).lineHeight) + MacIdiom.pt(4)
+                    let titleH = ceil(InkBotFont.scaled(13, weight: .semibold, like: .footnote, cap: 22, category: style.category).lineHeight) + MacIdiom.pt(4)
                     let laid = pieces(s, width: blockMax - 2 * pad, keep: keep, previous: previous)
                     let h = pad + titleH + laid.height + pad
                     placed.append(PlacedBlock(block: block, frame: CGRect(x: 0, y: y, width: blockMax, height: h),
@@ -2107,7 +2107,7 @@ nonisolated enum RetryCapsuleMetrics {
 
     /// The glyph's box grows with the label (the text size, and the Mac's 13 pt floor) so the arrow keeps its 14 : 11.5.
     static func glyph(_ style: ChatStyle) -> CGFloat { max(14, (14 * font(style).pointSize / 11.5).rounded()) }
-    static func font(_ style: ChatStyle) -> UIFont { HQFont.face(ofSize: HQFont.legible((11.5 * style.chromeBody / 17).rounded(toPlaces: 1)), weight: .medium) }
+    static func font(_ style: ChatStyle) -> UIFont { InkBotFont.face(ofSize: InkBotFont.legible((11.5 * style.chromeBody / 17).rounded(toPlaces: 1)), weight: .medium) }
 
     static func size(style: ChatStyle) -> CGSize {
         let f = font(style)
@@ -2127,10 +2127,10 @@ nonisolated enum UpdateCard {
     /// more bot bubble (review 2026-10-28). [desktoplook] Replies have no bubble there and run from the text margin:
     /// the card is the reply column itself, so its edge sits on the text's grid (review 2026-10-28).
     static func width(_ width: CGFloat) -> CGFloat {
-        HQShape.plainReplies ? TextLayout.replyWidth(width) : max(0, TextLayout.replyWidth(width) - dp(24))
+        InkBotShape.plainReplies ? TextLayout.replyWidth(width) : max(0, TextLayout.replyWidth(width) - dp(24))
     }
 
     static func x(_ width: CGFloat) -> CGFloat {
-        HQShape.plainReplies ? ChatMetrics.sideInset : ((width - self.width(width)) / 2).rounded()
+        InkBotShape.plainReplies ? ChatMetrics.sideInset : ((width - self.width(width)) / 2).rounded()
     }
 }

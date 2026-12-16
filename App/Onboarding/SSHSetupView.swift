@@ -211,13 +211,13 @@ struct SSHSetupView: View {
         let copy = OnboardingCopy.SSH.self
         return Button(action: connect) {
             HStack(spacing: dp(8)) {
-                if model.checking || model.signingIn { ProgressView().tint(Color.hqOnTintFill) }
-                Text(model.checking ? copy.checking : model.signingIn ? copy.connecting : copy.connect).font(Font.hq(.headline))
+                if model.checking || model.signingIn { ProgressView().tint(Color.inkBotOnTintFill) }
+                Text(model.checking ? copy.checking : model.signingIn ? copy.connecting : copy.connect).font(Font.inkBot(.headline))
             }
             .frame(maxWidth: .infinity, minHeight: fieldHeight - dp(16))
         }
-        .hqGlassProminentButtonStyle()
-        .tint(Color.hqTint)
+        .inkBotGlassProminentButtonStyle()
+        .tint(Color.inkBotTint)
         .controlSize(.large)
         .disabled(!model.canConnect)
         .accessibilityIdentifier("onboarding.ssh.connect")
@@ -233,7 +233,7 @@ struct SSHSetupView: View {
                 GuideTintedButton(title: copy.copyKey, id: "onboarding.ssh.key.copy", fill: true) { model.copyKey() }
                 GuideStatusLine(text: model.keyStatus, id: "onboarding.ssh.key.status")
             }
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.keyStatus)
+            .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: model.keyStatus)
         } else {
             GuideNote(text: copy.keyUnavailable)
         }
@@ -273,7 +273,7 @@ struct SSHSetupView: View {
 
     private func labelled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
-            Text(title).font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+            Text(title).font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                 .accessibilityHidden(true)
             content().accessibilityLabel(title)
         }
@@ -281,8 +281,8 @@ struct SSHSetupView: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(text)
     }
@@ -292,11 +292,11 @@ private extension View {
     /// The sign-in form's field (SignInView's `fieldStyle`): the search-fill rounded rectangle, a red edge when wrong.
     func sshField(height: CGFloat, invalid: Bool) -> some View {
         self
-            .font(Font.hq(.body))
+            .font(Font.inkBot(.body))
             .padding(.horizontal, dp(14))
             .frame(minHeight: height)
-            .background(RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous).fill(Color(uiColor: HQPalette.searchFill)))
-            .overlay(RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous)
-                .strokeBorder(Color.hqRed, lineWidth: invalid ? 1.5 : 0))
+            .background(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous).fill(Color(uiColor: InkBotPalette.searchFill)))
+            .overlay(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous)
+                .strokeBorder(Color.inkBotRed, lineWidth: invalid ? 1.5 : 0))
     }
 }

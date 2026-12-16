@@ -17,11 +17,11 @@ final class WhatsNewCoordinator {
         scheduledCheck?.cancel()
 
         let defaults = UserDefaults.standard
-        if defaults.bool(forKey: "HQDebugReview") {
+        if defaults.bool(forKey: "InkBotDebugReview") {
             schedulePresentation(on: root, startStep: .review, chainsToReview: false)
             return
         }
-        if defaults.bool(forKey: "HQDebugWhatsNew") {
+        if defaults.bool(forKey: "InkBotDebugWhatsNew") {
             let includeReview = WhatsNewGate.supportsReviewScreen(isMac: DeviceWord.isMac)
             schedulePresentation(on: root, startStep: .whatsNew, chainsToReview: includeReview)
             return
@@ -32,7 +32,7 @@ final class WhatsNewCoordinator {
         presentFlow(from: presenter, startStep: .review, chainsToReview: false)
     }
 
-    /// DEBUG preview of the full connected What's New → Review flow (used with `-HQDemoLists -HQDebugWhatsNew YES`).
+    /// DEBUG preview of the full connected What's New → Review flow (used with `-InkBotDemoLists -InkBotDebugWhatsNew YES`).
     func showWhatsNewFlowForDebug(from presenter: UIViewController?) {
         let includeReview = WhatsNewGate.supportsReviewScreen(isMac: DeviceWord.isMac)
         presentFlow(from: presenter, startStep: .whatsNew, chainsToReview: includeReview)
@@ -115,7 +115,7 @@ final class WhatsNewCoordinator {
     private func openFeedback() {
         guard let sheet = activeSheet, sheet.presentedViewController == nil else { return }
         WhatsNewGate.recordReviewAction()
-        sheet.present(UIHostingController(rootView: HQScaledRoot(FeedbackPreviewSheet())), animated: true)
+        sheet.present(UIHostingController(rootView: InkBotScaledRoot(FeedbackPreviewSheet())), animated: true)
     }
 }
 

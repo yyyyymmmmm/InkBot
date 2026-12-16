@@ -217,7 +217,7 @@ cached launch must not get slower: see the DECISION in §3.2 (content at the fir
 
 **Fixture and checks.** `offline-gateway.py` (§7) on port 9980.
 
-1. `--delay-ticket 6`: launch signed in with caches wiped (`-HQDebugResetCaches YES`): icon at 0 s, spinner by 1 s,
+1. `--delay-ticket 6`: launch signed in with caches wiped (`-InkBotDebugResetCaches YES`): icon at 0 s, spinner by 1 s,
    "Connecting to Hermes…" at 4 s, the app at ~6 s with a fade. Screenshots at 0.5, 2, 5, 7 s.
 2. `POST /__fixture/mode {"mode":"blackhole","scope":"ws"}` (ticket answers, the socket never upgrades): at 12 s the
    stalled caption and both buttons. Try Again: caption returns to "Connecting to Hermes…", buttons leave.
@@ -294,25 +294,25 @@ only once at launch before: "a phone that turned dark behind them stayed white")
 background the renderer stored on its last run (`hermes-boot-background`) when it was painted in the same scheme.
 
 **Native today.** `AppearanceSetting` (`App/Settings/AppearanceSetting.swift`, key `hqn.appearance`) sets the window's
-`overrideUserInterfaceStyle`; colours are dynamic (`HQPalette`). The parity audit found no proof, so the row is open.
+`overrideUserInterfaceStyle`; colours are dynamic (`InkBotPalette`). The parity audit found no proof, so the row is open.
 
 **Design.**
 
-* Live follow: the launch, offline and sign-in screens use only dynamic colours (`HQPalette.page`, labels, glass).
+* Live follow: the launch, offline and sign-in screens use only dynamic colours (`InkBotPalette.page`, labels, glass).
   With the saved mode System the window override is `.unspecified`, so UIKit re-resolves them on a system change with
   no code. With a saved Light or Dark the override wins, as on the web (`followSystemAppearance` returns early when
   `savedMode` is set). The builder audits the three screens for any colour resolved once (a `cgColor` stored on a
   layer, a rendered image, a `UIColor` resolved with fixed traits) and fixes what it finds;
   `AppearanceSetting.apply(to:)` must run before the first root is set.
 * Pre-paint colour. In native the pixels before the first frame belong to the system launch screen. It is a static
-  asset: `LaunchBackground` has a light and a dark value equal to `HQPalette.page` (#FEFEFE / #0D1015), and iOS picks by
+  asset: `LaunchBackground` has a light and a dark value equal to `InkBotPalette.page` (#FEFEFE / #0D1015), and iOS picks by
   the system appearance. So when the saved mode is System, or equals the system's, the colour is already right from the
   first pixel with nothing to save. **Proposed web-shell-only part:** "the colour saved from the last run". The web
   shell paints its own HTML before the renderer boots and can read a stored colour; a native app cannot change what
   iOS draws before the process starts (`UILaunchScreen` is read from the bundle; `UIUserInterfaceStyle` in Info.plist
   is fixed at build time; there is no public API to swap it). When the saved mode is forced opposite to the system's,
   the first app frame applies the saved mode at once: one colour change at the hand-over, no white flash later.
-  A unit test pins `LaunchBackground`'s two values to `HQPalette.page`'s so they cannot drift.
+  A unit test pins `LaunchBackground`'s two values to `InkBotPalette.page`'s so they cannot drift.
 
 **Wire.** None.
 
@@ -323,7 +323,7 @@ background the renderer stored on its last run (`hermes-boot-background`) when i
 **Fixture and checks.** No gateway needed for the first two.
 
 1. Sign-in screen up, saved mode System: `xcrun simctl ui <udid> appearance dark`, screenshot, `… appearance light`,
-   screenshot. Both flip with no relaunch. Same on the offline screen (`-HQDebugRestoreFailure keychain-locked`) and on
+   screenshot. Both flip with no relaunch. Same on the offline screen (`-InkBotDebugRestoreFailure keychain-locked`) and on
    the launch screen held by `--delay-ticket 30`.
 2. Saved mode Dark (`defaults write` of `hqn.appearance` through `-hqn.appearance dark` launch argument), system light:
    all three screens stay dark through a system change.
@@ -336,7 +336,7 @@ inside a test, with `XCUIDevice.shared.appearance` and with `xcrun simctl ui` ru
 (seen in the test's own screen recording and in its pixels, both directions). The same build launched with
 `simctl launch` is dark at its first frame and follows a switch one to three seconds after simctl returns (the delay is
 the simulator's, measured with a screenshot every second). So the script signs the app in to the stand-in, then
-photographs the launch screen (held with `-HQDebugLaunchHold 40`), the offline screen (gateway answering 503) and the
+photographs the launch screen (held with `-InkBotDebugLaunchHold 40`), the offline screen (gateway answering 503) and the
 sign-in screen while switching the simulator, and reads the page colour from every screenshot: thirteen checks, the
 launch held by the debug hold in place of `--delay-ticket`, the offline screen by a 503 in place of the Keychain
 failure, and the saved-Dark case on the offline screen. The dark screenshots of the other new states (notice, alerts,
@@ -393,7 +393,7 @@ and write failures are silent (`try?`).
    cancellation}.
 2. Unit `AccountStorageTests`: a root made read-only (a temp folder with `0500`) throws; a writable one passes and
    leaves no probe file behind.
-3. UI: `-HQDebugStorageFailure YES` (DEBUG hook that makes `AccountStorage.check` throw) at launch shows the storage
+3. UI: `-InkBotDebugStorageFailure YES` (DEBUG hook that makes `AccountStorage.check` throw) at launch shows the storage
    sentence under the icon with Try Again; the same hook during a gateway switch shows the alert and the app stays on
    the first gateway.
 
@@ -493,7 +493,7 @@ is wrong." — the buttons are system glass configurations, nothing drawn by han
 
 **Fixture and checks.** `offline-gateway.py` on 9980 with control port 9981 (§7).
 
-1. Sign in, quit, relaunch with `-HQDebugResetCaches YES` after `POST :9981/__fixture/mode {"mode":"refuse"}`: the
+1. Sign in, quit, relaunch with `-InkBotDebugResetCaches YES` after `POST :9981/__fixture/mode {"mode":"refuse"}`: the
    offline screen with `Can’t Reach Hermes`, the default recovery, the card `The computer running Hermes` over
    `127.0.0.1:9980 · <username>`. Screenshot light and dark.
 2. Each reason: `mode` `blackhole` → `Hermes Isn’t Answering`; `{"mode":"status","status":429,"retry_after":20}`
@@ -502,8 +502,8 @@ is wrong." — the buttons are system glass configurations, nothing drawn by han
    the body "Invalid Host header", which is what `GatewayFailure.from(status:body:)` and the web recognise, so the
    stand-in answers that);
    `{"mode":"not-hermes"}` → the not-Hermes copy; `{"mode":"outdated"}` → `Update Hermes`. Keychain
-   reasons through `-HQDebugRestoreFailure <code>`. `tls` and `tailscale-off` by unit test of the copy table plus a
-   DEBUG state injection (`-HQDebugOfflineReason <code>`), since loopback cannot produce them.
+   reasons through `-InkBotDebugRestoreFailure <code>`. `tls` and `tailscale-off` by unit test of the copy table plus a
+   DEBUG state injection (`-InkBotDebugOfflineReason <code>`), since loopback cannot produce them.
 3. With caches kept and the fixture refusing: the cached app shows, header "Offline", no offline screen.
 4. A given name: rename the gateway in Settings, repeat 1: the card's first line is the given name.
 5. Unit `OfflineCopyTests`: every row of the table, the card lines for Nous and password accounts, no "Dispatch".
@@ -636,7 +636,7 @@ to 3 under it; Try Again hides the card, retries and waits the full 15 s before 
 
 **Design.** In `BotsViewController` the 10 s recheck goes. While `showsSkeleton` a 15 s timer runs; when it fires the
 list shows a card row above 3 skeleton rows (instead of 5). The card (`RosterStateViews.slowCard`) is a list cell on
-`HQPalette.groupedCard` with 13 pt top and bottom padding, the sentence wrapping, and a plain tinted **Try Again**
+`InkBotPalette.groupedCard` with 13 pt top and bottom padding, the sentence wrapping, and a plain tinted **Try Again**
 button; no glass (it is list content, not a floating control). Try Again: hide the card, `services.refreshBots()`
 (joins a roster read in flight or starts one) and, when the connection is not ready, `client.reconnectNow()`; the
 15 s starts over. **DECISION:** Try Again does not cancel a read already in flight on an open socket: the web's own
@@ -814,7 +814,7 @@ the app's own record of what the notice put up, "debug.notice", DEBUG: nothing f
 before the 4 s hold, each sentence gone after about 6 s while the gateway is still down and the header still says so,
 no sentence twice in one outage)
 and `testO21` (compose menu, Back in a chat and Search each used through the notice, which is kept up with the
-DEBUG argument `-HQDebugNoticeStay`; then a swipe up puts it away).
+DEBUG argument `-InkBotDebugNoticeStay`; then a swipe up puts it away).
 
 ### 5.2 L944 — "Sign in again" when the session is refused mid-session
 
@@ -1178,7 +1178,7 @@ native says "Working…" for a background process today.
 **Dependency (honest note).** The claims come from the background-task capsule, which is the composer stream's row
 L461 ("1 background task ›"). If that is on the train when this is built, the builder wires its process list into
 `setProcessClaims`. If it is not, this stream ships the read, the reconcile and the hook, proved by unit tests and by
-the fixture ledger with claims set through `-HQDebugProcessClaim <stored id>:<process id>` (DEBUG only), and the row is
+the fixture ledger with claims set through `-InkBotDebugProcessClaim <stored id>:<process id>` (DEBUG only), and the row is
 recorded as **partial: waits for composer L461** in `offline-rows.md`. It is not an owner to-do.
 
 **Wire.** `HA/billing_delegation_pets.py:361-385`: `delegation.status` params `{profile?}`, answer
@@ -1351,7 +1351,7 @@ the same two flags (`:63-64`). Other polls do neither, and none re-arms when the
 
 1. Unit `PowerPollsTests` with an injected power state and clock: period maths, floor, cap, re-arm on change, run at
    once when overdue on leaving saver, no double run.
-2. Simulator: Low Power Mode cannot be toggled by `simctl`; use the DEBUG override `-HQDebugPowerSaving YES|NO`
+2. Simulator: Low Power Mode cannot be toggled by `simctl`; use the DEBUG override `-InkBotDebugPowerSaving YES|NO`
    (read by `PowerState`), Jobs tab on screen with the fixture's `--no-change-events` (so the 30 s backstop poll is
    live): the ledger shows `/api/cron/jobs` every 30 s, then every 90 s with the override on.
 3. Grep check in CI style (a unit test over the source tree is not wanted; the brief's list is the record).
@@ -1504,9 +1504,9 @@ Simulator for builders: `xcrun simctl create "HQN-m9-offline" "iPhone 17 Pro" co
   `TEST_RUNNER_HQN_UI_CREDENTIALS`, `TEST_RUNNER_HQN_UI_OFFLINE=1` and `TEST_RUNNER_HQN_OFFLINE_CONTROL`
   (`http://127.0.0.1:9981`) to `UITests/offline/OfflineEndToEndTests.swift`; `HQN_OFFLINE_ONLY="testO1_…"` narrows it;
   stops what it started. The tests drive the controls of §7 over the control port.
-* New DEBUG launch arguments (`App/Debug/DebugHooks.swift`, compiled out of release): `-HQDebugResetCaches YES`
-  (forget local caches, keep saved sign-ins), `-HQDebugRestoreFailure <keychain code>`, `-HQDebugOfflineReason <code>`,
-  `-HQDebugStorageFailure YES`, `-HQDebugPowerSaving YES|NO`, `-HQDebugProcessClaim <stored id>:<process id>`.
+* New DEBUG launch arguments (`App/Debug/DebugHooks.swift`, compiled out of release): `-InkBotDebugResetCaches YES`
+  (forget local caches, keep saved sign-ins), `-InkBotDebugRestoreFailure <keychain code>`, `-InkBotDebugOfflineReason <code>`,
+  `-InkBotDebugStorageFailure YES`, `-InkBotDebugPowerSaving YES|NO`, `-InkBotDebugProcessClaim <stored id>:<process id>`.
 * UI tests can be flaky on the shared Mac: rerun before calling a failure; never loosen an assertion to pass.
 
 A row is done only when its checks above were seen passing on the builder's simulator and the result is written in
@@ -1596,7 +1596,7 @@ names what to do, what must hold, and how to measure it. Record numbers, not imp
     first frame; no launch shows the offline screen; dials per launch follow the ladder (no burst).
 30. Relaunch after the gateway restarted with a new epoch while the app was dead: one cold resume of the reopened
     chat, one tail read.
-31. Update path: caches wiped but the Keychain kept (`-HQDebugResetCaches YES`) and the gateway down: the offline
+31. Update path: caches wiped but the Keychain kept (`-InkBotDebugResetCaches YES`) and the gateway down: the offline
     screen, then the app when the gateway returns.
 
 **Accessibility sizes**

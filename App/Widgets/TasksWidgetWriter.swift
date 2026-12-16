@@ -29,7 +29,7 @@ final class TasksWidgetWriter {
         return false
         #else
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugTasksWidgetOff") { return false }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugTasksWidgetOff") { return false }
         #endif
         guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
         return FileManager.default.fileExists(atPath: plugins.appending(path: "InkBotTalkActivity.appex").path)
@@ -702,9 +702,9 @@ final class TasksWidgetWriter {
     #if DEBUG
     private static weak var probeView: UIView?
 
-    /// `-HQDebugWidgetProbe YES` (UI tests): what the widget store holds, read back from it, on a 1 pt element
+    /// `-InkBotDebugWidgetProbe YES` (UI tests): what the widget store holds, read back from it, on a 1 pt element
     static func showProbe() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugWidgetProbe") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugWidgetProbe") else { return }
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
         guard let window else { return }
         let view = probeView ?? {
@@ -733,7 +733,7 @@ final class TasksWidgetWriter {
 
     /// The theme's tint in each look, 0xRRGGBB.
     private static func tints() -> (Int?, Int?) {
-        let tint = UIColor(Color.hqTint)
+        let tint = UIColor(Color.inkBotTint)
         return (hex(tint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))),
                 hex(tint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))))
     }

@@ -567,7 +567,7 @@ extension SessionsTests {
     /// what is left and a bar, Tokens counting the cache reads, Cache with a bar, Speed, Cost with the model's price.
     /// iOS look, then Desktop Look.
     @MainActor func test66_SessionInfoUsageCard() throws {
-        for (look, extra) in [("ios", [String]()), ("desktop", ["-HQDebugDesktopLook", "YES"])] {
+        for (look, extra) in [("ios", [String]()), ("desktop", ["-InkBotDebugDesktopLook", "YES"])] {
             let app = launch(extra: extra)
             XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
             openChat(app, "s-trip")

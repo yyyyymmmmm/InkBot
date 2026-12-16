@@ -30,7 +30,7 @@ namespace InkBot.Features.Tasks;
 ///   with a plan request when a lead bot is selected.
 public sealed partial class TasksPage
 {
-    private const string LastGoalTeamKey = "HQGoalLastTeam";
+    private const string LastGoalTeamKey = "InkBotGoalLastTeam";
 
     /// Achieved and Let Go opened from their fold (the page's own, as the Mac's `goalFoldsOpen`: never saved).
     private readonly HashSet<GoalGroupKey> _goalFoldsOpen = [];
@@ -154,7 +154,7 @@ public sealed partial class TasksPage
             line.Inlines.Add(new Run
             {
                 Text = pace.Words,
-                Foreground = pace.Tone switch { GoalPaceTone.Late => Brush("HQRedBrush"), GoalPaceTone.Behind => Solid(Orange), _ => Solid(Green) },
+                Foreground = pace.Tone switch { GoalPaceTone.Late => Brush("InkBotRedBrush"), GoalPaceTone.Behind => Solid(Orange), _ => Solid(Green) },
             });
         }
         words.Children.Add(line);

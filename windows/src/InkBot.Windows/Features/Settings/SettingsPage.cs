@@ -146,7 +146,7 @@ public sealed partial class SettingsPage : Page
         Grid.SetColumn(pane, root.ColumnDefinitions.Count - 1);
         root.Children.Add(pane);
         Content = root;
-        Background = Kit.B("HQGroupedBrush");
+        Background = Kit.B("InkBotGroupedBrush");
         Loaded += (_, _) =>
         {
             ThemeService.Changed -= OnThemeChanged;
@@ -169,7 +169,7 @@ public sealed partial class SettingsPage : Page
         // Cards and rows read the look's corners and words: draw the page on show again (its brushes follow by themselves).
         if (_windowColumn != null)
         {
-            Background = Kit.B("HQGroupedBrush"); // changing to/from system contrast switches brush objects
+            Background = Kit.B("InkBotGroupedBrush"); // changing to/from system contrast switches brush objects
             _windowColumn.ApplyTheme();
             FitForm();
         }
@@ -242,7 +242,7 @@ public sealed partial class SettingsPage : Page
     // A Windows contrast change isn't necessarily an app theme change. Keep the same form and keyboard focus.
     internal void ApplyWindowPalette()
     {
-        Background = Kit.B("HQGroupedBrush");
+        Background = Kit.B("InkBotGroupedBrush");
         _windowColumn?.ApplyPalette();
     }
 
@@ -310,17 +310,17 @@ public sealed partial class SettingsPage : Page
         var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         state.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = Kit.B(info.State switch
         {
-            GatewayConnection.Ready => "HQGreenBrush",
-            GatewayConnection.Offline => "HQRedBrush",
+            GatewayConnection.Ready => "InkBotGreenBrush",
+            GatewayConnection.Offline => "InkBotRedBrush",
             GatewayConnection.SignedOut => "TextFillColorTertiaryBrush",
-            _ => "HQOrangeBrush",
+            _ => "InkBotOrangeBrush",
         }), VerticalAlignment = VerticalAlignment.Center });
         state.Children.Add(new TextBlock { Text = SettingsWords.StatusLine(info.State, info.Bots, info.Version), FontSize = 12,
             Foreground = Kit.B("TextFillColorSecondaryBrush"), TextWrapping = TextWrapping.Wrap });
         words.Children.Add(state);
         Grid.SetColumn(words, 1);
         grid.Children.Add(words);
-        if (_gatewayMarked) grid.Background = Kit.B("HQChosenRowBrush");
+        if (_gatewayMarked) grid.Background = Kit.B("InkBotChosenRowBrush");
         return grid;
     }
 

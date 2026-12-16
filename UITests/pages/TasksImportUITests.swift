@@ -8,8 +8,8 @@ extension PagesTests {
     /// The import asks first, adds each open reminder as your own task (`source.kind` reminders), and a second import
     /// from the ⋯ menu adds nothing again.
     @MainActor func testTasks_ImportFromReminders() throws {
-        // `-HQPagesImportReminders 2` adds two reminders to the simulator's Reminders, then taps Import from Reminders.
-        app = launchSignedIn(["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesImportReminders", "2"])
+        // `-InkBotPagesImportReminders 2` adds two reminders to the simulator's Reminders, then taps Import from Reminders.
+        app = launchSignedIn(["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesImportReminders", "2"])
         allowReminders()
         let importButton = app.alerts.buttons["Import"]
         XCTAssertTrue(importButton.waitForExistence(timeout: 25), "asks to import (builds 755/756 stopped the app here)")

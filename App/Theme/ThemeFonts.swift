@@ -7,7 +7,7 @@ import os
 import SwiftUI
 import UIKit
 
-nonisolated enum HQFont {
+nonisolated enum InkBotFont {
     private struct PreferredKey: Hashable {
         var generation: Int
         var bold: Bool
@@ -146,7 +146,7 @@ nonisolated enum HQFont {
         #endif
     }
 
-    /// [type-body] A literal size (before UI Scale, for `system`, `Font.hqSystem`) that lands on the Mac's screen no
+    /// [type-body] A literal size (before UI Scale, for `system`, `Font.inkBotSystem`) that lands on the Mac's screen no
     /// smaller than `legible`'s floor once UI Scale and the Mac's 13 pt body (`ThemeState.macBody`) are applied:
     /// 12 pt in the iOS look came out at 9.2 pt. The size itself wherever it already lands above the floor.
     static func legibleLiteral(_ size: CGFloat) -> CGFloat {
@@ -160,7 +160,7 @@ nonisolated enum HQFont {
     /// [mac] The tab bar's labels (`MacWindow.tabLabels`): the Mac has no text size setting for bars.
     static let macTabLabel = UIFont.systemFont(ofSize: macSmallest, weight: .medium)
 
-    /// The font `HQAccessibility` asks whether the system has already made its fonts heavier: the app's 17 pt text.
+    /// The font `InkBotAccessibility` asks whether the system has already made its fonts heavier: the app's 17 pt text.
     static var boldProbe: UIFont { system(ofSize: 17) }
 
     /// The font was made with figures of one width.
@@ -279,7 +279,7 @@ nonisolated enum HQFont {
         }
     }
 
-    // Sizes read back from a font this file already made (`HQFont.preferred(...).pointSize` and anything derived
+    // Sizes read back from a font this file already made (`InkBotFont.preferred(...).pointSize` and anything derived
     // from it) carry Dynamic Type and UI Scale already: these three apply the look's typeface and nothing else.
     // `system` / `mono` / `monoDigit` are for literal sizes only.
     static func face(ofSize size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
@@ -335,7 +335,7 @@ extension Font {
         }
     }
 
-    /// [mac] Captions take Footnote's style on the Mac (`HQFont.legibleStyle`).
+    /// [mac] Captions take Footnote's style on the Mac (`InkBotFont.legibleStyle`).
     private static func legible(_ style: Font.TextStyle) -> Font.TextStyle {
         #if targetEnvironment(macCatalyst)
         style == .caption || style == .caption2 ? .footnote : style
@@ -363,45 +363,45 @@ extension Font {
 
     /// `.font(.body)` when the Desktop Look is off (the very same font); the desktop's size, the look's typeface and
     /// UI Scale when it is on.
-    static func hq(_ style: Font.TextStyle) -> Font {
+    static func inkBot(_ style: Font.TextStyle) -> Font {
         Theme.touch()
         let state = ThemeTable.current.state
         guard state.desktopLook else {
             if state.skin.usesMonospacedUI {
                 return state.scale == 1
                     ? Font.system(legible(style), design: .monospaced)
-                    : Font(HQFont.preferred(uiStyle(style)) as CTFont)
+                    : Font(InkBotFont.preferred(uiStyle(style)) as CTFont)
             }
             // [mac] The iOS look at a UI Scale (the Mac's text size): the very font UIKit text gets.
-            return state.scale == 1 ? plain(style) : Font(HQFont.preferred(uiStyle(style)) as CTFont)
+            return state.scale == 1 ? plain(style) : Font(InkBotFont.preferred(uiStyle(style)) as CTFont)
         }
-        let spec = HQFont.desktopSpec(uiStyle(style))
-        let size = MacTypeSteps.style(uiStyle(style), size: HQFont.legible((spec.size * HQFont.factor(nil, state: state) * 2).rounded() / 2), state: state)
+        let spec = InkBotFont.desktopSpec(uiStyle(style))
+        let size = MacTypeSteps.style(uiStyle(style), size: InkBotFont.legible((spec.size * InkBotFont.factor(nil, state: state) * 2).rounded() / 2), state: state)
         let weight: Font.Weight = spec.weight == .semibold ? .semibold : .regular
         if state.skin.usesMonospacedUI { return Font.system(size: size, weight: weight, design: .monospaced) }
         if let family = state.skin.sansFamily { return Font.custom(family, fixedSize: size).weight(weight) }
         return Font.system(size: size, weight: weight)
     }
 
-    /// A style at a weight: `Font.hq(style).weight(weight)`.
-    static func hq(_ style: Font.TextStyle, weight: Font.Weight) -> Font {
-        hq(style).weight(weight)
+    /// A style at a weight: `Font.inkBot(style).weight(weight)`.
+    static func inkBot(_ style: Font.TextStyle, weight: Font.Weight) -> Font {
+        inkBot(style).weight(weight)
     }
 
     /// A row's line under its title, a help line under a control, a section's footer: Subheadline on iOS, Footnote on Mac.
-    /// Its ink is `Color.hqDetail`.
-    static var hqDetail: Font {
-        hq(DeviceWord.isMac ? .footnote : .subheadline)
+    /// Its ink is `Color.inkBotDetail`.
+    static var inkBotDetail: Font {
+        inkBot(DeviceWord.isMac ? .footnote : .subheadline)
     }
 
-    /// Keys, commands and ids: `Font.hq(style).monospaced()` at `weight`.
-    static func hqMono(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
-        guard let weight else { return hq(style).monospaced() }
-        return hq(style).monospaced().weight(weight)
+    /// Keys, commands and ids: `Font.inkBot(style).monospaced()` at `weight`.
+    static func inkBotMono(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+        guard let weight else { return inkBot(style).monospaced() }
+        return inkBot(style).monospaced().weight(weight)
     }
 
-    /// A font the app made (`HQFont`) at a weight: `Font(font).weight(weight)`.
-    static func hqWeighted(_ font: UIFont, _ weight: Font.Weight) -> Font {
+    /// A font the app made (`InkBotFont`) at a weight: `Font(font).weight(weight)`.
+    static func inkBotWeighted(_ font: UIFont, _ weight: Font.Weight) -> Font {
         Theme.touch()
         return Font(font as CTFont).weight(weight)
     }
@@ -422,7 +422,7 @@ extension Font {
     }
 
     /// `.font(.system(size:weight:design:))` when the look is off; × UI Scale when it is on.
-    static func hqSystem(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+    static func inkBotSystem(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         Theme.touch()
         let state = ThemeTable.current.state
         let size = MacTypeSteps.whole(size * CGFloat(state.scale))
@@ -434,47 +434,47 @@ extension Font {
         return Font.system(size: size, weight: weight, design: effectiveDesign)
     }
 
-    static func hqSystem(_ style: Font.TextStyle, design: Font.Design? = nil, weight: Font.Weight? = nil) -> Font {
+    static func inkBotSystem(_ style: Font.TextStyle, design: Font.Design? = nil, weight: Font.Weight? = nil) -> Font {
         Theme.touch()
         let state = ThemeTable.current.state
         let effectiveDesign = design ?? (state.skin.usesMonospacedUI ? .monospaced : .default)
         guard state.desktopLook else {
             guard state.scale != 1 else { return Font.system(legible(style), design: design ?? (state.skin.usesMonospacedUI ? .monospaced : nil), weight: weight) }
             // [mac] The iOS look at a UI Scale: the style's own size, scaled.
-            let size = HQFont.preferred(uiStyle(style)).pointSize
+            let size = InkBotFont.preferred(uiStyle(style)).pointSize
             return Font.system(size: size, weight: weight ?? (style == .headline ? .semibold : .regular), design: effectiveDesign)
         }
-        let spec = HQFont.desktopSpec(uiStyle(style))
-        let size = MacTypeSteps.style(uiStyle(style), size: HQFont.legible((spec.size * HQFont.factor(nil, state: state) * 2).rounded() / 2), state: state)
+        let spec = InkBotFont.desktopSpec(uiStyle(style))
+        let size = MacTypeSteps.style(uiStyle(style), size: InkBotFont.legible((spec.size * InkBotFont.factor(nil, state: state) * 2).rounded() / 2), state: state)
         return Font.system(size: size, weight: weight ?? (spec.weight == .semibold ? .semibold : .regular), design: effectiveDesign)
     }
 }
 
 extension Text {
     /// Words at a weight inside a line set in `style`: `.fontWeight(weight)`.
-    func hqWeight(_ weight: Font.Weight, in style: Font.TextStyle) -> Text {
+    func inkBotWeight(_ weight: Font.Weight, in style: Font.TextStyle) -> Text {
         fontWeight(weight)
     }
 
-    /// As `hqWeight(_:in:)` for a line whose font is not a text style.
-    func hqWeight(_ weight: Font.Weight, font: @autoclosure () -> Font) -> Text {
+    /// As `inkBotWeight(_:in:)` for a line whose font is not a text style.
+    func inkBotWeight(_ weight: Font.Weight, font: @autoclosure () -> Font) -> Text {
         fontWeight(weight)
     }
 
     /// Italic words.
-    func hqItalic(_ base: UIFont? = nil) -> Text {
+    func inkBotItalic(_ base: UIFont? = nil) -> Text {
         italic()
     }
 }
 
 extension View {
     /// `.fontWeight(weight)` for a view that takes its font from the views around it.
-    func hqWeight(_ weight: Font.Weight) -> some View { fontWeight(weight) }
+    func inkBotWeight(_ weight: Font.Weight) -> some View { fontWeight(weight) }
 }
 
 /// [ui-sizing 2026-11-09] A SwiftUI list's own texts on the iPhone and iPad when the page's default font is set
-/// (`HQScaledRoot`): iOS's header and footer at the UI Scale in use, so they don't take the rows' body size.
-@MainActor enum HQListText {
+/// (`InkBotScaledRoot`): iOS's header and footer at the UI Scale in use, so they don't take the rows' body size.
+@MainActor enum InkBotListText {
     /// The page's default font is the scaled body: the Desktop Look, or the iOS look at a UI Scale other than 100 %.
     static var scaledRoot: Bool {
         Theme.touch()
@@ -485,21 +485,21 @@ extension View {
     /// iOS's list header and footer, × UI Scale (the iOS look; nil when nothing is set and iOS draws its own).
     static var header: Font? {
         if DeviceWord.isMac || Theme.isDesktop { return iosLook(UIListContentConfiguration.header().textProperties.font) }
-        return Font.hq(.subheadline, weight: .semibold)
+        return Font.inkBot(.subheadline, weight: .semibold)
     }
     static var footer: Font? { iosLook(UIListContentConfiguration.footer().textProperties.font) }
 
     private static func iosLook(_ font: UIFont) -> Font? {
         guard scaledRoot, !Theme.isDesktop else { return nil }
-        let scale = HQFont.iosFactor(nil)
+        let scale = InkBotFont.iosFactor(nil)
         return Font(font.withSize(MacTypeSteps.whole((font.pointSize * scale * 2).rounded() / 2)) as CTFont)
     }
 }
 
 /// [mac-idiom] SwiftUI's Label sets its title 5 pt closer to its icon under the Mac idiom than the iPad idiom did (on the
-/// screen): every hosted page (`HQScaledRoot`) puts the 5 back. The inner Label takes the automatic style, so a toolbar
+/// screen): every hosted page (`InkBotScaledRoot`) puts the 5 back. The inner Label takes the automatic style, so a toolbar
 /// or menu still picks icon or title as it would. Nothing on the iPhone and iPad.
-struct HQMacLabelGap: LabelStyle {
+struct InkBotMacLabelGap: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         Label { configuration.title.padding(.leading, 6) } icon: { configuration.icon }
             .labelStyle(.automatic)
@@ -507,7 +507,7 @@ struct HQMacLabelGap: LabelStyle {
 
     struct Applied: ViewModifier {
         func body(content: Content) -> some View {
-            if MacIdiom.on { content.labelStyle(HQMacLabelGap()) } else { content }
+            if MacIdiom.on { content.labelStyle(InkBotMacLabelGap()) } else { content }
         }
     }
 }
@@ -515,7 +515,7 @@ struct HQMacLabelGap: LabelStyle {
 /// [mac-idiom] A SwiftUI Menu as the iPad idiom drew it: its own label, as given, that opens the menu. Under the Mac
 /// idiom a Menu became an AppKit pop-up button that drew the label's words inside its own bezel and chevron ("◇ Install
 /// To ⌄" for a row that reads "Install To … Hermes ◇"). Nothing on the iPhone and iPad.
-struct HQPadMenuStyle: MenuStyle {
+struct InkBotPadMenuStyle: MenuStyle {
     func makeBody(configuration: Configuration) -> some View {
         Menu(configuration)
             .menuStyle(.button)
@@ -525,7 +525,7 @@ struct HQPadMenuStyle: MenuStyle {
 
     struct Applied: ViewModifier {
         func body(content: Content) -> some View {
-            if MacIdiom.on { content.menuStyle(HQPadMenuStyle()) } else { content }
+            if MacIdiom.on { content.menuStyle(InkBotPadMenuStyle()) } else { content }
         }
     }
 }
@@ -535,7 +535,7 @@ struct HQPadMenuStyle: MenuStyle {
 /// (stress test 2026-10-28: Settings and More pages at 150 %). On the Mac the page's default font is the scaled body;
 /// elsewhere the content is as it was. Members read and write through, so `rootView.router` keeps working.
 @dynamicMemberLookup
-struct HQScaledRoot<Content: View>: View {
+struct InkBotScaledRoot<Content: View>: View {
     var content: Content
     /// [mac-layout] The page's soft top edge only once it's scrolled (Settings window pages; sweep 2026-11-03). Mac polish
     /// #2: every Mac page by default; the pages that left it out (Device Access, Notifications, Theme, Gateway, About,
@@ -549,12 +549,12 @@ struct HQScaledRoot<Content: View>: View {
 
     var body: some View {
         #if targetEnvironment(macCatalyst)
-        content.font(.hq(.body)).scrollIndicators(.hidden).modifier(SoftEdgeOnlyScrolled(on: softEdgeOnlyScrolled)).modifier(HQMacLabelGap.Applied()).modifier(HQPadMenuStyle.Applied())
+        content.font(.inkBot(.body)).scrollIndicators(.hidden).modifier(SoftEdgeOnlyScrolled(on: softEdgeOnlyScrolled)).modifier(InkBotMacLabelGap.Applied()).modifier(InkBotPadMenuStyle.Applied())
         #else
         // [ui-sizing 2026-11-09] The iPhone and iPad too, now that UI Scale reaches the iOS look there: at 150 % a row's
         // own title stayed 17 pt under a 25 pt subtitle (Providers, Bot Info, Settings), and in the Desktop Look it was
         // 17 pt beside the look's 15. At 100 % in the iOS look nothing is set, so every page is as it was.
-        content.font(HQListText.scaledRoot ? .hq(.body) : nil).scrollIndicators(.hidden)
+        content.font(InkBotListText.scaledRoot ? .inkBot(.body) : nil).scrollIndicators(.hidden)
         #endif
     }
 
@@ -569,18 +569,18 @@ struct HQScaledRoot<Content: View>: View {
 extension UIListContentConfiguration {
     /// [mac] A list row's own fonts are the system's, with no UI Scale, so More's rows came out smaller than the card
     /// above them (stress test 2026-10-28). Scaled like the rest of the text; [density] on the iPhone and iPad too
-    /// since UI Scale reaches the iOS look there (capped as `HQFont.iosFactor`). Fonts a row sets afterwards (`HQFont`)
+    /// since UI Scale reaches the iOS look there (capped as `InkBotFont.iosFactor`). Fonts a row sets afterwards (`InkBotFont`)
     /// are already scaled.
     /// [mac-idiom] A list cell's own font is the Mac's (body 13 pt) under the Mac idiom, but UI Scale here carries the
-    /// 77 % design factor, so start from the iPad's size for the same text style (body 17 pt), as `HQFont` does.
+    /// 77 % design factor, so start from the iPad's size for the same text style (body 17 pt), as `InkBotFont` does.
     private static func iPadPointSize(_ font: UIFont) -> CGFloat {
         guard ThemeState.macIdiom,
               let style = font.fontDescriptor.object(forKey: .textStyle) as? String else { return font.pointSize }
-        return HQFont.iPadStyle(UIFont.TextStyle(rawValue: style)).size
+        return InkBotFont.iPadStyle(UIFont.TextStyle(rawValue: style)).size
     }
 
-    func hqScaled() -> UIListContentConfiguration {
-        let scale = HQFont.iosFactor(nil)
+    func inkBotScaled() -> UIListContentConfiguration {
+        let scale = InkBotFont.iosFactor(nil)
         guard scale != 1 else { return self }
         var copy = self
         let text = copy.textProperties.font, secondary = copy.secondaryTextProperties.font
@@ -591,18 +591,18 @@ extension UIListContentConfiguration {
 }
 
 extension UIContentUnavailableConfiguration {
-    /// [mac] An empty or error state's own fonts carry no UI Scale (see `UIListContentConfiguration.hqScaled`).
+    /// [mac] An empty or error state's own fonts carry no UI Scale (see `UIListContentConfiguration.inkBotScaled`).
     /// [design-study step 2] Owner 2026-12-05: every state, on every device and in both looks, takes the one empty
-    /// state's look (`HQEmptyState.style`): its title, line and symbol sizes, gaps, and the Mac's lift.
-    @MainActor func hqScaled() -> UIContentUnavailableConfiguration {
-        HQEmptyState.style(self)
+    /// state's look (`InkBotEmptyState.style`): its title, line and symbol sizes, gaps, and the Mac's lift.
+    @MainActor func inkBotScaled() -> UIContentUnavailableConfiguration {
+        InkBotEmptyState.style(self)
     }
 }
 
 extension View {
     /// [mac] A font for text whose container picks its own (ContentUnavailableView), on the Mac only, where that
     /// font carries no UI Scale; elsewhere the view as it was.
-    @ViewBuilder func hqMacFont(_ font: @autoclosure () -> Font) -> some View {
+    @ViewBuilder func inkBotMacFont(_ font: @autoclosure () -> Font) -> some View {
         #if targetEnvironment(macCatalyst)
         self.font(font())
         #else
@@ -612,12 +612,12 @@ extension View {
 }
 
 // [mac] One heading weight on the Mac. The Mac's own scale stops at semibold for titles and section heads (MacType,
-// and the Desktop Look's cap in HQFont.face), but SwiftUI `.weight(.bold)` slipped past that cap, so a few heroes and
-// heads drew bold beside semibold siblings of the same role. `.hqBold` is bold on iPhone and semibold on the Mac.
+// and the Desktop Look's cap in InkBotFont.face), but SwiftUI `.weight(.bold)` slipped past that cap, so a few heroes and
+// heads drew bold beside semibold siblings of the same role. `.inkBotBold` is bold on iPhone and semibold on the Mac.
 extension Font.Weight {
-    static var hqBold: Font.Weight { DeviceWord.isMac ? .semibold : .bold }
+    static var inkBotBold: Font.Weight { DeviceWord.isMac ? .semibold : .bold }
 }
 
 extension UIFont.Weight {
-    static var hqBold: UIFont.Weight { DeviceWord.isMac ? .semibold : .bold }
+    static var inkBotBold: UIFont.Weight { DeviceWord.isMac ? .semibold : .bold }
 }

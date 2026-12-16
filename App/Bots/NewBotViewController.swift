@@ -31,7 +31,7 @@ import UIKit
         // A push may still be in flight, especially when the second pane already shows a different chat.
         func visibleTarget() -> ChatViewController? {
             #if targetEnvironment(macCatalyst)
-            guard window.hqIsAppKitKey, root.split?.isShowingMacSettings != true else { return nil }
+            guard window.inkBotIsAppKitKey, root.split?.isShowingMacSettings != true else { return nil }
             #else
             guard window.isKeyWindow else { return nil }
             #endif
@@ -95,7 +95,7 @@ final class NewBotModel {
     var canCreate: Bool { valid && !taken && !creating }
 }
 
-final class NewBotController: UIHostingController<HQScaledRoot<NewBotView>>, EditingPage {
+final class NewBotController: UIHostingController<InkBotScaledRoot<NewBotView>>, EditingPage {
     let model: NewBotModel
     let services: any AppServices
     let settings: any SettingsServices
@@ -109,10 +109,10 @@ final class NewBotController: UIHostingController<HQScaledRoot<NewBotView>>, Edi
         self.services = services
         self.settings = settings
         formAccountId = services.account?.id
-        super.init(rootView: HQScaledRoot(NewBotView(model: model)))
+        super.init(rootView: InkBotScaledRoot(NewBotView(model: model)))
         title = String(localized: "New Bot")
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.leftBarButtonItem = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in
+        navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
             guard let self else { return }
             self.view.endEditing(true)
             self.confirmLeaving { [weak self] in self?.dismiss(animated: true) }
@@ -120,7 +120,7 @@ final class NewBotController: UIHostingController<HQScaledRoot<NewBotView>>, Edi
         createItem = UIBarButtonItem(title: String(localized: "Create"), style: .prominent, target: self, action: #selector(create))
         createItem.accessibilityIdentifier = "new-bot.create"
         navigationItem.rightBarButtonItem = createItem
-        for name in [Notification.Name.hqGatewayDidSwitch, .hqGatewayDidFocus] {
+        for name in [Notification.Name.inkBotGatewayDidSwitch, .inkBotGatewayDidFocus] {
             NotificationCenter.default.addObserver(self, selector: #selector(gatewayChanged(_:)), name: name, object: nil)
         }
         observe()
@@ -224,14 +224,14 @@ struct NewBotView: View {
             Section {
                 VStack(spacing: dp(12)) {
                     Text("A named teammate with its own memory, skills, and chat. It can message your other bots.")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                     HeadImage(head: Head.defaultHead(profile: model.slug.isEmpty ? "new-bot" : model.slug), size: dp(72))
                     Text("The bot gets a shape from its name. You can change it once the bot is created.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -244,40 +244,40 @@ struct NewBotView: View {
                 TextField("inbox-triage", text: $model.name)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .foregroundStyle(Color.hqLabel)   // [theme review] the skin's ink, not the system's black
+                    .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
                     .focused($focused, equals: .name)
                     .accessibilityIdentifier("new-bot.name")
                 if model.taken {
                     Text("A bot named “\(model.slug)” already exists.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("new-bot.taken")
                 } else if let error = model.inlineError {
-                    Text(error).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed).accessibilityIdentifier("new-bot.error")
+                    Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("new-bot.error")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Name")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text("Lowercase letters, numbers and dashes. Spaces become dashes.")
             } }
             Section {
                 TextField(String(localized: "Inbox Triage"), text: $model.title)
                     .textInputAutocapitalization(.words)
-                    .foregroundStyle(Color.hqLabel)   // [theme review] the skin's ink, not the system's black
+                    .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
                     .focused($focused, equals: .title)
                     .accessibilityIdentifier("new-bot.title")
-            } header: { HQSectionLabel { Text("Display Name") } } footer: { HQSectionFooter {   // Edit Bot's word for the same field (UX study #184)
+            } header: { InkBotSectionLabel { Text("Display Name") } } footer: { InkBotSectionFooter {   // Edit Bot's word for the same field (UX study #184)
                 Text("The name shown in lists. Leave it blank to use the Name.")
             } }
             Section {
                 TextField("What should this bot help with?", text: $model.description, axis: .vertical)
                     .lineLimit(3...8)
-                    .foregroundStyle(Color.hqLabel)   // [theme review] the skin's ink, not the system's black
+                    .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
                     .focused($focused, equals: .description)
                     .accessibilityIdentifier("new-bot.description")
-            } header: { HQSectionLabel { Text("Description") } }
+            } header: { InkBotSectionLabel { Text("Description") } }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .contentMargins(.top, 0, for: .scrollContent)
         .disabled(model.creating)
         .onAppear {

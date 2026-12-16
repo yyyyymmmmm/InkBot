@@ -1,14 +1,14 @@
 #if DEBUG
 import UIKit
 
-// [threads] `-HQDemoThreads`: the demo chat as a bot's chat with threads, no gateway (pictures and hand checks).
+// [threads] `-InkBotDemoThreads`: the demo chat as a bot's chat with threads, no gateway (pictures and hand checks).
 //
-//   -HQDemoThreads                 the chat: a CRM shortlist, its answer, and (with `later`) the finished comparison
-//   -HQDemoThreads later           … with a finished thread folded under "Yes. Build the full comparison sheet…"
-//   -HQDemoThreadTap <s>           presses the thread button that long after the chat opened (pair with
-//                                  `-HQDemoSend <request> -HQDemoHoldStep -HQDemoDraft <question>`: a reply running
+//   -InkBotDemoThreads                 the chat: a CRM shortlist, its answer, and (with `later`) the finished comparison
+//   -InkBotDemoThreads later           … with a finished thread folded under "Yes. Build the full comparison sheet…"
+//   -InkBotDemoThreadTap <s>           presses the thread button that long after the chat opened (pair with
+//                                  `-InkBotDemoSend <request> -InkBotDemoHoldStep -InkBotDemoDraft <question>`: a reply running
 //                                  and words typed); the made-up thread answers 1.6 s later
-//   -HQDemoThreadOpen <s>          opens the newest thread's own chat that long after the chat opened
+//   -InkBotDemoThreadOpen <s>          opens the newest thread's own chat that long after the chat opened
 
 /// Threads with made-up answers, kept in memory.
 @MainActor
@@ -86,7 +86,7 @@ extension FakeChatSession {
     /// A scripted transcript for the next demo chat made (a thread's own chat).
     nonisolated(unsafe) static var script: [ChatMessage]?
 
-    /// `-HQDemoThreads [later]`: the chat the mockups drew.
+    /// `-InkBotDemoThreads [later]`: the chat the mockups drew.
     static func threadsThread(now: Date = Date()) -> [ChatMessage] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
         var out = [
@@ -96,7 +96,7 @@ extension FakeChatSession {
                         parts: [.text("Three fit a 12-person team: **HubSpot**, **Pipedrive** and **Close**. All three have a phone app, email sync and a pipeline view. Want a side-by-side with prices?")],
                         timestamp: at(11.5), rowId: nil),
         ]
-        guard ChatDemo.argument("-HQDemoThreads") == "later" else { return out }
+        guard ChatDemo.argument("-InkBotDemoThreads") == "later" else { return out }
         out += [
             ChatMessage(id: "th-u2", role: .user, parts: [.text("Yes. Build the full comparison sheet with prices for 12 seats.")],
                         timestamp: at(9), rowId: nil),
@@ -111,12 +111,12 @@ extension FakeChatSession {
 extension ChatDemo {
     @MainActor private static var threadOpenUsed = false
 
-    /// The demo chat gets its threads (`-HQDemoThreads`), and the flags that press the button or open a thread.
+    /// The demo chat gets its threads (`-InkBotDemoThreads`), and the flags that press the button or open a thread.
     @MainActor static func installThreads(on chat: ChatViewController) {
-        guard flag("-HQDemoThreads") else { return }
-        let host = DemoThreadsHost(later: argument("-HQDemoThreads") == "later")
+        guard flag("-InkBotDemoThreads") else { return }
+        let host = DemoThreadsHost(later: argument("-InkBotDemoThreads") == "later")
         chat.threadsHost = host
-        if let after = argument("-HQDemoThreadTap").flatMap(Double.init) {
+        if let after = argument("-InkBotDemoThreadTap").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak chat] in
                 guard let chat else { return }
                 let text = ChatText.trimmed(chat.composer.text)
@@ -125,7 +125,7 @@ extension ChatDemo {
                 chat.startThread(text)
             }
         }
-        if let after = argument("-HQDemoThreadOpen").flatMap(Double.init), !threadOpenUsed {
+        if let after = argument("-InkBotDemoThreadOpen").flatMap(Double.init), !threadOpenUsed {
             threadOpenUsed = true   // the first chat only: the others the lists open later keep theirs shut
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak chat, weak host] in
                 guard let chat, let key = host?.newestKey else { return }

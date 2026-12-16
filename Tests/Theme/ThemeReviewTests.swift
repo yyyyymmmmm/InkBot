@@ -54,22 +54,22 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
         ThemeTable.$testSet.withValue(look(150)) {
             let style = ChatStyle.make(category: .large)
             #expect(style.body.pointSize == 22.5, "15 pt x 150%")
-            #expect(style.code.pointSize == HQFont.preferred(.footnote).pointSize)
+            #expect(style.code.pointSize == InkBotFont.preferred(.footnote).pointSize)
             // The tabular time is built from the final size, not the unscaled one.
             #expect(style.time.pointSize == style.timeBold.pointSize)
-            let headline = HQFont.preferred(.headline).pointSize
-            #expect(HQFont.face(ofSize: headline, weight: .semibold).pointSize == headline, "the chat title is not scaled twice")
-            #expect(HQFont.monoFace(ofSize: 10).pointSize == 10 && HQFont.monoDigitFace(ofSize: 10).pointSize == 10)
-            #expect(HQFont.system(ofSize: 10).pointSize == 15 && HQFont.mono(ofSize: 10).pointSize == 15, "literal sizes follow the scale")
+            let headline = InkBotFont.preferred(.headline).pointSize
+            #expect(InkBotFont.face(ofSize: headline, weight: .semibold).pointSize == headline, "the chat title is not scaled twice")
+            #expect(InkBotFont.monoFace(ofSize: 10).pointSize == 10 && InkBotFont.monoDigitFace(ofSize: 10).pointSize == 10)
+            #expect(InkBotFont.system(ofSize: 10).pointSize == 15 && InkBotFont.mono(ofSize: 10).pointSize == 15, "literal sizes follow the scale")
         }
     }
 
     @Test func faceHelpersAreTheSystemFontWithTheLookOff() {
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
-            #expect(HQFont.face(ofSize: 13, weight: .medium) == UIFont.systemFont(ofSize: 13, weight: .medium))
-            #expect(HQFont.monoFace(ofSize: 12) == UIFont.monospacedSystemFont(ofSize: 12, weight: .regular))
-            #expect(HQFont.monoDigitFace(ofSize: 12, weight: .semibold) == UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold))
-            #expect(!HQShape.showsTime(mine: true) && !HQShape.showsTime(mine: false))
+            #expect(InkBotFont.face(ofSize: 13, weight: .medium) == UIFont.systemFont(ofSize: 13, weight: .medium))
+            #expect(InkBotFont.monoFace(ofSize: 12) == UIFont.monospacedSystemFont(ofSize: 12, weight: .regular))
+            #expect(InkBotFont.monoDigitFace(ofSize: 12, weight: .semibold) == UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold))
+            #expect(!InkBotShape.showsTime(mine: true) && !InkBotShape.showsTime(mine: false))
         }
     }
 
@@ -110,7 +110,7 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
         let system = window.tintColor
         // What adopt() assigns for each state.
-        window.tintColor = Theme.isStandard(.default) ? nil : HQPalette.tintText
+        window.tintColor = Theme.isStandard(.default) ? nil : InkBotPalette.tintText
         #expect(window.tintColor == system, "system blue, inherited")
         var picked = ThemeState.default
         picked.skinID = "github"
@@ -127,9 +127,9 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
 
     /// One Color per token while the theme stays the same, so a body run hands SwiftUI equal colours.
     @MainActor @Test func themedColoursAreEqualWithinAGeneration() {
-        #expect(Color.hqPage == Color.hqPage)
-        #expect(Color.hqLabel2 == Color.hqLabel2)
-        #expect(Color.hqPage != Color.hqLabel)
+        #expect(Color.inkBotPage == Color.inkBotPage)
+        #expect(Color.inkBotLabel2 == Color.inkBotLabel2)
+        #expect(Color.inkBotPage != Color.inkBotLabel)
     }
 
     /// A glass panel goes solid with 4 pt corners in the look and gets its own glass and corners back after it.
@@ -190,18 +190,18 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
         #expect(!ThemeStore(defaults: suite).load().desktopLook, "it cannot be turned on")
     }
 
-    /// Dynamic `UIColor` providers used by SwiftUI (`Theme.inkSwitch`, `HQPalette`, `TaskPanel`, `MacDash`, etc.)
+    /// Dynamic `UIColor` providers used by SwiftUI (`Theme.inkSwitch`, `InkBotPalette`, `TaskPanel`, `MacDash`, etc.)
     /// must be `@Sendable` so SwiftUI's off-main rendering never traps under Swift 6's MainActor default isolation.
     @MainActor @Test func dynamicThemeColorsResolveOffMainThread() async throws {
         var colors: [UIColor] = [
-            HQPalette.page, HQPalette.panePage, HQPalette.paneGroupedPage,
-            HQPalette.groupedPage, HQPalette.card, HQPalette.plainPage,
-            HQPalette.sheetPage, HQPalette.sheetCard, HQPalette.glassPane,
-            HQPalette.solidSheetCard, HQPalette.glassInk2, HQPalette.glassCard,
-            HQPalette.cardEdge, HQPalette.glassEdge, HQPalette.sheetCode,
-            HQPalette.glassCode, HQPalette.cardNote,
+            InkBotPalette.page, InkBotPalette.panePage, InkBotPalette.paneGroupedPage,
+            InkBotPalette.groupedPage, InkBotPalette.card, InkBotPalette.plainPage,
+            InkBotPalette.sheetPage, InkBotPalette.sheetCard, InkBotPalette.glassPane,
+            InkBotPalette.solidSheetCard, InkBotPalette.glassInk2, InkBotPalette.glassCard,
+            InkBotPalette.cardEdge, InkBotPalette.glassEdge, InkBotPalette.sheetCode,
+            InkBotPalette.glassCode, InkBotPalette.cardNote,
             TaskPanel.fill, TaskPanel.band, TaskPanel.card,
-            TodoInk.ready, DesktopFrost.whisperLine, DesktopFrost.tint(HQPalette.page),
+            TodoInk.ready, DesktopFrost.whisperLine, DesktopFrost.tint(InkBotPalette.page),
             DesktopTabBar.selectionFill, DesktopTabBar.paperSelection, DesktopTabBar.hoverFill,
             MacDash.edge, MarketplaceHero.edge,
             DockFill.answers, DockFill.panel,
@@ -249,7 +249,7 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
     }
 
     /// Live theme switching with `ThemeSettingsController`, `UIScaleRow`, and switches using
-    /// `.hqInkSwitches()` + `MacSwitch` across all skins and both looks completes without crashing.
+    /// `.inkBotInkSwitches()` + `MacSwitch` across all skins and both looks completes without crashing.
     @MainActor @Test func liveThemeSwitchWithTogglesAndThemePageDoesNotCrash() async throws {
         struct ToggleProbe: View {
             @State var on = true
@@ -258,7 +258,7 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
                     Toggle("Test", isOn: $on)
                     MacSwitch(isOn: $on)
                 }
-                .hqGroupedPage()
+                .inkBotGroupedPage()
                 .listStyle(.insetGrouped)
             }
         }
@@ -268,11 +268,11 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
         window1.makeKeyAndVisible()
 
         let window2 = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window2.rootViewController = UIHostingController(rootView: HQScaledRoot(ToggleProbe()))
+        window2.rootViewController = UIHostingController(rootView: InkBotScaledRoot(ToggleProbe()))
         window2.makeKeyAndVisible()
 
         let window3 = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window3.rootViewController = UIHostingController(rootView: HQScaledRoot(List { UIScaleRow(state: Theme.shared.state, symbol: "textformat.size") }))
+        window3.rootViewController = UIHostingController(rootView: InkBotScaledRoot(List { UIScaleRow(state: Theme.shared.state, symbol: "textformat.size") }))
         window3.makeKeyAndVisible()
 
         let saved = Theme.shared.state

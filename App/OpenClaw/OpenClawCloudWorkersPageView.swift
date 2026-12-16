@@ -79,8 +79,8 @@ private struct OCCloudRow<Chips: View, Buttons: View>: View {
 
     private var name: some View {
         Text(title)
-            .font(mono ? OCLook.mono : Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.hqLabel)
+            .font(mono ? OCLook.mono : Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(1)
             .truncationMode(.middle)
     }
@@ -102,8 +102,8 @@ private struct OCCloudRow<Chips: View, Buttons: View>: View {
             }
             if let facts, !facts.isEmpty {
                 Text(facts)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -213,7 +213,7 @@ private struct OCCloudProfilesView: View {
 
     private var poolWords: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text("Prepared pool").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+            Text("Prepared pool").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
             OCHint(String(localized: "The pool keeps workers running and incurs charges. Leave blank for 4 workers or enter 0 to release unused workers and stop refills."))
         }
     }

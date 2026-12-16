@@ -22,7 +22,7 @@ import UIKit
     /// True while in-window Settings is active in the key main window (so `⌘W`, `⌘F`, `⌘[`, `Esc` act on Settings).
     static var isKey: Bool {
         guard let split = MainTabController.current?.split, split.isShowingMacSettings else { return false }
-        return split.viewIfLoaded?.window?.hqIsAppKitKey ?? true
+        return split.viewIfLoaded?.window?.inkBotIsAppKitKey ?? true
     }
 
     /// Opens Settings in the main window (or keeps it open on the current section).
@@ -71,12 +71,12 @@ import UIKit
         then: ((SettingsRouter) -> Void)?
     ) -> Bool {
         guard let split = MainTabController.current?.split else { return false }
-        if let window = split.viewIfLoaded?.window, !window.hqIsAppKitKey {
+        if let window = split.viewIfLoaded?.window, !window.inkBotIsAppKitKey {
             if let app = (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject,
                app.value(forKey: "hidden") as? Bool == true {
                 app.perform(NSSelectorFromString("unhideWithoutActivation"))
             }
-            window.hqMacOrderFront(activating: true)
+            window.inkBotMacOrderFront(activating: true)
         }
         split.openMacSettings(section: section, rootOverride: rootOverride, animated: true, then: then)
         return true
@@ -93,8 +93,8 @@ import UIKit
     static func isSettings(_ session: UISceneSession) -> Bool {
         session.configuration.name == configurationName || session.userInfo?[userInfoKey] as? Bool == true
     }
-    static let userInfoKey = "HQSettingsWindow"
-    static let frameKey = "HQMacSettingsWindowFrame"
+    static let userInfoKey = "InkBotSettingsWindow"
+    static let frameKey = "InkBotMacSettingsWindowFrame"
 
     /// Claim any legacy restored Settings window session from an older build so `SettingsSceneDelegate` can
     /// immediately destroy it instead of letting AppDelegate fall through to `"Default"` and spawn a second main window.
@@ -104,11 +104,11 @@ import UIKit
     }
 
     #if DEBUG
-    /// `-HQDebugSettingsWindow <name>`: the Settings window opens 3 s after launch (and is photographed, above).
+    /// `-InkBotDebugSettingsWindow <name>`: the Settings window opens 3 s after launch (and is photographed, above).
     private static var debugAsked = false
     static func openIfAsked() {
         // Once a launch (a gateway switch sets the main window up again).
-        guard !debugAsked, UserDefaults.standard.string(forKey: "HQDebugSettingsWindow")?.isEmpty == false else { return }
+        guard !debugAsked, UserDefaults.standard.string(forKey: "InkBotDebugSettingsWindow")?.isEmpty == false else { return }
         debugAsked = true
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
@@ -142,7 +142,7 @@ import UIKit
                 try? await Task.sleep(for: .seconds(3))
             }
             if let gateways, let added, let original {
-                let wait = max(4, UserDefaults.standard.double(forKey: "HQDebugSettingsWindowWait"))
+                let wait = max(4, UserDefaults.standard.double(forKey: "InkBotDebugSettingsWindowWait"))
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(wait + 8))
                     close()
@@ -154,9 +154,9 @@ import UIKit
                     exit(0)
                 }
             }
-            // [provider-add] `-HQDebugSettingsWindowPage providers|add|<preset id>`: Providers, its Add Provider
+            // [provider-add] `-InkBotDebugSettingsWindowPage providers|add|<preset id>`: Providers, its Add Provider
             // chooser, or a preset's page, in-window.
-            if let page = UserDefaults.standard.string(forKey: "HQDebugSettingsWindowPage"), !page.isEmpty {
+            if let page = UserDefaults.standard.string(forKey: "InkBotDebugSettingsWindowPage"), !page.isEmpty {
                 let override: ((SettingsRouter) -> UIViewController)? = page == "add"
                     ? { router in SettingsPageController(title: "Providers", ProvidersPageView(router: router, startAdding: true)) }
                     : nil
@@ -181,11 +181,11 @@ import UIKit
             } else {
                 open()
             }
-            if let name = UserDefaults.standard.string(forKey: "HQDebugSettingsWindow"), !name.isEmpty,
+            if let name = UserDefaults.standard.string(forKey: "InkBotDebugSettingsWindow"), !name.isEmpty,
                let window = MainTabController.current?.view.window {
                 SettingsWindowTour.startIfAsked(window: window, name: name)
-                if UserDefaults.standard.string(forKey: "HQDebugSettingsTour")?.isEmpty != false {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + max(2.5, UserDefaults.standard.double(forKey: "HQDebugSettingsWindowWait"))) { [weak window] in
+                if UserDefaults.standard.string(forKey: "InkBotDebugSettingsTour")?.isEmpty != false {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + max(2.5, UserDefaults.standard.double(forKey: "InkBotDebugSettingsWindowWait"))) { [weak window] in
                         guard let window else { return }
                         MacShots.shoot(window, to: URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "\(name).png"))
                     }
@@ -240,7 +240,7 @@ extension UIWindow {
     private static let sharedNSApp: NSObject? =
         (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject
 
-    var hqIsAppKitKey: Bool {
+    var inkBotIsAppKitKey: Bool {
         guard let app = Self.sharedNSApp,
               let key = app.value(forKey: "keyWindow") as? NSObject else { return isKeyWindow }
         // [perf] Fast path: compare directly against our cached backing NSWindow pointer instead of copying
@@ -264,7 +264,7 @@ extension UIWindow {
         return false
     }
 
-    @discardableResult func hqMacOrderFront(activating: Bool) -> Bool {
+    @discardableResult func inkBotMacOrderFront(activating: Bool) -> Bool {
         guard let app = (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject,
               let windows = app.value(forKey: "windows") as? [NSObject],
               let ns = windows.first(where: { $0.responds(to: NSSelectorFromString("uiWindows"))

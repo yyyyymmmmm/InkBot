@@ -219,7 +219,7 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         guard let drawer = current else { then?(); return }
         animator?.stopAnimation(true)
         if !open { drawer.view.endEditing(true) } else if !drawer.search.isFirstResponder { drawer.becomeFirstResponder() }
-        let transition = UIViewPropertyAnimator(duration: HQMotion.reduced ? 0 : 0.27, dampingRatio: 0.9) {
+        let transition = UIViewPropertyAnimator(duration: InkBotMotion.reduced ? 0 : 0.27, dampingRatio: 0.9) {
             drawer.move(to: open ? 1 : 0)
         }
         animator = transition
@@ -297,7 +297,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         view.accessibilityViewIsModal = !pinned
         view.accessibilityIdentifier = "inkbot.drawer"
         heading.adjustsFontForContentSizeCategory = true
-        heading.textColor = HQPalette.label
+        heading.textColor = InkBotPalette.label
         heading.accessibilityTraits = .header
         list.accessibilityIdentifier = "inkbot.drawer.list"
         heading.accessibilityIdentifier = "inkbot.drawer.title"
@@ -323,7 +323,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         list.register(UITableViewCell.self, forCellReuseIdentifier: "row")
         search.placeholder = String(localized: "Search Chats")
         search.accessibilityIdentifier = "inkbot.drawer.search"
-        search.textColor = HQPalette.label
+        search.textColor = InkBotPalette.label
         search.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 16, height: 1))
         search.leftViewMode = .always
         searchSurface.cornerConfiguration = .capsule()
@@ -338,13 +338,13 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         search.delegate = self
         search.addTarget(self, action: #selector(searchChanged), for: .editingChanged)
         func button(_ image: String, _ title: String, _ action: @escaping () -> Void) -> UIButton {
-            var configuration = UIButton.Configuration.hqGlass()
+            var configuration = UIButton.Configuration.inkBotGlass()
             configuration.image = UIImage(systemName: image)
             configuration.preferredSymbolConfigurationForImage = .init(pointSize: 20, weight: .regular)
             configuration.contentInsets = .zero
             configuration.cornerStyle = .capsule
             let b = UIButton(configuration: configuration)
-            b.tintColor = HQPalette.label
+            b.tintColor = InkBotPalette.label
             b.accessibilityLabel = title
             b.addAction(UIAction { _ in action() }, for: .touchUpInside)
             b.widthAnchor.constraint(equalToConstant: 45).isActive = true
@@ -406,7 +406,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
             front.accessibilityIdentifier = "inkbot.drawer.front"
             front.accessibilityLabel = String(localized: "Close")
             front.accessibilityTraits = .button
-            front.backgroundColor = HQPalette.page
+            front.backgroundColor = InkBotPalette.page
             front.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
             edgeShadow.isUserInteractionEnabled = false
             edgeShadow.layer.shadowColor = UIColor.black.cgColor
@@ -428,9 +428,9 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     }
 
     private func updateFonts() {
-        heading.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: HQFont.system(ofSize: pinned ? 20 : 24, weight: .bold))
-        search.font = HQFont.preferred(.body)
-        list.rowHeight = max(44, HQFont.preferred(.body).lineHeight + HQSpace.s16)
+        heading.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: InkBotFont.system(ofSize: pinned ? 20 : 24, weight: .bold))
+        search.font = InkBotFont.preferred(.body)
+        list.rowHeight = max(44, InkBotFont.preferred(.body).lineHeight + InkBotSpace.s16)
     }
 
     // Settings is presented above the open drawer. Its moving front must not replay the
@@ -559,13 +559,13 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         isFiltering = !query.isEmpty
         func matches(_ title: String) -> Bool { query.isEmpty || title.localizedStandardContains(query) }
         let current = tabs.selectedViewController?.tabBarItem.tag
-        let archiveActive = current == HQTab.sessions.rawValue && tabs.sessionsViewController.store?.statusChip == .done
+        let archiveActive = current == InkBotTab.sessions.rawValue && tabs.sessionsViewController.store?.statusChip == .done
         var primary: [Entry] = tabs.placedTabs.compactMap { page in
-            guard let item = page.tabBarItem, item.tag != HQTab.more.rawValue, let name = item.title, matches(name) else { return nil }
+            guard let item = page.tabBarItem, item.tag != InkBotTab.more.rawValue, let name = item.title, matches(name) else { return nil }
             let tag = item.tag
-            let outline = HQTab(rawValue: tag).flatMap { TabIcons.primary($0, size: 24) } ?? TabIcons.lineSymbol(of: item.image, pointSize: 17) ?? item.image
+            let outline = InkBotTab(rawValue: tag).flatMap { TabIcons.primary($0, size: 24) } ?? TabIcons.lineSymbol(of: item.image, pointSize: 17) ?? item.image
             return Entry(id: "tab.\(tag)", name: name, icon: outline, selected: current == tag && !archiveActive, status: item.badgeValue) { tabs in
-                if tag == HQTab.sessions.rawValue, tabs.sessionsViewController.store?.statusChip == .done {
+                if tag == InkBotTab.sessions.rawValue, tabs.sessionsViewController.store?.statusChip == .done {
                     tabs.sessionsViewController.pickArchivedSide(false)
                 }
                 if let target = tabs.placedTab(tagged: tag) { tabs.inkBotPick(target) }
@@ -662,20 +662,20 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         return folded.contains(group.id) && !isFiltering ? 0 : group.entries.count
     }
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        max(44, ceil(HQFont.preferred(.subheadline).lineHeight) + InkBotSpacing.fieldGap + (section == 0 ? HQSpace.s8 : InkBotSpacing.sectionGap))
+        max(44, ceil(InkBotFont.preferred(.subheadline).lineHeight) + InkBotSpacing.fieldGap + (section == 0 ? InkBotSpace.s8 : InkBotSpacing.sectionGap))
     }
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         let group = groups[section]
         let button = UIButton(type: .system)
         var config = UIButton.Configuration.plain()
         config.title = group.title
-        config.contentInsets = NSDirectionalEdgeInsets(top: section == 0 ? HQSpace.s8 : InkBotSpacing.sectionGap, leading: 20, bottom: InkBotSpacing.fieldGap, trailing: 20)
+        config.contentInsets = NSDirectionalEdgeInsets(top: section == 0 ? InkBotSpace.s8 : InkBotSpacing.sectionGap, leading: 20, bottom: InkBotSpacing.fieldGap, trailing: 20)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { original in
             var updated = original
-            updated.font = HQFont.preferred(.subheadline).pagesWeight(.semibold)
+            updated.font = InkBotFont.preferred(.subheadline).pagesWeight(.semibold)
             return updated
         }
-        config.baseForegroundColor = HQPalette.label2
+        config.baseForegroundColor = InkBotPalette.label2
         config.image = isFiltering ? nil : UIImage(systemName: folded.contains(group.id) ? "chevron.right" : "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12))
         config.imagePlacement = .trailing
         config.preferredSymbolConfigurationForImage = .init(pointSize: 11, weight: .semibold)
@@ -691,7 +691,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         if section > 0 {
             let line = UIView()
             line.isUserInteractionEnabled = false
-            line.backgroundColor = HQPalette.separator
+            line.backgroundColor = InkBotPalette.separator
             line.translatesAutoresizingMaskIntoConstraints = false
             button.addSubview(line)
             NSLayoutConstraint.activate([
@@ -717,21 +717,21 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         content.image = item.icon
         content.imageProperties.maximumSize = CGSize(width: 27, height: 24)
         content.imageProperties.reservedLayoutSize = CGSize(width: item.icon == nil ? 0 : 30, height: 24)
-        content.imageProperties.tintColor = HQPalette.label
+        content.imageProperties.tintColor = InkBotPalette.label
         content.prefersSideBySideTextAndSecondaryText = true
         content.imageToTextPadding = InkBotSpacing.itemGap
-        content.textProperties.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: HQFont.system(ofSize: 17, weight: item.selected ? .semibold : (item.icon == nil ? .regular : .medium)))
-        content.secondaryTextProperties.font = HQFont.preferred(.footnote)
-        content.secondaryTextProperties.color = HQPalette.label2
+        content.textProperties.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.system(ofSize: 17, weight: item.selected ? .semibold : (item.icon == nil ? .regular : .medium)))
+        content.secondaryTextProperties.font = InkBotFont.preferred(.footnote)
+        content.secondaryTextProperties.color = InkBotPalette.label2
         content.secondaryTextProperties.numberOfLines = 1
-        content.textProperties.color = HQPalette.label
+        content.textProperties.color = InkBotPalette.label
         content.textProperties.numberOfLines = 1
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)
         cell.preservesSuperviewLayoutMargins = false
         cell.directionalLayoutMargins = .zero
         cell.contentConfiguration = content
         var bg = UIBackgroundConfiguration.clear()
-        bg.backgroundColor = item.selected ? HQPalette.label.withAlphaComponent(HQAlpha.selected) : .clear
+        bg.backgroundColor = item.selected ? InkBotPalette.label.withAlphaComponent(InkBotAlpha.selected) : .clear
         bg.cornerRadius = list.rowHeight / 2
         cell.backgroundConfiguration = bg
         cell.accessibilityIdentifier = "inkbot.drawer." + item.id
@@ -764,7 +764,7 @@ private final class InkBotGlobalSearch: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.groupedPage
+        view.backgroundColor = InkBotPalette.groupedPage
         engine = MoreSearchUI(host: self, menu: nil) { [weak tabs] in tabs?.pages?.moreSections() ?? [] }
     }
 

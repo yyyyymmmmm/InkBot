@@ -80,7 +80,7 @@ public sealed record WalkFacts(OpenPane Pane, string? Profile, string? StoredId,
     IReadOnlyList<string> Bots, IReadOnlyList<string> Sessions, bool Covered = false, bool FieldHasText = false);
 
 /// View › Next Chat (⌘↓) and Previous Chat (⌘↑) as App/Root/KeyCommands.swift (93f984bb1) decides them: `walkList`,
-/// `walkTarget`, `validate`'s nextChat / previousChat case and `hqNextChat` / `hqPreviousChat`.
+/// `walkTarget`, `validate`'s nextChat / previousChat case and `inkBotNextChat` / `inkBotPreviousChat`.
 public static class WalkKeys
 {
     public const string NextTitle = "Next Chat", PreviousTitle = "Previous Chat";
@@ -144,7 +144,7 @@ public static class PlaceKeys
     }
 }
 
-/// What View › Refresh (⌘R) refreshes (`hqRefresh`, `refreshTarget`): the page on show when it has a refresh of its own;
+/// What View › Refresh (⌘R) refreshes (`inkBotRefresh`, `refreshTarget`): the page on show when it has a refresh of its own;
 /// with a chat or nothing on show, the list (the sidebar's bots and chats); a page with none leaves the item off
 /// (Mac UI check K9). Windows also takes F5.
 public enum RefreshTarget { None, Page, Lists }

@@ -101,7 +101,7 @@ nonisolated enum AskCardLayout {
     /// Bold-Text-aware font helper (steps drawn weights only when UIKit has not already bolded them).
     private static func font(_ style: UIFont.TextStyle, _ category: UIContentSizeCategory,
                              weight: UIFont.Weight = .regular, cap: CGFloat? = nil) -> UIFont {
-        let stepped = HQFont.drawnSans(weight)
+        let stepped = InkBotFont.drawnSans(weight)
         return PromptFonts.font(style, category, weight: stepped, cap: cap)
     }
 
@@ -110,7 +110,7 @@ nonisolated enum AskCardLayout {
         p.lineBreakMode = .byWordWrapping
         p.alignment = .left   // Fit the link ink to its own frame, including when measured without a width.
         var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: p]
-        if HQAccessibility.buttonShapes { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if InkBotAccessibility.buttonShapes { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
         return NSAttributedString(string: string, attributes: attrs)
     }
 
@@ -794,7 +794,7 @@ private final class AskActionRowControl: UIControl {
         accessibilityTraits = .button
         layer.cornerCurve = .continuous
         PointerEffects.surface(self)
-        if UIDevice.current.userInterfaceIdiom.hqPadLike {
+        if UIDevice.current.userInterfaceIdiom.inkBotPadLike {
             addInteraction(UIPointerInteraction(delegate: RowHoverPointer.shared))
         }
     }
@@ -821,7 +821,7 @@ private final class AskActionRowControl: UIControl {
         tagPill.isHidden = choice?.tagFrame == nil
         if let tag = choice?.tagFrame {
             tagPill.frame = tag.offsetBy(dx: -frame.minX, dy: -frame.minY)
-            tagPill.layer.cornerRadius = HQShape.radius(tag.height / 2, .tag)
+            tagPill.layer.cornerRadius = InkBotShape.radius(tag.height / 2, .tag)
         }
         layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
         layer.cornerRadius = choice == nil ? ChatMetrics.insetCardRadius : 0
@@ -922,18 +922,18 @@ final class AskCardView: UIView {
                         let glyph = self.link.convert(self.linkGlyph.bounds, from: self.linkGlyph)
                         let side = min(min(box.width, box.height), max(24, ceil(max(glyph.width, glyph.height)) + 10))
                         let rect = CGRect(x: glyph.midX - side / 2, y: glyph.midY - side / 2, width: side, height: side)
-                        return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control), strong: false)
+                        return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control), strong: false)
                     }
                     let h = min(box.height, 28)
                     let rect = CGRect(x: 0, y: ((box.height - h) / 2).rounded(), width: box.width, height: h)
-                    return PointerEffects.Outline(rect: rect, radius: HQShape.radius(6, .control), strong: false)
+                    return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(6, .control), strong: false)
                 }
             } else {
                 PointerEffects.outline(control) { [weak control] in
                     guard let box = control?.bounds, box.width > 0, box.height > 0 else { return nil }
-                    let h = min(box.height, max(26, ceil(HQFont.preferred(.footnote).lineHeight) + MacIdiom.pt(8)))
+                    let h = min(box.height, max(26, ceil(InkBotFont.preferred(.footnote).lineHeight) + MacIdiom.pt(8)))
                     let rect = CGRect(x: 0, y: ((box.height - h) / 2).rounded(), width: box.width, height: h)
-                    return PointerEffects.Outline(rect: rect, radius: HQShape.radius(6, .control), strong: false)
+                    return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(6, .control), strong: false)
                 }
             }
         }
@@ -981,7 +981,7 @@ final class AskCardView: UIView {
         PointerEffects.outlineDidLayout(quoteToggle)
 
         // Hairline dividers
-        let hair = HQShape.pixel(traitCollection.displayScale)
+        let hair = InkBotShape.pixel(traitCollection.displayScale)
         while dividerViews.count < g.dividers.count {
             let v = UIView()
             v.isUserInteractionEnabled = false
@@ -1043,9 +1043,9 @@ final class AskCardView: UIView {
                     )
                 }
             } else {
-                let h = min(tf.height, max(28, ceil(HQFont.preferred(.footnote).lineHeight) + MacIdiom.pt(10)))
+                let h = min(tf.height, max(28, ceil(InkBotFont.preferred(.footnote).lineHeight) + MacIdiom.pt(10)))
                 let rect = CGRect(x: 0, y: ((tf.height - h) / 2).rounded(), width: tf.width, height: h)
-                toggleOutline = PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule), strong: false)
+                toggleOutline = PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule), strong: false)
             }
             PointerEffects.outlineDidLayout(toggle)
             ordered.append(toggle)
@@ -1146,7 +1146,7 @@ final class AskCardView: UIView {
 
     private func recolor() {
         bar.backgroundColor = ChatPalette.separator.resolvedColor(with: traitCollection)
-        pickedBandView.backgroundColor = ChatPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(HQAlpha.selected)
+        pickedBandView.backgroundColor = ChatPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(InkBotAlpha.selected)
         linkGlyph.tintColor = ChatPalette.label3
         let divColor = ChatPalette.decisionEdge.resolvedColor(with: traitCollection)
         for v in dividerViews { v.backgroundColor = divColor }
@@ -1167,7 +1167,7 @@ final class AskCardView: UIView {
     }
 
     private func makeReply(_ kind: DraftButton) -> UIButton {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         button.accessibilityIdentifier = "ask.reply.\(kind)"
         button.addAction(UIAction { [weak self] _ in self?.onReply?(kind) }, for: .primaryActionTriggered)
         addSubview(button)

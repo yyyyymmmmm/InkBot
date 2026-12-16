@@ -45,7 +45,7 @@ internal sealed partial class ChatBubbleLane : Panel
         var clock = new TextBlock
         {
             Text = time, FontSize = ChatVisualTokens.Type(ThemeService.State.DesktopLook).Caption2.Size,
-            Foreground = ThemeBrushes.Get(mine ? "HQMeTimeBrush" : "HQLabel2Brush"),
+            Foreground = ThemeBrushes.Get(mine ? "InkBotMeTimeBrush" : "InkBotLabel2Brush"),
         };
         if (mine) ThemeService.ContrastWords(clock);
         // The body stays at the top if the clock needs a line of its own. The clock isn't part of

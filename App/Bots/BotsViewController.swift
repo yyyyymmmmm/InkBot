@@ -105,7 +105,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     /// Collapsed sections, for this session only (Hidden starts collapsed, `HB/hidden-bots.ts`).
     private var collapsed: Set<BotListSectionID> = {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugShowHidden") { return [] }   // Show Hidden Bots at launch, for pictures
+        if UserDefaults.standard.bool(forKey: "InkBotDebugShowHidden") { return [] }   // Show Hidden Bots at launch, for pictures
         #endif
         return [.hidden]
     }()
@@ -206,9 +206,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     /// [perf] A reload is waiting for the navigation transition in flight to end (one per transition).
     private var reloadAfterTransition = false
     // [offline] §4.1: when the skeleton came on show, and whether the slow delay has passed (the slow card).
-    private lazy var slowDelay = HQDelayedShow(after: RosterStateCopy.slowAfter, onShow: { [weak self] in
+    private lazy var slowDelay = InkBotDelayedShow(after: RosterStateCopy.slowAfter, onShow: { [weak self] in
         guard let self else { return }
-        HQAnnounce.say(RosterStateCopy.slowLoad)
+        InkBotAnnounce.say(RosterStateCopy.slowLoad)
         if self.view.window == nil { self.needsReload = true } else { self.reload(animated: true) }
     })
     private var slowShown: Bool { slowDelay.isShown }
@@ -258,7 +258,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     let inMore: Bool
     private static let moreCopies = NSHashTable<BotsViewController>.weakObjects()
     #if DEBUG
-    /// `-HQPagesBotsCopyOpen` (PagesDebug): the copies alive now.
+    /// `-InkBotPagesBotsCopyOpen` (PagesDebug): the copies alive now.
     static var copies: [BotsViewController] { moreCopies.allObjects }
     #endif
 
@@ -292,15 +292,15 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         inkHeader?.layout()
-        hqPlaceMacEmptyTitle()   // [mac] Stress test 2026-10-28 round 7: the title level with the detail placeholder's
+        inkBotPlaceMacEmptyTitle()   // [mac] Stress test 2026-10-28 round 7: the title level with the detail placeholder's
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.listPanel
+        view.backgroundColor = InkBotPalette.listPanel
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        collectionView.backgroundColor = HQPalette.listPanelRows
+        collectionView.backgroundColor = InkBotPalette.listPanelRows
         collectionView.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .onDrag
@@ -315,7 +315,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulledToRefresh() }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
 
         // One capsule top right. The search field stays folded away until the magnifier opens it.
         searchController.searchResultsUpdater = self
@@ -358,8 +358,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             collectionView.dragDelegate = organizer
             collectionView.dropDelegate = organizer
             #if DEBUG
-            // UI tests that only long-press turn drag off (`-HQDebugNoDrag YES`): XCUITest waits on the pending lift.
-            collectionView.dragInteractionEnabled = !UserDefaults.standard.bool(forKey: "HQDebugNoDrag")
+            // UI tests that only long-press turn drag off (`-InkBotDebugNoDrag YES`): XCUITest waits on the pending lift.
+            collectionView.dragInteractionEnabled = !UserDefaults.standard.bool(forKey: "InkBotDebugNoDrag")
             #else
             collectionView.dragInteractionEnabled = true
             #endif
@@ -421,7 +421,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 self?.reload(animated: true)
             }
         }
-        gatewayFocusObserver = NotificationCenter.default.addObserver(forName: .hqGatewayDidFocus, object: nil, queue: .main) { [weak self] _ in
+        gatewayFocusObserver = NotificationCenter.default.addObserver(forName: .inkBotGatewayDidFocus, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.onDataChange?()
                 self?.reload(animated: false)
@@ -682,7 +682,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     done(true)
                 }
                 read.image = UIImage(systemName: BotExtrasRules.readSymbol(unread: true, filled: true))
-                read.backgroundColor = HQPalette.tint
+                read.backgroundColor = InkBotPalette.tint
                 list.append(read)
             }
             guard !list.isEmpty else { return nil }
@@ -741,7 +741,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             actions.showActivity = { [weak self] in self?.openActivity(bot, account: account) }
             cell.contentConfiguration = UIHostingConfiguration {
                 BotRowView(bot: bot, time: Self.rosterTime(bot.lastActive), actions: actions, muted: muted, isCurrent: current)
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "bot-row-\(id)"
             // [botslist] A redraw during the swipe peek keeps the row out (the hosting content is new each time).
@@ -752,7 +752,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }   // [desktoplook2]
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -765,7 +765,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let moves = self.pinMoveActions(for: bot)
             cell.contentConfiguration = UIHostingConfiguration {
                 PinnedTileView(bot: bot, press: press, muted: BotMuteCenter.shared.isMuted(id), moves: moves)
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.configurationUpdateHandler = { [weak self] _, state in press.update(state, marks: self?.paneKeepsSelection ?? false) }
             #if targetEnvironment(macCatalyst)
@@ -778,7 +778,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             guard let self, let room = self.roomsByID[id], self.groups != nil else { return }
             cell.contentConfiguration = UIHostingConfiguration {
                 GroupRowView(room: room, time: Self.rosterTime(room.time))
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "room-row-\(room.name)"
             cell.configurationUpdateHandler = { cell, state in
@@ -787,7 +787,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }   // [desktoplook2]
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -795,7 +795,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             cell.accessibilityIdentifier = "room-tile-\(self?.roomsByID[id]?.name ?? id)"
             guard let room = self?.roomsByID[id] else { return }
             let press = TilePress(cell.configurationState, marks: self?.paneKeepsSelection ?? false)   // [perf] as the bot tile's
-            cell.contentConfiguration = UIHostingConfiguration { GroupTileView(room: room, press: press) }.hqMargins()
+            cell.contentConfiguration = UIHostingConfiguration { GroupTileView(room: room, press: press) }.inkBotMargins()
                 .margins(.all, 0)
             cell.configurationUpdateHandler = { [weak self] _, state in press.update(state, marks: self?.paneKeepsSelection ?? false) }
             #if targetEnvironment(macCatalyst)
@@ -828,8 +828,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 cell.contentConfiguration = UIHostingConfiguration {
                     BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
                                          unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"), actions: actions)
-                        .background(highlighted ? Color.hqTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
-                }.hqMargins()
+                        .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
+                }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
                 cell.accessibilityIdentifier = "section-header-\(section.title ?? "")"
@@ -839,8 +839,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 cell.contentConfiguration = UIHostingConfiguration {
                     BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
                                          unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
-                        .background(highlighted ? Color.hqTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
-                }.hqMargins()
+                        .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
+                }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
                 cell.accessibilityIdentifier = "section-header-unassigned"
@@ -851,8 +851,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 let highlighted = self.organizer?.dropTarget == id
                 cell.contentConfiguration = UIHostingConfiguration {
                     BotSectionHeaderView(title: heading, count: count, collapsed: collapsed, first: first, unit: ("group chat", "group chats"))
-                        .background(highlighted ? Color.hqTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
-                }.hqMargins()
+                        .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
+                }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
                 cell.accessibilityIdentifier = id == .groups ? "section-header-groups" : "section-header-group-\(section.title ?? "")"
@@ -878,7 +878,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                         gatewayStatus: meta.statusLabel,
                         gatewaySymbol: meta.kind.symbolName
                     )
-                }.hqMargins()
+                }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: BackdropCards.live ? 0 : nil)
                 cell.accessibilityIdentifier = "section-header-gateway-\(meta.title)"
@@ -890,7 +890,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     BotSectionHeaderView(title: heading,
                                          count: count, collapsed: collapsed, first: first,
                                          unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
-                }.hqMargins()
+                }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
                 if case .hidden = id { cell.accessibilityIdentifier = "section-header-hidden" }      // settings stream (UI tests)
@@ -913,29 +913,29 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         let hintRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, id in
             if id.hasPrefix("group:") {   // [groups] an empty room sub-block while a room is dragged
-                cell.contentConfiguration = UIHostingConfiguration { GroupSectionHintView() }.hqMargins().margins(.all, 0)
+                cell.contentConfiguration = UIHostingConfiguration { GroupSectionHintView() }.inkBotMargins().margins(.all, 0)
                 cell.backgroundConfiguration = .clear()
                 return
             }
             if id == Self.pinnedOverflowHint {   // under the Pinned section's rows: why they are not tiles
                 cell.contentConfiguration = UIHostingConfiguration {
                     BotSectionHintView(text: BotListLayout.pinnedOverflowHint, identifier: "pinned-hint")
-                }.hqMargins().margins(.all, 0)
+                }.inkBotMargins().margins(.all, 0)
                 cell.backgroundConfiguration = .clear()
                 return
             }
-            cell.contentConfiguration = UIHostingConfiguration { BotSectionHintView() }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { BotSectionHintView() }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let tokenRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, text in
             cell.contentConfiguration = UIHostingConfiguration {
                 PageFilterToken(text: text) { self?.clearFilters() }
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let skeletonRegistration = UICollectionView.CellRegistration<SoftCardListCell, Int> { cell, _, _ in
-            cell.contentConfiguration = UIHostingConfiguration { BotSkeletonRowView() }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { BotSkeletonRowView() }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         // [offline] §4.1, §4.2: the slow-load and stale-list card.
@@ -944,7 +944,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let text = self.noticeText(kind), busy = kind == "stale" && self.noticeRetrying
             cell.contentConfiguration = UIHostingConfiguration {
                 RosterNoticeCard(text: text, busy: busy) { [weak self] in self?.retryFromNotice(kind) }
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.backgroundConfiguration = .clear()
             cell.accessibilityIdentifier = "bots.notice.\(kind)"
@@ -971,16 +971,16 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 var background = UIBackgroundConfiguration.clear()
                 background.backgroundInsets = insets
                 background.cornerRadius = dp(8)
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
         let chatRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, key in
             guard let self, let row = self.chatRows[key] else { return }
-            let tint = Self.chatOwner(.chat(key)).flatMap { self.botsByID[$0] }?.chatsTint ?? .hqStroke
+            let tint = Self.chatOwner(.chat(key)).flatMap { self.botsByID[$0] }?.chatsTint ?? .inkBotStroke
             cell.contentConfiguration = UIHostingConfiguration {
                 BotChatRowView(session: row.session, first: row.first, last: row.last, showsPin: row.showsPin, tint: tint)
-            }.hqMargins()
+            }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: 0)   // the row's own height, so its line meets the next row's
             cell.accessibilityIdentifier = "bot-chat-\(row.session.id)"
@@ -989,8 +989,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         let moreRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
             guard let self, let count = self.moreCounts[id] else { return }
             let name = self.botsByID[id]?.name ?? id
-            let tint = self.botsByID[id]?.chatsTint ?? .hqStroke
-            cell.contentConfiguration = UIHostingConfiguration { BotChatsMoreView(count: count, botName: name, tint: tint) }.hqMargins()
+            let tint = self.botsByID[id]?.chatsTint ?? .inkBotStroke
+            cell.contentConfiguration = UIHostingConfiguration { BotChatsMoreView(count: count, botName: name, tint: tint) }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: 0)
             cell.accessibilityIdentifier = "bot-chats-more-\(id)"
@@ -1027,7 +1027,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     gatewayTag: item.gatewayTag,
                     isCurrent: current, gatewayState: state
                 )
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "bot-row-\(item.gatewayTitle)-\(item.bot.id)"
             cell.configurationUpdateHandler = { cell, state in
@@ -1036,7 +1036,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -1053,7 +1053,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     accountId: item.accountId,
                     gatewayTag: item.gatewayTag
                 )
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "bot-tile-\(item.gatewayTitle)-\(item.bot.id)"
             cell.configurationUpdateHandler = { [weak self] _, state in press.update(state, marks: self?.paneKeepsSelection ?? false) }
@@ -1070,7 +1070,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }
             cell.contentConfiguration = UIHostingConfiguration {
                 GroupRowView(room: displayRoom, time: Self.rosterTime(displayRoom.time))
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "room-row-\(item.gatewayTitle)-\(item.room.name)"
             cell.configurationUpdateHandler = { cell, state in
@@ -1079,7 +1079,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
@@ -1087,7 +1087,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             guard let self, let item = self.unifiedRoster?.roomsByWireKey[wireKey] else { return }
             let press = TilePress(cell.configurationState, marks: self.paneKeepsSelection)
             cell.contentConfiguration = UIHostingConfiguration { GroupTileView(room: item.room, press: press) }
-                .hqMargins()
+                .inkBotMargins()
                 .margins(.all, 0)
             cell.accessibilityIdentifier = "room-tile-\(item.gatewayTitle)-\(item.room.name)"
             cell.configurationUpdateHandler = { [weak self] _, state in press.update(state, marks: self?.paneKeepsSelection ?? false) }
@@ -1113,13 +1113,13 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             cell.contentConfiguration = UIHostingConfiguration {
                 HStack(spacing: dp(8)) {
                     Text(text)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(interactive ? Color.hqTintText : Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(interactive ? Color.inkBotTintText : Color.inkBotLabel2)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Theme.isDesktop ? DesktopRows.gutter : ListGutter.side)
                 .padding(.vertical, dp(10))
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.backgroundConfiguration = .clear()
             cell.accessibilityIdentifier = "gateway-status-\(meta?.title ?? accountId)"
@@ -1361,7 +1361,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             AppLog.trace("bots", "list drawn: \(bots.count) bots, \(rooms.count) rooms, \(sections.count) sections, \(changed.count) reconfigured")
         }
         signatures = next
-        let animate = animated && view.window != nil && !HQMotion.reduced
+        let animate = animated && view.window != nil && !InkBotMotion.reduced
         dataSource.apply(snapshot, animatingDifferences: animate)
         // A row starts or stops working: its neighbours' hairlines are asked again.
         let rings = Set(snapshot.itemIdentifiers.filter { item in
@@ -1794,42 +1794,42 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         var config: UIContentUnavailableConfiguration?
         let noResults = sections.first.map { $0.bots.isEmpty && $0.rooms.isEmpty } ?? true   // [groups] rooms count too
         if !query.isEmpty, noResults {
-            var empty = UIContentUnavailableConfiguration.search().hqScaled()
+            var empty = UIContentUnavailableConfiguration.search().inkBotScaled()
             empty.secondaryText = String(localized: "Try an agent’s name, role or a word from a recent chat.")
-            var clear = UIButton.Configuration.hqPush()
+            var clear = UIButton.Configuration.inkBotPush()
             clear.title = String(localized: "Clear Search")
             empty.button = clear
             empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.endSearchForPick() }
             config = empty
         } else if kind == .groups, activity == .all, roomsByID.isEmpty {
             // [groups] Show › Group Chats with none (docs/spec/3x-groups.md §7.10).
-            var empty = UIContentUnavailableConfiguration.empty().hqScaled()
+            var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
             // At the largest text sizes the picture goes: the words and the button need the room (it ran under the token).
             empty.image = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? nil : UIImage(systemName: "person.2")
             empty.text = String(localized: "No Group Chats")
             empty.secondaryText = String(localized: "A group chat lets 2 to 6 bots talk together.")
             if services.account?.isOpenClaw != true,
                let make = BotMenuHooks.newGroupChat, BotMenuHooks.newGroupChatDisabledReason?() == nil {
-                var button = UIButton.Configuration.hqPush()
+                var button = UIButton.Configuration.inkBotPush()
                 button.title = String(localized: "New Group Chat")
                 empty.button = button
                 empty.buttonProperties.primaryAction = UIAction { [weak self] _ in if let self { make(self) } }
             }
             config = empty
         } else if activity != .all, noResults {
-            var empty = HQEmptyState.configuration(symbol: "line.3.horizontal.decrease.circle",
+            var empty = InkBotEmptyState.configuration(symbol: "line.3.horizontal.decrease.circle",
                                                    title: kind == .groups ? String(localized: "No Group Chats") : String(localized: "No Bots"),
                                                    text: String(localized: "Nothing matches “\(activity.title)”."))
-            var clear = UIButton.Configuration.hqPush()
+            var clear = UIButton.Configuration.inkBotPush()
             clear.title = String(localized: "Clear Filters")
             empty.button = clear
             empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.clearFilters() }
             config = empty
         } else if showsAllHidden(bots: bots) {
             // [morepages] 3x-morepages §6 (`S/ui-bots/roster-empty.tsx:18-19`).
-            var empty = HQEmptyState.configuration(symbol: BotListEmpty.allHiddenSymbol, title: String(localized: "All Bots Are Hidden"),
+            var empty = InkBotEmptyState.configuration(symbol: BotListEmpty.allHiddenSymbol, title: String(localized: "All Bots Are Hidden"),
                                                    text: String(localized: "Hidden bots keep working even when they’re off this list."))
-            var show = UIButton.Configuration.hqPush()   // [desktoplook3] outlined in the look
+            var show = UIButton.Configuration.inkBotPush()   // [desktoplook3] outlined in the look
             show.title = String(localized: "Show Hidden Bots")
             empty.button = show
             empty.buttonProperties.primaryAction = UIAction { [weak self] _ in
@@ -1838,7 +1838,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }
             config = empty
         } else if query.isEmpty, bots.isEmpty, !showsSkeleton, roomsByID.isEmpty || kind == .bots {
-            var empty = UIContentUnavailableConfiguration.empty().hqScaled()
+            var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
             // [offline] §4.3: "Couldn’t Load Bots" with a reason in words and Try Again; a raw code is never shown.
             let failure = rosterStates?.rosterFailure
             var offline = false
@@ -1848,7 +1848,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 empty.text = RosterStateCopy.cantLoadTitle
                 empty.secondaryText = RosterStateCopy.cantLoadReason(connected: services.connection == .ready, busy: failure?.busy ?? false,
                                                                      words: rosterStates?.rosterFailureWords)
-                var retry = UIButton.Configuration.hqPush()
+                var retry = UIButton.Configuration.inkBotPush()
                 retry.title = RosterStateCopy.tryAgain
                 empty.button = retry
                 empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.retryFromNotice("failed") }
@@ -1858,7 +1858,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 if services.account?.isOpenClaw == true {
                     empty.secondaryText = String(localized: "Agents you create in OpenClaw appear here.")
                     if let organizer, organizer.editing?.isReadOnly == false {
-                        var make = UIButton.Configuration.hqPush()
+                        var make = UIButton.Configuration.inkBotPush()
                         make.title = String(localized: "New Agent")
                         empty.button = make
                         empty.buttonProperties.primaryAction = UIAction { [weak organizer] _ in organizer?.newBot() }
@@ -1866,7 +1866,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 } else if let organizer, organizer.editing?.isReadOnly == false {
                     // A bot can be made right here (the bar's + › New Bot); the button is that same flow.
                     empty.secondaryText = String(localized: "Give your first agent a role, then start a chat or add skills.")
-                    var make = UIButton.Configuration.hqPush()
+                    var make = UIButton.Configuration.inkBotPush()
                     make.title = String(localized: "New Bot")
                     empty.button = make
                     empty.buttonProperties.primaryAction = UIAction { [weak organizer] _ in organizer?.newBot() }
@@ -1903,8 +1903,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         guard let reason = offline, !services.bots.isEmpty, query.isEmpty,
               contentUnavailableConfiguration == nil else { return nil }
         let screen = OfflineCopy.screen(reason: reason, hasAddress: true)
-        var state = HQEmptyState.configuration(symbol: ReconnectNotice.symbol(for: ""), title: screen.title, text: screen.recovery)
-        var retry = UIButton.Configuration.hqPush()
+        var state = InkBotEmptyState.configuration(symbol: ReconnectNotice.symbol(for: ""), title: screen.title, text: screen.recovery)
+        var retry = UIButton.Configuration.inkBotPush()
         retry.title = RosterStateCopy.tryAgain
         state.button = retry
         state.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.retryFromNotice("stale") }
@@ -1954,14 +1954,14 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         let subtitle = OutageClock.shared.words(services.connection)
         guard navigationItem.subtitle != subtitle else { return }
         let heightChanges = (subtitle == nil) != (navigationItem.subtitle == nil)
-        guard heightChanges, view.window != nil, !HQMotion.reduced, let navigation = navigationController else {
+        guard heightChanges, view.window != nil, !InkBotMotion.reduced, let navigation = navigationController else {
             navigationItem.subtitle = subtitle
             navigationController?.navigationBar.setNeedsLayout()
             navigationController?.view.setNeedsLayout()
             return
         }
         navigation.view.layoutIfNeeded()
-        UIView.animate(withDuration: HQMotion.move, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: Reduce Motion returned in the guard above
+        UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: Reduce Motion returned in the guard above
             self.navigationItem.subtitle = subtitle
             navigation.navigationBar.setNeedsLayout()
             navigation.view.setNeedsLayout()
@@ -2031,7 +2031,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 done(true)
                 RowMoreMenu.afterSwipe { self?.openShortcut(bot, account: account, history: history) }
             }
-            item.backgroundColor = history ? Theme.inkSwipe(.systemIndigo) : HQPalette.tint
+            item.backgroundColor = history ? Theme.inkSwipe(.systemIndigo) : InkBotPalette.tint
             item.image = UIImage(systemName: history ? "clock.arrow.circlepath" : "square.and.pencil")
             return item
         }
@@ -2823,7 +2823,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }
         }
         let parameters = UIPreviewParameters()
-        parameters.backgroundColor = HQPalette.lifted
+        parameters.backgroundColor = InkBotPalette.lifted
         switch dataSource.itemIdentifier(for: indexPath) {
         case .tile, .roomTile:
             parameters.visiblePath = UIBezierPath(roundedRect: cell.bounds, cornerRadius: dp(22))
@@ -2948,7 +2948,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         snapshot.deleteItems(listed)
         snapshot.appendItems(next, toSection: .list(block))
         if let index = sections.firstIndex(where: { $0.id == block }) { sections[index].bots = BotRowOrder.ordered(sections[index].bots, by: ids) }
-        dataSource.apply(snapshot, animatingDifferences: animated && !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: animated && !InkBotMotion.reduced)
         remarkOnShow()   // [m9/ipad]
     }
 
@@ -2971,7 +2971,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         guard view.window != nil, let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { return }
         let visible = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
         let scrolls = !visible.contains(frame)
-        if scrolls { collectionView.scrollToItem(at: indexPath, at: .centeredVertically, animated: !HQMotion.reduced) }
+        if scrolls { collectionView.scrollToItem(at: indexPath, at: .centeredVertically, animated: !InkBotMotion.reduced) }
         DispatchQueue.main.asyncAfter(deadline: .now() + (scrolls ? 0.35 : 0)) { [weak self] in
             guard let self, let cell = self.cellView(for: id) else { return }
             cell.isHighlighted = true

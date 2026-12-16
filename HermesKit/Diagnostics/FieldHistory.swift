@@ -110,7 +110,7 @@ nonisolated enum FieldHistory {
     }
 
     #if DEBUG
-    /// `-HQDebugFieldFixture week`: seven made-up days and three reports, so the page's sections can be seen on a
+    /// `-InkBotDebugFieldFixture week`: seven made-up days and three reports, so the page's sections can be seen on a
     /// simulator (MetricKit delivers nothing there).
     static func seedFixture(build: String, now: Date = Date()) {
         for back in (0..<7).reversed() {

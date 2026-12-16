@@ -84,7 +84,7 @@ public sealed class MemoBubbleView : UserControl
         AutomationProperties.SetAutomationId(this, "memo.bubble");
 
         // Play/Pause circle
-        _playIcon = new FontIcon { Glyph = "\uE768", FontSize = 14, Foreground = ThemeBrushes.Get("HQMeTextBrush") };
+        _playIcon = new FontIcon { Glyph = "\uE768", FontSize = 14, Foreground = ThemeBrushes.Get("InkBotMeTextBrush") };
         _spinner = new ProgressRing { Width = 16, Height = 16, IsActive = false, Visibility = Visibility.Collapsed };
         var playInner = new Grid();
         playInner.Children.Add(_playIcon);
@@ -156,7 +156,7 @@ public sealed class MemoBubbleView : UserControl
             Text = "0:00",
             FontSize = 11,
             FontFamily = ThemeBrushes.Res<FontFamily>("CodeFont"),
-            Foreground = ThemeBrushes.Get("HQMeTextBrush"),
+            Foreground = ThemeBrushes.Get("InkBotMeTextBrush"),
             Opacity = 0.85,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -231,7 +231,7 @@ public sealed class MemoBubbleView : UserControl
             IsTextSelectionEnabled = true,
             MaxLines = 3,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = ThemeBrushes.Get("HQMeTextBrush"),
+            Foreground = ThemeBrushes.Get("InkBotMeTextBrush"),
             Opacity = 0.92,
             Margin = new Thickness(0, 8, 0, 0),
         };
@@ -259,7 +259,7 @@ public sealed class MemoBubbleView : UserControl
             FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
-            Foreground = ThemeBrushes.Get("HQMeTextBrush"),
+            Foreground = ThemeBrushes.Get("InkBotMeTextBrush"),
             Margin = new Thickness(0, 8, 0, 0),
             Visibility = string.IsNullOrWhiteSpace(memo.Rest) ? Visibility.Collapsed : Visibility.Visible,
         };
@@ -274,8 +274,8 @@ public sealed class MemoBubbleView : UserControl
         {
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(12, 10, 12, 10),
-            Background = ThemeBrushes.Get("HQMeBubbleBrush"),
-            BorderBrush = ThemeBrushes.Get("HQMeBorderBrush"),
+            Background = ThemeBrushes.Get("InkBotMeBubbleBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotMeBorderBrush"),
             BorderThickness = new Thickness(1),
             Child = stack,
         };
@@ -352,7 +352,7 @@ public sealed class MemoBubbleView : UserControl
         _errorRow.Visibility = snap.LoadFailed ? Visibility.Visible : Visibility.Collapsed;
 
         var heights = MemoBubbleLayout.BarHeights(snap.Peaks, Bars, minHeight: 3, maxHeight: 22);
-        var activeBrush = ThemeBrushes.Get("HQMeTextBrush");
+        var activeBrush = ThemeBrushes.Get("InkBotMeTextBrush");
         for (var i = 0; i < Bars; i++)
         {
             _bars[i].Height = heights[i];

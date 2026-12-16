@@ -181,7 +181,7 @@ public class WindowsWave3SecurityTests
             // 2. Saving with protector writes sealed header + opaque bytes (no plaintext phone number/goal on disk).
             sealedStore.Save("acct-demo", [sample]);
             var diskBytes = File.ReadAllBytes(filePath);
-            Assert.True(diskBytes.AsSpan().StartsWith("HQPH1\0"u8));
+            Assert.True(diskBytes.AsSpan().StartsWith("InkBotPH1\0"u8));
             Assert.DoesNotContain("+15550100", Encoding.UTF8.GetString(diskBytes));
             Assert.DoesNotContain("Confirm Tuesday appointment", Encoding.UTF8.GetString(diskBytes));
 

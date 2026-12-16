@@ -140,7 +140,7 @@ final class StepDetailViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         scroll.alwaysBounceVertical = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scroll)
@@ -182,7 +182,7 @@ final class StepDetailViewController: UIViewController {
         let args = ChatRunSummary.args(call)
         let stepTitle = ChatRunSummary.summarize([call], live: call.state == .running)
         if Self.isTerminal(call) {
-            let heading = ShelfText.label(HQFont.preferred(.headline))
+            let heading = ShelfText.label(InkBotFont.preferred(.headline))
             heading.text = stepTitle
             stack.addArrangedSubview(heading)
         }
@@ -194,7 +194,7 @@ final class StepDetailViewController: UIViewController {
         }
         if let meta = Self.meta(call, detail: detail) { subtitle.append(meta) }
         if !subtitle.isEmpty {
-            let sub = ShelfText.label(HQFont.preferred(.footnote), color: call.state == .failed ? ChatPalette.red : ChatPalette.label2)
+            let sub = ShelfText.label(InkBotFont.preferred(.footnote), color: call.state == .failed ? ChatPalette.red : ChatPalette.label2)
             sub.text = subtitle.joined(separator: " · ")
             sub.accessibilityIdentifier = "step.subtitle"
             stack.addArrangedSubview(sub)
@@ -262,27 +262,27 @@ final class StepDetailViewController: UIViewController {
             addSection(String(localized: "Details"), String(localized: "No details for this step."), mono: false)
         }
         if detail?.isCacheCopy == true {
-            let note = ShelfText.label(HQFont.preferred(.footnote), color: ChatPalette.label2)
+            let note = ShelfText.label(InkBotFont.preferred(.footnote), color: ChatPalette.label2)
             note.text = String(localized: "Showing the start. The rest loads when the chat finishes opening.")
             stack.addArrangedSubview(note)
         }
         // Copy.
-        var config = UIButton.Configuration.hqSheetAction()   // [glass-design] solid like the cards, not glass on the glass
+        var config = UIButton.Configuration.inkBotSheetAction()   // [glass-design] solid like the cards, not glass on the glass
         config.title = String(localized: "Copy")
         config.image = UIImage(systemName: "doc.on.doc")
         config.imagePadding = 6
         // [macpass 2026-11-14] The Mac's push button sets no symbol size, so the glyph drew twice the word's height.
         if DeviceWord.isMac {
-            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(font: HQFont.preferred(.body), scale: .small)
+            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(font: InkBotFont.preferred(.body), scale: .small)
         }
-        let copy = UIButton(configuration: config, primaryAction: UIAction { [weak self] action in self?.copyAll(action.sender as? UIButton) }).hqPad()
+        let copy = UIButton(configuration: config, primaryAction: UIAction { [weak self] action in self?.copyAll(action.sender as? UIButton) }).inkBotPad()
         copy.accessibilityIdentifier = "sheet.copy"
         let row = UIStackView(arrangedSubviews: [copy, UIView()])
         stack.addArrangedSubview(row)
     }
 
     private func addLabel(_ text: String) {
-        let label = ShelfText.label(HQFont.preferred(.footnote), color: ChatPalette.label2)
+        let label = ShelfText.label(InkBotFont.preferred(.footnote), color: ChatPalette.label2)
         label.text = text
         stack.addArrangedSubview(label)
         stack.setCustomSpacing(dp(6), after: label)
@@ -358,7 +358,7 @@ final class StepDetailViewController: UIViewController {
             if let extra { all.append(extra) }
             UIPasteboard.general.string = all.joined(separator: "\n\n")
             Haptics.play(.success)
-            HQToast.copied(note ?? String(localized: "Copied"), over: button ?? view)   // [toast] the one "Copied" (with what it held back)
+            InkBotToast.copied(note ?? String(localized: "Copied"), over: button ?? view)   // [toast] the one "Copied" (with what it held back)
         }
         guard detail?.payloadRef != nil, let source else { finish(nil, note: nil); return }
         Task {
@@ -378,10 +378,10 @@ final class StepDetailViewController: UIViewController {
 final class PagedTextBlock: UIView {
     private let body = UITextView()
     private let pager = UIStackView()
-    private let previousButton = UIButton(type: .system).hqPad()
-    private let nextButton = UIButton(type: .system).hqPad()
+    private let previousButton = UIButton(type: .system).inkBotPad()
+    private let nextButton = UIButton(type: .system).inkBotPad()
     private let position = UILabel()
-    private let retry = UIButton(type: .system).hqPad()
+    private let retry = UIButton(type: .system).inkBotPad()
     private(set) var fullText: String
     private var page = 0
     var onPrevious: (() -> Void)?
@@ -392,10 +392,10 @@ final class PagedTextBlock: UIView {
     init(text: String, mono: Bool) {
         fullText = text
         super.init(frame: .zero)
-        backgroundColor = HQPalette.sheetCard   // [glass] frosted on a glass sheet, solid off it
-        layer.cornerRadius = HQShape.radius(14, .card)
+        backgroundColor = InkBotPalette.sheetCard   // [glass] frosted on a glass sheet, solid off it
+        layer.cornerRadius = InkBotShape.radius(14, .card)
         layer.cornerCurve = .continuous
-        hqGlassEdge()   // [glass-design] its thin edge on the glass
+        inkBotGlassEdge()   // [glass-design] its thin edge on the glass
         body.isEditable = false
         body.isScrollEnabled = false
         body.backgroundColor = .clear
@@ -405,7 +405,7 @@ final class PagedTextBlock: UIView {
         body.textColor = ChatPalette.label
         previousButton.setTitle(String(localized: "Previous"), for: .normal)
         nextButton.setTitle(String(localized: "Next"), for: .normal)
-        position.font = HQFont.preferred(.footnote)
+        position.font = InkBotFont.preferred(.footnote)
         position.textColor = ChatPalette.label2
         position.textAlignment = .center
         previousButton.addAction(UIAction { [weak self] _ in self?.go(-1) }, for: .touchUpInside)
@@ -439,8 +439,8 @@ final class PagedTextBlock: UIView {
     func setText(_ text: String, mono: Bool) {
         fullText = text
         retry.isHidden = true
-        body.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
-            : HQFont.preferred(.footnote)
+        body.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
+            : InkBotFont.preferred(.footnote)
         page = 0
         render()
     }
@@ -489,16 +489,16 @@ final class DiffPanel: UIView {
 
     init(lines: [StepRules.DiffLine]) {
         super.init(frame: .zero)
-        backgroundColor = HQPalette.sheetCard   // [glass] frosted on a glass sheet, solid off it
-        layer.cornerRadius = HQShape.radius(14, .card)
+        backgroundColor = InkBotPalette.sheetCard   // [glass] frosted on a glass sheet, solid off it
+        layer.cornerRadius = InkBotShape.radius(14, .card)
         layer.cornerCurve = .continuous
-        hqGlassEdge()   // [glass-design] its thin edge on the glass
+        inkBotGlassEdge()   // [glass-design] its thin edge on the glass
         clipsToBounds = true
         accessibilityIdentifier = "step.diff"
         column.axis = .vertical
         column.translatesAutoresizingMaskIntoConstraints = false
         addSubview(column)
-        let font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
+        let font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
         let step = ("  " as NSString).size(withAttributes: [.font: font]).width
         for line in lines {
             let label = PaddedLabel()
@@ -581,7 +581,7 @@ final class StepsListViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = HQPalette.sheetPage
+        tableView.backgroundColor = InkBotPalette.sheetPage
         tableView.register(StepLineCell.self, forCellReuseIdentifier: "step")
         tableView.register(StepPanelCell.self, forCellReuseIdentifier: "panel")
         tableView.accessibilityIdentifier = "steps.list"
@@ -665,7 +665,7 @@ final class StepsListViewController: UITableViewController {
         tableView.reloadData()
         guard follow, grew, let row = steps.lastIndex(where: { $0.call.state == .running }) ?? steps.indices.last else { return }
         tableView.layoutIfNeeded()
-        tableView.scrollToRow(at: IndexPath(row: row, section: 0), at: .bottom, animated: !HQMotion.reduced)
+        tableView.scrollToRow(at: IndexPath(row: row, section: 0), at: .bottom, animated: !InkBotMotion.reduced)
     }
 
     /// The reader dragged the list; cleared when the newest row comes back into view.
@@ -698,7 +698,7 @@ final class StepsListViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
         guard steps.isEmpty, !compact else { return nil }   // the inspector's: `updateEmptyLine`
         // [glass-design] On the glass itself: the primary label there (label 2 measured 3.2:1 over the blurred chat).
-        let label = ShelfText.label(HQFont.preferred(.subheadline), color: HQPalette.glassInk2)
+        let label = ShelfText.label(InkBotFont.preferred(.subheadline), color: InkBotPalette.glassInk2)
         label.text = live ? String(localized: "No steps yet.") : String(localized: "This reply ran no tools.")
         label.textAlignment = .center
         let host = UIView()
@@ -727,7 +727,7 @@ final class StepsListViewController: UITableViewController {
     private func copyAll() {
         UIPasteboard.general.string = steps.map { ToolLines.line($0.call).copyText }.joined(separator: "\n")
         Haptics.play(.success)
-        HQToast.copied(in: self)   // [toast] the one "Copied"
+        InkBotToast.copied(in: self)   // [toast] the one "Copied"
     }
 }
 
@@ -754,7 +754,7 @@ final class StepLineCell: UITableViewCell {
     private let codeLines = UIStackView()
     private let note = UILabel()
     /// The braille spinner every other running step in the activity UI shows (§7.4).
-    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: HQFont.symbolSize(17, like: .body, cap: 28))
+    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: InkBotFont.symbolSize(17, like: .body, cap: 28))
     private var running = false
 
     static let codeLineCount = 3
@@ -766,27 +766,27 @@ final class StepLineCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         backgroundConfiguration = .clear()
-        let side = HQFont.symbolSize(30, like: .body, cap: 44)
+        let side = InkBotFont.symbolSize(30, like: .body, cap: 44)
         badge.layer.cornerRadius = side / 2
         badge.layer.cornerCurve = .circular
         badge.clipsToBounds = true
         badgeWash.backgroundColor = ChatPalette.red.withAlphaComponent(0.18)
-        emoji.font = HQFont.scaled(15, like: .body, cap: 22)
+        emoji.font = InkBotFont.scaled(15, like: .body, cap: 22)
         emoji.textAlignment = .center
         for rail in [railUp, railDown] { rail.backgroundColor = ChatPalette.separator }
         card.layer.cornerCurve = .continuous
 
-        text.font = HQFont.preferred(.body)
+        text.font = InkBotFont.preferred(.body)
         text.adjustsFontForContentSizeCategory = true
         text.numberOfLines = 0
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        meta.font = HQFont.digits(15, like: .subheadline)
+        meta.font = InkBotFont.digits(15, like: .subheadline)
         meta.adjustsFontForContentSizeCategory = true
         meta.setContentHuggingPriority(.required, for: .horizontal)
         meta.setContentCompressionResistancePriority(.required, for: .horizontal)
         chevron.image = UIImage(systemName: "chevron.right",
-                                withConfiguration: UIImage.SymbolConfiguration(font: HQFont.style(.footnote, weight: .semibold)))
-        chevron.tintColor = HQPalette.cardNote   // [glass-design] label 3 measured 2.1:1 on the card
+                                withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.style(.footnote, weight: .semibold)))
+        chevron.tintColor = InkBotPalette.cardNote   // [glass-design] label 3 measured 2.1:1 on the card
         chevron.contentMode = .center
         chevron.setContentHuggingPriority(.required, for: .horizontal)
         chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -804,17 +804,17 @@ final class StepLineCell: UITableViewCell {
         ])
         for _ in 0...Self.codeLineCount {      // the lines, then "+N more lines"
             let label = UILabel()
-            label.font = HQFont.mono(13, like: .footnote)
+            label.font = InkBotFont.mono(13, like: .footnote)
             label.adjustsFontForContentSizeCategory = true
             label.lineBreakMode = .byTruncatingTail
             codeLines.addArrangedSubview(label)
         }
-        code.backgroundColor = HQPalette.sheetCode
+        code.backgroundColor = InkBotPalette.sheetCode
         code.layer.cornerRadius = Self.codeRadius
         code.layer.cornerCurve = .continuous
-        note.font = HQFont.preferred(.footnote)
+        note.font = InkBotFont.preferred(.footnote)
         note.adjustsFontForContentSizeCategory = true
-        note.textColor = HQPalette.cardNote
+        note.textColor = InkBotPalette.cardNote
         note.numberOfLines = 1
 
         let head = UIStackView(arrangedSubviews: [text, meta, spinner, chevron])
@@ -842,7 +842,7 @@ final class StepLineCell: UITableViewCell {
         #if targetEnvironment(macCatalyst)
         hoverFill.backgroundColor = MacHover.rowFill
         MacHover.ownsHover(self) { [weak self] on in
-            UIView.animate(withDuration: on ? 0 : HQMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: opacity only
+            UIView.animate(withDuration: on ? 0 : InkBotMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: opacity only
                 self?.hoverFill.alpha = on ? 1 : 0
             }
         }
@@ -858,7 +858,7 @@ final class StepLineCell: UITableViewCell {
             badge.heightAnchor.constraint(equalTo: badge.widthAnchor),
             badge.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
             // The badge sits centred on the card's first line of words.
-            badge.centerYAnchor.constraint(equalTo: text.firstBaselineAnchor, constant: -HQFont.preferred(.body).capHeight / 2),
+            badge.centerYAnchor.constraint(equalTo: text.firstBaselineAnchor, constant: -InkBotFont.preferred(.body).capHeight / 2),
             badgeWash.topAnchor.constraint(equalTo: badge.topAnchor),
             badgeWash.bottomAnchor.constraint(equalTo: badge.bottomAnchor),
             badgeWash.leadingAnchor.constraint(equalTo: badge.leadingAnchor),
@@ -903,12 +903,12 @@ final class StepLineCell: UITableViewCell {
     }
 
     func setCompact(_ on: Bool) {
-        // HQFont.preferred lifts the small styles to body for legibility, so the size is given outright here.
-        text.font = on ? HQFont.scaled(15, like: .body, cap: 22) : HQFont.preferred(.body)
+        // InkBotFont.preferred lifts the small styles to body for legibility, so the size is given outright here.
+        text.font = on ? InkBotFont.scaled(15, like: .body, cap: 22) : InkBotFont.preferred(.body)
         // Two lines at most there, a long path losing its middle rather than breaking inside a word.
         text.numberOfLines = on ? 2 : 0
         text.lineBreakMode = on ? .byTruncatingMiddle : .byWordWrapping
-        meta.font = on ? HQFont.digits(13, like: .footnote) : HQFont.digits(15, like: .subheadline)
+        meta.font = on ? InkBotFont.digits(13, like: .footnote) : InkBotFont.digits(15, like: .subheadline)
     }
 
     /// A step's words: the chat row's own plain words when it has them, else Hermes's progress line, its verb in the
@@ -934,7 +934,7 @@ final class StepLineCell: UITableViewCell {
         text.textColor = ChatPalette.label
         let time = call.durationSeconds.map(ToolCards.formatDurationSeconds)
         meta.text = failed ? String(localized: "Failed") : time
-        meta.textColor = failed ? ChatPalette.red : HQPalette.cardNote   // [glass-design] label 2 on the card
+        meta.textColor = failed ? ChatPalette.red : InkBotPalette.cardNote   // [glass-design] label 2 on the card
         meta.isHidden = running || meta.text?.isEmpty != false
         spinner.isHidden = !running
         let preview = line.code.map(Self.codePreview) ?? (lines: [], more: 0)
@@ -947,7 +947,7 @@ final class StepLineCell: UITableViewCell {
                 label.isHidden = i >= preview.lines.count
             } else {
                 label.text = preview.more == 1 ? String(localized: "+1 more line") : String(localized: "+\(preview.more) more lines")
-                label.textColor = HQPalette.cardNote   // [glass-design] label 2 on the card
+                label.textColor = InkBotPalette.cardNote   // [glass-design] label 2 on the card
                 label.isHidden = preview.more == 0
             }
         }
@@ -961,25 +961,25 @@ final class StepLineCell: UITableViewCell {
         setNeedsUpdateConfiguration()
     }
 
-    /// The card's and the badge's fill: in the iOS look the sheets' card (`HQPalette.sheetCard`, frosted on the glass,
+    /// The card's and the badge's fill: in the iOS look the sheets' card (`InkBotPalette.sheetCard`, frosted on the glass,
     /// solid off it); none in the Desktop Look, whose grouped rows are bare inside an outline (its card colour is the
     /// code block's own, so the code vanished into a filled card); the Mac's grouped card on the Mac.
     private var fill: UIColor {
-        if GlassSheetKit.designed { return HQPalette.sheetCard }
-        return Theme.isDesktop ? .clear : HQPalette.card
+        if GlassSheetKit.designed { return InkBotPalette.sheetCard }
+        return Theme.isDesktop ? .clear : InkBotPalette.card
     }
 
     /// The colours a layer holds (resolved now, again when the look or the appearance changes) and the corners.
     private func paint() {
         // The Desktop Look outlines its cards (no glass, no shadows), as a project's card on Sessions. On the glass a
-        // hairline lifts the card off it (`HQPalette.glassEdge`, as every glass sheet's cards): the dark card measured
+        // hairline lifts the card off it (`InkBotPalette.glassEdge`, as every glass sheet's cards): the dark card measured
         // 1.05:1 against the dark glass between the cards. At full height the page is opaque and there is none.
-        let ink = (Theme.isDesktop ? HQPalette.stroke : GlassSheetKit.designed ? HQPalette.glassEdge : nil)?
+        let ink = (Theme.isDesktop ? InkBotPalette.stroke : GlassSheetKit.designed ? InkBotPalette.glassEdge : nil)?
             .resolvedColor(with: traitCollection).cgColor
         let edge = ink.flatMap { $0.alpha > 0 ? $0 : nil }
         // 20: the code block's 8 plus the 12 pt between; the Desktop Look's cards follow ProjectCard (10 pt at default).
         card.layer.cornerRadius = GlassSheetKit.designed ? 20 : Theme.isDesktop ? min(16, ProjectCard.radius) : 12
-        card.layer.borderWidth = edge == nil ? 0 : HQShape.hairline
+        card.layer.borderWidth = edge == nil ? 0 : InkBotShape.hairline
         card.layer.borderColor = edge
         badge.backgroundColor = fill
         // A running step's badge rings in the tint; a still one has the cards' edge.
@@ -997,7 +997,7 @@ final class StepLineCell: UITableViewCell {
             return
         }
         #endif
-        card.backgroundColor = pressed ? HQPalette.cellPressed : fill
+        card.backgroundColor = pressed ? InkBotPalette.cellPressed : fill
     }
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {

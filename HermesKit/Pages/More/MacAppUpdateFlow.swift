@@ -238,7 +238,7 @@ struct MacAppUpdateRecord: Codable, Equatable, Sendable {
     /// Later: Sparkle installs it when the app quits, whenever that is.
     var onQuit: Bool
 
-    static let key = "HQMacAppUpdateRecord"
+    static let key = "InkBotMacAppUpdateRecord"
 
     enum Outcome: Equatable, Sendable {
         /// This copy is the new build.

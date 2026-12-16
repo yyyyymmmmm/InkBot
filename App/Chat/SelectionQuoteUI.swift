@@ -7,7 +7,7 @@ final class SelectionQuoteBar: UIView, UITextViewDelegate, UIGestureRecognizerDe
     let field = ComposerTextView()
     private let placeholder = UILabel()
     private let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
-    private let quote = UIButton(type: .system).hqPad()
+    private let quote = UIButton(type: .system).inkBotPad()
     private let send = PrimaryButton()
     private let separator = UIView()
     private let fieldHighlight = UIView()
@@ -53,9 +53,9 @@ final class SelectionQuoteBar: UIView, UITextViewDelegate, UIGestureRecognizerDe
         glass.contentView.addSubview(fieldHighlight)
         field.backgroundColor = .clear
         #if targetEnvironment(macCatalyst)
-        let font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 13))
+        let font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 13))
         #else
-        let font = HQFont.preferred(.subheadline)
+        let font = InkBotFont.preferred(.subheadline)
         #endif
         field.font = font
         field.adjustsFontForContentSizeCategory = true

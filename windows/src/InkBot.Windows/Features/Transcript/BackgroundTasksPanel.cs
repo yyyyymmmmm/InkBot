@@ -437,7 +437,7 @@ public sealed class BackgroundTasksPanel : UserControl
         {
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(8, 6, 6, 6),
-            Background = picked ? ThemeBrushes.Get("HQPressedBrush") : ThemeBrushes.Get("SubtleFillColorSecondaryBrush"),
+            Background = picked ? ThemeBrushes.Get("InkBotPressedBrush") : ThemeBrushes.Get("SubtleFillColorSecondaryBrush"),
         };
         AutomationProperties.SetAutomationId(outer, "chat.background.row." + job.Id);
 
@@ -558,8 +558,8 @@ public sealed class BackgroundTasksPanel : UserControl
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(8, 5, 8, 5),
                 Margin = new Thickness(20, 2, 2, 0),
-                Background = ThemeBrushes.Get("HQPromptCardBrush"),
-                BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+                Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+                BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
                 BorderThickness = new Thickness(1),
             });
         }
@@ -629,7 +629,7 @@ public sealed class BackgroundTasksPanel : UserControl
         {
             Text = "Stop Task",
             Icon = new FontIcon { Glyph = "\uE71A" },
-            Foreground = ThemeBrushes.Get("HQRedBrush"),
+            Foreground = ThemeBrushes.Get("InkBotRedBrush"),
         };
         stopItem.Click += (_, _) => _ = StopProcessAsync(id);
         menu.Items.Add(stopItem);
@@ -682,7 +682,7 @@ public sealed class BackgroundTasksPanel : UserControl
         statusText.Inlines.Add(new Run
         {
             Text = "● ",
-            Foreground = ThemeBrushes.Get(stopping ? "HQOrangeBrush" : "HQGreenBrush"),
+            Foreground = ThemeBrushes.Get(stopping ? "InkBotOrangeBrush" : "InkBotGreenBrush"),
         });
         statusText.Inlines.Add(new Run
         {
@@ -709,7 +709,7 @@ public sealed class BackgroundTasksPanel : UserControl
             FontSize = 12,
             Padding = new Thickness(10, 3, 10, 3),
             CornerRadius = new CornerRadius(6),
-            Foreground = ThemeBrushes.Get("HQRedBrush"),
+            Foreground = ThemeBrushes.Get("InkBotRedBrush"),
         };
         AutomationProperties.SetName(stopBtn, "Stop Task");
         AutomationProperties.SetAutomationId(stopBtn, "chat.background.detail.stop");

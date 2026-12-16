@@ -101,11 +101,11 @@ enum FirstResponder {
 
     static func current() -> UIResponder? {
         found = nil
-        UIApplication.shared.sendAction(#selector(UIResponder.hq_noteFirstResponder), to: nil, from: nil, for: nil)
+        UIApplication.shared.sendAction(#selector(UIResponder.inkBot_noteFirstResponder), to: nil, from: nil, for: nil)
         return found
     }
 }
 
 extension UIResponder {
-    @objc fileprivate func hq_noteFirstResponder() { FirstResponder.found = self }
+    @objc fileprivate func inkBot_noteFirstResponder() { FirstResponder.found = self }
 }

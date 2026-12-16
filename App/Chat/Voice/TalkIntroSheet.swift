@@ -77,7 +77,7 @@ final class TalkIntroSheet: UIViewController {
         sheet.modalPresentationStyle = .formSheet
         sheet.preferredContentSize = CGSize(width: dp(620), height: dp(600))
         #endif
-        sheet.sheetPresentationController?.hqGlassTrait()   // [glass-design] the rows go on a card while it sits on glass
+        sheet.sheetPresentationController?.inkBotGlassTrait()   // [glass-design] the rows go on a card while it sits on glass
         presenter.present(sheet, animated: true)
         return true
     }
@@ -96,7 +96,7 @@ final class TalkIntroSheet: UIViewController {
         view.accessibilityIdentifier = form == .intro ? "talk.intro" : "talk.info"
         // [Mac UI check 2026-11-13] A1: the sheet had no page colour of its own, so the dark Desktop Look's light words sat
         // on a blank pale sheet; the sheets' page (clear on Liquid Glass, as before), and the title in the theme's ink.
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.alwaysBounceVertical = false
         view.addSubview(scroll)
@@ -107,8 +107,8 @@ final class TalkIntroSheet: UIViewController {
 
         let title = UILabel()
         title.text = form == .intro ? String(localized: "Talk with \(name)") : String(localized: "How Voice Works")
-        title.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: HQFont.system(ofSize: 22, weight: .hqBold))
-        title.textColor = HQPalette.label
+        title.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: InkBotFont.system(ofSize: 22, weight: .inkBotBold))
+        title.textColor = InkBotPalette.label
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 0
         title.textAlignment = .center
@@ -126,7 +126,7 @@ final class TalkIntroSheet: UIViewController {
         for (index, row) in rows.enumerated() {
             if index > 0 {
                 let rule = UIView()
-                rule.backgroundColor = HQPalette.separator
+                rule.backgroundColor = InkBotPalette.separator
                 rule.translatesAutoresizingMaskIntoConstraints = false
                 let line = UIView()
                 line.addSubview(rule)
@@ -135,7 +135,7 @@ final class TalkIntroSheet: UIViewController {
                     rule.trailingAnchor.constraint(equalTo: line.trailingAnchor),
                     rule.topAnchor.constraint(equalTo: line.topAnchor),
                     rule.bottomAnchor.constraint(equalTo: line.bottomAnchor),
-                    rule.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)),
+                    rule.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)),
                 ])
                 rules.append(line)
                 card.content.addArrangedSubview(line)
@@ -148,32 +148,32 @@ final class TalkIntroSheet: UIViewController {
         if form == .intro {
             var start = UIButton.Configuration.borderedProminent()
             start.title = String(localized: "Start Talking")
-            if Theme.inkIcons != nil { start.baseForegroundColor = HQPalette.onTint }   // [paper-ink] ivory accent in dark
+            if Theme.inkIcons != nil { start.baseForegroundColor = InkBotPalette.onTint }   // [paper-ink] ivory accent in dark
             start.cornerStyle = .capsule
             start.buttonSize = .large
             start.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var outgoing = incoming
-                outgoing.font = HQFont.preferred(.headline)
+                outgoing.font = InkBotFont.preferred(.headline)
                 return outgoing
             }
-            let startButton = UIButton(configuration: start, primaryAction: UIAction { [weak self] _ in self?.start() }).hqPad()
+            let startButton = UIButton(configuration: start, primaryAction: UIAction { [weak self] _ in self?.start() }).inkBotPad()
             startButton.accessibilityIdentifier = "talk.intro.start"
             startButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(50)).isActive = true
             stack.addArrangedSubview(startButton)
             stack.setCustomSpacing(dp(4), after: startButton)
             var later = UIButton.Configuration.plain()
             later.title = String(localized: "Not Now")
-            let laterButton = UIButton(configuration: later, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }).hqPad()
+            let laterButton = UIButton(configuration: later, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }).inkBotPad()
             laterButton.accessibilityIdentifier = "talk.intro.not-now"
             laterButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
             stack.addArrangedSubview(laterButton)
         } else {
             var done = UIButton.Configuration.borderedProminent()
             done.title = String(localized: "Done")
-            if Theme.inkIcons != nil { done.baseForegroundColor = HQPalette.onTint }   // [paper-ink] ivory accent in dark
+            if Theme.inkIcons != nil { done.baseForegroundColor = InkBotPalette.onTint }   // [paper-ink] ivory accent in dark
             done.cornerStyle = .capsule
             done.buttonSize = .large
-            let doneButton = UIButton(configuration: done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }).hqPad()
+            let doneButton = UIButton(configuration: done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }).inkBotPad()
             doneButton.accessibilityIdentifier = "talk.intro.done"
             doneButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(50)).isActive = true
             stack.addArrangedSubview(doneButton)
@@ -250,13 +250,13 @@ final class TalkIntroSheet: UIViewController {
         glyph.widthAnchor.constraint(equalToConstant: dp(36)).isActive = true
         let title = UILabel()
         title.text = row.title
-        title.font = HQFont.preferred(.headline)
+        title.font = InkBotFont.preferred(.headline)
         title.adjustsFontForContentSizeCategory = true
         title.textColor = ChatPalette.label
         title.numberOfLines = 0
         let body = UILabel()
         body.text = row.body
-        body.font = HQFont.preferred(.subheadline)
+        body.font = InkBotFont.preferred(.subheadline)
         body.adjustsFontForContentSizeCategory = true
         body.textColor = ChatPalette.label2
         body.numberOfLines = 0

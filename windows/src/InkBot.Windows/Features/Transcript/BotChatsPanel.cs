@@ -231,7 +231,7 @@ public sealed class BotChatsPanel : UserControl
             {
                 Width = 7,
                 Height = 7,
-                Fill = ThemeBrushes.Get(working ? "HQGreenBrush" : "HQTintBrush"),
+                Fill = ThemeBrushes.Get(working ? "InkBotGreenBrush" : "InkBotTintBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -298,7 +298,7 @@ public sealed class BotChatsPanel : UserControl
         Grid.SetColumn(lines, 1);
         rowGrid.Children.Add(lines);
 
-        var restFill = current ? ThemeBrushes.Get("HQPressedBrush") : new SolidColorBrush(Colors.Transparent);
+        var restFill = current ? ThemeBrushes.Get("InkBotPressedBrush") : new SolidColorBrush(Colors.Transparent);
         var pill = new Border
         {
             Child = rowGrid,

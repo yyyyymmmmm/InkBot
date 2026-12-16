@@ -85,7 +85,7 @@ extension AppModel {
         guard !readOnlyGateway, connection == .ready, let account, account.engine == .hermes,
               let client, client.account.id == account.id else { return }
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQPagesReadOnly") { return }
+        if UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly") { return }
         #endif
         let id = account.id
         cardDeclaration = Task { @MainActor [weak self, weak client] in

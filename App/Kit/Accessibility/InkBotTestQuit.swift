@@ -1,4 +1,4 @@
-// [a11y] DEBUG only, and only when a UI test asks for it with `-HQUITestCleanQuit YES`: the app ends itself with an
+// [a11y] DEBUG only, and only when a UI test asks for it with `-InkBotUITestCleanQuit YES`: the app ends itself with an
 // ordinary exit when the test says it is finished, and turns the test harness's own SIGTERM into an ordinary exit.
 //
 // Why (stress round 3, read from the simulator's log): every time the a11y UI suite failed with "Critical process
@@ -11,7 +11,7 @@
 #if DEBUG
 import Foundation
 
-nonisolated enum HQTestQuit {
+nonisolated enum InkBotTestQuit {
     /// The Darwin notification a UI test posts from its tear-down (the Darwin notify center); it never leaves the simulator.
     nonisolated static let notification = "ai.hermes.hqnative.uitest.quit"
     nonisolated(unsafe) private static var source: DispatchSourceSignal?
@@ -19,7 +19,7 @@ nonisolated enum HQTestQuit {
     /// Both handlers run off the main actor (the signal source on a background queue), so nothing here may be
     /// main-actor isolated: an isolated closure traps when it is called from another queue.
     nonisolated static func installIfAsked() {
-        guard UserDefaults.standard.bool(forKey: "HQUITestCleanQuit"), source == nil else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotUITestCleanQuit"), source == nil else { return }
         let queue = DispatchQueue.global(qos: .userInitiated)
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in _exit(0) },
                                         notification as CFString, nil, .deliverImmediately)

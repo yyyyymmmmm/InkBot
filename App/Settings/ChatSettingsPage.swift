@@ -41,9 +41,9 @@ enum ChatSettingsPage {
         let page = SettingsPageController(title: title, ChatSettingsPageView(model: model, router: router, actions: actions, reveal: reveal))
         page.view.accessibilityIdentifier = "settings.chat-page"
         #if targetEnvironment(macCatalyst)
-        page.view.backgroundColor = HQPalette.paneGroupedPage
+        page.view.backgroundColor = InkBotPalette.paneGroupedPage
         #else
-        page.view.backgroundColor = HQPalette.page
+        page.view.backgroundColor = InkBotPalette.page
         #endif
         return page
     }
@@ -60,14 +60,14 @@ struct ChatSettingsPageView: View {
         ScrollViewReader { proxy in
             List { Group {
                 ChatSections(model: model, router: router, actions: actions, revealed: revealed, includeAppStartup: true)
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .accessibilityIdentifier("settings.chat-list")
             .onAppear { model.refresh() }
             .task {
                 guard let reveal else { return }
                 try? await Task.sleep(for: .milliseconds(350))
-                HQMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
                 revealed = reveal
                 try? await Task.sleep(for: .seconds(1.4))
                 revealed = nil
@@ -106,7 +106,7 @@ struct ChatSections: View {
                 }
                 .accessibilityIdentifier("settings.resume-last-chat")
                 .revealRow(ChatSettingsRows.resumeLastChat, revealed)
-            } header: { HQSectionLabel { Text("Startup") } }
+            } header: { InkBotSectionLabel { Text("Startup") } }
         } else {
             Section {
                 NavRow(title: String(localized: "Largest Attachment"), systemImage: "paperclip", value: String(localized: "\(model.attachmentLimit) MB")) {
@@ -114,7 +114,7 @@ struct ChatSections: View {
                 }
                 .accessibilityIdentifier("settings.attachment-limit")
                 .revealRow(ChatSettingsRows.attachmentLimit, revealed)
-            } header: { HQSectionLabel { Text("Attachments") } }
+            } header: { InkBotSectionLabel { Text("Attachments") } }
         }
         #endif
     }
@@ -152,7 +152,7 @@ struct ChatSections: View {
                         Spacer(minLength: 16)
                         MacPopUp(label: String(localized: "File Changes"), selection: fileChanges, options: FileChangesLook.allCases) { $0.title }
                             .accessibilityIdentifier("settings.show-file-changes")
-                            .hqMacSettingsControl()
+                            .inkBotMacSettingsControl()
                     }
                     .help(ChatRowNotes.showFileChanges)
                     .revealRow(ChatSettingsRows.showFileChanges, revealed)
@@ -183,8 +183,8 @@ struct ChatSections: View {
                 .revealRow(ChatSettingsRows.messageReactions, revealed)
             }
         #endif
-        } header: { HQSectionLabel { Text("Conversation Display") } }
-        .hqFormGroup([
+        } header: { InkBotSectionLabel { Text("Conversation Display") } }
+        .inkBotFormGroup([
             (SettingsHooks.toolCallsTitle, model.toolCallsSummary),
             (String(localized: "File Changes"), DeviceWord.isMac && !model.isOpenClaw ? model.fileChanges.title : nil)
         ])
@@ -221,7 +221,7 @@ struct ChatSections: View {
                         $0.title(installed: model.linkBrowsers)
                     }
                     .accessibilityIdentifier("settings.open-links-in")
-                    .hqMacSettingsControl()
+                    .inkBotMacSettingsControl()
                 }
                 .help("Web links without an installed app of their own open in this browser. Pages and files your bots make always open in the app.")
                 .revealRow(ChatSettingsRows.openLinksIn, revealed)
@@ -241,8 +241,8 @@ struct ChatSections: View {
                 }
                 .revealRow(ChatSettingsRows.openLinksIn, revealed)
             }
-        } header: { HQSectionLabel { Text(DeviceWord.isMac ? String(localized: "Toolbar & Navigation") : String(localized: "Messages & Interaction")) } }
-        .hqFormGroup([
+        } header: { InkBotSectionLabel { Text(DeviceWord.isMac ? String(localized: "Toolbar & Navigation") : String(localized: "Messages & Interaction")) } }
+        .inkBotFormGroup([
             (SettingsSearch.openLinksInLabel, model.linkChoice.title(installed: model.linkBrowsers))
         ])
     }
@@ -287,7 +287,7 @@ struct ChatSections: View {
                 .id(mode == modes.first ? ChatSettingsRows.sendWhileBusy : "send-while-busy.\(mode.rawValue)")
             }
         } header: {
-            HQSectionLabel { Text(SettingsSearch.sendWhileBusyLabel) }
+            InkBotSectionLabel { Text(SettingsSearch.sendWhileBusyLabel) }
                 .accessibilityIdentifier("settings.send-while-busy")
         } footer: {
             Text(ChatRowNotes.sendOverride())
@@ -338,7 +338,7 @@ struct ChatSections: View {
                         model.newChatKeyMode = mode
                     }), options: NewChatKeyBot.Mode.allCases) { $0.title }
                         .accessibilityIdentifier("settings.new-chat-mode")
-                        .hqMacSettingsControl()
+                        .inkBotMacSettingsControl()
                 }
                 .help(ChatRowNotes.newChatMode(botChat: model.newChatKeyMode == .botChat))
                 .revealRow(ChatSettingsRows.newChatMode, revealed)
@@ -350,7 +350,7 @@ struct ChatSections: View {
                         model.newChatKeyBot = id
                     }), options: model.newChatKeyOptions, title: model.newChatKeyTitle)
                         .accessibilityIdentifier("settings.new-chat-key")
-                        .hqMacSettingsControl()
+                        .inkBotMacSettingsControl()
                 }
                 .revealRow(ChatSettingsRows.newChatKey, revealed)
                 if !model.isOpenClaw, model.newChatKeyMode == .session, model.newChatKeyProjects.count > 1 {
@@ -362,7 +362,7 @@ struct ChatSections: View {
                             model.newChatKeyProject = key
                         }), options: model.newChatKeyProjects, title: model.newChatKeyProjectTitle)
                             .accessibilityIdentifier("settings.new-chat-project")
-                            .hqMacSettingsControl()
+                            .inkBotMacSettingsControl()
                     }
                     .revealRow(ChatSettingsRows.newChatProject, revealed)
                 }
@@ -382,8 +382,8 @@ struct ChatSections: View {
                 .accessibilityIdentifier("settings.shortcut-default-bot")
                 .revealRow(ChatSettingsRows.shortcutDefaultBot, revealed)
             }
-        } header: { HQSectionLabel { Text("Sending & New Chats") } }
-        .hqFormGroup([
+        } header: { InkBotSectionLabel { Text("Sending & New Chats") } }
+        .inkBotFormGroup([
             (String(localized: "Largest Attachment"), model.configStore == nil ? String(localized: "\(model.attachmentLimit) MB") : nil)
         ])
     }
@@ -434,12 +434,12 @@ struct ChatSections: View {
                             UIApplication.shared.open(url)
                         }
                     }
-                    .hqMacPushButton()
+                    .inkBotMacPushButton()
                     .fixedSize()
                     .accessibilityIdentifier("settings.share-menu")
                 }
                 .help(shareHelp)
-                .hqMacFormRowHeight()
+                .inkBotMacFormRowHeight()
                 .revealRow("row:share-menu", revealed)
                 #endif
             }
@@ -453,17 +453,17 @@ struct ChatSections: View {
                     Spacer(minLength: 16)
                     if model.desktopSyncFolder != nil {
                         Button("Disconnect") { actions.disconnectDesktopHermesFolder() }
-                            .hqMacPushButton()
+                            .inkBotMacPushButton()
                             .fixedSize()
                             .accessibilityIdentifier("settings.desktop-model-sync.disconnect")
                     }
                     Button(model.desktopSyncFolder == nil ? "Choose Folder…" : "Change…") { actions.pickDesktopHermesFolder() }
-                        .hqMacPushButton()
+                        .inkBotMacPushButton()
                         .fixedSize()
                         .accessibilityIdentifier("settings.desktop-model-sync.choose")
                 }
                 .help(desktopSyncHelp)
-                .hqMacFormRowHeight()
+                .inkBotMacFormRowHeight()
                 .revealRow(ChatSettingsRows.desktopModelSync, revealed)
             }
             #endif
@@ -473,17 +473,17 @@ struct ChatSections: View {
                         SettingsRowLabel(title: String(localized: "Favorite & Recent Models"), systemImage: "star")
                         Spacer(minLength: 16)
                         Button("Clear Model Favorites…") { actions.confirmClearModels() }
-                            .hqMacPushButton()
+                            .inkBotMacPushButton()
                             .fixedSize()
                             .accessibilityIdentifier("settings.clear-models")
                     }
-                    .hqMacFormRowHeight()
+                    .inkBotMacFormRowHeight()
                 } else {
                     Button("Clear Favorite & Recent Models…", role: .destructive) { actions.confirmClearModels() }
                         .accessibilityIdentifier("settings.clear-models")
                 }
             }
-        } header: { HQSectionLabel { Text(includeAppStartup ? String(localized: "Startup & Models") : String(localized: "Models")) } }
+        } header: { InkBotSectionLabel { Text(includeAppStartup ? String(localized: "Startup & Models") : String(localized: "Models")) } }
     }
     #endif
 }
@@ -504,8 +504,8 @@ private struct ChatChoiceRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Keep the available text width stable when the checkmark moves.
                 Image(systemName: "checkmark")
-                    .font(Font.hq(.body, weight: .semibold))
-                    .foregroundStyle(Color.hqTint)
+                    .font(Font.inkBot(.body, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTint)
                     .opacity(selected ? 1 : 0)
                     .accessibilityHidden(true)
             }

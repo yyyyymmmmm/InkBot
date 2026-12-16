@@ -5,7 +5,7 @@ import UIKit
 @testable import InkBot
 
 /// Unit tests covering the iOS battery, thermal, and heat optimizations:
-/// `PowerState.isWarmOrSaving`, adaptive chat streaming layout throttling, `HQMotion` ProMotion frame-rate caps,
+/// `PowerState.isWarmOrSaving`, adaptive chat streaming layout throttling, `InkBotMotion` ProMotion frame-rate caps,
 /// `ParakeetLiveWords` RMS silence gating, `KeepAwake` screen owner coexistence,
 /// `LogUploader.isEnabled` cache synchronization, `LiveActivityCenter` step-only update coalescing,
 /// `TabIcons.jobsRunning` compact frame count, and `WorkingLedgerWatch` poke debouncing.
@@ -38,8 +38,8 @@ import UIKit
     }
 
     @Test @MainActor func motionFrameRateCapsStayBelowProMotion120Hz() {
-        #expect(HQMotion.pulseFrameRate.maximum <= 30)
-        #expect(HQMotion.smoothFrameRate.maximum <= 60)
+        #expect(InkBotMotion.pulseFrameRate.maximum <= 30)
+        #expect(InkBotMotion.smoothFrameRate.maximum <= 60)
 
         let priorOverride = PowerState.shared.override
         let priorThermal = PowerState.shared.thermalOverride
@@ -50,7 +50,7 @@ import UIKit
 
         PowerState.shared.override = false
         PowerState.shared.thermalOverride = .fair
-        #expect(HQMotion.interactiveFrameRate.maximum == 60)
+        #expect(InkBotMotion.interactiveFrameRate.maximum == 60)
     }
 
     @Test func parakeetLiveWordsSkipsSilentPeeksButStillTranscribesOnFinish() async {

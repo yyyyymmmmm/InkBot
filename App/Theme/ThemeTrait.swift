@@ -7,7 +7,7 @@ import os
 nonisolated struct ThemeGenerationTrait: UITraitDefinition {
     static let defaultValue = 0
     static let affectsColorAppearance = true
-    static let name = "hqThemeGeneration"
+    static let name = "inkBotThemeGeneration"
     static let identifier = "com.charlesmcdowell.hermeshq.themeGeneration"
 }
 
@@ -18,7 +18,7 @@ nonisolated struct ThemeGenerationTrait: UITraitDefinition {
 nonisolated struct ChatColourTrait: UITraitDefinition {
     static let defaultValue: UInt64 = 0
     static let affectsColorAppearance = true
-    static let name = "hqChatColour"
+    static let name = "inkBotChatColour"
     static let identifier = "com.charlesmcdowell.hermeshq.chatColour"
 
     static func code(_ colour: MessageColour?) -> UInt64 {
@@ -97,7 +97,7 @@ nonisolated enum ThemedColor {
             let dark = traits.userInterfaceStyle == .dark
             // [a11y] Increase Contrast (spec 3x-a11y §5.2): the standard look has its own stronger values; the Desktop
             // Look draws its High Contrast mixes (ThemeContrast). A picked skin keeps its own (the Theme page says so).
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             // [bot-colour] In a chat with a colour of its own, your messages are that colour.
             if painted, let colour = ChatColourTrait.colour(traits[ChatColourTrait.self]) {
                 return ChatColours.tokens(generation: traits[ThemeGenerationTrait.self], dark: dark, high: high, colour: colour)[keyPath: token].uiColor
@@ -112,7 +112,7 @@ nonisolated enum ThemedColor {
     }
 
     /// [a11y] The standard look under Increase Contrast, light and dark (the web's `ios-high-contrast` class,
-    /// phone-ios-tokens.css:158-176). `HQPaletteContrastTests` polices the ratios.
+    /// phone-ios-tokens.css:158-176). `InkBotPaletteContrastTests` polices the ratios.
     static let increasedLight = increased(dark: false)
     static let increasedDark = increased(dark: true)
 
@@ -150,7 +150,7 @@ nonisolated enum ThemedColor {
             let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
             if let mac = macDarkGrouped(set, traits) { return mac.page.uiColor }
             if set.groupedPageIsSystem { return UIColor.systemGroupedBackground.resolvedColor(with: traits) }
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return set.tokens(dark: traits.userInterfaceStyle == .dark, increaseContrast: high).grouped.uiColor
         }
     }
@@ -163,7 +163,7 @@ nonisolated enum ThemedColor {
             let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
             if let mac = macDarkGrouped(set, traits) { return mac.card.uiColor }
             if set.groupedPageIsSystem { return UIColor.secondarySystemGroupedBackground.resolvedColor(with: traits) }
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return set.tokens(dark: traits.userInterfaceStyle == .dark, increaseContrast: high).groupedCard.uiColor
         }
     }
@@ -177,7 +177,7 @@ nonisolated enum ThemedColor {
     static func macDarkGrouped(_ set: ThemeSet, _ traits: UITraitCollection) -> (page: RGBA, card: RGBA)? {
         #if targetEnvironment(macCatalyst)
         guard set.groupedPageIsSystem, traits.userInterfaceStyle == .dark else { return nil }
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let tokens = set.isStandardLook && high ? increasedDark : set.tokens(dark: true, increaseContrast: high)
         return (tokens.page, tokens.page.mix(91, tokens.label.alpha(1)))
         #else

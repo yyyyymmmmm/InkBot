@@ -100,7 +100,7 @@ import UIKit
                 ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
                     for style in [UIUserInterfaceStyle.light, .dark] {
                         let traits = UITraitCollection(userInterfaceStyle: style)
-                        let page = HQPalette.page.resolvedColor(with: traits), card = ProjectCard.fill.resolvedColor(with: traits)
+                        let page = InkBotPalette.page.resolvedColor(with: traits), card = ProjectCard.fill.resolvedColor(with: traits)
                         let ratio = ProjectPageHeader.ratio(Self.rgba(page), Self.rgba(card))
                         #expect(ratio >= ProjectPageHeader.cardLeast - 0.005, "\(skin.id) \(desktop ? "desktop" : "ios") \(style == .dark ? "dark" : "light"): \(ratio)")
                         drawn += 1

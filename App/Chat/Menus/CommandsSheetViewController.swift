@@ -48,7 +48,7 @@ final class CommandsSheetViewController: UIViewController, UITableViewDataSource
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         tableView.dataSource = self
         tableView.delegate = self
         tableView.translatesAutoresizingMaskIntoConstraints = false
@@ -60,7 +60,7 @@ final class CommandsSheetViewController: UIViewController, UITableViewDataSource
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         view.accessibilityIdentifier = "commands.sheet"
-        tableView.backgroundColor = HQPalette.sheetPage
+        tableView.backgroundColor = InkBotPalette.sheetPage
         tableView.register(CommandRowCell.self, forCellReuseIdentifier: CommandRowCell.reuse)
         tableView.register(MenusSkeletonCell.self, forCellReuseIdentifier: MenusSkeletonCell.reuse)
         tableView.register(MenusSectionHeader.self, forHeaderFooterViewReuseIdentifier: MenusSectionHeader.reuse)
@@ -159,11 +159,11 @@ final class CommandsSheetViewController: UIViewController, UITableViewDataSource
                                                                         actions: [retry])
                 #else
                 contentUnavailableConfiguration = PageStates.sheetState(symbol: "slash.circle", title: Self.emptyTitle, text: Self.emptyText,
-                                                                        desktopTitleFont: HQFont.preferred(.title3).pagesWeight(.hqBold),
+                                                                        desktopTitleFont: InkBotFont.preferred(.title3).pagesWeight(.inkBotBold),
                                                                         actions: [retry])
                 #endif
             } else if shown.isEmpty {
-                var config = UIContentUnavailableConfiguration.search().hqScaled()
+                var config = UIContentUnavailableConfiguration.search().inkBotScaled()
                 config.text = String(localized: "No Results for “\(query)”")
                 contentUnavailableConfiguration = config
             } else {
@@ -207,7 +207,7 @@ final class CommandsSheetViewController: UIViewController, UITableViewDataSource
 
     // [glass] Rows keep a solid card while the sheet sits on glass.
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        cell.hqSolidOnGlass()
+        cell.inkBotSolidOnGlass()
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -244,7 +244,7 @@ final class CommandsSheetViewController: UIViewController, UITableViewDataSource
             shown = next
             applyState()
             if let s = shown.firstIndex(where: { $0.title == title }), let r = shown[s].rows.firstIndex(of: row) {
-                tableView.hqHoldRow(at: IndexPath(row: r, section: s), onScreenAt: before)
+                tableView.inkBotHoldRow(at: IndexPath(row: r, section: s), onScreenAt: before)
             }
             return
         }
@@ -299,7 +299,7 @@ final class CommandsSheetViewController: UIViewController, UITableViewDataSource
 
             // Unstarred in Favorites, the row leaves it: nothing to hold.
             if let s = shown.firstIndex(where: { $0.title == title }), let r = shown[s].rows.firstIndex(of: row) {
-                tableView.hqHoldRow(at: IndexPath(row: r, section: s), onScreenAt: before)
+                tableView.inkBotHoldRow(at: IndexPath(row: r, section: s), onScreenAt: before)
             }
         }
     }
@@ -335,7 +335,7 @@ final class CommandRowCell: UITableViewCell {
 
     private let title = UILabel()
     private let detail = UILabel()
-    private let star = UIButton(type: .system).hqPad()
+    private let star = UIButton(type: .system).inkBotPad()
     private var starred = false
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -343,7 +343,7 @@ final class CommandRowCell: UITableViewCell {
         title.font = .menusFont(.body, weight: .semibold)
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 0
-        detail.font = HQFont.preferred(.subheadline)
+        detail.font = InkBotFont.preferred(.subheadline)
         detail.adjustsFontForContentSizeCategory = true
         detail.textColor = ChatPalette.label2
         detail.numberOfLines = 0
@@ -370,7 +370,7 @@ final class CommandRowCell: UITableViewCell {
         ])
         star.setContentHuggingPriority(.required, for: .horizontal)
         star.setContentCompressionResistancePriority(.required, for: .horizontal)
-        hqSolidOnGlass()
+        inkBotSolidOnGlass()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

@@ -17,7 +17,7 @@ extension SettingsEndToEndTests {
 
     @MainActor func openTabOrder(_ app: XCUIApplication) {
         openSettings(app)
-        let row = app.hqAppearance(app.buttons["settings.tab-order"])   // [appearance-groups]
+        let row = app.inkBotAppearance(app.buttons["settings.tab-order"])   // [appearance-groups]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Appearance lists Tabs")
         row.tap()
         XCTAssertTrue(app.navigationBars["Tabs"].waitForExistence(timeout: 5), "the Tabs page opens")
@@ -34,7 +34,7 @@ extension SettingsEndToEndTests {
     /// More opens the editor directly. A full bar lets a page replace another tab without an intermediate removal.
     @MainActor func testS39b_EditTabsFromMoreReplacesATabInPlace() throws {
         guard ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] != "1" else { throw XCTSkip("reads the system tab bar") }
-        let app = launchSignedIn(["-HQDebugResetTabs", "YES"])
+        let app = launchSignedIn(["-InkBotDebugResetTabs", "YES"])
         app.tabBars.buttons["More"].tap()
         let edit = app.buttons["more.edit-tabs"]
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
@@ -59,7 +59,7 @@ extension SettingsEndToEndTests {
 
     @MainActor func testS39_TabOrderPutsSessionsFirst() throws {
         guard ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] != "1" else { throw XCTSkip("reads the system tab bar") }
-        var app = launchSignedIn(["-HQDebugResetTabs", "YES"])
+        var app = launchSignedIn(["-InkBotDebugResetTabs", "YES"])
         openTabOrder(app)
         XCTAssertTrue(waitUntil(timeout: 3) { self.tabTitles(app).first == "Bots" }, "Bots leads by default: \(tabTitles(app))")
         let start = tabTitles(app)
@@ -98,7 +98,7 @@ extension SettingsEndToEndTests {
         Thread.sleep(forTimeInterval: 0.5)
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = appearanceArguments + ["-HQDebugNoDrag", "YES"]
+        app.launchArguments = appearanceArguments + ["-InkBotDebugNoDrag", "YES"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Sessions"].waitForExistence(timeout: 20))
         XCTAssertEqual(tabTitles(app), expected, "the order is kept across a relaunch")
@@ -114,7 +114,7 @@ extension SettingsEndToEndTests {
 
     @MainActor func testS40_TabsHideBotsAndAddAPage() throws {
         guard ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] != "1" else { throw XCTSkip("reads the system tab bar") }
-        var app = launchSignedIn(["-HQDebugResetTabs", "YES"])
+        var app = launchSignedIn(["-InkBotDebugResetTabs", "YES"])
         openTabOrder(app)
         XCTAssertTrue(waitUntil(timeout: 3) { self.tabTitles(app).first == "Bots" }, "the default tabs: \(tabTitles(app))")
         let start = tabTitles(app)
@@ -172,7 +172,7 @@ extension SettingsEndToEndTests {
         Thread.sleep(forTimeInterval: 0.5)
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = appearanceArguments + ["-HQDebugNoDrag", "YES", "-HQDebugOpenBot", "ivy"]
+        app.launchArguments = appearanceArguments + ["-InkBotDebugNoDrag", "YES", "-InkBotDebugOpenBot", "ivy"]
         app.launch()
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 20), "the bot's chat opens with Bots hidden")
         shot(app, "tabs-bot-chat-on-sessions")
@@ -199,8 +199,8 @@ extension SettingsEndToEndTests {
         // The tabs for this launch only (the argument domain): Bots off, nothing saved.
         // (Not `launchSignedIn`: it waits for the Bots tab's list.)
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"] + appearanceArguments
-            + ["-HQDebugResetTabs", "YES", "-\(Self.tabOrderKey)", "(sessions, jobs, workspace)", "-HQDebugNoDrag", "YES"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"] + appearanceArguments
+            + ["-InkBotDebugResetTabs", "YES", "-\(Self.tabOrderKey)", "(sessions, jobs, workspace)", "-InkBotDebugNoDrag", "YES"]
         app.launch()
         signIn(app, a)
         let more = app.tabButton(id: "tab-more", label: "More")
@@ -248,7 +248,7 @@ extension SettingsEndToEndTests {
     /// went; "artifacts tab" in Settings' search opens Tabs at the picker; the Settings root has no Kanban row.
     @MainActor func testS41_KanbanTabLivesOnTabs() throws {
         guard ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] != "1" else { throw XCTSkip("reads the system tab bar") }
-        let app = launchSignedIn(["-HQDebugResetTabs", "YES"])
+        let app = launchSignedIn(["-InkBotDebugResetTabs", "YES"])
 
         // The Settings root, top to bottom: no Kanban Tab row (Bots & Tools holds Capabilities only).
         openSettings(app)

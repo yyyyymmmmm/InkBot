@@ -11,8 +11,8 @@ final class OpenClawSessionDirectoryTests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_URL"] = url
         app.launchEnvironment["HQN_SIGNIN_OPENCLAW_TOKEN"] = "demo-token-123"
         app.launchArguments = [
-            "-HQDebugResetAccounts", "YES", "-HQDebugResetTheme", "YES", "-HQDebugThemeSide", "openclaw",
-            "-HQDebugDesktopLook", "YES", "-HQDebugOpenClawPage", page, "-HQDebugNoSwipePeek", "YES",
+            "-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetTheme", "YES", "-InkBotDebugThemeSide", "openclaw",
+            "-InkBotDebugDesktopLook", "YES", "-InkBotDebugOpenClawPage", page, "-InkBotDebugNoSwipePeek", "YES",
             "-dispatch.notifications.asked", "YES"
         ] + extra
         app.launch()

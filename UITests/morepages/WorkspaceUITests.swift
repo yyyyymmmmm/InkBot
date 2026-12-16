@@ -78,7 +78,7 @@ final class WorkspaceUITests: MorePagesCase {
     // MARK: Acceptance
 
     @MainActor func testU10_FilesAndReview() throws {
-        launchSignedIn(["-HQFilesForgetFolders", "YES"])
+        launchSignedIn(["-InkBotFilesForgetFolders", "YES"])
         openMore("files")
         XCTAssertTrue(app.navigationBars["Files"].waitForExistence(timeout: 10))
         waitForRoot(site)
@@ -217,7 +217,7 @@ final class WorkspaceUITests: MorePagesCase {
     }
 
     @MainActor func testFiles_FailuresAreSaidInWords() throws {
-        launchSignedIn(["-HQFilesForgetFolders", "YES"])
+        launchSignedIn(["-InkBotFilesForgetFolders", "YES"])
         openMore("files")
         waitForRoot(site)
 
@@ -286,7 +286,7 @@ final class WorkspaceUITests: MorePagesCase {
     }
 
     @MainActor func testFiles_SlowThenFailingFirstReadThenTryAgain() throws {
-        launchSignedIn(["-HQFilesForgetFolders", "YES"])
+        launchSignedIn(["-InkBotFilesForgetFolders", "YES"])
         try delay("GET", "/api/fs/default-cwd", seconds: 4)
         try fail("GET", "/api/fs/list", status: 500, detail: "The disk is busy")
         openMore("files")
@@ -321,7 +321,7 @@ final class WorkspaceUITests: MorePagesCase {
     /// another process and takes no swipe): a flick down and a fling up each close it, a short slow tug settles back.
     @MainActor func testFiles_PhotoFlingsAwayToClose() throws {
         try account.control("/__fixture/workspace", ["rich": true])
-        launchSignedIn(["-HQFilesForgetFolders", "YES"])
+        launchSignedIn(["-InkBotFilesForgetFolders", "YES"])
         openMore("files")
         waitForRoot(site)
         bring(entry("assets"))
@@ -368,7 +368,7 @@ final class WorkspaceUITests: MorePagesCase {
 
     @MainActor func testFiles_LargeFolderAndManyChanges() throws {
         try account.control("/__fixture/workspace", ["entries": 3000, "changes": 500])
-        launchSignedIn(["-HQFilesForgetFolders", "YES"])
+        launchSignedIn(["-InkBotFilesForgetFolders", "YES"])
         openMore("files")
         waitForRoot(site)
         bring(entry("many"))
@@ -395,7 +395,7 @@ final class WorkspaceUITests: MorePagesCase {
     }
 
     @MainActor func testFiles_RelaunchOnEachPage() throws {
-        launchSignedIn(["-HQFilesForgetFolders", "YES"])
+        launchSignedIn(["-InkBotFilesForgetFolders", "YES"])
         openMore("files")
         waitForRoot(site)
         entry("src").tap()
@@ -414,7 +414,7 @@ final class WorkspaceUITests: MorePagesCase {
     }
 
     @MainActor func testFiles_PerBotAndTheLastChatsFolder() throws {
-        launchSignedIn(["-HQFilesForgetFolders", "YES"])
+        launchSignedIn(["-InkBotFilesForgetFolders", "YES"])
         openMore("files")
         waitForRoot(site)
         // More than one bot: the picker is there; a folder chosen for one bot is not the other's.

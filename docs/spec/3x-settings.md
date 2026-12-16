@@ -51,11 +51,11 @@ Owner notes quoted in this spec come from `/Users/me/.claude/projects/-Users-me-
 
 | Area | What landed from another stream | Effect on this spec |
 |---|---|---|
-| Power | offline shipped `HermesKit/Net/PowerPolls.swift`: `PowerState.shared` (`saving`, `override`, `PowerState.changed`), `PowerPolls.period / loop / wait`, DEBUG `-HQDebugPowerSaving YES|NO`. Roster, sessions, gateway switcher, capabilities, Kanban, Jobs, activity and browser polls already go through it | Section 3 no longer builds a service. It **reuses** that one and finishes what is left: heads ignore heat, decorative motion ignores saver, three timers are unrouted, one duplicate reading |
-| Fonts | desktoplook + a11y shipped `HQFont` (`App/Theme/ThemeFonts.swift`, `App/Kit/Accessibility/HQFont.swift`): one font factory with the skin's typeface, UI Scale, Bold Text; `ChatStyle` is cached per `category + ThemeTable.layoutTag + bold` (`App/Chat/ChatStyle.swift:118-130`) | Section 8 plugs the chat font into that factory and that cache key. It must not build a second resolver |
-| Motion | a11y shipped `HQMotion.reduced` (`App/Kit/Accessibility/HQMotion.swift`), used at every shimmer and pulse site | Sections 3 and 10 add one sibling flag next to it instead of touching each site's logic |
+| Power | offline shipped `HermesKit/Net/PowerPolls.swift`: `PowerState.shared` (`saving`, `override`, `PowerState.changed`), `PowerPolls.period / loop / wait`, DEBUG `-InkBotDebugPowerSaving YES|NO`. Roster, sessions, gateway switcher, capabilities, Kanban, Jobs, activity and browser polls already go through it | Section 3 no longer builds a service. It **reuses** that one and finishes what is left: heads ignore heat, decorative motion ignores saver, three timers are unrouted, one duplicate reading |
+| Fonts | desktoplook + a11y shipped `InkBotFont` (`App/Theme/ThemeFonts.swift`, `App/Kit/Accessibility/InkBotFont.swift`): one font factory with the skin's typeface, UI Scale, Bold Text; `ChatStyle` is cached per `category + ThemeTable.layoutTag + bold` (`App/Chat/ChatStyle.swift:118-130`) | Section 8 plugs the chat font into that factory and that cache key. It must not build a second resolver |
+| Motion | a11y shipped `InkBotMotion.reduced` (`App/Kit/Accessibility/InkBotMotion.swift`), used at every shimmer and pulse site | Sections 3 and 10 add one sibling flag next to it instead of touching each site's logic |
 | Ask the main bot | presence shipped `MainBotRequest.queue(text:title:)` (`App/Presence/MainBotRequest.swift:85`), which opens the main bot's chat, dedupes and queues with a bubble title | Section 17a is now a call to it, not a new function |
-| Settings root | Appearance gained a Theme row; a Voice row exists; rows are tinted `Color.hqLabel` | Section 18 redrawn from the merged file |
+| Settings root | Appearance gained a Theme row; a Voice row exists; rows are tinted `Color.inkBotLabel` | Section 18 redrawn from the merged file |
 | New chats | groups and sessions added `session.create` call sites (7 in all now) | Section 5 lists all seven |
 | Attachments | share added a consumer of the 32 MB constant (`ShareRosterWriter` writes `limitBytes` for the Share extension) | Section 4 lists it; the Share sheet follows the setting through the roster |
 | Hold menu | talk rebuilt the message menu as `MessageMenuModel` (`HermesKit/Chat/ChatActionsModel.swift:121-165`), and left React… to this stream (`docs/spec/3x-talk.md:254`) | Section 9 names the exact insertion point |
@@ -80,7 +80,7 @@ Owner notes quoted in this spec come from `/Users/me/.claude/projects/-Users-me-
 | 9 | L929 Haptics switch | — | A gate file, then 293 mechanical call moves in 91 files, a scan test | 1 day, wide |
 | 10 | L928 Haptics at eight places | Five of eight present | Row drag, custom pickers, sheet Save, title view, model favourite | 1 day (after 9) |
 | 11 | L750 Text Direction | Text layout with cached heights | Direction in every paragraph style, composer, cache key | 1 to 2 days |
-| 12 | L746 Chat Font | `HQFont` factory, config store, sparse save | Family override in the factory, the picker page, cache key | 2 days |
+| 12 | L746 Chat Font | `InkBotFont` factory, config store, sparse save | Family override in the factory, the picker page, cache key | 2 days |
 | 13 | L752 Vibe Hearts | — | One event, one emitter, one switch | 1 day |
 | 14 | L555 Renderer alerts | Kinds, switches and copy exist | 15a and 15c small; 15b and 15d are new watchers | 3 days |
 | 15 | L554 Socket alerts | Opened chats covered | The list-derived watch | 1 to 2 days |
@@ -112,7 +112,7 @@ Owner notes quoted in this spec come from `/Users/me/.claude/projects/-Users-me-
 * **DECISION 1.2** Unlike the web mute, the switch does not silence the completion sound. That has its own switch right above it.
 * **DECISION 1.3** The system's own haptics (switches, pickers, context menus, pull to refresh) are not ours to mute and stay as iOS has them. The footer wording above is deliberately about "taps you feel when you pick, drag or finish something" and makes no promise about system controls.
 
-New file `App/Kit/Haptics.swift` (beside `App/Kit/Accessibility/HQMotion.swift`, same shape: one enum, static, safe to call from anywhere on the main actor):
+New file `App/Kit/Haptics.swift` (beside `App/Kit/Accessibility/InkBotMotion.swift`, same shape: one enum, static, safe to call from anywhere on the main actor):
 
 ```swift
 enum Haptics {
@@ -206,33 +206,33 @@ The offline stream shipped the service this row needs (`docs/spec/3x-offline.md`
 * `HermesKit/Net/PowerPolls.swift`:
   * `PowerState.shared`: `saving` = Low Power Mode OR thermal serious/critical; block observers hopping to the main actor; `override: Bool?` for tests; posts `PowerState.changed`.
   * `PowerPolls.saverFactor = 3`, `period(_:floor:cap:saving:)`, `loop(every:floor:cap:)`, `wait(_:floor:cap:)`.
-  * DEBUG launch argument `-HQDebugPowerSaving YES|NO` (`App/Offline/OfflineDebug.swift:13,39`).
+  * DEBUG launch argument `-InkBotDebugPowerSaving YES|NO` (`App/Offline/OfflineDebug.swift:13,39`).
 * Already routed: roster (`BotStore.swift:776-786`), sessions (`SessionStore.swift:757`), gateway switcher (`GatewaySwitcherModel.swift:63`), capabilities (`CapabilitiesModel.swift:415`, `ServerIssueSweep.swift:29`), Kanban board and task sheet (`KanbanStore.swift:141`, `KanbanTaskSheet.swift:50,69`), Jobs (`JobsStore.swift:160`, `JobDetailViewController.swift:156`), activity (`ActivityStore.swift:456,519,571`), browser viewer (`BrowserViewerController.swift:411`).
 * **Not** done, which is why the row is still open:
   1. Heads keep still for Low Power only: `App/Heads/HeadView.swift:466` reads `ProcessInfo.processInfo.isLowPowerModeEnabled` itself and never looks at heat.
-  2. Decorative motion ignores saver. Every shimmer and pulse is gated on `HQMotion.reduced` (Reduce Motion) alone: `BotRowViews.swift:293`, `ChatChrome.swift:306`, `ChatPlaceholderView.swift:208`, `ChatCells.swift:87,615,1039,1126`, `MediaTileView.swift:300`, `PageKit.swift:299`.
+  2. Decorative motion ignores saver. Every shimmer and pulse is gated on `InkBotMotion.reduced` (Reduce Motion) alone: `BotRowViews.swift:293`, `ChatChrome.swift:306`, `ChatPlaceholderView.swift:208`, `ChatCells.swift:87,615,1039,1126`, `MediaTileView.swift:300`, `PageKit.swift:299`.
   3. Unrouted repeating waits: `PushRegistrar.swift:144` (15 s), `PushSetupOffer.swift:120` (the 20 s plugin watch), `Presence/ComputerInfoSection.swift:100` and `Capabilities/ConnectorPageController.swift:240` (1 s clocks). Check each: route it if it repeats for as long as a screen is up and nobody is waiting on that exact tick.
   4. A second reading of the same thing: `HermesKit/Screen/ScreenSession.swift:891`.
-  5. The web's fixture names (`--low-power-fixture`, `--thermal-fixture=`) do not exist natively; the native name is `-HQDebugPowerSaving`.
+  5. The web's fixture names (`--low-power-fixture`, `--thermal-fixture=`) do not exist natively; the native name is `-InkBotDebugPowerSaving`.
   6. Nobody has measured the 3× on a simulator for this row.
 
 ### Design
 
-**DECISION 3.0** No new service and no rename. `PowerState` / `PowerPolls` stay exactly as offline wrote them (other streams call them). This stream adds to them and to `HQMotion`, nothing else.
+**DECISION 3.0** No new service and no rename. `PowerState` / `PowerPolls` stay exactly as offline wrote them (other streams call them). This stream adds to them and to `InkBotMotion`, nothing else.
 
-1. **One motion flag.** In `App/Kit/Accessibility/HQMotion.swift`, beside `reduced`:
+1. **One motion flag.** In `App/Kit/Accessibility/InkBotMotion.swift`, beside `reduced`:
 
    ```swift
    /// Decorative loops (shimmer, pulse, idle heads, hearts) stop under Reduce Motion and while saving power.
    @MainActor static var decorativeStill: Bool { reduced || PowerState.shared.saving }
    ```
 
-   The sites in item 2 above change `HQMotion.reduced` to `HQMotion.decorativeStill` **only where the guarded thing is a loop** (shimmer, pulse, idle motion). Exception (owner, build 294): the working arc round a busy bot (`WorkingArc.swift`) is status, not decoration, and keeps travelling in saver; only Reduce Motion stills it. Guards on one-shot transitions (`ChatChrome.swift:72,84`, `MediaTileView.swift:184`, springs through `HQMotion.spring`) stay on `reduced`: saver does not remove transitions (web `power-saver.css` stops loops, not transitions).
+   The sites in item 2 above change `InkBotMotion.reduced` to `InkBotMotion.decorativeStill` **only where the guarded thing is a loop** (shimmer, pulse, idle motion). Exception (owner, build 294): the working arc round a busy bot (`WorkingArc.swift`) is status, not decoration, and keeps travelling in saver; only Reduce Motion stills it. Guards on one-shot transitions (`ChatChrome.swift:72,84`, `MediaTileView.swift:184`, springs through `InkBotMotion.spring`) stay on `reduced`: saver does not remove transitions (web `power-saver.css` stops loops, not transitions).
 2. **Loops restart.** Each loop site observes `PowerState.changed` (block observer on `.main`) and starts or removes its animation, as it already does for Reduce Motion. A site that only checks at start time would stay still for ever after saver ends.
-3. **Heads.** `HeadMotionSettings.readStill()` becomes `HQMotion.reduced || PowerState.shared.saving` and its observer list gains `PowerState.changed` (keep the block-observer form: the comment at `HeadView.swift:441` records the Swift 6 crash a selector observer caused). A head that is **speaking** keeps moving in saver (web: `ui-heads/bot-head.tsx:36`): only the idle loop stops.
+3. **Heads.** `HeadMotionSettings.readStill()` becomes `InkBotMotion.reduced || PowerState.shared.saving` and its observer list gains `PowerState.changed` (keep the block-observer form: the comment at `HeadView.swift:441` records the Swift 6 crash a selector observer caused). A head that is **speaking** keeps moving in saver (web: `ui-heads/bot-head.tsx:36`): only the idle loop stops.
 4. **Timers** of item 3: wrap in `PowerPolls.wait(_, floor: .zero)` where they qualify. The push plugin watch (20 s for 15 min) qualifies; while it stretches, the 15 minutes stay wall-clock.
 5. **ScreenSession** reads `PowerState.shared.saving` where it is on the main actor, or keeps `PowerState.read()` (the nonisolated static) off it. One source either way.
-6. **Fixtures.** Keep `-HQDebugPowerSaving YES|NO`. Add, DEBUG only, in `OfflineDebug` next to it: a Darwin notification `hqn.power.toggle` that flips `PowerState.shared.override`, so a test can change state while the app runs (`xcrun simctl spawn <UDID> notifyutil -p hqn.power.toggle`). **DECISION 3.3**: the web's `--low-power-fixture` / `--thermal-fixture` names are not ported; one native switch covers both because saver is one boolean. Thermal is proven in the unit test instead (acceptance 1).
+6. **Fixtures.** Keep `-InkBotDebugPowerSaving YES|NO`. Add, DEBUG only, in `OfflineDebug` next to it: a Darwin notification `hqn.power.toggle` that flips `PowerState.shared.override`, so a test can change state while the app runs (`xcrun simctl spawn <UDID> notifyutil -p hqn.power.toggle`). **DECISION 3.3**: the web's `--low-power-fixture` / `--thermal-fixture` names are not ported; one native switch covers both because saver is one boolean. Thermal is proven in the unit test instead (acceptance 1).
 
 Never stretched: anything the person is waiting on (send, stream, stop, approval answers, pull to refresh, sign-in, voice, the Screen viewer's frames).
 
@@ -256,9 +256,9 @@ Add a `"hits": {"<path or method>": [timestamps]}` map to `GET /__settings/state
 
 ### Acceptance
 
-1. Unit (`PowerPolls` tests exist from offline; add): `HQMotion.decorativeStill` is true for each of Reduce Motion, `PowerState.shared.override = true`; `PowerState.read()` logic for thermal is covered by a pure helper `PowerState.saving(lowPower:thermal:)` extracted from `read()` (serious → true, critical → true, fair → false).
+1. Unit (`PowerPolls` tests exist from offline; add): `InkBotMotion.decorativeStill` is true for each of Reduce Motion, `PowerState.shared.override = true`; `PowerState.read()` logic for thermal is covered by a pure helper `PowerState.saving(lowPower:thermal:)` extracted from `read()` (serious → true, critical → true, fair → false).
 2. Unit: `HeadMotionSettings` goes still when `override` flips to true and moves again when it flips back.
-3. Simulator, `-HQDebugPowerSaving YES`: the fixture's roster hits are ≥ 3× farther apart than with `NO` (measure over 2 minutes each).
+3. Simulator, `-InkBotDebugPowerSaving YES`: the fixture's roster hits are ≥ 3× farther apart than with `NO` (measure over 2 minutes each).
 4. Simulator, saver on: an idle head is still and a skeleton does not pulse (two screenshots two seconds apart are pixel-identical in those regions); a streaming reply still shows moving typing dots; a speaking head still moves.
 5. `notifyutil -p hqn.power.toggle` twice while a chat placeholder shimmers: it stops, then starts again, without reopening the screen.
 6. `grep -rn 'isLowPowerModeEnabled\|thermalState' App HermesKit` shows `PowerPolls.swift` only (plus `ScreenSession` if it kept the static).
@@ -510,11 +510,11 @@ None.
   * If the gateway holds a family this iPhone lacks (set from the desktop): a first row "<Name> — not on this iPhone", checked, and footer line "<Name> was chosen on another device. This iPhone doesn’t have it, so chat uses the system font here." Picking anything else replaces it; leaving the page changes nothing.
 * Saving: `GatewayConfigStore.set("desktop.font_family", value)` then `flush()` on pick (no debounce needed for a tap). Sparse `PUT /api/config`. Optimistic check mark; on failure roll back and show under the list: "Couldn’t save the chat font. <server message or “Check your connection and try again.”>"
 * Applying, **through the font factory that already exists** (`App/Theme/ThemeFonts.swift`; do not add a second resolver):
-  * `ChatStyle` builds every font with `HQFont.preferred(_:compatibleWith:)` and `HQFont.face(ofSize:weight:)` (`App/Chat/ChatStyle.swift:53-76`). Those end in `HQFont.face(size:weight:family:)` (`ThemeFonts.swift:43-50`), which already does the right thing for a family: descriptor by family name, bold trait for semibold and up, and **falls back to the system font when the device lacks the family**.
-  * `ChatStyle.make(category:bold:)` gains `chatFamily: String?`. Inside the initialiser the two local helpers (`font(_:)`, `capped`) pass a family: `chatFamily ?? (the skin's sansFamily when the Desktop Look is on) ?? nil`. That is the web's order exactly (`resolveChatFontFamily` puts the chosen family ahead of the theme's stack). Add an overload `HQFont.face(ofSize:weight:chatFamily:)` for this so the look-off path, which returns the plain system font today, can still take a chat family.
-  * Sizes are untouched: they still come from `HQFont.preferred(style).pointSize`, so Dynamic Type, UI Scale and the Desktop Look sizes all keep working with a custom family.
-  * Monospaced code keeps `HQFont.mono` (the web also keeps code in its mono stack). Italic: `withTraits` already asks the descriptor (`ChatStyle.swift:74-76`) and returns the upright face when the family has no italic; never a synthetic slant.
-  * Bold Text (`HQFont.drawn`) keeps stepping weights as today.
+  * `ChatStyle` builds every font with `InkBotFont.preferred(_:compatibleWith:)` and `InkBotFont.face(ofSize:weight:)` (`App/Chat/ChatStyle.swift:53-76`). Those end in `InkBotFont.face(size:weight:family:)` (`ThemeFonts.swift:43-50`), which already does the right thing for a family: descriptor by family name, bold trait for semibold and up, and **falls back to the system font when the device lacks the family**.
+  * `ChatStyle.make(category:bold:)` gains `chatFamily: String?`. Inside the initialiser the two local helpers (`font(_:)`, `capped`) pass a family: `chatFamily ?? (the skin's sansFamily when the Desktop Look is on) ?? nil`. That is the web's order exactly (`resolveChatFontFamily` puts the chosen family ahead of the theme's stack). Add an overload `InkBotFont.face(ofSize:weight:chatFamily:)` for this so the look-off path, which returns the plain system font today, can still take a chat family.
+  * Sizes are untouched: they still come from `InkBotFont.preferred(style).pointSize`, so Dynamic Type, UI Scale and the Desktop Look sizes all keep working with a custom family.
+  * Monospaced code keeps `InkBotFont.mono` (the web also keeps code in its mono stack). Italic: `withTraits` already asks the descriptor (`ChatStyle.swift:74-76`) and returns the upright face when the family has no italic; never a synthetic slant.
+  * Bold Text (`InkBotFont.drawn`) keeps stepping weights as today.
 * Cache: `ChatStyleCache.style(for:)` keys on `category + ThemeTable.layoutTag + bold` (`ChatStyle.swift:118-130`). Add `"|font:" + family` to that key. `TextLayout` heights are keyed by the style, so they follow. On change (local pick, or a config refresh that brings a new value from the desktop): the same path a theme change takes today (find what observes `ThemeTable` layout changes in `ChatViewController` and post through it), reloading the visible table with the anchor kept.
 * The value is per profile: a chat uses its own profile's family. `ChatStyleCache.style(for:)` therefore takes the family as a parameter from the chat screen (which knows its profile's config), not from a global.
 * The composer (`UITextView`) and the edit composer take `style.body`.
@@ -559,7 +559,7 @@ python3 scripts/fixtures/settings-gateway.py --port 10060 --credentials build/m9
 5. Fixture failure → check mark returns to the previous row and the inline error shows.
 6. Two profiles with different fonts: each chat uses its own.
 6a. Desktop Look on with a skin that has its own typeface, chat font Georgia: bubbles are Georgia at the Desktop Look's sizes; the navigation title is the skin's face. Chat font cleared: bubbles return to the skin's face.
-6b. Bold Text on (`-HQA11yBoldText YES` or the a11y debug flag the project uses): bold weights still step with a custom family.
+6b. Bold Text on (`-InkBotA11yBoldText YES` or the a11y debug flag the project uses): bold weights still step with a custom family.
 7. Long transcript (2,000 messages): changing the font does not hitch more than one frame budget on reload of the visible rows (see STRESS PLAN).
 
 ---
@@ -672,7 +672,7 @@ python3 scripts/fixtures/settings-gateway.py --port 10060 --credentials build/m9
   * 12 hearts per burst, colour #FF9EC4, the `heart.fill` symbol rendered once to a small image (crisp at scale; **DECISION 10.1**: a system heart, not a hand-drawn pixel sprite; it is decoration, and the symbol follows the "native" rule);
   * rise 80 to 140 pt, slight sideways drift, lifetime 0.32 to 0.70 s, fade out; the layer removes itself after 1 s;
   * no interaction (`isUserInteractionEnabled = false`), hidden from accessibility.
-* Not shown when: the switch is off, Reduce Motion is on, power saver is on (`HQMotion.decorativeStill`, section 3), the chat is not on screen, or a burst is already running (drop, do not queue: at most one burst at a time).
+* Not shown when: the switch is off, Reduce Motion is on, power saver is on (`InkBotMotion.decorativeStill`, section 3), the chat is not on screen, or a burst is already running (drop, do not queue: at most one burst at a time).
 * **DECISION 10.2** Any `kind` triggers the same hearts; the web does the same today. Unknown payloads are ignored safely.
 
 ### Wire
@@ -689,7 +689,7 @@ python3 scripts/fixtures/settings-gateway.py --port 10060 --credentials build/m9
 
 1. Unit: the gate (`shouldBurst`) for each suppressing condition.
 2. UI: open a chat, emit → a debug counter `vibeBursts` (accessibility label on the DEBUG overlay) goes 0 → 1 and a screenshot taken 150 ms later contains pink pixels above the composer; switch off → emit → counter unchanged.
-3. `-HQDebugPowerSaving YES` → emit → unchanged. Reduce Motion on (the a11y stream's DEBUG flag `-HQA11yReduceMotion YES`) → unchanged.
+3. `-InkBotDebugPowerSaving YES` → emit → unchanged. Reduce Motion on (the a11y stream's DEBUG flag `-InkBotA11yReduceMotion YES`) → unchanged.
 4. 50 emits in one second → at most one burst alive at a time, no dropped frames (STRESS PLAN).
 
 ---
@@ -1167,7 +1167,7 @@ Hermes … Accounts & Keys … Voice … Bots & Tools … (unchanged)
 
 Notes from the merged file that bind the builder:
 
-* Row titles are `Text(…).foregroundStyle(Color.hqLabel)` (desktoplook's skin text colour). New rows do the same, or they will be the wrong colour under a skin.
+* Row titles are `Text(…).foregroundStyle(Color.inkBotLabel)` (desktoplook's skin text colour). New rows do the same, or they will be the wrong colour under a skin.
 * The Sounds section is inside `if SettingsHooks.completionCueWired`. The Haptics row must **not** depend on that flag: if the cue is not wired, the section is titled "Haptics" and holds the one row.
 * Default Project Folder is not on the root: it is in Hermes › Sessions (`VaultBillingPages.swift`, section 5).
 * The toggles here call `UISelectionFeedbackGenerator()` inline (`:304,332`); they move to `Haptics.play(.selection)` with section 1. **DECISION 18.2**: a SwiftUI `Toggle` already ticks by itself on iOS, so after the move check on a device-like run that a switch gives one tap, not two; if the system tick is there, drop ours (DECISION 2.1).
@@ -1374,7 +1374,7 @@ Run at Large (default), AX3 and AX5 (`xcrun simctl ui <UDID> content_size access
 | A9 | Increase Contrast and Reduce Transparency on | Chips and cards keep 4.5:1 text contrast; system glass falls back as iOS decides (we draw none ourselves) |
 | A10 | RTL interface language (launch with `-AppleLanguages (ar) -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES`) with Text Direction = Auto, then LTR | Settings mirrors correctly; chat prose follows the setting; code stays LTR |
 | A12 | iPad two-pane layout (the ipad stream's root): every new Settings row, the React… popover (anchored to the bubble in the detail pane), embeds cards at the wide width, the Files bar button | Nothing assumes phone width; popover arrow points at the bubble; cards cap at a readable width (≤ 420 pt) instead of stretching |
-| A13 | Each skin + Desktop Look on, light and dark | New rows use `Color.hqLabel`; chips, cards and the popover take the skin's colours through the existing palette, with Increase Contrast inside them |
+| A13 | Each skin + Desktop Look on, light and dark | New rows use `Color.inkBotLabel`; chips, cards and the popover take the skin's colours through the existing palette, with Increase Contrast inside them |
 | A11 | Smallest supported phone width at AX5 with the File Browser button on | Chat bar items do not overlap; title truncates before buttons collide |
 
 ---

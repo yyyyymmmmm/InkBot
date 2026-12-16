@@ -31,7 +31,7 @@ struct CloudForge: View {
     static let room: CGFloat = MacIdiom.half(1.6)
 
     var body: some View {
-        let still = HQMotion.decorativeStill
+        let still = InkBotMotion.decorativeStill
         let paused = !isVisible || doneSettled
         TimelineView(.animation(minimumInterval: still ? 1 : 1.0 / 30, paused: paused)) { context in
             Canvas { ctx, size in

@@ -56,7 +56,7 @@ import UIKit
             done(true)
         }
         unread.image = UIImage(systemName: BotExtrasRules.readSymbol(unread: room.unread, filled: true))
-        unread.backgroundColor = HQPalette.tint
+        unread.backgroundColor = InkBotPalette.tint
         unread.accessibilityLabel = room.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
         let pin = UIContextualAction(style: .normal, title: room.pinned ? String(localized: "Unpin") : String(localized: "Pin")) { _, _, done in
             togglePin(key, services: services)
@@ -85,7 +85,7 @@ import UIKit
             }
         }
         info.image = UIImage(systemName: "info.circle.fill")
-        info.backgroundColor = HQPalette.tint
+        info.backgroundColor = InkBotPalette.tint
         let actions = UISwipeActionsConfiguration(actions: [mute, info])
         actions.performsFirstActionWithFullSwipe = true
         return actions
@@ -280,7 +280,7 @@ struct BotInfoGroupsSection: View {
                     // keeps its chevron: it does push a page here.
                     HStack(spacing: dp(12)) {
                         GroupAvatar(image: room.image, faces: faces(room), size: dp(28))
-                        Text(room.name).foregroundStyle(Color.hqLabel)
+                        Text(room.name).foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 0)
                     }
                     .padding(.vertical, dp(2))
@@ -292,14 +292,14 @@ struct BotInfoGroupsSection: View {
                 navigation.pushViewController(AddToGroupController(bot: bot, services: services, inSheet: true), animated: true)
             } label: {
                 HStack {
-                    Text("Add to Group Chat…").foregroundStyle(online ? Color.hqLabel : Color.hqLabel3)
+                    Text("Add to Group Chat…").foregroundStyle(online ? Color.inkBotLabel : Color.inkBotLabel3)
                     Spacer(minLength: 0)
                     SettingsChevron()
                 }
             }
             .disabled(!online)
             .accessibilityIdentifier("bot-info.add-to-group")
-        } header: { HQSectionLabel { Text("Group Chats") } }
+        } header: { InkBotSectionLabel { Text("Group Chats") } }
     }
 
     private func faces(_ room: GroupRoom) -> [GroupRowModel.Face] {

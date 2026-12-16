@@ -401,7 +401,7 @@ enum ProfileRenamePrompt {
             let result = ProfileName.check(field.text ?? "", current: current, existing: existing)
             confirm.isEnabled = result == .ok || result == .taken
             let invalid = result == .invalid && !(field.text ?? "").isEmpty
-            field.textColor = invalid ? HQPalette.red : HQPalette.label
+            field.textColor = invalid ? InkBotPalette.red : InkBotPalette.label
             field.accessibilityValue = invalid ? "\(field.text ?? ""), not a valid name" : nil
         }
         alert.addTextField { field in
@@ -429,21 +429,21 @@ enum ProfileRenamePrompt {
     }
 }
 
-/// A read-only gateway hides every write control. `-HQPagesReadOnly YES` (DEBUG) is the pages' own switch for it,
+/// A read-only gateway hides every write control. `-InkBotPagesReadOnly YES` (DEBUG) is the pages' own switch for it,
 /// which `MorePages.Context.readOnly` does not carry.
 @MainActor
 enum ProfilesAccess {
     static func readOnly(_ context: MorePages.Context) -> Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQPagesReadOnly") { return true }
+        if UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly") { return true }
         #endif
         return context.readOnly
     }
 
-    /// `-HQSoulDraftsReset YES` (DEBUG, UI tests): a launch starts with no kept SOUL.md drafts.
+    /// `-InkBotSoulDraftsReset YES` (DEBUG, UI tests): a launch starts with no kept SOUL.md drafts.
     static func resetDraftsIfAsked() {
         #if DEBUG
-        guard UserDefaults.standard.bool(forKey: "HQSoulDraftsReset") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotSoulDraftsReset") else { return }
         let directory = SoulDraftStore.standard.directory
         for name in (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [] where name.hasPrefix("soul-draft-") {
             try? FileManager.default.removeItem(at: directory.appending(path: name, directoryHint: .notDirectory))

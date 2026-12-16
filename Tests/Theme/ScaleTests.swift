@@ -1,4 +1,4 @@
-// [scale] Owner 2026-12-05 (Grok Bot design study, step 1): the steps in App/Theme/HQScale.swift and the ones
+// [scale] Owner 2026-12-05 (Grok Bot design study, step 1): the steps in App/Theme/InkBotScale.swift and the ones
 // scripts/scale-check.py enforces on every commit are the same lists.
 
 import Foundation
@@ -16,10 +16,10 @@ import Testing
     }
 
     @Test func theCheckerAndTheAppShareOneScale() throws {
-        #expect(try Self.scriptSteps("SPACING") == HQSpace.steps)
-        #expect(try Self.scriptSteps("RADIUS") == HQRadius.steps)
-        #expect(try Self.scriptSteps("TEXT") == HQTextSize.steps)
-        #expect(try Self.scriptSteps("ALPHA") == HQAlpha.steps)
+        #expect(try Self.scriptSteps("SPACING") == InkBotSpace.steps)
+        #expect(try Self.scriptSteps("RADIUS") == InkBotRadius.steps)
+        #expect(try Self.scriptSteps("TEXT") == InkBotTextSize.steps)
+        #expect(try Self.scriptSteps("ALPHA") == InkBotAlpha.steps)
     }
 
     @Test func macMetadataFloorIsAppliedAfterSnapping() {
@@ -37,10 +37,10 @@ import Testing
     }
 
     @Test func stepsClimb() {
-        for steps in [HQSpace.steps, HQRadius.steps, HQTextSize.steps, HQAlpha.steps] {
+        for steps in [InkBotSpace.steps, InkBotRadius.steps, InkBotTextSize.steps, InkBotAlpha.steps] {
             #expect(steps == steps.sorted() && Set(steps).count == steps.count)
         }
-        #expect(HQRadius.pill > HQRadius.steps.last!)
-        #expect(HQTextSize.display > HQTextSize.steps.last!)
+        #expect(InkBotRadius.pill > InkBotRadius.steps.last!)
+        #expect(InkBotTextSize.display > InkBotTextSize.steps.last!)
     }
 }

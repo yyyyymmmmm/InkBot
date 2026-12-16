@@ -92,7 +92,7 @@ final class GroupInfoModel {
               let navigation = host?.navigationController else { return }
         let info = BotInfoController(botId: bot.id, fallback: bot, services: app)
         // Pushed inside this sheet: Back returns to Group Info (the page's own ✕ would close the whole sheet).
-        info.navigationItem.hqRemoveClose()   // [mac] #55: on the Mac it sits trailing
+        info.navigationItem.inkBotRemoveClose()   // [mac] #55: on the Mac it sits trailing
         navigation.pushViewController(info, animated: true)
     }
 
@@ -241,7 +241,7 @@ final class GroupInfoModel {
     }
 }
 
-final class GroupInfoController: UIHostingController<HQScaledRoot<GroupInfoView>> {
+final class GroupInfoController: UIHostingController<InkBotScaledRoot<GroupInfoView>> {
     let model: GroupInfoModel
     private var timer: Timer?
     private var observer: UUID?
@@ -250,15 +250,15 @@ final class GroupInfoController: UIHostingController<HQScaledRoot<GroupInfoView>
     init(uid: UUID, services: any GroupServices) {
         let model = GroupInfoModel(uid: uid, services: services)
         self.model = model
-        super.init(rootView: HQScaledRoot(GroupInfoView(model: model)))
+        super.init(rootView: InkBotScaledRoot(GroupInfoView(model: model)))
         model.host = self
         title = String(localized: "Group Info")
         navigationItem.largeTitleDisplayMode = .never
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
         close.accessibilityIdentifier = "group-info.close"
-        navigationItem.hqPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
+        navigationItem.inkBotPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
         observer = services.groupStore?.observe { [weak self] in self?.changed() }
         muteObserver = BotMuteCenter.shared.observe { [weak self] in self?.model.version += 1 }
     }
@@ -336,13 +336,13 @@ struct GroupInfoView: View {
                 VStack(spacing: dp(10)) {
                     GroupAvatar(image: room.image, faces: model.faces, size: dp(80))
                     Text(room.name)
-                        .font(Font.hq(.title2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("group-info.name")
                     Text(model.subtitle)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("group-info.subtitle")
@@ -358,9 +358,9 @@ struct GroupInfoView: View {
                 // [Mac UI check 2026-11-13] Edit Bots and Activity are the tiles above; their rows here were a second way
                 // to each (V12, the owner's one place per action).
                 ForEach(seats, id: \.key) { seat in memberRow(seat) }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Members")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if model.floor {
                     Text("A group chat needs at least 2 bots, so none can be removed.").accessibilityIdentifier("group-info.floor")
                 }
@@ -369,7 +369,7 @@ struct GroupInfoView: View {
             Section {
                 Button { model.nameAndPhoto() } label: {
                     HStack {
-                        Text("Name & Photo").foregroundStyle(model.online ? Color.hqLabel : Color.hqLabel3)
+                        Text("Name & Photo").foregroundStyle(model.online ? Color.inkBotLabel : Color.inkBotLabel3)
                         Spacer(minLength: 0)
                         chevron
                     }
@@ -380,11 +380,11 @@ struct GroupInfoView: View {
                     Button { model.roomContext() } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: dp(2)) {
-                                Text("Room Context").foregroundStyle(model.online ? Color.hqLabel : Color.hqLabel3)
+                                Text("Room Context").foregroundStyle(model.online ? Color.inkBotLabel : Color.inkBotLabel3)
                                 if let purpose = room.hostedContext?.purpose.trimmingCharacters(in: .whitespacesAndNewlines), !purpose.isEmpty {
                                     Text(purpose)
-                                        .font(Font.hq(.footnote))
-                                        .foregroundStyle(Color.hqLabel2)
+                                        .font(Font.inkBot(.footnote))
+                                        .foregroundStyle(Color.inkBotLabel2)
                                         .lineLimit(1)
                                 }
                             }
@@ -397,7 +397,7 @@ struct GroupInfoView: View {
                 }
                 Button(model.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")) { model.toggleUnread() }
                     .accessibilityIdentifier("group-info.unread")
-            } header: { HQSectionLabel { Text("Group Chat") } }
+            } header: { InkBotSectionLabel { Text("Group Chat") } }
 
             let localSeats = seats.filter(\.canDrive)
             if !localSeats.isEmpty, GroupInfoModel.showsApprovalModes(for: room, hasHostedRooms: model.store?.hostedRooms != nil) {
@@ -409,13 +409,13 @@ struct GroupInfoView: View {
                         if unavailable {
                             HStack {
                                 VStack(alignment: .leading, spacing: dp(2)) {
-                                    Text(seat.display).foregroundStyle(Color.hqLabel)
+                                    Text(seat.display).foregroundStyle(Color.inkBotLabel)
                                     Text("Applies to all of \(seat.display)’s chats")
-                                        .font(Font.hq(.caption))
-                                        .foregroundStyle(Color.hqLabel2)
+                                        .font(Font.inkBot(.caption))
+                                        .foregroundStyle(Color.inkBotLabel2)
                                 }
                                 Spacer()
-                                Text("Unavailable").foregroundStyle(Color.hqLabel2)
+                                Text("Unavailable").foregroundStyle(Color.inkBotLabel2)
                             }
                             .accessibilityIdentifier("group-info.approval-mode.\(seat.name)")
                             .accessibilityValue("Unavailable")
@@ -435,18 +435,18 @@ struct GroupInfoView: View {
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: dp(2)) {
-                                        Text(seat.display).foregroundStyle(Color.hqLabel)
+                                        Text(seat.display).foregroundStyle(Color.inkBotLabel)
                                         Text("Applies to all of \(seat.display)’s chats")
-                                            .font(Font.hq(.caption))
-                                            .foregroundStyle(Color.hqLabel2)
+                                            .font(Font.inkBot(.caption))
+                                            .foregroundStyle(Color.inkBotLabel2)
                                     }
                                     Spacer()
                                     if busy {
                                         ProgressView().controlSize(.small)
                                     } else {
-                                        Text(GroupInfoModel.approvalModeTitle(current)).foregroundStyle(Color.hqLabel2)
+                                        Text(GroupInfoModel.approvalModeTitle(current)).foregroundStyle(Color.inkBotLabel2)
                                     }
-                                    Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                                    Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                                 }
                             }
                             .disabled(!model.online || busy)
@@ -454,9 +454,9 @@ struct GroupInfoView: View {
                             .accessibilityValue(GroupInfoModel.approvalModeTitle(current))
                         }
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Approval Mode per Bot")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text("Each bot follows its own profile approval mode across all of its chats, not just this group.")
                 } }
             }
@@ -477,17 +477,17 @@ struct GroupInfoView: View {
                     }
                 } label: {
                     HStack {
-                        Text("Mute Notifications").foregroundStyle(Color.hqLabel)
+                        Text("Mute Notifications").foregroundStyle(Color.inkBotLabel)
                         Spacer()
-                        Text(model.muteValue).foregroundStyle(Color.hqLabel2)
-                        Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                        Text(model.muteValue).foregroundStyle(Color.inkBotLabel2)
+                        Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                     }
                 }
                 .accessibilityIdentifier("group-info.mute")
                 .accessibilityValue(model.muteValue)
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Notifications")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(BotMutes.scope)
             } }
 
@@ -509,18 +509,18 @@ struct GroupInfoView: View {
                         }
                     } label: {
                         HStack {
-                            Text("Section").foregroundStyle(Color.hqLabel)
+                            Text("Section").foregroundStyle(Color.inkBotLabel)
                             Spacer()
-                            Text(model.sectionName).foregroundStyle(Color.hqLabel2)
-                            Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                            Text(model.sectionName).foregroundStyle(Color.inkBotLabel2)
+                            Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                         }
                     }
                     .accessibilityIdentifier("group-info.section")
                     .accessibilityValue(model.sectionName)
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Organize")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if !model.online {
                     Text("You can change this group chat again once your gateway is back.").accessibilityIdentifier("group-info.offline")
                 }
@@ -534,7 +534,7 @@ struct GroupInfoView: View {
             }
             .disabled(!model.online)
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .contentMargins(.top, 0, for: .scrollContent)
         .accessibilityIdentifier("group-info.list")
@@ -552,12 +552,12 @@ struct GroupInfoView: View {
                 HeadImage(raw: seat.head, profile: seat.name, size: dp(40))
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(seat.display)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     if let line {
                         Text(line)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle((line == "Replying…" || line == String(localized: "Replying…")) ? Color.hqTint : Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle((line == "Replying…" || line == String(localized: "Replying…")) ? Color.inkBotTint : Color.inkBotLabel2)
                             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     }
                 }
@@ -622,19 +622,19 @@ final class GroupNamePhotoModel {
     }
 }
 
-final class GroupNamePhotoController: UIHostingController<HQScaledRoot<GroupNamePhotoView>>, EditingPage {
+final class GroupNamePhotoController: UIHostingController<InkBotScaledRoot<GroupNamePhotoView>>, EditingPage {
     let model: GroupNamePhotoModel
     private var saveItem: UIBarButtonItem!
 
     init(uid: UUID, services: any GroupServices) {
         let model = GroupNamePhotoModel(uid: uid, services: services)
         self.model = model
-        super.init(rootView: HQScaledRoot(GroupNamePhotoView(model: model, choose: {})))
-        rootView = HQScaledRoot(GroupNamePhotoView(model: model, choose: { [weak self] in self?.choosePhoto() }))
+        super.init(rootView: InkBotScaledRoot(GroupNamePhotoView(model: model, choose: {})))
+        rootView = InkBotScaledRoot(GroupNamePhotoView(model: model, choose: { [weak self] in self?.choosePhoto() }))
         title = String(localized: "Name & Photo")   // the row that opens it
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.hidesBackButton = true
-        navigationItem.leftBarButtonItem = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in
+        navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
             self?.confirmLeaving { self?.navigationController?.popViewController(animated: true) }
         })
         navigationItem.leftBarButtonItem?.accessibilityIdentifier = "group-settings.cancel"
@@ -720,12 +720,12 @@ struct GroupNamePhotoView: View {
         Form {
             Section {
                 Text("Rename the group chat or change its group photo. Members and history are kept.")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: 0, trailing: dp(4)))
-                    .hqDesktopBareRow()   // [macpass-chat r4] no box round the line in the Desktop Look
+                    .inkBotDesktopBareRow()   // [macpass-chat r4] no box round the line in the Desktop Look
             }
             .listSectionSpacing(.compact)
             Section {
@@ -733,17 +733,17 @@ struct GroupNamePhotoView: View {
                     GroupAvatar(image: model.image, faces: model.faces, size: dp(64))
                     VStack(alignment: .leading, spacing: dp(8)) {
                         Button("Choose Photo", action: choose)
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("group-settings.choose-photo")
                         if model.image != nil {
                             Button("Remove Photo", role: .destructive) { model.image = nil }
-                                .hqBorderedButtonStyle()
+                                .inkBotBorderedButtonStyle()
                                 .accessibilityIdentifier("group-settings.remove-photo")
                         }
                     }
                 }
                 .padding(.vertical, dp(12))
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Photo")
             } }
             Section {
@@ -755,15 +755,15 @@ struct GroupNamePhotoView: View {
                         if next.count > GroupLimits.nameMax { model.name = String(next.prefix(GroupLimits.nameMax)) }
                         model.problem = nil
                     }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Group Name")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if let problem = model.problem {
-                    Text(problem).foregroundStyle(Color.hqRed).accessibilityIdentifier("group-settings.problem")
+                    Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("group-settings.problem")
                 }
             } }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .contentMargins(.top, 0, for: .scrollContent)
         .disabled(model.saving)
         .navigationBarBackButtonHidden(true)
@@ -807,18 +807,18 @@ final class GroupContextModel {
     }
 }
 
-final class GroupContextController: UIHostingController<HQScaledRoot<GroupContextView>>, EditingPage {
+final class GroupContextController: UIHostingController<InkBotScaledRoot<GroupContextView>>, EditingPage {
     let model: GroupContextModel
     private var saveItem: UIBarButtonItem!
 
     init(uid: UUID, services: any GroupServices) {
         let model = GroupContextModel(uid: uid, services: services)
         self.model = model
-        super.init(rootView: HQScaledRoot(GroupContextView(model: model)))
+        super.init(rootView: InkBotScaledRoot(GroupContextView(model: model)))
         title = String(localized: "Room Context")
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.hidesBackButton = true
-        navigationItem.leftBarButtonItem = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in
+        navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
             self?.confirmLeaving { self?.navigationController?.popViewController(animated: true) }
         })
         saveItem = UIBarButtonItem(title: String(localized: "Save"), style: .prominent, target: self, action: #selector(save))
@@ -888,20 +888,20 @@ struct GroupContextView: View {
                 TextField("What this group chat is for", text: $model.purpose, axis: .vertical)
                     .lineLimit(2...5)
                     .accessibilityIdentifier("group-context.purpose")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Purpose")
             } }
             Section {
                 TextEditor(text: $model.notes)
                     .frame(minHeight: dp(120))
-                    .font(Font.hq(.body))
+                    .font(Font.inkBot(.body))
                     .accessibilityIdentifier("group-context.notes")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Shared Notes")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 let over = model.notesOverLimit
                 Text(String(localized: "\(model.notesBytes) / \(HostedRoomContext.maxNotesBytes) bytes"))
-                    .foregroundStyle(over ? Color.hqRed : Color.hqLabel2)
+                    .foregroundStyle(over ? Color.inkBotRed : Color.inkBotLabel2)
             } }
             Section {
                 Menu {
@@ -910,10 +910,10 @@ struct GroupContextView: View {
                     if model.supportsAutoRouting { routingOption("auto", title: String(localized: "Automatic")) }
                 } label: {
                     HStack {
-                        Text("Routing").foregroundStyle(Color.hqLabel)
+                        Text("Routing").foregroundStyle(Color.inkBotLabel)
                         Spacer()
-                        Text(routingLabel(model.routing)).foregroundStyle(Color.hqLabel2)
-                        Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                        Text(routingLabel(model.routing)).foregroundStyle(Color.inkBotLabel2)
+                        Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                     }
                 }
                 .accessibilityIdentifier("group-context.routing")
@@ -931,25 +931,25 @@ struct GroupContextView: View {
                         }
                     } label: {
                         HStack {
-                            Text("Lead Bot").foregroundStyle(Color.hqLabel)
+                            Text("Lead Bot").foregroundStyle(Color.inkBotLabel)
                             Spacer()
-                            Text(leadName).foregroundStyle(Color.hqLabel2)
-                            Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                            Text(leadName).foregroundStyle(Color.inkBotLabel2)
+                            Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                         }
                     }
                     .accessibilityIdentifier("group-context.lead")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Routing")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if let problem = model.problem {
-                    Text(problem).foregroundStyle(Color.hqRed)
+                    Text(problem).foregroundStyle(Color.inkBotRed)
                 } else {
                     Text("Every bot sees the purpose and shared notes on each turn.")
                 }
             } }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .contentMargins(.top, 0, for: .scrollContent)
         .disabled(model.saving)
         .navigationBarBackButtonHidden(true)
@@ -981,14 +981,14 @@ struct GroupContextView: View {
 
 // MARK: - Activity
 
-final class GroupActivityController: UIHostingController<HQScaledRoot<GroupActivityView>> {
+final class GroupActivityController: UIHostingController<InkBotScaledRoot<GroupActivityView>> {
     private let model: GroupInfoModel
     private var observer: UUID?
 
     init(uid: UUID, services: any GroupServices) {
         let model = GroupInfoModel(uid: uid, services: services)
         self.model = model
-        super.init(rootView: HQScaledRoot(GroupActivityView(model: model)))
+        super.init(rootView: InkBotScaledRoot(GroupActivityView(model: model)))
         model.host = self
         title = String(localized: "Activity")
         navigationItem.largeTitleDisplayMode = .never
@@ -1014,22 +1014,22 @@ struct GroupActivityView: View {
         List {
             if events.isEmpty {
                 Text("No activity in this turn yet.")
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .padding(.vertical, dp(6))
                     .accessibilityIdentifier("group-activity.empty")
             } else {
                 ForEach(Array(events.enumerated()), id: \.offset) { index, event in
                     let line = GroupRowWords.activity(event, name: labels[event.member] ?? event.member)
                     let words = Text(line.text)
-                        .foregroundStyle(line.red ? Color.hqRed : Color.hqLabel)
+                        .foregroundStyle(line.red ? Color.inkBotRed : Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     let time = Text(Date(timeIntervalSince1970: event.at / 1000).formatted(date: .omitted, time: .shortened))
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .monospacedDigit()
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                     HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                         Image(systemName: line.symbol)
-                            .foregroundStyle(line.red ? Color.hqRed : Color.hqLabel2)
+                            .foregroundStyle(line.red ? Color.inkBotRed : Color.inkBotLabel2)
                             .frame(minWidth: dp(24))
                             .accessibilityHidden(true)
                         if typeSize.isAccessibilitySize {
@@ -1047,7 +1047,7 @@ struct GroupActivityView: View {
                 }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("group-activity.list")
     }

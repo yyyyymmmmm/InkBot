@@ -191,7 +191,7 @@ nonisolated enum ThemeResolver {
     /// [mac-polish-1209] Owner, choice A (Mac only): on the iOS skin, the Desktop Look's lines
     /// and neutral fills are built from plain grey ink, as the iOS look's `base` does, instead of mixing in the accent;
     /// your message box loses its accent outline; the Desktop bar takes the page colour and a neutral hairline,
-    /// still see-through (`HQPalette.barSurface`, `ListBarAppearance`; owner after 1630: keep the frost). Named skins keep their tint.
+    /// still see-through (`InkBotPalette.barSurface`, `ListBarAppearance`; owner after 1630: keep the frost). Named skins keep their tint.
     /// It changes the Desktop Look's tokens (`desktop(...)`) only; the iOS look draws from `base`, which it leaves alone.
     #if targetEnvironment(macCatalyst)
     static let neutralStrokes = true

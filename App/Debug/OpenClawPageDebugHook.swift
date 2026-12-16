@@ -2,7 +2,7 @@
 // (scripts/openclaw-look-shots.sh). Compiled out of Release. It needs an OpenClaw account (the stand-in gateway,
 // scripts/fixtures/openclaw-gateway.py, signed in through SIMCTL_CHILD_HQN_SIGNIN_URL + …_OPENCLAW_TOKEN).
 //
-// - `-HQDebugOpenClawPage <route>`  the page, by its route id in App/Settings/SettingsNavigator+OpenClaw.swift
+// - `-InkBotDebugOpenClawPage <route>`  the page, by its route id in App/Settings/SettingsNavigator+OpenClaw.swift
 //                                   (`openclaw:models`, or just `models`). Pages that have no route of their own:
 //                                   `worktrees`, `cloud-workers` (the Systems family opened on that page), `usage`
 //                                   (More › Usage), `jobs` (the first job's page; `jobs-list` the Jobs tab),
@@ -13,17 +13,17 @@
 //                                   More tab at its root), `settings-root` (Settings), `chat` / `chat:<bot>`
 //                                   (a bot's Main chat; otto when none is named), `side:<session key>` (a side chat,
 //                                   e.g. `side:agent:otto:hq-trip`, once the Chats list has it)
-// - `-HQDebugOpenClawTab <title>`   …and pick the tab with that name on it ("Devices", "Run history"). Any `OCTabs`
+// - `-InkBotDebugOpenClawTab <title>`   …and pick the tab with that name on it ("Devices", "Run history"). Any `OCTabs`
 //                                   bar that has a tab of that name takes it, once. Several names, split by commas,
 //                                   reach tabs inside tabs ("Sources,Wiki"). On Dashboards, open the newest board
 //                                   and select that tab, e.g. dashboards@Checks in openclaw-look-shots.sh.
-// - `-HQDebugOpenClawScroll <pt>`  …and scroll the page that far down once it has loaded (4 s), for the bar's
+// - `-InkBotDebugOpenClawScroll <pt>`  …and scroll the page that far down once it has loaded (4 s), for the bar's
 //                                   scrolled look (its standard appearance, not the scroll-edge one at rest)
-// - `-HQDebugOpenClawSend <text>`  [openclaw-look] …and, in a chat route, send that text once it is open (a turn at
+// - `-InkBotDebugOpenClawSend <text>`  [openclaw-look] …and, in a chat route, send that text once it is open (a turn at
 //                                   work; the stand-in holds "APPROVE_ME" ones)
-// - `-HQDebugOpenClawStatus <text>` …and, in a chat route, put that text in the status capsule under the bar, 5 s in
-// - `-HQDebugOpenClawShot <path>`   [mac] …and write the window as a PNG to that path once the page has had
-//                                   `-HQDebugOpenClawShotDelay <s>` (default 6) to load (the Mac has no `simctl io`)
+// - `-InkBotDebugOpenClawStatus <text>` …and, in a chat route, put that text in the status capsule under the bar, 5 s in
+// - `-InkBotDebugOpenClawShot <path>`   [mac] …and write the window as a PNG to that path once the page has had
+//                                   `-InkBotDebugOpenClawShotDelay <s>` (default 6) to load (the Mac has no `simctl io`)
 
 #if DEBUG
 import SwiftUI
@@ -34,17 +34,17 @@ enum OpenClawPageDebugHook {
     private static var defaults: UserDefaults { .standard }
 
     static var route: String? {
-        guard let raw = defaults.string(forKey: "HQDebugOpenClawPage"), !raw.isEmpty else { return nil }
+        guard let raw = defaults.string(forKey: "InkBotDebugOpenClawPage"), !raw.isEmpty else { return nil }
         return raw.hasPrefix("openclaw:") ? String(raw.dropFirst("openclaw:".count)) : raw
     }
 
     // MARK: Tabs
 
-    private static var wantedTabs: [String] = (UserDefaults.standard.string(forKey: "HQDebugOpenClawTab") ?? "")
+    private static var wantedTabs: [String] = (UserDefaults.standard.string(forKey: "InkBotDebugOpenClawTab") ?? "")
         .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
     private static var takenBars: Set<String> = []
 
-    /// The tab a bar should start on, when `-HQDebugOpenClawTab` names one of its tabs. Each bar is asked once.
+    /// The tab a bar should start on, when `-InkBotDebugOpenClawTab` names one of its tabs. Each bar is asked once.
     static func wantedTab<Tab: Hashable>(among tabs: [Tab], bar identifier: String, title: (Tab) -> String) -> Tab? {
         guard route != nil, !wantedTabs.isEmpty, !takenBars.contains(identifier) else { return nil }
         guard let tab = tabs.first(where: { wantedTabs.contains(title($0).lowercased()) }) else { return nil }
@@ -165,7 +165,7 @@ enum OpenClawPageDebugHook {
         }
         if route == "session-groups" {
             let model = OpenClawGroupsManagerModel(client: client, onChanged: {})
-            let sheet = UIHostingController(rootView: HQScaledRoot(OpenClawGroupsManagerSheet(model: model)))
+            let sheet = UIHostingController(rootView: InkBotScaledRoot(OpenClawGroupsManagerSheet(model: model)))
             sheet.modalPresentationStyle = .formSheet
             root.select(.sessions)
             root.present(sheet, animated: false)
@@ -223,15 +223,15 @@ enum OpenClawPageDebugHook {
         }
     }
 
-    /// `-HQDebugOpenClawScroll <pt>`: the front page's tallest scroll view moved that far down (as far as it goes).
+    /// `-InkBotDebugOpenClawScroll <pt>`: the front page's tallest scroll view moved that far down (as far as it goes).
     private static func scrollIfAsked(_ root: MainTabController) {
-        let distance = defaults.double(forKey: "HQDebugOpenClawScroll")
+        let distance = defaults.double(forKey: "InkBotDebugOpenClawScroll")
         guard distance > 0 else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(4))
             guard let stack = root.selectedViewController as? UINavigationController,
                   let page = stack.topViewController else { return }
-            // A chat follows its newest row: its own debug scroll leaves that (toward older rows), as `-HQDebugScrollChat`.
+            // A chat follows its newest row: its own debug scroll leaves that (toward older rows), as `-InkBotDebugScrollChat`.
             if let chat = page as? ChatViewController { chat.debugScroll(by: CGFloat(distance)); return }
             var found: [UIScrollView] = []
             @MainActor func walk(_ view: UIView) {
@@ -246,9 +246,9 @@ enum OpenClawPageDebugHook {
         }
     }
 
-    /// `-HQDebugOpenClawSend <text>`: the front chat sends that text (the composer's own submit), 3 s in.
+    /// `-InkBotDebugOpenClawSend <text>`: the front chat sends that text (the composer's own submit), 3 s in.
     private static func sendIfAsked(_ root: MainTabController) {
-        guard let text = defaults.string(forKey: "HQDebugOpenClawSend"), !text.isEmpty else { return }
+        guard let text = defaults.string(forKey: "InkBotDebugOpenClawSend"), !text.isEmpty else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             guard let chat = (root.selectedViewController as? UINavigationController)?.topViewController as? ChatViewController else { return }
@@ -257,19 +257,19 @@ enum OpenClawPageDebugHook {
         }
     }
 
-    /// `-HQDebugOpenClawStatus <text>`: the front chat's status capsule shows that text (until the chat next sets its own).
+    /// `-InkBotDebugOpenClawStatus <text>`: the front chat's status capsule shows that text (until the chat next sets its own).
     private static func statusIfAsked(_ root: MainTabController) {
-        guard let text = defaults.string(forKey: "HQDebugOpenClawStatus"), !text.isEmpty else { return }
+        guard let text = defaults.string(forKey: "InkBotDebugOpenClawStatus"), !text.isEmpty else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(5))
             ((root.selectedViewController as? UINavigationController)?.topViewController as? ChatViewController)?.debugStatus(text)
         }
     }
 
-    /// [mac] `-HQDebugOpenClawShot <path>`: the window as a PNG, then the app quits (a picture run, one page a launch).
+    /// [mac] `-InkBotDebugOpenClawShot <path>`: the window as a PNG, then the app quits (a picture run, one page a launch).
     private static func shootIfAsked(_ root: MainTabController) {
-        guard let path = defaults.string(forKey: "HQDebugOpenClawShot"), !path.isEmpty else { return }
-        let wait = defaults.object(forKey: "HQDebugOpenClawShotDelay") != nil ? defaults.double(forKey: "HQDebugOpenClawShotDelay") : 6
+        guard let path = defaults.string(forKey: "InkBotDebugOpenClawShot"), !path.isEmpty else { return }
+        let wait = defaults.object(forKey: "InkBotDebugOpenClawShotDelay") != nil ? defaults.double(forKey: "InkBotDebugOpenClawShotDelay") : 6
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(wait))
             guard let window = root.view.window else { return }

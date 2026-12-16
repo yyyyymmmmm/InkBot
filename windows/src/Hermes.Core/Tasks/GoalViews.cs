@@ -373,10 +373,10 @@ public static class GoalTints
 }
 
 /// Today's Goals shelf folded to its heading or not, kept on this device (GoalShelfViews.swift `GoalShelfFold`, its key
-/// "HQGoalShelfFolded").
+/// "InkBotGoalShelfFolded").
 public sealed class GoalShelfFold(Hermes.Core.Composer.IKeyValueStore store)
 {
-    public const string Key = "HQGoalShelfFolded";
+    public const string Key = "InkBotGoalShelfFolded";
     public bool Folded
     {
         get => store.Get(Key) == "true";

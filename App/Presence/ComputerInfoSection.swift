@@ -49,11 +49,11 @@ struct ComputerInfoSection: View {
                     // An icon, a title and a line under it, as the Screen row above (UX study #5).
                     Label {
                         VStack(alignment: .leading, spacing: dp(2)) {
-                            Text("Watch Browser").foregroundStyle(Color.hqLabel)
-                            Text("See its browser live, or take it over").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            Text("Watch Browser").foregroundStyle(Color.inkBotLabel)
+                            Text("See its browser live, or take it over").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         }
                     } icon: {
-                        Image(systemName: "safari").foregroundStyle(Color.hqLabel)
+                        Image(systemName: "safari").foregroundStyle(Color.inkBotLabel)
                     }
                     Spacer(minLength: 8)
                     chevron
@@ -74,14 +74,14 @@ struct ComputerInfoSection: View {
                         if typeSize.isAccessibilitySize {
                             // Very large text: the value goes under the title instead of squeezing it into a column.
                             VStack(alignment: .leading, spacing: dp(2)) {
-                                Text("Profile and Window").foregroundStyle(Color.hqLabel)
-                                if let summary { Text(summary).foregroundStyle(Color.hqLabel2) }
+                                Text("Profile and Window").foregroundStyle(Color.inkBotLabel)
+                                if let summary { Text(summary).foregroundStyle(Color.inkBotLabel2) }
                             }
                             Spacer(minLength: 8)
                         } else {
-                            Text("Profile and Window").foregroundStyle(Color.hqLabel)
+                            Text("Profile and Window").foregroundStyle(Color.inkBotLabel)
                             Spacer(minLength: 8)
-                            if let summary { Text(summary).foregroundStyle(Color.hqLabel2) }
+                            if let summary { Text(summary).foregroundStyle(Color.inkBotLabel2) }
                         }
                         chevron
                     }
@@ -89,12 +89,12 @@ struct ComputerInfoSection: View {
                 .accessibilityIdentifier("bot-info.browser.choice")
             }
             Toggle(isOn: Binding(get: { alert }, set: { flip($0) })) {
-                Text("Alert When It Uses Its Computer").foregroundStyle(Color.hqLabel)
+                Text("Alert When It Uses Its Computer").foregroundStyle(Color.inkBotLabel)
             }
             .accessibilityIdentifier("bot-info.computer.alert")
             .disabled(!isOnline)
             .opacity(isOnline ? 1 : 0.5)
-        } header: { HQSectionLabel { Text("Computer") } }
+        } header: { InkBotSectionLabel { Text("Computer") } }
         .task {
             guard let choice = try? await service.choice(profile: bot.id) else { return }
             offersChoice = true

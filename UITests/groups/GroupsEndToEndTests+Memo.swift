@@ -1,5 +1,5 @@
 // [groups] A voice memo in a room (a tester, 2026-11-05: "group chat doesn't have voice memo"). The simulator's
-// microphone is the app's fixture recorder (`-HQDebugMemoFixture`); the groups fixture keeps the files folder, the
+// microphone is the app's fixture recorder (`-InkBotDebugMemoFixture`); the groups fixture keeps the files folder, the
 // upload and the transcript (`/__groups/memos`).
 
 import XCTest
@@ -9,7 +9,7 @@ extension GroupsEndToEndTests {
     // MARK: - D14 Hold the mic in a room: a memo bubble you can play, and the bots read its words
 
     @MainActor func testD14_VoiceMemoInARoom() throws {
-        let app = launchSignedIn(["-HQDebugMemoFixture", "granted"])
+        let app = launchSignedIn(["-InkBotDebugMemoFixture", "granted"])
         openRoom(app)
         let mic = app.buttons["composer.mic"]
         XCTAssertTrue(mic.waitForExistence(timeout: 8), "the microphone in a room")
@@ -51,7 +51,7 @@ extension GroupsEndToEndTests {
     // MARK: - D15 An upload that fails keeps the memo as the room's draft; Send then delivers it once
 
     @MainActor func testD15_FailedMemoUploadKeepsADraft() throws {
-        let app = launchSignedIn(["-HQDebugMemoFixture", "granted"])
+        let app = launchSignedIn(["-InkBotDebugMemoFixture", "granted"])
         openRoom(app)
         control("memo", ["uploadStatus": 500])
         let before = prompts.count

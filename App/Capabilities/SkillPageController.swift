@@ -4,11 +4,11 @@
 import SwiftUI
 import UIKit
 
-final class SkillPageController: UIHostingController<HQScaledRoot<SkillPageView>> {
+final class SkillPageController: UIHostingController<InkBotScaledRoot<SkillPageView>> {
     /// `settingsPage`: opened under Settings, so on the Mac its rows are Settings' rows (as the list it came from).
     init(model: CapabilitiesModel, skill: SkillInfo, settingsPage: Bool = false) {
         let page = SkillPageModel(model: model, skill: skill)
-        super.init(rootView: HQScaledRoot(SkillPageView(page: page, settingsPage: settingsPage)))
+        super.init(rootView: InkBotScaledRoot(SkillPageView(page: page, settingsPage: settingsPage)))
         title = SkillPresentation.title(skill.name)
         navigationItem.largeTitleDisplayMode = .never
         page.host = self
@@ -138,7 +138,7 @@ struct SkillPageView: View {
                     }
                 } footer: {
                     if !page.model.readOnly, skill.supportsLock {
-                        HQSectionFooter {
+                        InkBotSectionFooter {
                             Text("Locking prevents the agent from editing this skill. You can still edit it yourself.")
                         }
                     }
@@ -146,48 +146,48 @@ struct SkillPageView: View {
             }
             Section {
                 if !page.current {
-                    Text("The agent changed. Reopen this skill from the list.").foregroundStyle(Color.hqLabel2)
+                    Text("The agent changed. Reopen this skill from the list.").foregroundStyle(Color.inkBotLabel2)
                 } else if let content = page.content, content.length == 0 {
-                    Text("No instructions to display.").foregroundStyle(Color.hqLabel2)
+                    Text("No instructions to display.").foregroundStyle(Color.inkBotLabel2)
                 } else if let content = page.content {
                     AttributedTextView(text: content).padding(.vertical, dp(8))
                 } else if let error = page.error {
                     VStack(alignment: .leading, spacing: dp(8)) {
-                        Text("Couldn’t load this skill").font(Font.hq(.headline))
-                        Text(error).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
-                        Button("Try Again") { page.load() }.hqBorderedButtonStyle()
+                        Text("Couldn’t load this skill").font(Font.inkBot(.headline))
+                        Text(error).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                        Button("Try Again") { page.load() }.inkBotBorderedButtonStyle()
                     }
                     .padding(.vertical, dp(12))
                 } else {
-                    HQDelayedProgressView(label: String(localized: "Loading skill…"), labelFont: Font.hq(.body))
-                        .padding(.vertical, dp(HQSpace.s12))
+                    InkBotDelayedProgressView(label: String(localized: "Loading skill…"), labelFont: Font.inkBot(.body))
+                        .padding(.vertical, dp(InkBotSpace.s12))
                 }
-            } header: { HQSectionLabel { Text("Instructions") } }
+            } header: { InkBotSectionLabel { Text("Instructions") } }
             if page.skill?.provenance == "hub", !page.model.readOnly {
                 Section {
                     // [macpass-settings2] While the gateway removes it (some seconds) the page says so: a greyed button
                     // alone read as a dead click.
                     if page.model.running.contains(page.name) {
-                        let busy = HStack(spacing: dp(8)) { ProgressView().controlSize(.small); Text("Uninstalling…").foregroundStyle(Color.hqLabel2) }
+                        let busy = HStack(spacing: dp(8)) { ProgressView().controlSize(.small); Text("Uninstalling…").foregroundStyle(Color.inkBotLabel2) }
                         if DeviceWord.isMac {   // where the push button stood, not in a card of its own
                             busy.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 0, leading: MacInset.side, bottom: 0, trailing: 0)).hqDesktopBareRow()
+                                .listRowInsets(EdgeInsets(top: 0, leading: MacInset.side, bottom: 0, trailing: 0)).inkBotDesktopBareRow()
                         } else {
                             busy
                         }
                     } else {
                     Button("Uninstall", role: .destructive) { page.uninstall() }
                         .disabled(!page.model.canEditSkills)
-                        .hqMacFormButton(destructive: true)   // [macpass-settings2] a red push button under the form, as Delete Bot
+                        .inkBotMacFormButton(destructive: true)   // [macpass-settings2] a red push button under the form, as Delete Bot
                     }
                 }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         // [macpass-settings2] The readable column and small switch of the list it opens from: the skill's page ran the
         // pane's whole width, its cards 60 pt further left than Skills' own.
         .inkBotSettingsSpacing()
-        .hqMacForm(settings: settingsPage)
+        .inkBotMacForm(settings: settingsPage)
         .listStyle(.insetGrouped)
         .onAppear { if page.content == nil { page.load() } }
         .onChange(of: page.model.isConnected) { _, connected in
@@ -219,9 +219,9 @@ enum SkillPreview {
     }
 }
 
-final class SkillPreviewController: UIHostingController<HQScaledRoot<SkillPreviewView>> {
+final class SkillPreviewController: UIHostingController<InkBotScaledRoot<SkillPreviewView>> {
     init(model: CapabilitiesModel, item: SkillPreview) {
-        super.init(rootView: HQScaledRoot(SkillPreviewView(model: model, item: item, scope: model.marketScope)))
+        super.init(rootView: InkBotScaledRoot(SkillPreviewView(model: model, item: item, scope: model.marketScope)))
         title = SkillPresentation.title(item.name)
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -249,14 +249,14 @@ struct SkillPreviewView: View {
     var body: some View {
         List {
             if !current {
-                Text("The agent changed. Reopen this skill from the list.").foregroundStyle(Color.hqLabel2)
+                Text("The agent changed. Reopen this skill from the list.").foregroundStyle(Color.inkBotLabel2)
             } else {
                 details
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
-        .hqMacForm(settings: model.settingsPage)
+        .inkBotGroupedPage()
+        .inkBotMacForm(settings: model.settingsPage)
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("skill.preview")
     }
@@ -294,8 +294,8 @@ struct SkillPreviewView: View {
                         .listRowBackground(Color.clear)
                     } else {
                         VStack(alignment: .leading, spacing: dp(8)) {
-                            Text("Example request").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
-                            Text(example).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).textSelection(.enabled)
+                            Text("Example request").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
+                            Text(example).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).textSelection(.enabled)
                         }
                         .padding(.vertical, dp(6))
                     }
@@ -304,7 +304,7 @@ struct SkillPreviewView: View {
             Section {
                 if installed {
                     Label("Installed for \(model.botName)", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(Color.hqGreen)
+                        .foregroundStyle(Color.inkBotGreen)
                 } else if model.running.contains(item.identifier) {
                     HStack { ProgressView(); Text("Installing…") }
                 } else if model.readOnly {
@@ -312,10 +312,10 @@ struct SkillPreviewView: View {
                 } else if !model.isConnected {
                     Text("Waiting for the gateway…")
                 } else if let error = model.skillsError, model.skills == nil {
-                    Text(error).foregroundStyle(Color.hqLabel2)
+                    Text(error).foregroundStyle(Color.inkBotLabel2)
                     Button("Try Again") { Task { await model.reloadSkills() } }
                 } else if model.skills == nil {
-                    HQDelayedProgressView(label: String(localized: "Loading skills…"), labelFont: Font.hq(.body))
+                    InkBotDelayedProgressView(label: String(localized: "Loading skills…"), labelFont: Font.inkBot(.body))
                 } else {
                     Button("Install for \(model.botName)") {
                         guard current else { return }
@@ -324,13 +324,13 @@ struct SkillPreviewView: View {
                         case .hub(let skill): model.install(skill)
                         }
                     }
-                    .buttonStyle(HQButtonStyle(.primary, size: .large, fullWidth: true))
+                    .buttonStyle(InkBotButtonStyle(.primary, size: .large, fullWidth: true))
                     .disabled(!model.canEditSkills)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("skill.preview.install")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 if case let .hub(skill) = item, skill.isCommunity {
                     Text("Community skills come from outside Nous. The gateway checks each one before it is installed.")
                 } else {
@@ -473,7 +473,7 @@ struct SkillIcon: View {
     }
 
     var body: some View {
-        let side = HQFont.scaled(size)
+        let side = InkBotFont.scaled(size)
         let tile = RoundedRectangle(cornerRadius: side * 0.24, style: .continuous)
         Group {
             if let brand {
@@ -484,7 +484,7 @@ struct SkillIcon: View {
                     .background(backed ? Color.white : Color.clear, in: tile)
                     .clipShape(tile)
                     .overlay {
-                        if brand.hasPrefix("apple") || brand == "findmy" { tile.strokeBorder(Color.hqStroke, lineWidth: 0.5) }
+                        if brand.hasPrefix("apple") || brand == "findmy" { tile.strokeBorder(Color.inkBotStroke, lineWidth: 0.5) }
                     }
             } else if let connector {
                 CatalogLogo(name: connector, slugs: [connector], size: size)

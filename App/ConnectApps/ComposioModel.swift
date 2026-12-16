@@ -241,7 +241,7 @@ final class ComposioModel {
     private func fail(_ title: String, _ message: String) {
         Haptics.play(.error)
         setupNotice = Notice(title: title, message: message, isError: true)
-        HQAnnounce.say("\(title). \(message)")
+        InkBotAnnounce.say("\(title). \(message)")
     }
 
     // MARK: Home (§10.5)

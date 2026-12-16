@@ -27,7 +27,7 @@ nonisolated private func started(_ commands: [LiveActivityCommand]) -> [LiveActi
         _ = planner.bots([bot("otto", working: true)], now: t0, appActive: true)
         #expect(started(planner.leaving([bot("otto", working: true)], now: t0.addingTimeInterval(1))) == [turn("otto")])
         var shortened = LiveActivityPlanner()
-        shortened.turnThreshold = 3   // a UI test's -HQDebugLiveThreshold still holds
+        shortened.turnThreshold = 3   // a UI test's -InkBotDebugLiveThreshold still holds
         _ = shortened.bots([bot("otto", working: true)], now: t0, appActive: true)
         #expect(shortened.leaving([bot("otto", working: true)], now: t0.addingTimeInterval(2)).isEmpty)
     }

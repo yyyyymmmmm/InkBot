@@ -51,12 +51,12 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
 
     // Pages pill band (visible whenever multiple pages exist)
     private let pagesModel = FavoritePagesModel()
-    private var pagesHost: UIHostingController<HQScaledRoot<FavoritePagesBand>>?
+    private var pagesHost: UIHostingController<InkBotScaledRoot<FavoritePagesBand>>?
     private var pagesHeight: NSLayoutConstraint?
 
     // Starter explore strip outside the collection view.
     private let bannerModel = FavoriteTopBannerModel()
-    private var bannerHost: UIHostingController<HQScaledRoot<FavoriteTopBannerView>>?
+    private var bannerHost: UIHostingController<InkBotScaledRoot<FavoriteTopBannerView>>?
     private var bannerHeight: NSLayoutConstraint?
 
     // Optional search controller
@@ -73,7 +73,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
     private var lastLayout: QuickTileLayout.Result?
     private var moving = false
     private var drawnThemeKey = ""
-    private var drawnScale: CGFloat = HQFont.scale
+    private var drawnScale: CGFloat = InkBotFont.scale
     private(set) var observers: [NSObjectProtocol] = []
 
     isolated deinit {
@@ -118,7 +118,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
 
     /// Single column from AX3 (accessibilityExtraLarge), as the Set Up preview (`typeSize >= .accessibility3`).
     private var stacked: Bool { traitCollection.preferredContentSizeCategory >= .accessibilityExtraLarge }
-    private var gap: CGFloat { HQFont.scaled(12) }
+    private var gap: CGFloat { InkBotFont.scaled(12) }
 
     /// Restrict first-responder keyboard shortcuts to Mac and modal sheets so opening nav menus on iPhone never raises the software keyboard.
     override var canBecomeFirstResponder: Bool { DeviceWord.isMac || inSheet }
@@ -152,7 +152,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = inSheet ? HQPalette.sheetPage : HQPalette.paneGroupedPage
+        view.backgroundColor = inSheet ? InkBotPalette.sheetPage : InkBotPalette.paneGroupedPage
         view.accessibilityIdentifier = "quick-actions.page"
         definesPresentationContext = true
 
@@ -174,7 +174,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
                 refresh?.endRefreshing()
             }
         }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
 
         view.addSubview(collectionView)
         installPagesBar()
@@ -207,7 +207,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
                 QuickTileStore.save(self.list)
                 self.reload()
             }
-            HQAnnounce.say(String(localized: "Moved"))
+            InkBotAnnounce.say(String(localized: "Moved"))
         }
         liveModel.onChange = { [weak self] in
             guard let self, self.isViewLoaded, !self.moving else { return }
@@ -223,7 +223,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
         observers.append(center.addObserver(forName: Theme.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if HTMLPageSheet.themeKey(self.traitCollection) != self.drawnThemeKey || HQFont.scale != self.drawnScale {
+                if HTMLPageSheet.themeKey(self.traitCollection) != self.drawnThemeKey || InkBotFont.scale != self.drawnScale {
                     self.reload()
                 }
             }
@@ -266,7 +266,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
             },
             delete: { [weak self] page in self?.confirmDeletePage(page) }
         )
-        let host = UIHostingController(rootView: HQScaledRoot(FavoritePagesBand(model: pagesModel, actions: actions)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(FavoritePagesBand(model: pagesModel, actions: actions)))
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
         addChild(host)
@@ -282,7 +282,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
                 self?.syncTopBanner()
             }
         )
-        let bHost = UIHostingController(rootView: HQScaledRoot(bannerView))
+        let bHost = UIHostingController(rootView: InkBotScaledRoot(bannerView))
         bHost.view.backgroundColor = .clear
         bHost.view.translatesAutoresizingMaskIntoConstraints = false
         bHost.view.isHidden = true
@@ -468,7 +468,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
         }
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         drawnThemeKey = HTMLPageSheet.themeKey(traitCollection)
-        drawnScale = HQFont.scale
+        drawnScale = InkBotFont.scale
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.collectionViewLayout.invalidateLayout()
         updateBarItems()
@@ -535,7 +535,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
         var empty = PageStates.empty(symbol: "star.circle", title: titleText,
                                      text: String(localized: "Add actions, live widgets, and pages."))
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory { empty.image = nil }
-        var button = UIButton.Configuration.hqEmptyAction()
+        var button = UIButton.Configuration.inkBotEmptyAction()
         button.title = String(localized: "Add to Favorites")
         empty.button = button
         empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.showGallery() }
@@ -730,20 +730,20 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
         moveHold.isEnabled = editing
         reload()
         for cell in collectionView.visibleCells { (cell as? QuickTileCell)?.setWiggling(editing) }
-        HQAnnounce.say(editing ? String(localized: "Editing Favorites") : nil)
+        InkBotAnnounce.say(editing ? String(localized: "Editing Favorites") : nil)
     }
 
     private func remove(_ id: String) {
         PagesHaptics.selection()
         let name = list.tiles.first { $0.id == id }?.name
         change { $0.remove(id) }
-        HQAnnounce.say(name.map { String(localized: "Removed \($0)") })
+        InkBotAnnounce.say(name.map { String(localized: "Removed \($0)") })
     }
 
     private func duplicate(_ id: String) {
         PagesHaptics.selection()
         change { _ = $0.duplicate(id) }
-        HQAnnounce.say(String(localized: "Duplicated"))
+        InkBotAnnounce.say(String(localized: "Duplicated"))
     }
 
     private func setWide(_ id: String, _ wide: Bool) {
@@ -793,7 +793,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
             if resizeStart?.id == id {
                 resizeStart = nil
                 if let tile = list.tiles.first(where: { $0.id == id }) {
-                    HQAnnounce.say(isWidget(tile) ? tile.effectiveSize.title : String(localized: "\(tile.wide ? String(localized: "Wide") : String(localized: "Small")), \(tile.short ? String(localized: "Short") : String(localized: "Tall"))"))
+                    InkBotAnnounce.say(isWidget(tile) ? tile.effectiveSize.title : String(localized: "\(tile.wide ? String(localized: "Wide") : String(localized: "Small")), \(tile.short ? String(localized: "Short") : String(localized: "Tall"))"))
                 }
             }
         }
@@ -823,19 +823,19 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
     private func layoutMetrics(for pageWidth: CGFloat) -> QuickTileLayout.Metrics {
         let side = Self.side(pageWidth)
         let usable = max(0, pageWidth - 2 * side - ScrollBarLane.listTrailing)
-        let headH = HQFont.preferred(.headline).lineHeight
-        let subH = HQFont.preferred(.subheadline).lineHeight
-        let capH = HQFont.preferred(.caption1).lineHeight
-        let footH = HQFont.preferred(.footnote).lineHeight
-        let actionTall = ceil(HQFont.scaled(34) + headH * 2 + subH + dp(38))
-        let actionShort = ceil(max(HQFont.scaled(28), headH + subH + dp(2)) + dp(18))
-        let mini = ceil(HQFont.scaled(32) + capH + dp(24))
+        let headH = InkBotFont.preferred(.headline).lineHeight
+        let subH = InkBotFont.preferred(.subheadline).lineHeight
+        let capH = InkBotFont.preferred(.caption1).lineHeight
+        let footH = InkBotFont.preferred(.footnote).lineHeight
+        let actionTall = ceil(InkBotFont.scaled(34) + headH * 2 + subH + dp(38))
+        let actionShort = ceil(max(InkBotFont.scaled(28), headH + subH + dp(2)) + dp(18))
+        let mini = ceil(InkBotFont.scaled(32) + capH + dp(24))
         let sectionH = ceil(footH + dp(16))
         return QuickTileLayout.Metrics(
             width: usable,
             gap: gap,
             stacked: stacked,
-            scale: HQFont.scale,
+            scale: InkBotFont.scale,
             actionTallHeight: actionTall,
             actionShortHeight: actionShort,
             miniHeight: mini,
@@ -911,9 +911,9 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
             let itemCount = list.sectionItemCount(tile.id, on: currentPageId)
             cell.contentConfiguration = UIHostingConfiguration {
                 FavoriteSectionHeaderView(title: tile.name, collapsed: collapsed, itemCount: itemCount, editing: isEditing)
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
-            cell.style(inSheet: inSheet, dashed: false, dimmed: false, bare: true, radius: HQShape.radius(8, .control))
+            cell.style(inSheet: inSheet, dashed: false, dimmed: false, bare: true, radius: InkBotShape.radius(8, .control))
             cell.accessibilityIdentifier = "quick-tile-\(tile.id)"
             cell.isAccessibilityElement = true
             cell.accessibilityLabel = String(localized: "\(tile.name), section")
@@ -940,7 +940,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
             cell.contentConfiguration = UIHostingConfiguration {
                 QuickTileMiniFace(name: tile.name, symbol: tile.symbol, color: QuickTileLook.color(tile.tint),
                                   dimmed: missing != nil, botAvatar: botAvatar, badge: badge, running: running, feedback: feedback)
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.style(inSheet: inSheet, dashed: false, dimmed: missing != nil)
         } else {
@@ -954,7 +954,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
                 QuickTileFace(name: tile.name, subtitle: subtitle, symbol: tile.symbol, color: QuickTileLook.color(tile.tint),
                               stacked: stacked, dimmed: missing != nil, short: tile.short, fills: fill,
                               botAvatar: botAvatar, badge: badge, running: running, feedback: feedback)
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.style(inSheet: inSheet, dashed: false, dimmed: missing != nil)
         }
@@ -1079,7 +1079,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
             default:
                 EmptyView()
             }
-        }.hqMargins()
+        }.inkBotMargins()
         .margins(.all, 0)
         cell.style(inSheet: inSheet, dashed: false, dimmed: missing)
     }
@@ -1108,11 +1108,11 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
     private func configureAdd(_ cell: QuickTileCell) {
         cell.contentConfiguration = UIHostingConfiguration {
             VStack(spacing: dp(6)) {
-                Image(systemName: "plus").font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqTint)
-                Text("Add Action").font(Font.hq(.headline)).foregroundStyle(Color.hqTintText)
+                Image(systemName: "plus").font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotTint)
+                Text("Add Action").font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotTintText)
             }
-            .frame(maxWidth: .infinity, minHeight: HQFont.scaled(104))
-        }.hqMargins()
+            .frame(maxWidth: .infinity, minHeight: InkBotFont.scaled(104))
+        }.inkBotMargins()
         .margins(.all, 0)
         cell.style(inSheet: inSheet, dashed: true, dimmed: false)
         cell.accessibilityIdentifier = "quick-actions.add-tile"
@@ -1138,14 +1138,14 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
         if list.stepTarget(from: index, by: -1) != nil {
             actions.append(UIAccessibilityCustomAction(name: String(localized: "Move Up")) { [weak self] _ in
                 guard self?.step(id, by: -1) == true else { return false }
-                HQAnnounce.say(String(localized: "Moved up"))
+                InkBotAnnounce.say(String(localized: "Moved up"))
                 return true
             })
         }
         if list.stepTarget(from: index, by: 1) != nil {
             actions.append(UIAccessibilityCustomAction(name: String(localized: "Move Down")) { [weak self] _ in
                 guard self?.step(id, by: 1) == true else { return false }
-                HQAnnounce.say(String(localized: "Moved down"))
+                InkBotAnnounce.say(String(localized: "Moved down"))
                 return true
             })
         }
@@ -1181,11 +1181,11 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
         case .done(let words):
             PagesHaptics.success()
             notice.show("✓ " + words)
-            HQAnnounce.say(words)
+            InkBotAnnounce.say(words)
         case .failed(let words):
             Haptics.play(.error)
             notice.show(words, seconds: 4)
-            HQAnnounce.say(words, priority: .high)
+            InkBotAnnounce.say(words, priority: .high)
         }
     }
 
@@ -1313,7 +1313,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
                 var stamped = tile
                 if targetPageId != FavoritePage.mainId { stamped.pageId = targetPageId }
                 self?.change { $0.add(stamped) }
-                HQAnnounce.say(String(localized: "Added \(stamped.name)"))
+                InkBotAnnounce.say(String(localized: "Added \(stamped.name)"))
             },
             onApplyPreset: { [weak self] presetTiles, replace in
                 guard let self else { return }
@@ -1335,7 +1335,7 @@ final class QuickActionsViewController: UIViewController, UICollectionViewDelega
             var tile = tile
             if targetPageId != FavoritePage.mainId { tile.pageId = targetPageId }
             self?.change { $0.add(tile) }
-            HQAnnounce.say(String(localized: "Added \(tile.name)"))
+            InkBotAnnounce.say(String(localized: "Added \(tile.name)"))
         }
         present(add, animated: true)
     }
@@ -1360,8 +1360,8 @@ final class QuickTileCell: UICollectionViewCell {
     var badgeLabel: String? { didSet { badge.accessibilityLabel = badgeLabel } }
     var onResize: (() -> Void)? { didSet { resize.isHidden = onResize == nil } }
     var onResizeDrag: ((CGPoint, UIGestureRecognizer.State) -> Void)?
-    private let badge = UIButton(type: .system).hqPad()
-    private let resize = UIButton(type: .system).hqPad()
+    private let badge = UIButton(type: .system).inkBotPad()
+    private let resize = UIButton(type: .system).inkBotPad()
     private let dash = CAShapeLayer()
     private var cardStyle: (inSheet: Bool, dashed: Bool, dimmed: Bool, bare: Bool, radius: CGFloat)?
 
@@ -1373,7 +1373,7 @@ final class QuickTileCell: UICollectionViewCell {
                                withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(24), weight: .semibold))
         config.contentInsets = .zero
         badge.configuration = config
-        badge.tintColor = HQPalette.red
+        badge.tintColor = InkBotPalette.red
         badge.backgroundColor = .white
         badge.layer.cornerRadius = dp(12)
         badge.isHidden = true
@@ -1389,8 +1389,8 @@ final class QuickTileCell: UICollectionViewCell {
         ])
         var sizeConfig = UIButton.Configuration.filled()
         sizeConfig.cornerStyle = .capsule
-        sizeConfig.baseBackgroundColor = HQPalette.tintFill
-        sizeConfig.baseForegroundColor = HQPalette.onTintFill
+        sizeConfig.baseBackgroundColor = InkBotPalette.tintFill
+        sizeConfig.baseForegroundColor = InkBotPalette.onTintFill
         sizeConfig.contentInsets = .zero
         resize.configuration = sizeConfig
         resize.isHidden = true
@@ -1431,7 +1431,7 @@ final class QuickTileCell: UICollectionViewCell {
         contentView.layer.cornerRadius = bare ? 0 : radius
         contentView.layer.cornerCurve = .continuous
         dash.isHidden = !dashed
-        dash.strokeColor = HQPalette.tint.resolvedColor(with: traitCollection).cgColor
+        dash.strokeColor = InkBotPalette.tint.resolvedColor(with: traitCollection).cgColor
         bringSubviewToFront(badge)
         bringSubviewToFront(resize)
         setNeedsLayout()
@@ -1458,13 +1458,13 @@ final class QuickTileCell: UICollectionViewCell {
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
-        dash.strokeColor = HQPalette.tint.resolvedColor(with: traitCollection).cgColor
+        dash.strokeColor = InkBotPalette.tint.resolvedColor(with: traitCollection).cgColor
         applyCardSurface()
     }
 
     func setWiggling(_ on: Bool) {
         layer.removeAnimation(forKey: "wiggle")
-        guard on, !HQMotion.decorativeStill else { return }
+        guard on, !InkBotMotion.decorativeStill else { return }
         let wiggle = CAKeyframeAnimation(keyPath: "transform.rotation.z")
         let angle = 1.2 * Double.pi / 180
         wiggle.values = [-angle, angle, -angle]
@@ -1472,7 +1472,7 @@ final class QuickTileCell: UICollectionViewCell {
         wiggle.repeatCount = .infinity
         wiggle.isAdditive = true
         wiggle.timeOffset = Double.random(in: 0...0.2)
-        wiggle.preferredFrameRateRange = HQMotion.pulseFrameRate
+        wiggle.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         layer.add(wiggle, forKey: "wiggle")
     }
 
@@ -1507,33 +1507,33 @@ private struct FavoriteTopBannerView: View {
             if model.showExplore {
                 HStack(spacing: dp(10)) {
                     Image(systemName: "sparkles")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTint)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Make Favorites yours")
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1)
                         Text("Live cards and layouts")
-                            .font(Font.hq(.caption2))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption2))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     Button { onExplore() } label: {
                         Text("Explore")
-                            .font(Font.hq(.caption, weight: .semibold))
-                            .foregroundStyle(Color.hqOnTintFill)
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotOnTintFill)
                             .padding(.horizontal, dp(10))
                             .padding(.vertical, dp(6))
-                            .background(Capsule().fill(Color.hqTintFill))
+                            .background(Capsule().fill(Color.inkBotTintFill))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("favorites.banner.explore")
                     Button { onDismissExplore() } label: {
                         Image(systemName: "xmark")
-                            .font(Font.hq(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBot(.caption2, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel3)
                             .padding(dp(6))
                             .contentShape(Rectangle())
                     }
@@ -1543,7 +1543,7 @@ private struct FavoriteTopBannerView: View {
                 }
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(10))
-                .hqEditorialCard(.card, softOverBackdrop: true)
+                .inkBotEditorialCard(.card, softOverBackdrop: true)
                 .padding(.horizontal, dp(16))
                 .padding(.top, dp(8))
                 .padding(.bottom, dp(2))

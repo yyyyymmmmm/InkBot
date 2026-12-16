@@ -1,11 +1,11 @@
 // [a11y] The one place that knows the accessibility settings (spec 3x-a11y §2.1). Every call site reads
-// `HQAccessibility.current` (or `HQMotion.reduced`), never `UIAccessibility.is…` directly: the DEBUG launch
+// `InkBotAccessibility.current` (or `InkBotMotion.reduced`), never `UIAccessibility.is…` directly: the DEBUG launch
 // overrides below only work that way, and a lint test (Tests/Accessibility/A11yLintTests.swift) keeps it so.
 
 import UIKit
 import os
 
-enum HQAccessibility {
+enum InkBotAccessibility {
     struct Settings: Equatable, Sendable {
         var reduceMotion = false
         var reduceTransparency = false
@@ -22,12 +22,12 @@ enum HQAccessibility {
         var isLargeAccessibilitySize: Bool { contentSize.isAccessibilityCategory && contentSize != .accessibilityMedium }
     }
 
-    static let didChange = Notification.Name("HQAccessibility.didChange")
+    static let didChange = Notification.Name("InkBotAccessibility.didChange")
 
     /// The simulator's command line can set only the text size and Increase Contrast, so DEBUG builds take
-    /// `-HQA11yReduceMotion YES`, `-HQA11yReduceTransparency YES`, `-HQA11yBoldText YES`, `-HQA11yButtonShapes YES`,
-    /// `-HQA11yVoiceOver YES` and `-HQA11yContrast YES`. A set override forces the setting on; it never turns a real
-    /// setting off. `-HQA11yVoiceOver` changes only the app's own VoiceOver-dependent behaviour; it cannot make the
+    /// `-InkBotA11yReduceMotion YES`, `-InkBotA11yReduceTransparency YES`, `-InkBotA11yBoldText YES`, `-InkBotA11yButtonShapes YES`,
+    /// `-InkBotA11yVoiceOver YES` and `-InkBotA11yContrast YES`. A set override forces the setting on; it never turns a real
+    /// setting off. `-InkBotA11yVoiceOver` changes only the app's own VoiceOver-dependent behaviour; it cannot make the
     /// system speak.
     struct Overrides: Equatable, Sendable {
         var reduceMotion = false, reduceTransparency = false, boldText = false, buttonShapes = false
@@ -35,12 +35,12 @@ enum HQAccessibility {
 
         nonisolated static func parse(_ defaults: UserDefaults) -> Overrides {
             #if DEBUG
-            return Overrides(reduceMotion: defaults.bool(forKey: "HQA11yReduceMotion"),
-                             reduceTransparency: defaults.bool(forKey: "HQA11yReduceTransparency"),
-                             boldText: defaults.bool(forKey: "HQA11yBoldText"),
-                             buttonShapes: defaults.bool(forKey: "HQA11yButtonShapes"),
-                             voiceOver: defaults.bool(forKey: "HQA11yVoiceOver"),
-                             contrast: defaults.bool(forKey: "HQA11yContrast"))
+            return Overrides(reduceMotion: defaults.bool(forKey: "InkBotA11yReduceMotion"),
+                             reduceTransparency: defaults.bool(forKey: "InkBotA11yReduceTransparency"),
+                             boldText: defaults.bool(forKey: "InkBotA11yBoldText"),
+                             buttonShapes: defaults.bool(forKey: "InkBotA11yButtonShapes"),
+                             voiceOver: defaults.bool(forKey: "InkBotA11yVoiceOver"),
+                             contrast: defaults.bool(forKey: "InkBotA11yContrast"))
             #else
             return Overrides()
             #endif
@@ -69,7 +69,7 @@ enum HQAccessibility {
     }
 
     /// The font asked whether the system has made its fonts heavier: the app's 17 pt text.
-    nonisolated static var boldProbeFont: UIFont { HQFont.boldProbe }
+    nonisolated static var boldProbeFont: UIFont { InkBotFont.boldProbe }
 
     nonisolated private static var live: Flags {
         if !primed.withLock({ $0 }), Thread.isMainThread { MainActor.assumeIsolated { sync() } }
@@ -94,17 +94,17 @@ enum HQAccessibility {
     }
     nonisolated static var voiceOver: Bool { overrides.voiceOver || live.voiceOver }
     static var increaseContrast: Bool { overrides.contrast || UIAccessibility.isDarkerSystemColorsEnabled }
-    /// [Mac AAA 2026-11-16] Differentiate Without Colour (`-HQA11yWithoutColour YES` in DEBUG builds).
+    /// [Mac AAA 2026-11-16] Differentiate Without Colour (`-InkBotA11yWithoutColour YES` in DEBUG builds).
     static var differentiateWithoutColour: Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQA11yWithoutColour") { return true }
+        if UserDefaults.standard.bool(forKey: "InkBotA11yWithoutColour") { return true }
         #endif
         return UIAccessibility.shouldDifferentiateWithoutColor
     }
-    /// On/Off Labels (`-HQA11yOnOffLabels YES` in DEBUG builds): a switch the app draws itself draws its I and O.
+    /// On/Off Labels (`-InkBotA11yOnOffLabels YES` in DEBUG builds): a switch the app draws itself draws its I and O.
     static var onOffLabels: Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQA11yOnOffLabels") { return true }
+        if UserDefaults.standard.bool(forKey: "InkBotA11yOnOffLabels") { return true }
         #endif
         return UIAccessibility.isOnOffSwitchLabelsEnabled
     }
@@ -162,9 +162,9 @@ enum HQAccessibility {
             })
         }
         #if DEBUG
-        HQTestQuit.installIfAsked()
+        InkBotTestQuit.installIfAsked()
         tokens.append(NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { HQA11yAudit.install() }
+            MainActor.assumeIsolated { InkBotA11yAudit.install() }
         })
         #endif
     }
@@ -189,8 +189,8 @@ enum HQAccessibility {
 extension UISheetPresentationController {
     /// R4 (spec 3x-a11y §4.2): a sheet that offers a shorter detent opens large at accessibility text sizes (the
     /// web's memo and Talk sheets do, HermesVoice.swift:120-126,669-672). The other detents stay available.
-    func hqPreferLargeAtAccessibilitySizes() {
-        guard HQAccessibility.current.isAccessibilitySize else { return }
+    func inkBotPreferLargeAtAccessibilitySizes() {
+        guard InkBotAccessibility.current.isAccessibilitySize else { return }
         if !detents.contains(where: { $0.identifier == .large }) { detents.append(.large()) }
         selectedDetentIdentifier = .large
     }

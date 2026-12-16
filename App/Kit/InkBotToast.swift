@@ -5,7 +5,7 @@
 //   - one look: the interactive glass capsule (a rounded card at two lines), the subheadline words, the tint action;
 //   - one place: bottom centre, 8 pt above whatever is at the foot — the tab bar (or the Desktop Look's docked bar), a
 //     chat's message box, the keys, else the safe area — and `lift` above a sheet's own button row;
-//   - one clock (`HQToast.seconds`): 2 s for a short word, 3 s for a sentence, 5 s for a long one, 4 s with an action,
+//   - one clock (`InkBotToast.seconds`): 2 s for a short word, 3 s for a sentence, 5 s for a long one, 4 s with an action,
 //     at least 8 s at accessibility text sizes; held while touched, pointed at or VoiceOver-focused.
 // `MenusHUD`, `PagesHUD` and `PageNoticeHost` are thin forwarders to it. A short notice goes above any recovery
 // action in its window. The chat's own notice (`ChatNoticeToast`) wears the same look and clock. Connection banners and
@@ -65,21 +65,21 @@ nonisolated struct UndoPillClock: Equatable, Sendable {
 }
 
 /// The Undo pill is the toast with Undo (call sites and tests keep its name).
-typealias UndoPill = HQToast
+typealias UndoPill = InkBotToast
 
 /// The toast's look, worn also by the chat's notice under its title (`ChatNoticeToast`).
-enum HQToastLook {
+enum InkBotToastLook {
     /// The words.
-    static var font: UIFont { HQFont.preferred(.subheadline) }
+    static var font: UIFont { InkBotFont.preferred(.subheadline) }
     /// The action's word (Undo, Show), in the tint.
-    static var actionFont: UIFont { HQFont.preferred(.subheadline).withWeight(.semibold) }
+    static var actionFont: UIFont { InkBotFont.preferred(.subheadline).withWeight(.semibold) }
     /// Above and below the words.
     static var vertical: CGFloat { dp(10) }
     /// Before the words and after the last thing in the row.
     static var side: CGFloat { dp(20) }
 }
 
-final class HQToast: UIView {
+final class InkBotToast: UIView {
     /// How long a toast stays: by its words (`seconds(for:)`), a given time, or until it is taken down.
     enum Duration: Equatable {
         case auto
@@ -104,33 +104,33 @@ final class HQToast: UIView {
     /// The clock's "now" (tests replace it).
     static var now: () -> Date = { Date() }
     // Hosts own their toasts. Keep only weak references here so closing a window releases its pending work.
-    private struct Reference { weak var toast: HQToast? }
+    private struct Reference { weak var toast: InkBotToast? }
     private static var active: [Reference] = []
-    private static var presentations: [HQToast] {
+    private static var presentations: [InkBotToast] {
         active.removeAll { $0.toast == nil }
         return active.compactMap(\.toast)
     }
 
     /// The last window's recovery action takes precedence over a short acknowledgement beside it.
-    static var current: HQToast? {
+    static var current: InkBotToast? {
         guard let last = presentations.last, let view = last.superview else { return nil }
         return recovery(in: view) ?? last
     }
 
-    private static func local(to view: UIView) -> [HQToast] {
+    private static func local(to view: UIView) -> [InkBotToast] {
         presentations.filter { toast in
             if let window = view.window { return toast.window === window }
             return toast.superview === view
         }
     }
 
-    static func recovery(in view: UIView) -> HQToast? {
+    static func recovery(in view: UIView) -> InkBotToast? {
         local(to: view).last { $0.undoable }
     }
 
     private static func isKey(_ window: UIWindow) -> Bool {
         #if targetEnvironment(macCatalyst)
-        return window.hqIsAppKitKey
+        return window.inkBotIsAppKitKey
         #else
         return window.isKeyWindow
         #endif
@@ -149,7 +149,7 @@ final class HQToast: UIView {
     /// The glass is a 22 pt card (two lines), not a capsule: the Mac's backing follows its shape.
     private var roundedCard = false
     private let label = UILabel()
-    private let button = UIButton(type: .system).hqPad()
+    private let button = UIButton(type: .system).inkBotPad()
     private let dot = UILabel()
     /// The symbol before the words ("checkmark" on "Copied").
     private var symbolView: UIImageView?
@@ -189,7 +189,7 @@ final class HQToast: UIView {
     static func show(_ text: String, symbol: String? = nil, detail: String? = nil,
                      action: (title: String, run: () -> Void)? = nil, duration: Duration = .auto,
                      in host: UIViewController?, lift: CGFloat = 0, identifier: String? = nil,
-                     onExpire: (() -> Void)? = nil) -> HQToast? {
+                     onExpire: (() -> Void)? = nil) -> InkBotToast? {
         present(text, symbol: symbol, wayBack: nil, showsWayBack: false, detail: detail, actionTitle: action?.title,
                 duration: duration, in: host, lift: lift, identifier: identifier, onAction: action?.run, onExpire: onExpire)
     }
@@ -198,20 +198,20 @@ final class HQToast: UIView {
     @discardableResult
     static func show(_ text: String, symbol: String? = nil, detail: String? = nil,
                      action: (title: String, run: () -> Void)? = nil, duration: Duration = .auto,
-                     over view: UIView?, lift: CGFloat = 0, identifier: String? = nil) -> HQToast? {
+                     over view: UIView?, lift: CGFloat = 0, identifier: String? = nil) -> InkBotToast? {
         show(text, symbol: symbol, detail: detail, action: action, duration: duration, in: controller(for: view), lift: lift,
              identifier: identifier)
     }
 
     /// Shared Copy acknowledgement for controls without their own feedback. No host uses the key window.
     @discardableResult
-    static func copied(_ text: String = String(localized: "Copied"), in host: UIViewController? = nil, lift: CGFloat = 0) -> HQToast? {
+    static func copied(_ text: String = String(localized: "Copied"), in host: UIViewController? = nil, lift: CGFloat = 0) -> InkBotToast? {
         show(text, symbol: "checkmark", in: host ?? frontController(), lift: lift, identifier: "toast.copied")
     }
 
     /// `copied` over the screen `view` belongs to.
     @discardableResult
-    static func copied(_ text: String = String(localized: "Copied"), over view: UIView?) -> HQToast? {
+    static func copied(_ text: String = String(localized: "Copied"), over view: UIView?) -> InkBotToast? {
         copied(text, in: controller(for: view) ?? frontController())
     }
 
@@ -244,7 +244,7 @@ final class HQToast: UIView {
                      actionTitle: String = String(localized: "Undo"), duration: TimeInterval = 4, in host: UIViewController?,
                      showsUndo: Bool = true,   // [groups] false: a plain notice ("“Launch Room” was deleted.")
                      onExpire: (() -> Void)? = nil,
-                     onUndo: @escaping () -> Void) -> HQToast? {
+                     onUndo: @escaping () -> Void) -> InkBotToast? {
         present(label, symbol: nil, wayBack: wayBack, showsWayBack: showsWayBack, detail: detail,
                 actionTitle: showsUndo ? actionTitle : nil, duration: .seconds(duration), in: host, lift: 0, identifier: nil,
                 onAction: onUndo, onExpire: onExpire)
@@ -252,7 +252,7 @@ final class HQToast: UIView {
 
     private static func present(_ text: String, symbol: String?, wayBack: String?, showsWayBack: Bool, detail: String?,
                                 actionTitle: String?, duration asked: Duration, in host: UIViewController?, lift: CGFloat,
-                                identifier: String?, onAction: (() -> Void)?, onExpire: (() -> Void)?) -> HQToast? {
+                                identifier: String?, onAction: (() -> Void)?, onExpire: (() -> Void)?) -> InkBotToast? {
         let origin = host
         guard let (host, view, paneBar) = target(in: host) else { onExpire?(); return nil }
         // [Mac AAA rest 2026-11-17] Asked to show over a chat itself (or its pane's stack, or the tab whose chat is in
@@ -279,14 +279,14 @@ final class HQToast: UIView {
         case .untilDismissed: duration = 0
         }
         #if DEBUG
-        // [sessions-m9] UI tests (`-HQDebugUndoSeconds 30`): a busy simulator can take longer than the pill lasts to
-        // answer the queries a test makes before it presses Undo. `-HQDebugHUDSeconds` / `-HQPagesHUDSeconds`: the
+        // [sessions-m9] UI tests (`-InkBotDebugUndoSeconds 30`): a busy simulator can take longer than the pill lasts to
+        // answer the queries a test makes before it presses Undo. `-InkBotDebugHUDSeconds` / `-InkBotPagesHUDSeconds`: the
         // same for a toast without an action (the old HUDs' keys).
         let defaults = UserDefaults.standard
-        duration = max(duration, defaults.double(forKey: actionTitle != nil ? "HQDebugUndoSeconds" : "HQDebugHUDSeconds"))
-        if actionTitle == nil { duration = max(duration, defaults.double(forKey: "HQPagesHUDSeconds")) }
+        duration = max(duration, defaults.double(forKey: actionTitle != nil ? "InkBotDebugUndoSeconds" : "InkBotDebugHUDSeconds"))
+        if actionTitle == nil { duration = max(duration, defaults.double(forKey: "InkBotPagesHUDSeconds")) }
         #endif
-        let pill = HQToast(label: text, symbol: symbol, wayBack: wayBack, showsWayBack: showsWayBack, detail: detail,
+        let pill = InkBotToast(label: text, symbol: symbol, wayBack: wayBack, showsWayBack: showsWayBack, detail: detail,
                            actionTitle: actionTitle ?? String(localized: "Undo"), duration: duration, showsUndo: actionTitle != nil,
                            onUndo: onAction ?? {})
         pill.notice = notice
@@ -323,8 +323,8 @@ final class HQToast: UIView {
         }
     }
 
-    private static func position(_ pill: HQToast, in host: UIViewController, view: UIView, messageBar: UIView?,
-                                 lift: CGFloat, above existing: [HQToast]) {
+    private static func position(_ pill: InkBotToast, in host: UIViewController, view: UIView, messageBar: UIView?,
+                                 lift: CGFloat, above existing: [InkBotToast]) {
         pill.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(pill)
         for recovery in existing where !recovery.button.isHidden && recovery.superview === view {
@@ -406,15 +406,15 @@ final class HQToast: UIView {
         #if targetEnvironment(macCatalyst)
         // [Mac AAA 2026-11-17] The page's colour under the glass, as the Find bar's: over a dark message the glass alone
         // took its colour and let its words read through. The glass keeps its rim and sheen on top.
-        backgroundColor = HQPalette.page
+        backgroundColor = InkBotPalette.page
         layer.cornerCurve = .continuous
         #endif
         addSubview(glass)
         glass.translatesAutoresizingMaskIntoConstraints = false
         label.text = text
-        label.font = HQToastLook.font
+        label.font = InkBotToastLook.font
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = HQPalette.label
+        label.textColor = InkBotPalette.label
         label.numberOfLines = 2
         label.isAccessibilityElement = true
         // [keys] 2026-11-14: a full stop between the parts only where one doesn't end its own sentence (the way back
@@ -423,10 +423,10 @@ final class HQToast: UIView {
         announcement = BotList.spoken([text, wayBack, detail].compactMap { $0 })
         var config = UIButton.Configuration.plain()
         config.title = actionTitle
-        config.baseForegroundColor = HQPalette.tintText
+        config.baseForegroundColor = InkBotPalette.tintText
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var next = attributes
-            next.font = HQToastLook.actionFont
+            next.font = InkBotToastLook.actionFont
             return next
         }
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(10), leading: dp(8), bottom: dp(10), trailing: dp(14))
@@ -439,7 +439,7 @@ final class HQToast: UIView {
             let rtl = button.effectiveUserInterfaceLayoutDirection == .rightToLeft
             let rect = box.inset(by: UIEdgeInsets(top: dp(6), left: rtl ? 8 : 2, bottom: dp(6), right: rtl ? 2 : 8))
             guard rect.width > 0, rect.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
         }
         // A long name wraps the words; "Undo" keeps its width.
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -449,8 +449,8 @@ final class HQToast: UIView {
         label.setContentCompressionResistancePriority(.required - 1, for: .horizontal)
         button.addAction(UIAction { [weak self] _ in self?.undo() }, for: .primaryActionTriggered)
         dot.text = "·"
-        dot.textColor = HQPalette.label3
-        dot.font = HQFont.preferred(.subheadline)
+        dot.textColor = InkBotPalette.label3
+        dot.font = InkBotFont.preferred(.subheadline)
         dot.isAccessibilityElement = false
         dot.setContentCompressionResistancePriority(.required, for: .horizontal)
         dot.setContentHuggingPriority(.required, for: .horizontal)
@@ -464,9 +464,9 @@ final class HQToast: UIView {
             let under = lines.map { line -> UILabel in
                 let lineLabel = UILabel()
                 lineLabel.text = line.text
-                lineLabel.font = HQFont.preferred(.footnote)
+                lineLabel.font = InkBotFont.preferred(.footnote)
                 lineLabel.adjustsFontForContentSizeCategory = true
-                lineLabel.textColor = HQPalette.label2
+                lineLabel.textColor = InkBotPalette.label2
                 lineLabel.numberOfLines = 0
                 // Over the row's own rule for wrapping text (the words at most half its width, priority 950); it
                 // wraps at the width `wrapLines` gives it instead.
@@ -488,7 +488,7 @@ final class HQToast: UIView {
         var leading: [UIView] = []
         if let symbol {
             let image = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(textStyle: .subheadline, scale: .medium)))
-            image.tintColor = HQPalette.tintText
+            image.tintColor = InkBotPalette.tintText
             image.contentMode = .center
             image.isAccessibilityElement = false
             image.setContentHuggingPriority(.required, for: .horizontal)
@@ -502,8 +502,8 @@ final class HQToast: UIView {
         row.spacing = dp(6)
         if showsUndo && !DeviceWord.isMac {
             NSLayoutConstraint.activate([
-                button.widthAnchor.constraint(greaterThanOrEqualToConstant: HQButtonMetrics.touchHeight),
-                button.heightAnchor.constraint(greaterThanOrEqualToConstant: HQButtonMetrics.touchHeight),
+                button.widthAnchor.constraint(greaterThanOrEqualToConstant: InkBotButtonMetrics.touchHeight),
+                button.heightAnchor.constraint(greaterThanOrEqualToConstant: InkBotButtonMetrics.touchHeight),
             ])
         }
         if let symbolView { row.setCustomSpacing(dp(8), after: symbolView) }
@@ -511,8 +511,8 @@ final class HQToast: UIView {
             dot.isHidden = true
             button.isHidden = true
             row.isLayoutMarginsRelativeArrangement = true
-            row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: HQToastLook.vertical, leading: 0,
-                                                                   bottom: HQToastLook.vertical, trailing: HQToastLook.side)
+            row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: InkBotToastLook.vertical, leading: 0,
+                                                                   bottom: InkBotToastLook.vertical, trailing: InkBotToastLook.side)
         }
         row.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(row)
@@ -523,7 +523,7 @@ final class HQToast: UIView {
             glass.trailingAnchor.constraint(equalTo: trailingAnchor),
             row.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
             row.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
-            row.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: HQToastLook.side),
+            row.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: InkBotToastLook.side),
             row.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
             heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)),
         ])
@@ -573,7 +573,7 @@ final class HQToast: UIView {
 
     /// [keys] 2026-11-14 (Mac full pass, round 3): the pill on show whose Undo Edit › Undo (⌘Z) runs. Edit › Undo was
     /// dimmed after Archive in Sessions: nothing had the keyboard, so the menu asked only the app, which had no undo.
-    static var menuUndo: HQToast? {
+    static var menuUndo: InkBotToast? {
         presentations.last { pill in
             guard pill.isOnShow, pill.undoable, pill.onUndo != nil, let window = pill.window else { return false }
             return isKey(window)
@@ -591,7 +591,7 @@ final class HQToast: UIView {
         button.accessibilityLabel = announcement
         undoName = String(localized: "Delete Chats")
         wrapLines(within: view.bounds.width - dp(32))
-        if announced { HQAnnounce.say(announcement) }
+        if announced { InkBotAnnounce.say(announcement) }
         let holds = clock.holds
         clock = UndoPillClock(duration: originalDuration, accessibilitySize: traitCollection.preferredContentSizeCategory.isAccessibilityCategory)
         for hold in holds { clock.hold(hold, now: Self.now()) }
@@ -671,8 +671,8 @@ final class HQToast: UIView {
         if away, !clock.holds.contains(.away) {
             clock.hold(.away, now: Self.now())
             timer?.invalidate(); timer = nil
-            guard !HQMotion.reduced else { isHidden = true; return }
-            UIView.animate(withDuration: HQMotion.fade, animations: { self.alpha = 0 }, completion: { _ in   // motion-ok: a fade
+            guard !InkBotMotion.reduced else { isHidden = true; return }
+            UIView.animate(withDuration: InkBotMotion.fade, animations: { self.alpha = 0 }, completion: { _ in   // motion-ok: a fade
                 if self.clock.holds.contains(.away) { self.isHidden = true }
             })
         } else if !away, clock.holds.contains(.away) {
@@ -686,11 +686,11 @@ final class HQToast: UIView {
     private func appear() {
         alpha = 0
         transform = CGAffineTransform(translationX: 0, y: 12)
-        UIView.animate(withDuration: HQMotion.reduced ? 0.01 : 0.28, delay: 0, options: [.curveEaseOut]) {
+        UIView.animate(withDuration: InkBotMotion.reduced ? 0.01 : 0.28, delay: 0, options: [.curveEaseOut]) {
             self.alpha = 1
             self.transform = .identity
         }
-        if !announced { announced = true; HQAnnounce.say(announcement) }   // once, not again after a wait
+        if !announced { announced = true; InkBotAnnounce.say(announcement) }   // once, not again after a wait
         resumeClock()
     }
 
@@ -767,12 +767,12 @@ final class HQToast: UIView {
         finish()
         // Gone without its action used: a change that waited for this runs now (once).
         if let expire = onExpire { onExpire = nil; expire() }
-        guard animated, !HQMotion.reduced, !isHidden else { removeFromSuperview(); return }
-        UIView.animate(withDuration: HQMotion.fade, animations: { self.alpha = 0 }, completion: { _ in self.removeFromSuperview() })
+        guard animated, !InkBotMotion.reduced, !isHidden else { removeFromSuperview(); return }
+        UIView.animate(withDuration: InkBotMotion.fade, animations: { self.alpha = 0 }, completion: { _ in self.removeFromSuperview() })
     }
 }
 
-extension HQToast: UIGestureRecognizerDelegate {
+extension InkBotToast: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }

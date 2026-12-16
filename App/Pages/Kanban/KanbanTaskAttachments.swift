@@ -28,10 +28,10 @@ extension KanbanTaskModel {
     func chooseFile() {
         guard let controller, !uploading else { return }
         #if DEBUG
-        // UI tests (`-HQPagesSeedFile brief.pdf [-HQPagesSeedFileMB 30]`): the Files picker runs in another process, so
+        // UI tests (`-InkBotPagesSeedFile brief.pdf [-InkBotPagesSeedFileMB 30]`): the Files picker runs in another process, so
         // Choose File hands over a file made here instead.
-        if let name = UserDefaults.standard.string(forKey: "HQPagesSeedFile"), !name.isEmpty {
-            let megabytes = UserDefaults.standard.integer(forKey: "HQPagesSeedFileMB")
+        if let name = UserDefaults.standard.string(forKey: "InkBotPagesSeedFile"), !name.isEmpty {
+            let megabytes = UserDefaults.standard.integer(forKey: "InkBotPagesSeedFileMB")
             let url = FileManager.default.temporaryDirectory.appending(path: "seed-" + UUID().uuidString)
             let content = megabytes > 0 ? Data(count: megabytes * 1024 * 1024) : Data("A seeded file for the task.\n".utf8)
             try? content.write(to: url)
@@ -142,7 +142,7 @@ struct KanbanAddAttachmentRow: View {
             VStack(alignment: .leading, spacing: dp(8)) {
                 HStack(spacing: dp(12)) {
                     ProgressView()
-                    Text("Adding…").font(Font.hq(.body)).foregroundStyle(Color.hqLabel2)
+                    Text("Adding…").font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
                 }
                 if let progress = model.uploadProgress {
                     ProgressView(value: progress).accessibilityLabel("Upload progress")
@@ -158,13 +158,13 @@ struct KanbanAddAttachmentRow: View {
             } label: {
                 HStack(spacing: panel ? dp(10) : dp(12)) {
                     Image(systemName: "plus.circle.fill")
-                        .font(panel ? Font.hq(.body) : Font.hq(.title3))
-                        .foregroundStyle(Color.hqTint)
+                        .font(panel ? Font.inkBot(.body) : Font.inkBot(.title3))
+                        .foregroundStyle(Color.inkBotTint)
                         .frame(width: panel ? dp(24) : dp(28), height: panel ? dp(24) : dp(28))
                         .accessibilityHidden(true)
                     Text("Add Attachment")
-                        .font(panel ? Font.hqWeighted(InspectorLook.textFont, .medium) : Font.hq(.subheadline, weight: .medium))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(panel ? Font.inkBotWeighted(InspectorLook.textFont, .medium) : Font.inkBot(.subheadline, weight: .medium))
+                        .foregroundStyle(Color.inkBotTintText)
                 }
                 // The whole row opens the menu, not only its words.
                 .frame(maxWidth: .infinity, alignment: .leading)

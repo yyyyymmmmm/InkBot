@@ -542,7 +542,7 @@ public static class GroupManageFeature
                 chips.Children.Add(new Border
                 {
                     Child = chipBody, CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 3, 10, 3),
-                    Background = ThemeBrushes.Get("HQBotBubbleBrush"),
+                    Background = ThemeBrushes.Get("InkBotBotBubbleBrush"),
                 });
             }
             chipsScroll.Visibility = picked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

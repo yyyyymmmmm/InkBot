@@ -98,10 +98,10 @@ nonisolated struct LastGatewayHint: Codable, Equatable, Sendable {
 
 extension AccountStorage {
     /// The check off the main thread (launch, after a sign-in, before a gateway switch). In DEBUG
-    /// `-HQDebugStorageFailure YES` makes it fail, and `-HQDebugStorageFailure switch` only before a gateway switch.
+    /// `-InkBotDebugStorageFailure YES` makes it fail, and `-InkBotDebugStorageFailure switch` only before a gateway switch.
     static func checkOffMain(_ account: GatewayAccount, switching: Bool = false) async throws(AccountStorageError) {
         #if DEBUG
-        let hook = UserDefaults.standard.string(forKey: "HQDebugStorageFailure")
+        let hook = UserDefaults.standard.string(forKey: "InkBotDebugStorageFailure")
         if hook == "YES" || (switching && hook == "switch") { throw AccountStorageError(path: "debug") }
         #endif
         let failure = await Task.detached(priority: .userInitiated) { () -> AccountStorageError? in

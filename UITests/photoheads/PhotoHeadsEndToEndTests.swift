@@ -103,7 +103,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         let before = a.gets()
         let rosters = a.count("profiles.list")
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(cell(app, "ivy").waitForExistence(timeout: 25), "the saved sign-in opens the list with no gateway")
         XCTAssertTrue(waitUntil(timeout: 6) { self.rowShows(app, "ivy", .photoA) }, "photo A from this phone's own copy")
@@ -418,7 +418,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     // MARK: - P13 Move and Scale, and its loading state
 
     @MainActor func testP13_MoveAndScaleAndItsLoadingState() throws {
-        let app = launch(pick: ["portrait.jpg"], arguments: ["-HQDebugBotPhotoDelay", "6"])
+        let app = launch(pick: ["portrait.jpg"], arguments: ["-InkBotDebugBotPhotoDelay", "6"])
         openEditBot(app, "notes")
         pickPhoto(app)
         let stage = app.descendants(matching: .any)["photo-framer.stage"]
@@ -768,7 +768,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
 
     @MainActor func testP21_TheReplyPeekShowsThePhoto() throws {
         try a.control("/__photoheads/reply-delay", ["seconds": 12])
-        let app = launch(arguments: ["-HQDebugPeekHold", "YES"])
+        let app = launch(arguments: ["-InkBotDebugPeekHold", "YES"])
         XCTAssertTrue(waitUntil(timeout: 40) { self.rowShows(app, "ivy", .photoA) })
         cell(app, "ivy").tap()
         let field = app.textViews["composer.text"]
@@ -955,8 +955,8 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     @MainActor func testS2_NoGatewayOnSaveThenTryAgain() throws {
         // The upload's own wait is 30 s (`BotPhotoTiming.uploadTimeout`: the unit test `theUploadWaitIsThirtySeconds`
         // pins the number and `aNewPhotoGoesUpFirstThenItsKindInOneConfigure` that the upload is sent with it). Here
-        // it is 5 s (`-HQDebugUploadTimeout`), so the test can hold the alert to a narrow window instead of a wide one.
-        let app = launch(pick: ["portrait.jpg"], arguments: ["-HQDebugUploadTimeout", "5"])
+        // it is 5 s (`-InkBotDebugUploadTimeout`), so the test can hold the alert to a narrow window instead of a wide one.
+        let app = launch(pick: ["portrait.jpg"], arguments: ["-InkBotDebugUploadTimeout", "5"])
         XCTAssertTrue(waitUntil(timeout: 40) { self.a.gets() >= 8 })
         openEditBot(app, "ivy")
         stagePhoto(app)
@@ -1100,7 +1100,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         try Data(repeating: 7, count: 64 * 1024).write(to: picks.appendingPathComponent("left-by-a-closed-pick.jpg"))
         XCTAssertEqual(AppFiles.pickLeftovers(), ["left-by-a-closed-pick.jpg"])
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(cell(app, "ivy").waitForExistence(timeout: 25))
         XCTAssertTrue(waitUntil(timeout: 8) { self.rowShows(app, "ivy", .photoA) }, "Ivy still wears photo A")
@@ -1151,7 +1151,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     var appearanceArguments: [String] {
         let environment = ProcessInfo.processInfo.environment
         return (environment["HQN_SHOTS_DARK"] == "1" ? ["-hqn.appearance", "dark"] : [])
-            + (environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-HQDebugDesktopLook", "YES"] : [])
+            + (environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-InkBotDebugDesktopLook", "YES"] : [])
     }
 
     /// A clean phone signed in to a fixture (the sign-in comes from the launch environment: no typing, no "Save
@@ -1159,8 +1159,8 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     @MainActor func launch(_ fixture: PhotoFixture? = nil, pick: [String] = [], arguments: [String] = []) -> XCUIApplication {
         let gateway = fixture ?? a!
         let app = XCUIApplication()
-        var all = ["-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES"] + appearanceArguments + arguments
-        if !pick.isEmpty { all += ["-HQDebugBotPhoto", pick.map { (media as NSString).appendingPathComponent($0) }.joined(separator: ",")] }
+        var all = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES"] + appearanceArguments + arguments
+        if !pick.isEmpty { all += ["-InkBotDebugBotPhoto", pick.map { (media as NSString).appendingPathComponent($0) }.joined(separator: ",")] }
         app.launchArguments = all
         app.launchEnvironment = ["HQN_SIGNIN_URL": gateway.url, "HQN_SIGNIN_USERNAME": gateway.username, "HQN_SIGNIN_PASSWORD": gateway.password]
         app.launch()

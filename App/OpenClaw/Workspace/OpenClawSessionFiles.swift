@@ -252,25 +252,25 @@ struct OpenClawSessionFilesTab: View {
         } label: {
             HStack(spacing: dp(10)) {
                 Image(systemName: file.isDirectory ? "folder" : "doc")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(file.activity == nil ? Color.hqLabel2 : OCColor.accentText)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(file.activity == nil ? Color.inkBotLabel2 : OCColor.accentText)
                     .frame(width: dp(20))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(label)
                         .font(OCLook.mono)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     if !detail.isEmpty {
-                        Text(detail).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                        Text(detail).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if file.isDirectory {
                     Image(systemName: "chevron.forward")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityHidden(true)
                 }
             }
@@ -293,7 +293,7 @@ struct OpenClawSessionFilesTab: View {
                 HStack(spacing: dp(8)) {
                     Text(editor.path)
                         .font(OCLook.mono)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -329,8 +329,8 @@ private struct OpenClawSessionFilePreview: View {
             if !file.editable { OCHint(String(localized: "Read-only preview")) }
             ScrollView {
                 Text(file.content)
-                    .font(Font.hqSystem(.footnote, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.footnote, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(dp(10))
@@ -353,7 +353,7 @@ struct OpenClawSessionFileSheet: View {
                         OCNotice(error, tone: .bad)
                         Button("Copy Edits") {
                             UIPasteboard.general.string = file.content
-                            HQToast.copied()
+                            InkBotToast.copied()
                         }
                         .ocButton()
                     }
@@ -362,8 +362,8 @@ struct OpenClawSessionFileSheet: View {
                             get: { model.openFile?.content ?? "" },
                             set: { model.openFile?.content = $0 }
                         ))
-                        .font(Font.hqSystem(.footnote, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotSystem(.footnote, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .scrollContentBackground(.hidden)

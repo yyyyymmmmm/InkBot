@@ -50,7 +50,7 @@ def is_comment_line(line: str) -> bool:
 RE_FIXED_FONT = re.compile(
     r"(\.system\(size:|systemFont\(ofSize:|monospacedSystemFont\(ofSize:|monospacedDigitSystemFont\(ofSize:)\s*[0-9]"
 )
-FIXED_FONT_ALLOWED = ("UIFontMetrics", "HQFont", "a11y-font-ok", "pointSize", "scaledValue")
+FIXED_FONT_ALLOWED = ("UIFontMetrics", "InkBotFont", "a11y-font-ok", "pointSize", "scaledValue")
 
 RE_DIRECT_A11Y_SETTING = re.compile(
     r"UIAccessibility\.(is[A-Z][A-Za-z]+Enabled|is[A-Z][A-Za-z]+Running|buttonShapesEnabled|prefersCrossFadeTransitions)"
@@ -60,8 +60,8 @@ RE_DIRECT_A11Y_ANNOUNCE = re.compile(r"UIAccessibility\.post\(notification:\s*\.
 RE_MOTION = re.compile(
     r"UIView\.animate|UIView\.transition|UIViewPropertyAnimator\(|withAnimation\(|withAnimation \{|\.animation\(|CASpringAnimation\(|CABasicAnimation\(|CAKeyframeAnimation\(|CADisplayLink\(|\.transition\("
 )
-RE_MOTION_TOKEN = re.compile(r"HQMotion\.(hover|quick|fade|pane|move)\b")
-MOTION_GUARDS = ("HQMotion", "hqMotion", "reduced", "reduceMotion", "ReduceMotion", "motion-ok")
+RE_MOTION_TOKEN = re.compile(r"InkBotMotion\.(hover|quick|fade|pane|move)\b")
+MOTION_GUARDS = ("InkBotMotion", "inkBotMotion", "reduced", "reduceMotion", "ReduceMotion", "motion-ok")
 
 RE_SPOKEN_LABEL = re.compile(r'accessibility(Label|Hint|Value)\s*(=|\()\s*(Text\()?"([^"\\]*)"')
 RE_DOTTED_ID = re.compile(r"^[a-z0-9]+(\.[a-z0-9]+)+$")
@@ -91,15 +91,15 @@ RE_RAW_FONT_PATTERNS = [
 RE_RAW_GLASS = re.compile(
     r"Configuration\.(glass|prominentGlass|clearGlass|prominentClearGlass)\(\)|\.glassEffect\(|\.buttonStyle\(\.glass"
 )
-# [segments] A raw UIKit one too: the app's twin is HQSegmentedControl (App/Kit/HQSegments.swift).
+# [segments] A raw UIKit one too: the app's twin is InkBotSegmentedControl (App/Kit/InkBotSegments.swift).
 RE_SEGMENTED_PICKER = re.compile(r"\.pickerStyle\(\.segmented\)|(?<!\w)UISegmentedControl\(items:")
-RE_GLASS_SHEET_MARKER = re.compile(r"ChatSheet\.wrap\(|MenusSheet\.wrap\(|hqGlassPage\(\)")
+RE_GLASS_SHEET_MARKER = re.compile(r"ChatSheet\.wrap\(|MenusSheet\.wrap\(|inkBotGlassPage\(\)")
 RE_OPAQUE_SHEET_ON_GLASS = re.compile(
-    r"hqOpaqueGroupedPage\(\)|(?:ackgroundColor|\.background\()\s*=?\s*(?:HQPalette\.groupedPage|Color\.hqGroupedPage)\b"
+    r"inkBotOpaqueGroupedPage\(\)|(?:ackgroundColor|\.background\()\s*=?\s*(?:InkBotPalette\.groupedPage|Color\.inkBotGroupedPage)\b"
 )
-RE_OPAQUE_PAGE = re.compile(r"hqOpaqueGroupedPage\(\)")
+RE_OPAQUE_PAGE = re.compile(r"inkBotOpaqueGroupedPage\(\)")
 RE_HALF_HEIGHT_GLASS_OK = re.compile(
-    r"hqGlassPage\(|hqGlassTrait\(\)|hqGlassSheetPage\(\)|ChatSheet\.wrap\(|MenusSheet\.wrap\("
+    r"inkBotGlassPage\(|inkBotGlassTrait\(\)|inkBotGlassSheetPage\(\)|ChatSheet\.wrap\(|MenusSheet\.wrap\("
 )
 RE_HALF_HEIGHT_DETENT = re.compile(
     r"\.medium\(\)|\.custom\(identifier|presentationDetents\(\[[^\]]*\.(medium|fraction|height)\b"
@@ -194,7 +194,7 @@ def check_theme_lints(root: Path) -> list[str]:
         text = "\n".join(lines)
 
         # 6. noRawFontCallsOutsideTheThemeFolder
-        if "App/Kit/Accessibility/HQFont.swift" not in rel:
+        if "App/Kit/Accessibility/InkBotFont.swift" not in rel:
             for idx, line in enumerate(lines, start=1):
                 if is_comment_line(line):
                     continue
@@ -217,7 +217,7 @@ def check_theme_lints(root: Path) -> list[str]:
                 errors.append(f"[ThemeLint.segmentedPickers] {rel}:{idx}: {line.strip()}")
 
         # 9. sheetsAreGlassUnlessALineSaysWhyNot
-        if not any(s in rel for s in ("App/Debug/", "App/Kit/SheetStyle.swift", "App/Root/HQPalette.swift")):
+        if not any(s in rel for s in ("App/Debug/", "App/Kit/SheetStyle.swift", "App/Root/InkBotPalette.swift")):
             has_glass_marker = bool(RE_GLASS_SHEET_MARKER.search(text))
             for idx, line in enumerate(lines, start=1):
                 if is_comment_line(line) or "solid-ok:" in line:
@@ -237,7 +237,7 @@ def check_theme_lints(root: Path) -> list[str]:
                         errors.append(f"[ThemeLint.halfHeightSheets] {rel}:{idx}: {line.strip()}")
 
         # 11. noUnmarkedSystemInkOutsideTheThemeFolder
-        if "App/Kit/Accessibility/HQFont.swift" not in rel:
+        if "App/Kit/Accessibility/InkBotFont.swift" not in rel:
             for idx, line in enumerate(lines, start=1):
                 if is_comment_line(line) or "system-ink-ok" in line:
                     continue
@@ -295,7 +295,7 @@ def main() -> int:
     if err:
         errors.append(err)
 
-    # [scale] Owner 2026-12-05: gaps, corners, literal text sizes and transparency stay on App/Theme/HQScale.swift.
+    # [scale] Owner 2026-12-05: gaps, corners, literal text sizes and transparency stay on App/Theme/InkBotScale.swift.
     err = run_sibling_script(root, "scripts/scale-check.py", [], "scale-check")
     if err:
         errors.append(err)

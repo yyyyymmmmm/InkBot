@@ -12,25 +12,25 @@ import UIKit
 
 /// The words' colours.
 enum TodoInk {
-    /// Ready: the active skin's WCAG-clamped green (`HQPalette.green`).
-    nonisolated static let ready = HQPalette.green
+    /// Ready: the active skin's WCAG-clamped green (`InkBotPalette.green`).
+    nonisolated static let ready = InkBotPalette.green
 
     static func color(_ tone: TodoTone) -> Color {
         switch tone {
-        case .ready: return Color.hqGreen
-        case .working: return Color.hqTintText
-        case .needsYou: return Color.hqOrange
-        case .overdue: return Color.hqRed
-        case .plain: return Color.hqLabel2
+        case .ready: return Color.inkBotGreen
+        case .working: return Color.inkBotTintText
+        case .needsYou: return Color.inkBotOrange
+        case .overdue: return Color.inkBotRed
+        case .plain: return Color.inkBotLabel2
         }
     }
 
     /// [tasks-colour] On the list (the Mac's table too): only what asks for you keeps a colour.
     static func onList(_ tone: TodoTone) -> Color {
         switch tone {
-        case .needsYou: return Color.hqOrange
-        case .overdue: return Color.hqRed
-        case .ready, .working, .plain: return Color.hqLabel2
+        case .needsYou: return Color.inkBotOrange
+        case .overdue: return Color.inkBotRed
+        case .ready, .working, .plain: return Color.inkBotLabel2
         }
     }
 }
@@ -103,10 +103,10 @@ struct TodoRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .footnote) private var textLineFaceSize: CGFloat = 15
     /// [ui-sizing] × UI Scale too: a ScaledMetric follows only the text size, and at 150 % the text grew around it.
-    private var lineFaceSize: CGFloat { HQFont.scaled(textLineFaceSize) }
+    private var lineFaceSize: CGFloat { InkBotFont.scaled(textLineFaceSize) }
     @ScaledMetric(relativeTo: .callout) private var textCircleSize: CGFloat = 22
     /// [ui-sizing] × UI Scale too: a ScaledMetric follows only the text size, and at 150 % the text grew around it.
-    private var circleSize: CGFloat { HQFont.scaled(textCircleSize) }
+    private var circleSize: CGFloat { InkBotFont.scaled(textCircleSize) }
     private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
@@ -122,24 +122,24 @@ struct TodoRowView: View {
                 .frame(minWidth: TodoTable.name, maxWidth: .infinity, alignment: .leading)
             if row.goalMark { goalMark(font: .subheadline) } else if let icon = row.listIcon { listMark(icon, font: .subheadline) }
             Text(row.line.lead ?? "")
-                .font(Font.hq(.subheadline, weight: DeviceWord.isMac ? .regular : .medium)).foregroundStyle(TodoInk.onList(row.line.tone))   // [type] Mac: its colour marks it, as Jobs' status
+                .font(Font.inkBot(.subheadline, weight: DeviceWord.isMac ? .regular : .medium)).foregroundStyle(TodoInk.onList(row.line.tone))   // [type] Mac: its colour marks it, as Jobs' status
                 .lineLimit(1)
                 .frame(width: TodoTable.status, alignment: .leading)
             Text(row.line.rest.joined(separator: " · "))
-                .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 // Up to its width, and no more than the name leaves: at the table's narrowest the name keeps its own.
                 .frame(minWidth: 0, maxWidth: TodoTable.details, alignment: .leading)
             HStack(spacing: dp(8)) {
                 if let profile = row.face {
                     HeadImage(raw: row.head, profile: profile, size: TodoTable.face).frame(width: TodoTable.face, height: TodoTable.face)
-                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.subheadline).capHeight / 2 }
+                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.subheadline).capHeight / 2 }
                 } else {
                     // [Mac AAA 2026-11-16] The face's room kept: "You" starts where "You & Hermes" does, as a column's
                     // words do (it stood 25 pt left of them).
                     Color.clear.frame(width: TodoTable.face, height: 1)
                 }
-                Text(row.who).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                Text(row.who).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             .frame(width: TodoTable.who, alignment: .leading)
             .accessibilityHidden(true)
@@ -175,7 +175,7 @@ struct TodoRowView: View {
 
     /// The list's and the goal's small marks: the Mac's accessory size (`.caption2` drew under 9 pt on its screen).
     private func markFont(_ weight: Font.Weight) -> Font {
-        DeviceWord.isMac ? MacGlyph.accessoryFont(weight: weight) : Font.hq(.caption2, weight: weight)
+        DeviceWord.isMac ? MacGlyph.accessoryFont(weight: weight) : Font.inkBot(.caption2, weight: weight)
     }
 
     private var list: some View {
@@ -204,12 +204,12 @@ struct TodoRowView: View {
                     if let profile = faceAtEnd { lineFace(profile) }
                     if let when = row.words.when {
                         Text(when)
-                            .font(Font.hq(.footnote)).monospacedDigit()
-                            .foregroundStyle(row.words.late && !row.done ? Color.hqRed : Color.hqLabel2)
+                            .font(Font.inkBot(.footnote)).monospacedDigit()
+                            .foregroundStyle(row.words.late && !row.done ? Color.inkBotRed : Color.inkBotLabel2)
                             .lineLimit(1)
                             .fixedSize()
                     } else if stepsAtEnd, let steps = row.words.steps {
-                        stepsText(steps, font: Font.hq(.footnote))
+                        stepsText(steps, font: Font.inkBot(.footnote))
                             .lineLimit(1)
                             .fixedSize()
                     }
@@ -218,14 +218,14 @@ struct TodoRowView: View {
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                         if let profile = row.face { lineFace(profile) }
                         Text(said)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(row.words.tone == .needsYou ? Color.hqOrange : Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(row.words.tone == .needsYou ? Color.inkBotOrange : Color.inkBotLabel2)
                             .lineLimit(large ? nil : 1)
                             .layoutPriority(stepsOnLine ? 0 : 1)
                         // The steps stay whole; a long line is cut before them, not them.
                         if stepsOnLine, let steps = row.words.steps {
-                            Text("\(Text("·").foregroundStyle(Color.hqLabel3))\u{00A0}\(stepsText(steps, font: Font.hq(.footnote)))")
-                                .font(Font.hq(.footnote))
+                            Text("\(Text("·").foregroundStyle(Color.inkBotLabel3))\u{00A0}\(stepsText(steps, font: Font.inkBot(.footnote)))")
+                                .font(Font.inkBot(.footnote))
                                 .lineLimit(1)
                                 .fixedSize()
                         }
@@ -263,18 +263,18 @@ struct TodoRowView: View {
     /// alone.
     private func titleLine(steps showsSteps: Bool) -> Text {
         var line = named
-        let small = Font.hq(.caption)
+        let small = Font.inkBot(.caption)
         let gap = "\u{00A0}\u{00A0}"
         if showsSteps, let steps = row.words.steps {
             line = Text("\(line)\(gap)\(stepsText(steps, font: small))")
         }
         if row.words.repeats {
-            line = Text("\(line)\(gap)\(Text(Image(systemName: "repeat")).font(small).foregroundStyle(Color.hqLabel3))")
+            line = Text("\(line)\(gap)\(Text(Image(systemName: "repeat")).font(small).foregroundStyle(Color.inkBotLabel3))")
         }
         // Its tags (a list and Inbox, where the row has the room), each "#word", tied on like the marks.
         for tag in row.words.tags {
             let word = "#" + tag.replacingOccurrences(of: " ", with: "\u{00A0}")
-            line = Text("\(line)\(gap)\(Text(word).font(small).foregroundStyle(Color.hqLabel2))")
+            line = Text("\(line)\(gap)\(Text(word).font(small).foregroundStyle(Color.inkBotLabel2))")
         }
         return line
     }
@@ -284,20 +284,20 @@ struct TodoRowView: View {
     private var named: Text {
         let struck = row.done || row.ticking
         let name = Text(row.title)
-            .font(Font.hq(.callout))
-            .foregroundStyle(struck ? Color.hqLabel2 : Color.hqLabel)
-            .strikethrough(struck, color: Color.hqLabel3)
+            .font(Font.inkBot(.callout))
+            .foregroundStyle(struck ? Color.inkBotLabel2 : Color.inkBotLabel)
+            .strikethrough(struck, color: Color.inkBotLabel3)
         guard !struck, let mark = TodoViews.priorityMark(row.words.priority) else { return name }
-        let ink = row.words.priority == 1 ? Color.hqLabel : Color.hqLabel2
-        return Text("\(Text(mark).font(Font.hq(.callout, weight: .bold)).foregroundStyle(ink))\u{00A0}\(name)")
+        let ink = row.words.priority == 1 ? Color.inkBotLabel : Color.inkBotLabel2
+        return Text("\(Text(mark).font(Font.inkBot(.callout, weight: .bold)).foregroundStyle(ink))\u{00A0}\(name)")
     }
 
     /// [task-lists] The list's icon, small and grey, centred on the words' x-height beside it.
     private func listMark(_ icon: String, font: UIFont.TextStyle) -> some View {
         Image(systemName: icon)
             .font(markFont(.medium))
-            .foregroundStyle(row.done ? Color.hqLabel3 : Color.hqLabel2)
-            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(font).xHeight / 2 }
+            .foregroundStyle(row.done ? Color.inkBotLabel3 : Color.inkBotLabel2)
+            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(font).xHeight / 2 }
             .accessibilityHidden(true)
             .accessibilityIdentifier("tasks.list-mark")
             #if targetEnvironment(macCatalyst)
@@ -309,9 +309,9 @@ struct TodoRowView: View {
     private func goalMark(font: UIFont.TextStyle) -> some View {
         Image(systemName: "smallcircle.filled.circle")
             .font(markFont(.semibold))
-            .foregroundStyle(row.done ? Color.hqLabel3 : Color.hqLabel2)
+            .foregroundStyle(row.done ? Color.inkBotLabel3 : Color.inkBotLabel2)
             .accessibilityHidden(true)
-            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(font).xHeight / 2 }
+            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(font).xHeight / 2 }
             .accessibilityIdentifier("tasks.goal-mark")
             #if targetEnvironment(macCatalyst)
             .help(row.goalName.map { "Goal: \($0)" } ?? "Goal")
@@ -323,10 +323,10 @@ struct TodoRowView: View {
             let size = min(30, circleSize).rounded()
             Image(systemName: row.picked ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: size, weight: row.picked ? .regular : .light))   // a11y-font-ok: checkmark sized to its scaled circle frame
-                .foregroundStyle(row.picked ? Color.hqTint : Color.hqLabel3)
+                .foregroundStyle(row.picked ? Color.inkBotTint : Color.inkBotLabel3)
                 .frame(width: size, height: size)
                 .contentTransition(.symbolEffect(.replace))
-                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.callout).capHeight / 2 }
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.callout).capHeight / 2 }
                 .accessibilityHidden(true)
         } else {
             Button(action: toggle) {
@@ -334,12 +334,12 @@ struct TodoRowView: View {
                 // [tasks-colour] Plain for every open task: its priority is the mark before its name (`named`).
                 Image(systemName: row.done || row.ticking ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: size, weight: .light))   // a11y-font-ok: checkmark sized to its scaled circle frame
-                    .foregroundStyle(row.done || row.ticking ? Color.hqTint : Color.hqLabel3)
+                    .foregroundStyle(row.done || row.ticking ? Color.inkBotTint : Color.inkBotLabel3)
                     .frame(width: size, height: size)
                     .contentShape(Rectangle().inset(by: -10))
             }
             .buttonStyle(.plain)
-            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.callout).capHeight / 2 }
+            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.callout).capHeight / 2 }
             .accessibilityHidden(true)
             .accessibilityIdentifier("tasks.circle.\(row.id)")
         }
@@ -347,7 +347,7 @@ struct TodoRowView: View {
 
     /// Steps done of all, small and grey: "☰ 2/4".
     private func stepsText(_ steps: String, font: Font) -> Text {
-        Text("\(Text(Image(systemName: "checklist")))\u{00A0}\(Text(steps).monospacedDigit())").font(font).foregroundStyle(Color.hqLabel2)
+        Text("\(Text(Image(systemName: "checklist")))\u{00A0}\(Text(steps).monospacedDigit())").font(font).foregroundStyle(Color.inkBotLabel2)
     }
 
     /// [tasks-calm] The bot's face, small, at the head of its line (the line's words say what it is doing).
@@ -357,7 +357,7 @@ struct TodoRowView: View {
         return HeadImage(raw: row.head, profile: profile, size: size)
             .frame(width: size, height: size)
             .grayscale(1)
-            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.footnote).capHeight / 2 }
+            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.footnote).capHeight / 2 }
             .accessibilityHidden(true)
     }
 }
@@ -399,13 +399,13 @@ struct TodoGroupHeaderView: View {
                     } label: {
                         HStack(spacing: dp(4)) {
                             Text("Reschedule")
-                            Image(systemName: "chevron.down").font(DeviceWord.isMac ? MacGlyph.closeFont(weight: .semibold) : Font.hq(.caption2, weight: .semibold)).accessibilityHidden(true)
+                            Image(systemName: "chevron.down").font(DeviceWord.isMac ? MacGlyph.closeFont(weight: .semibold) : Font.inkBot(.caption2, weight: .semibold)).accessibilityHidden(true)
                         }
                         .padding(.top, dp(16)).padding(.bottom, dp(6)).padding(.leading, dp(12))
                         .contentShape(Rectangle())
                     }
-                    .font(Font.hq(.subheadline, weight: .medium))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.inkBotTintText)
                     .buttonStyle(.plain)
                     .menuIndicator(.hidden)
                     .padding(.top, -dp(16)).padding(.bottom, -dp(6))
@@ -416,8 +416,8 @@ struct TodoGroupHeaderView: View {
                     Button(action: fold.action) {
                         Text(fold.title).padding(.top, dp(16)).padding(.bottom, dp(6)).padding(.leading, dp(12)).contentShape(Rectangle())
                     }
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotTintText)
                     .buttonStyle(.plain)
                     .padding(.top, -dp(16)).padding(.bottom, -dp(6))
                     .accessibilityIdentifier(foldID)
@@ -431,8 +431,8 @@ struct TodoGroupHeaderView: View {
             .accessibilityAddTraits(.isHeader)
             if let note {
                 Text(note)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, onCard ? ListGutter.side + BackdropCards.side : ListGutter.side)
                     .padding(.bottom, dp(6))
@@ -444,14 +444,14 @@ struct TodoGroupHeaderView: View {
 
     private var words: some View { Words(title: title, detail: detail, count: count) }
 
-    /// "Today  5": the one section header's words (`HQSectionTitle`): the name, what follows softer (the Desktop
+    /// "Today  5": the one section header's words (`InkBotSectionTitle`): the name, what follows softer (the Desktop
     /// Look's small capitals there). [design-study step 2]
     struct Words: View {
         var title: String
         var detail: String?
         var count: Int?
 
-        var body: some View { HQSectionTitle(title, count: count, detail: detail, lines: nil) }
+        var body: some View { InkBotSectionTitle(title, count: count, detail: detail, lines: nil) }
     }
 }
 
@@ -482,18 +482,18 @@ struct TodoWeekStrip: View {
             if !title.isEmpty {
                 HStack(spacing: dp(8)) {
                     Text(title)
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                         .accessibilityIdentifier("tasks.week.month")
                     Spacer(minLength: 8)
                     if showTodayButton {
                         Button(action: goToday) {
                             Text("Today")
-                                .font(Font.hq(.caption, weight: .semibold))
-                                .foregroundStyle(Color.hqTintText)
+                                .font(Font.inkBot(.caption, weight: .semibold))
+                                .foregroundStyle(Color.inkBotTintText)
                                 .padding(.horizontal, dp(10)).padding(.vertical, dp(4))
-                                .background(Capsule().fill(Color.hqTint.opacity(0.12)))
+                                .background(Capsule().fill(Color.inkBotTint.opacity(0.12)))
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -503,10 +503,10 @@ struct TodoWeekStrip: View {
                     HStack(spacing: dp(4)) {
                         Button { stepWeek(-1) } label: {
                             Image(systemName: "chevron.left")
-                                .font(Font.hq(.caption, weight: .semibold))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption, weight: .semibold))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .frame(width: dp(26), height: dp(26))
-                                .background(Circle().fill(Color.hqFill3))
+                                .background(Circle().fill(Color.inkBotFill3))
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
@@ -514,10 +514,10 @@ struct TodoWeekStrip: View {
                         .accessibilityIdentifier("tasks.week.prev")
                         Button { stepWeek(1) } label: {
                             Image(systemName: "chevron.right")
-                                .font(Font.hq(.caption, weight: .semibold))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption, weight: .semibold))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .frame(width: dp(26), height: dp(26))
-                                .background(Circle().fill(Color.hqFill3))
+                                .background(Circle().fill(Color.inkBotFill3))
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
@@ -534,23 +534,23 @@ struct TodoWeekStrip: View {
                     Button { pick(day.key) } label: {
                         VStack(spacing: dp(4)) {
                             Text(day.weekday.uppercased())
-                                .font(Font.hq(.caption2, weight: .semibold))
-                                .foregroundStyle(targeted ? Color.hqTintText : Color.hqLabel2)
+                                .font(Font.inkBot(.caption2, weight: .semibold))
+                                .foregroundStyle(targeted ? Color.inkBotTintText : Color.inkBotLabel2)
                             // The picked day is the filled circle; today, while it isn't picked, is the accent's number (as
                             // Calendar's week). With no day picked the list holds every coming day.
                             Text(day.number)
-                                .font(Font.hq(.callout, weight: day.today || targeted || (day.picked && !DeviceWord.isMac) ? .semibold : .regular)).monospacedDigit()   // [type] Mac: the circle shows the pick
-                                .foregroundStyle(day.picked ? Color.hqOnTintFill : (day.today || targeted ? Color.hqTintText : (day.busy ? Color.hqLabel : Color.hqLabel2)))
-                                .frame(width: HQFont.scaled(32), height: HQFont.scaled(32))
+                                .font(Font.inkBot(.callout, weight: day.today || targeted || (day.picked && !DeviceWord.isMac) ? .semibold : .regular)).monospacedDigit()   // [type] Mac: the circle shows the pick
+                                .foregroundStyle(day.picked ? Color.inkBotOnTintFill : (day.today || targeted ? Color.inkBotTintText : (day.busy ? Color.inkBotLabel : Color.inkBotLabel2)))
+                                .frame(width: InkBotFont.scaled(32), height: InkBotFont.scaled(32))
                                 .background {
                                     if day.picked {
-                                        Circle().fill(Color.hqTintFill)
+                                        Circle().fill(Color.inkBotTintFill)
                                     } else if targeted {
-                                        Circle().fill(Color.hqTint.opacity(0.18))
-                                            .overlay { Circle().strokeBorder(Color.hqTint, style: StrokeStyle(lineWidth: dp(1.5), dash: [3, 2])) }
+                                        Circle().fill(Color.inkBotTint.opacity(0.18))
+                                            .overlay { Circle().strokeBorder(Color.inkBotTint, style: StrokeStyle(lineWidth: dp(1.5), dash: [3, 2])) }
                                     }
                                 }
-                            Circle().fill(day.busy ? Color.hqLabel3 : Color.clear).frame(width: dp(5), height: dp(5))
+                            Circle().fill(day.busy ? Color.inkBotLabel3 : Color.clear).frame(width: dp(5), height: dp(5))
                         }
                         .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())
@@ -643,11 +643,11 @@ struct TaskActiveFiltersBar: View {
             } label: {
                 HStack(spacing: dp(6)) {
                     Text(TaskActiveFilter.summary(filters)).lineLimit(1).truncationMode(.middle)
-                    Image(systemName: "chevron.down").font(Font.hq(.caption, weight: .semibold))
+                    Image(systemName: "chevron.down").font(Font.inkBot(.caption, weight: .semibold))
                 }
-                .font(Font.hq(.subheadline, weight: .medium))
+                .font(Font.inkBot(.subheadline, weight: .medium))
             }
-            .hqGlassButtonStyle()
+            .inkBotGlassButtonStyle()
             .accessibilityLabel("Active filters")
             .accessibilityValue(filters.map(\.text).joined(separator: ", "))
             .accessibilityHint("Choose a filter to clear")
@@ -667,8 +667,8 @@ struct TodoViewEmptyRow: View {
     var text: String
 
     var body: some View {
-        // [design-study step 2] The one empty state's line (`HQEmptyStateView`), alone: a view with nothing in it.
-        HQEmptyStateView(symbol: nil, title: "", text: text, placement: .inline)
+        // [design-study step 2] The one empty state's line (`InkBotEmptyStateView`), alone: a view with nothing in it.
+        InkBotEmptyStateView(symbol: nil, title: "", text: text, placement: .inline)
             .textIdentifier("tasks.view-empty")
             .padding(.horizontal, dp(36))
             .padding(.top, dp(48))

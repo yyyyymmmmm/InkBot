@@ -136,7 +136,7 @@ enum PictureDraft {
 
 enum PictureTab: Hashable { case head, upload }
 
-final class EditBotController: UIHostingController<HQScaledRoot<EditBotView>>, EditingPage {
+final class EditBotController: UIHostingController<InkBotScaledRoot<EditBotView>>, EditingPage {
     let model: EditBotModel
     let info: BotInfoController
     private var saveItem: UIBarButtonItem!
@@ -147,13 +147,13 @@ final class EditBotController: UIHostingController<HQScaledRoot<EditBotView>>, E
         self.info = info
         let model = EditBotModel(info: info.model)
         self.model = model
-        super.init(rootView: HQScaledRoot(EditBotView(model: model, editHead: {}, choosePhoto: { _ in })))
-        rootView = HQScaledRoot(EditBotView(model: model, editHead: { [weak self] in self?.openEditHead() },
+        super.init(rootView: InkBotScaledRoot(EditBotView(model: model, editHead: {}, choosePhoto: { _ in })))
+        rootView = InkBotScaledRoot(EditBotView(model: model, editHead: { [weak self] in self?.openEditHead() },
                                choosePhoto: { [weak self] source in self?.choosePhoto(source) }))       // [photoheads]
         title = String(localized: "Edit Bot")
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.hidesBackButton = true
-        navigationItem.leftBarButtonItem = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in
+        navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
             self?.confirmLeaving { self?.navigationController?.popViewController(animated: true) }
         })
         saveItem = UIBarButtonItem(title: String(localized: "Save"), style: .prominent, target: self, action: #selector(save))
@@ -219,7 +219,7 @@ final class EditBotController: UIHostingController<HQScaledRoot<EditBotView>>, E
         BotPhotoPicker.pickAndFrame(from: host, source: source) { [weak self] photo in
             guard let self, let photo else { return }
             self.model.stage(photo)
-            HQAnnounce.say(String(localized: "Photo chosen. Save to use it."))
+            InkBotAnnounce.say(String(localized: "Photo chosen. Save to use it."))
         }
     }
 
@@ -297,13 +297,13 @@ struct EditBotView: View {
         Form {
             Section {
                 Text("Appearance and role for \(bot.name).")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .listRowBackground(Color.clear)
                     // Item 6: on the section labels' own edge below (16 pt in from the card) in both looks, not 12
                     // pt further left, which the Desktop Look's own "4" did (it lined up only by chance in iOS).
                     .listRowInsets(EdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(4)))
-                    .hqDesktopBareRow()                 // [desktoplook2] a note on the page, not a field
+                    .inkBotDesktopBareRow()                 // [desktoplook2] a note on the page, not a field
             }
             .listSectionSpacing(.compact)
             Section {
@@ -325,9 +325,9 @@ struct EditBotView: View {
                     }
                     .padding(.vertical, Theme.isDesktop ? dp(12) : dp(4))
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Picture")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 // [edit-picture] The note stands under the card, not inside it (design pick 22 as approved).
                 if pictureNoteBelow { headNote }
             } }
@@ -335,22 +335,22 @@ struct EditBotView: View {
                 // Empty means no custom title, so the field is never filled with the name (that would save one).
                 TextField(model.defaultName, text: $model.title)
                     .textInputAutocapitalization(.words)
-                    .foregroundStyle(Color.hqLabel)   // [theme review] the skin's ink, not the system's black
+                    .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
                     .focused($focused, equals: .title)
                     .onSubmit { if DeviceWord.isMac { model.submit?() } }
                     .accessibilityIdentifier("edit-bot.title")
-            } header: { HQSectionLabel { Text("Display Name") } } footer: { HQSectionFooter {   // UX study #184: the footer's own word
+            } header: { InkBotSectionLabel { Text("Display Name") } } footer: { InkBotSectionFooter {   // UX study #184: the footer's own word
                 Text(BotInfoWords.titleFooter(defaultName: model.defaultName))
             } }
             Section {
                 TextField("What should this bot help with?", text: $model.description, axis: .vertical)
                     .lineLimit(Theme.isDesktop ? 3...8 : 2...8)   // [compact] iOS look: two lines empty (was three), growing as it fills
-                    .foregroundStyle(Color.hqLabel)   // [theme review] the skin's ink, not the system's black
+                    .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
                     .focused($focused, equals: .description)
                     .accessibilityIdentifier("edit-bot.description")
-            } header: { HQSectionLabel { Text("Description") } }
+            } header: { InkBotSectionLabel { Text("Description") } }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .contentMargins(.top, 0, for: .scrollContent)
         .disabled(model.saving)
         .navigationBarBackButtonHidden(true)
@@ -373,7 +373,7 @@ struct EditBotView: View {
     private var editHeadButton: some View {
         // At least 44 pt tall at every text size (stress round 1: 31 pt at the smallest).
         Button(action: editHead) { Text("Edit Head").frame(minHeight: Self.borderedLabelMinHeight) }
-            .hqBorderedButtonStyle()
+            .inkBotBorderedButtonStyle()
             .accessibilityIdentifier("edit-bot.edit-head")
     }
 
@@ -386,8 +386,8 @@ struct EditBotView: View {
     private var headNote: some View {
         let note = model.pictureNote
         return Text(note.text)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(note.tinted ? Color.hqTintText : Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(note.tinted ? Color.inkBotTintText : Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("edit-bot.head-note")
     }
@@ -446,8 +446,8 @@ struct EditBotView: View {
                 Text("Type").accessibilityHidden(true)
             }
         } else {
-            // [ui-sizing] `HQSegmentedPicker`: its titles follow UI Scale (iOS's own segments at 100 %).
-            HQSegmentedPicker(String(localized: "Picture"), options: [(String(localized: "Head"), PictureTab.head), (String(localized: "Upload"), PictureTab.upload)],
+            // [ui-sizing] `InkBotSegmentedPicker`: its titles follow UI Scale (iOS's own segments at 100 %).
+            InkBotSegmentedPicker(String(localized: "Picture"), options: [(String(localized: "Head"), PictureTab.head), (String(localized: "Upload"), PictureTab.upload)],
                               selection: $model.pictureTab)
                 .labelsHidden()
                 .accessibilityIdentifier("edit-bot.picture-tabs")
@@ -472,7 +472,7 @@ struct EditBotView: View {
                     .frame(maxWidth: .infinity, minHeight: Self.borderedLabelMinHeight)
             }
             .menuOrder(.fixed)
-            .hqBorderedButtonStyle()
+            .inkBotBorderedButtonStyle()
             .accessibilityIdentifier("edit-bot.choose-image")
         }
     }

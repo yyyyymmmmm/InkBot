@@ -20,19 +20,19 @@ struct ProjectLookMark: View {
         Group {
             if let emoji = look.emoji {
                 Text(emoji)
-                    .font(Font.hqSystem(size: HQFont.scaled(size * 0.82)))
-                    .frame(width: HQFont.scaled(size + 4), height: HQFont.scaled(size + 4))
+                    .font(Font.inkBotSystem(size: InkBotFont.scaled(size * 0.82)))
+                    .frame(width: InkBotFont.scaled(size + 4), height: InkBotFont.scaled(size + 4))
                     .background { if let colour { Circle().fill(colour.opacity(0.32)) } }
             } else if let symbol = look.symbol {
                 Image(systemName: symbol)
-                    .font(Font.hqSystem(size: HQFont.scaled(size * 0.78), weight: .semibold))
-                    .foregroundStyle(ink ?? colour ?? Color.hqLabel2)
-                    .frame(width: HQFont.scaled(size + 4), height: HQFont.scaled(size + 4))
+                    .font(Font.inkBotSystem(size: InkBotFont.scaled(size * 0.78), weight: .semibold))
+                    .foregroundStyle(ink ?? colour ?? Color.inkBotLabel2)
+                    .frame(width: InkBotFont.scaled(size + 4), height: InkBotFont.scaled(size + 4))
                     .background { if ink == nil, let colour { Circle().fill(colour.opacity(0.18)) } }
             } else {
                 Image(systemName: (defaultFilled || colour != nil) ? "folder.fill" : "folder")
-                    .font(Font.hqSystem(size: HQFont.scaled(size * 0.86), weight: .medium))
-                    .foregroundStyle(ink ?? colour ?? Color.hqLabel2)
+                    .font(Font.inkBotSystem(size: InkBotFont.scaled(size * 0.86), weight: .medium))
+                    .foregroundStyle(ink ?? colour ?? Color.inkBotLabel2)
             }
         }
         .accessibilityHidden(true)
@@ -65,7 +65,7 @@ struct ProjectLookMark: View {
                 color.withAlphaComponent(0.32).setFill()
                 UIBezierPath(ovalIn: rect).fill()
             }
-            let font = HQFont.system(ofSize: color == nil ? 17 : 13.5)
+            let font = InkBotFont.system(ofSize: color == nil ? 17 : 13.5)
             let attrs: [NSAttributedString.Key: Any] = [.font: font]
             let size = (emoji as NSString).size(withAttributes: attrs)
             let origin = CGPoint(x: (side - size.width) / 2, y: (side - size.height) / 2)
@@ -89,26 +89,26 @@ struct ProjectLookPreview: View {
         let colour = look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) }
         VStack(spacing: dp(8)) {
             ZStack {
-                RoundedRectangle(cornerRadius: HQShape.radius(14, .card), style: .continuous)
-                    .fill(colour.map { $0.opacity(look.emoji != nil ? 0.24 : 0.16) } ?? Color.hqFill3)
+                RoundedRectangle(cornerRadius: InkBotShape.radius(14, .card), style: .continuous)
+                    .fill(colour.map { $0.opacity(look.emoji != nil ? 0.24 : 0.16) } ?? Color.inkBotFill3)
                     .overlay {
                         if Theme.isDesktop {
-                            RoundedRectangle(cornerRadius: HQShape.radius(14, .card), style: .continuous)
-                                .strokeBorder(Color(uiColor: HQPalette.stroke), lineWidth: HQShape.hairline)
+                            RoundedRectangle(cornerRadius: InkBotShape.radius(14, .card), style: .continuous)
+                                .strokeBorder(Color(uiColor: InkBotPalette.stroke), lineWidth: InkBotShape.hairline)
                         }
                     }
-                    .frame(width: HQFont.scaled(48), height: HQFont.scaled(48))
+                    .frame(width: InkBotFont.scaled(48), height: InkBotFont.scaled(48))
                 if let emoji = look.emoji {
                     Text(emoji)
-                        .font(Font.hqSystem(size: HQFont.scaled(26)))
+                        .font(Font.inkBotSystem(size: InkBotFont.scaled(26)))
                 } else if let symbol = look.symbol {
                     Image(systemName: symbol)
-                        .font(Font.hqSystem(size: HQFont.scaled(22), weight: .semibold))
-                        .foregroundStyle(colour ?? Color.hqLabel)
+                        .font(Font.inkBotSystem(size: InkBotFont.scaled(22), weight: .semibold))
+                        .foregroundStyle(colour ?? Color.inkBotLabel)
                 } else {
                     Image(systemName: colour != nil ? "folder.fill" : "folder")
-                        .font(Font.hqSystem(size: HQFont.scaled(22), weight: .medium))
-                        .foregroundStyle(colour ?? Color.hqLabel2)
+                        .font(Font.inkBotSystem(size: InkBotFont.scaled(22), weight: .medium))
+                        .foregroundStyle(colour ?? Color.inkBotLabel2)
                 }
             }
             .accessibilityHidden(true)
@@ -117,16 +117,16 @@ struct ProjectLookPreview: View {
             HStack(spacing: dp(6)) {
                 ProjectLookMark(look: look, size: 15, defaultFilled: false)
                 Text(displayName)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             .padding(.horizontal, dp(12))
-            .frame(minHeight: HQFont.scaled(30))
-            .background(Capsule().fill(Color(uiColor: HQPalette.sheetCard)))
+            .frame(minHeight: InkBotFont.scaled(30))
+            .background(Capsule().fill(Color(uiColor: InkBotPalette.sheetCard)))
             .overlay {
-                Capsule().strokeBorder(Color(uiColor: HQPalette.separator).opacity(0.56), lineWidth: HQShape.hairline)
+                Capsule().strokeBorder(Color(uiColor: InkBotPalette.separator).opacity(0.56), lineWidth: InkBotShape.hairline)
             }
         }
         .frame(maxWidth: .infinity)
@@ -161,10 +161,10 @@ struct ProjectLookColorSwatches: View {
                 if let index {
                     Circle().fill(Color(uiColor: SessionsOrganizer.uiColor(index))).frame(width: dp(28), height: dp(28))
                 } else {
-                    Circle().strokeBorder(Color.hqLabel3, lineWidth: dp(1.5)).frame(width: dp(28), height: dp(28))
-                    Image(systemName: "slash.circle").font(Font.hq(.body)).foregroundStyle(Color.hqLabel2)
+                    Circle().strokeBorder(Color.inkBotLabel3, lineWidth: dp(1.5)).frame(width: dp(28), height: dp(28))
+                    Image(systemName: "slash.circle").font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
                 }
-                if picked { Circle().strokeBorder(Color.hqTint, lineWidth: dp(2)).frame(width: dp(36), height: dp(36)) }
+                if picked { Circle().strokeBorder(Color.inkBotTint, lineWidth: dp(2)).frame(width: dp(36), height: dp(36)) }
             }
             .frame(width: dp(44), height: dp(44))
             .contentShape(Rectangle())
@@ -194,7 +194,7 @@ struct ProjectLookPickerView: View {
     }
 
     private var accentColor: Color {
-        look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) } ?? Color.hqTint
+        look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) } ?? Color.inkBotTint
     }
 
     var body: some View {
@@ -203,16 +203,16 @@ struct ProjectLookPickerView: View {
                 ProjectLookPreview(name: projectName, look: look)
                     .listRowInsets(EdgeInsets(top: dp(2), leading: dp(16), bottom: dp(2), trailing: dp(16)))
                     .listRowBackground(Color.clear)
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
             }
 
             Section {
                 ProjectLookColorSwatches(color: Binding(get: { look.color }, set: { look.color = $0 }))
                     .padding(.vertical, dp(2))
-            } header: { HQSectionLabel { Text("Color") } }
+            } header: { InkBotSectionLabel { Text("Color") } }
 
             Section {
-                HQSegmentedPicker(String(localized: "Icon Style"), options: [(String(localized: "Emoji"), IconStyle.emoji), (String(localized: "Symbols"), IconStyle.symbols)], selection: $style)
+                InkBotSegmentedPicker(String(localized: "Icon Style"), options: [(String(localized: "Emoji"), IconStyle.emoji), (String(localized: "Symbols"), IconStyle.symbols)], selection: $style)
                     .accessibilityIdentifier("project.look.style")
                     .padding(.vertical, dp(2))
 
@@ -222,7 +222,7 @@ struct ProjectLookPickerView: View {
                 } else {
                     symbolGrid
                 }
-            } header: { HQSectionLabel { Text("Icon") } }
+            } header: { InkBotSectionLabel { Text("Icon") } }
 
             if !look.isEmpty {
                 Section {
@@ -234,18 +234,18 @@ struct ProjectLookPickerView: View {
                         HStack {
                             Spacer(minLength: 0)
                             Text("Reset to Default Folder")
-                                .font(Font.hq(.body, weight: .medium))
-                                .foregroundStyle(Color.hqTintText)
+                                .font(Font.inkBot(.body, weight: .medium))
+                                .foregroundStyle(Color.inkBotTintText)
                             Spacer(minLength: 0)
                         }
-                        .frame(minHeight: HQFont.scaled(32))
+                        .frame(minHeight: InkBotFont.scaled(32))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("project.look.reset")
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .settingsList()
         .listSectionSpacing(.compact)
         .accessibilityIdentifier("project.look.picker")
@@ -257,7 +257,7 @@ struct ProjectLookPickerView: View {
 
     private var customEmojiRow: some View {
         HStack(spacing: dp(8)) {
-            Text("Custom").foregroundStyle(Color.hqLabel)
+            Text("Custom").foregroundStyle(Color.inkBotLabel)
             Spacer(minLength: 12)
             TextField("Emoji", text: $emojiText, prompt: Text("Type emoji"))
                 .multilineTextAlignment(.trailing)
@@ -279,8 +279,8 @@ struct ProjectLookPickerView: View {
                     look.emoji = nil
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(Font.hq(.body))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .frame(width: dp(30), height: dp(36))
                         .contentShape(Rectangle())
                 }
@@ -293,8 +293,8 @@ struct ProjectLookPickerView: View {
                 UIApplication.shared.sendAction(NSSelectorFromString("orderFrontCharacterPalette:"), to: nil, from: nil, for: nil)
             } label: {
                 Image(systemName: "face.smiling")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(width: dp(30), height: dp(32))
                     .contentShape(Rectangle())
             }
@@ -307,7 +307,7 @@ struct ProjectLookPickerView: View {
     }
 
     private var emojiGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: HQFont.scaled(44)), spacing: dp(8))], spacing: dp(8)) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: InkBotFont.scaled(44)), spacing: dp(8))], spacing: dp(8)) {
             ForEach(Array(ProjectLook.emojis.enumerated()), id: \.offset) { index, item in
                 let chosen = look.emoji == item
                 Button {
@@ -322,10 +322,10 @@ struct ProjectLookPickerView: View {
                     }
                 } label: {
                     Text(item)
-                        .font(Font.hqSystem(size: HQFont.scaled(22)))
-                        .frame(width: HQFont.scaled(44), height: HQFont.scaled(44))
+                        .font(Font.inkBotSystem(size: InkBotFont.scaled(22)))
+                        .frame(width: InkBotFont.scaled(44), height: InkBotFont.scaled(44))
                         .background(RoundedRectangle(cornerRadius: dp(10), style: .continuous)
-                            .fill(chosen ? accentColor.opacity(0.24) : Color.hqFill3))
+                            .fill(chosen ? accentColor.opacity(0.24) : Color.inkBotFill3))
                         .overlay {
                             if chosen {
                                 RoundedRectangle(cornerRadius: dp(10), style: .continuous)
@@ -344,10 +344,10 @@ struct ProjectLookPickerView: View {
     }
 
     private var symbolGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: HQFont.scaled(44)), spacing: dp(8))], spacing: dp(8)) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: InkBotFont.scaled(44)), spacing: dp(8))], spacing: dp(8)) {
             ForEach(ProjectLook.symbols, id: \.name) { item in
                 let chosen = look.symbol == item.name
-                let glyphColor: Color = chosen ? .white : (look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) } ?? Color.hqLabel)
+                let glyphColor: Color = chosen ? .white : (look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) } ?? Color.inkBotLabel)
                 Button {
                     Haptics.play(.selection)
                     if chosen {
@@ -359,11 +359,11 @@ struct ProjectLookPickerView: View {
                     }
                 } label: {
                     Image(systemName: item.name)
-                        .font(Font.hq(.title3, weight: .medium))
+                        .font(Font.inkBot(.title3, weight: .medium))
                         .foregroundStyle(glyphColor)
-                        .frame(width: HQFont.scaled(44), height: HQFont.scaled(44))
+                        .frame(width: InkBotFont.scaled(44), height: InkBotFont.scaled(44))
                         .background(RoundedRectangle(cornerRadius: dp(10), style: .continuous)
-                            .fill(chosen ? accentColor : Color.hqFill3))
+                            .fill(chosen ? accentColor : Color.inkBotFill3))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

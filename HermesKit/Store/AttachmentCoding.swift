@@ -1,4 +1,4 @@
-// The transcript cache's encoding of attachments and generated images (HQT2, docs/spec/1x-attachments.md §7.2): no
+// The transcript cache's encoding of attachments and generated images (InkBotT2, docs/spec/1x-attachments.md §7.2): no
 // bytes, no data URIs and no phone paths — a `.local` attachment is written as the gateway path it was uploaded to,
 // or skipped when its upload never finished.
 

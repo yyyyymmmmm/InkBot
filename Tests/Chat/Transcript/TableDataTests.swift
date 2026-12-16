@@ -207,7 +207,7 @@ struct TablePageTests {
         let page = shown(TableSheetController(table: try table("| Name | Position |\n|---|---|\n" + body)))
         let scroll = try #require(page.view.subviews.compactMap { $0 as? UIScrollView }.first)
         #expect(page.order.count == 240)
-        if !HQAccessibility.current.voiceOver {
+        if !InkBotAccessibility.current.voiceOver {
             #expect(page.mountedCellCount < 160)
             scroll.contentOffset.y = max(0, scroll.contentSize.height - scroll.bounds.height)
             page.scrollViewDidScroll(scroll)

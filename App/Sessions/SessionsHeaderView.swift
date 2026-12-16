@@ -190,10 +190,10 @@ struct SessionsHeaderView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @State private var scopeHover = Self.debugHover
-    /// `-HQDebugScopeHover YES` draws the menu button as under the pointer, for a picture.
+    /// `-InkBotDebugScopeHover YES` draws the menu button as under the pointer, for a picture.
     private static var debugHover: Bool {
         #if DEBUG
-        UserDefaults.standard.bool(forKey: "HQDebugScopeHover")
+        UserDefaults.standard.bool(forKey: "InkBotDebugScopeHover")
         #else
         false
         #endif
@@ -274,14 +274,14 @@ struct SessionsHeaderView: View {
             if model.pendingCount > 0 {
                 Button { model.onPickStatus(.needsYou) } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "clock").foregroundStyle(Color.hqOrange)
+                        Image(systemName: "clock").foregroundStyle(Color.inkBotOrange)
                         Text(model.pendingCount == 1 ? String(localized: "1 chat needs attention")
                              : String(localized: "\(model.pendingCount) chats need attention"))
-                        Image(systemName: "chevron.right").font(Font.hq(.caption, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .inkBotColumn()
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
@@ -350,13 +350,13 @@ struct SessionsHeaderView: View {
                 ScopeNameKeep(least: 48) {
                     Text(label).lineLimit(1).truncationMode(.tail)
                 }
-                Image(systemName: "chevron.down").font(Font.hq(.caption2, weight: .semibold))
+                Image(systemName: "chevron.down").font(Font.inkBot(.caption2, weight: .semibold))
             }
-            .font(Font.hq(.subheadline, weight: .medium))
-            .foregroundStyle(active ? Color.hqTintText : Color.hqLabel)
+            .font(Font.inkBot(.subheadline, weight: .medium))
+            .foregroundStyle(active ? Color.inkBotTintText : Color.inkBotLabel)
             .padding(.horizontal, 12)
             .frame(minHeight: 34)
-            .background(active ? Color.hqTint.opacity(0.12) : Color.hqFill3, in: Capsule())
+            .background(active ? Color.inkBotTint.opacity(0.12) : Color.inkBotFill3, in: Capsule())
             .frame(minHeight: 44)
             .accessibilityHidden(true)
             .overlay {
@@ -395,15 +395,15 @@ struct SessionsHeaderView: View {
                     let allPicked = model.pickedProjects.isEmpty
                     Button { model.onPickProject(nil) } label: {
                         Text("All")
-                            .font(Font.hq(.footnote, weight: allPicked ? .semibold : .medium))
-                            .foregroundStyle(allPicked ? Color.hqTintText : Color.hqLabel2)
+                            .font(Font.inkBot(.footnote, weight: allPicked ? .semibold : .medium))
+                            .foregroundStyle(allPicked ? Color.inkBotTintText : Color.inkBotLabel2)
                             .padding(.horizontal, dp(8))
                             .frame(height: SessionsMacControl.height - dp(2))
                             .background {
                                 Capsule()
-                                    .fill(allPicked ? Color.hqTint.opacity(0.18) : Color.clear)
+                                    .fill(allPicked ? Color.inkBotTint.opacity(0.18) : Color.clear)
                                     .overlay {
-                                        Capsule().strokeBorder(allPicked ? Color.hqTint.opacity(0.40) : Color.hqStroke.opacity(0.56), lineWidth: HQShape.hairline)
+                                        Capsule().strokeBorder(allPicked ? Color.inkBotTint.opacity(0.40) : Color.inkBotStroke.opacity(0.56), lineWidth: InkBotShape.hairline)
                                     }
                             }
                             .contentShape(Capsule())
@@ -416,20 +416,20 @@ struct SessionsHeaderView: View {
                         Button { model.onPickProject(project.key) } label: {
                             HStack(spacing: dp(4)) {
                                 if let emoji = model.projectLooks[project.key]?.emoji, !emoji.isEmpty {
-                                    Text(emoji).font(Font.hqSystem(size: HQFont.scaled(11)))
+                                    Text(emoji).font(Font.inkBotSystem(size: InkBotFont.scaled(11)))
                                 }
                                 Text(project.entry.displayName)
                                     .lineLimit(1)
                             }
-                            .font(Font.hq(.footnote, weight: picked ? .semibold : .medium))
-                            .foregroundStyle(picked ? Color.hqTintText : Color.hqLabel2)
+                            .font(Font.inkBot(.footnote, weight: picked ? .semibold : .medium))
+                            .foregroundStyle(picked ? Color.inkBotTintText : Color.inkBotLabel2)
                             .padding(.horizontal, dp(8))
                             .frame(height: SessionsMacControl.height - dp(2))
                             .background {
                                 Capsule()
-                                    .fill(picked ? Color.hqTint.opacity(0.18) : Color.clear)
+                                    .fill(picked ? Color.inkBotTint.opacity(0.18) : Color.clear)
                                     .overlay {
-                                        Capsule().strokeBorder(picked ? Color.hqTint.opacity(0.40) : Color.hqStroke.opacity(0.56), lineWidth: HQShape.hairline)
+                                        Capsule().strokeBorder(picked ? Color.inkBotTint.opacity(0.40) : Color.inkBotStroke.opacity(0.56), lineWidth: InkBotShape.hairline)
                                     }
                             }
                             .contentShape(Capsule())
@@ -476,14 +476,14 @@ struct SessionsHeaderView: View {
                 HStack(spacing: dp(4)) {
                     if let chip = model.status { StatusChipMark(chip: chip, picked: false) }
                     Text(model.status.map(Self.statusName) ?? String(localized: "Status"))
-                        .font(Font.hq(.footnote, weight: .medium))
+                        .font(Font.inkBot(.footnote, weight: .medium))
                         .lineLimit(1)
                     Image(systemName: "chevron.down").font(MacGlyph.accessoryFont(weight: .semibold))
                 }
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .padding(.horizontal, dp(8))
                 .frame(height: SessionsMacControl.height)
-                .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: SessionsMacControl.radius))
+                .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: SessionsMacControl.radius))
             }
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
@@ -509,28 +509,28 @@ struct SessionsHeaderView: View {
         let dark = colorScheme == .dark
         let pickedName = model.picked.flatMap { id in model.bots.first { $0.id == id }?.name }
         let title = pickedName ?? (compact ? String(localized: "Bots") : String(localized: "All Bots"))
-        let side = HQFont.scaled(14)
+        let side = InkBotFont.scaled(14)
         return HStack(spacing: dp(4)) {
             if let id = model.picked, let face = model.face(id, side, dark, displayScale) {
                 Image(uiImage: face).resizable().frame(width: side, height: side)
             }
             Text(title)
-                .font(Font.hq(.footnote, weight: .medium))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: dp(96), alignment: .leading)
             Image(systemName: "chevron.down")
                 .font(MacGlyph.accessoryFont(weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize()
         }
         .padding(.horizontal, dp(8))
         .frame(height: SessionsMacControl.height)
         .background {
             let shape = RoundedRectangle(cornerRadius: SessionsMacControl.radius, style: .continuous)
-            shape.fill(scopeHover ? Color.hqLabel.opacity(0.18) : Color.clear)
-                .overlay { shape.strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline) }
+            shape.fill(scopeHover ? Color.inkBotLabel.opacity(0.18) : Color.clear)
+                .overlay { shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline) }
         }
         .fixedSize(horizontal: !compact, vertical: true)
         .accessibilityHidden(true)
@@ -571,19 +571,19 @@ struct SessionsHeaderView: View {
         case .done: String(localized: "Archived and completed chats")
         }
         let activeFill: Color = switch chip {
-        case .needsYou: Color.hqOrange.opacity(picked ? 0.24 : 0.12)
-        case .new: picked ? Color.hqTint.opacity(0.18) : Color.hqFill3
-        case .working, .done: picked ? Color.hqLabel.opacity(0.18) : Color.hqFill3
+        case .needsYou: Color.inkBotOrange.opacity(picked ? 0.24 : 0.12)
+        case .new: picked ? Color.inkBotTint.opacity(0.18) : Color.inkBotFill3
+        case .working, .done: picked ? Color.inkBotLabel.opacity(0.18) : Color.inkBotFill3
         }
         let activeStroke: Color = switch chip {
-        case .needsYou: Color.hqOrange.opacity(picked ? 0.56 : 0.32)
-        case .new: picked ? Color.hqTint.opacity(0.40) : Color.hqStroke.opacity(0.56)
-        case .working, .done: picked ? Color.hqLabel.opacity(0.32) : Color.hqStroke.opacity(0.56)
+        case .needsYou: Color.inkBotOrange.opacity(picked ? 0.56 : 0.32)
+        case .new: picked ? Color.inkBotTint.opacity(0.40) : Color.inkBotStroke.opacity(0.56)
+        case .working, .done: picked ? Color.inkBotLabel.opacity(0.32) : Color.inkBotStroke.opacity(0.56)
         }
         let ink: Color = switch chip {
-        case .needsYou: Color.hqOrange
-        case .new: picked ? Color.hqTintText : Color.hqLabel2
-        case .working, .done: picked ? Color.hqLabel : Color.hqLabel2
+        case .needsYou: Color.inkBotOrange
+        case .new: picked ? Color.inkBotTintText : Color.inkBotLabel2
+        case .working, .done: picked ? Color.inkBotLabel : Color.inkBotLabel2
         }
         let text: String = chip == .done ? (count > 0 ? String(localized: "Done \(count)") : String(localized: "Done")) : (words ? "\(count) \(shortWord)" : "\(count)")
         return Button { model.onPickStatus(picked ? nil : chip) } label: {
@@ -595,7 +595,7 @@ struct SessionsHeaderView: View {
                     .monospacedDigit()
                     .lineLimit(1)
             }
-            .font(Font.hq(.footnote, weight: picked || chip == .needsYou ? .medium : .regular))
+            .font(Font.inkBot(.footnote, weight: picked || chip == .needsYou ? .medium : .regular))
             .foregroundStyle(ink)
             .padding(.horizontal, dp(8))
             .frame(height: SessionsMacControl.height)
@@ -603,7 +603,7 @@ struct SessionsHeaderView: View {
                 Capsule()
                     .fill(activeFill)
                     .overlay {
-                        Capsule().strokeBorder(activeStroke, lineWidth: HQShape.hairline)
+                        Capsule().strokeBorder(activeStroke, lineWidth: InkBotShape.hairline)
                     }
             }
             .contentShape(Capsule())
@@ -626,7 +626,7 @@ struct SessionsHeaderView: View {
         let title = SessionsHeaderModel.scopeTitle(projects: projects, pickedProjects: model.pickedProjects,
                                                    labels: model.projects.map { ($0.key, $0.label) },
                                                    bot: model.picked.flatMap { id in model.bots.first { $0.id == id }?.name })
-        let side = HQFont.scaled(15)
+        let side = InkBotFont.scaled(15)
         // [mac-scope-button] Owner 2026-11-19 ("And the button to open that drop down?"): it was a grey box like the
         // switch beside it, so it read as the switch's third side. It is a Mac pop-up button now: an outline on the page
         // (the switch is the filled control), a picture before the words (the first bots' faces overlapping for All
@@ -634,7 +634,7 @@ struct SessionsHeaderView: View {
         return HStack(spacing: dp(6)) {
             if picture { scopePicture(projects: projects, side: side) }
             if keepName {
-                ScopeNameKeep(least: HQFont.scaled(84)) { Text(title).lineLimit(1).truncationMode(.tail) }
+                ScopeNameKeep(least: InkBotFont.scaled(84)) { Text(title).lineLimit(1).truncationMode(.tail) }
             } else {
                 // [projects-tidy] The pane at its narrowest, where the name has room for a few letters at most: whole
                 // if it fits; else cut, while five letters of it still show; else what still says where you are in
@@ -643,17 +643,17 @@ struct SessionsHeaderView: View {
                 let picked = projects ? !model.pickedProjects.isEmpty : model.picked != nil
                 ViewThatFits(in: .horizontal) {
                     Text(title).lineLimit(1).fixedSize()
-                    Text(title).lineLimit(1).truncationMode(.tail).frame(minWidth: HQFont.scaled(46), idealWidth: HQFont.scaled(46), alignment: .leading)
+                    Text(title).lineLimit(1).truncationMode(.tail).frame(minWidth: InkBotFont.scaled(46), idealWidth: InkBotFont.scaled(46), alignment: .leading)
                     if picked { scopePicture(projects: projects, side: side) } else { Text("All").lineLimit(1).fixedSize() }
                 }
             }
-            Image(systemName: "chevron.down").font(DeviceWord.isMac ? MacGlyph.accessoryFont(weight: .semibold) : Font.hqSystem(size: HQFont.scaled(9), weight: .bold))
-                .foregroundStyle(Color.hqLabel2)
+            Image(systemName: "chevron.down").font(DeviceWord.isMac ? MacGlyph.accessoryFont(weight: .semibold) : Font.inkBotSystem(size: InkBotFont.scaled(9), weight: .bold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize()
                 .padding(.leading, MacPopUpInsets.chevronGap - dp(6))
         }
         .font(SessionsMacControl.font)
-        .foregroundStyle(Color.hqLabel)
+        .foregroundStyle(Color.inkBotLabel)
         // [popup-room] Owner 2026-11-21 ("the box needs to be properly sized. It has not room to breathe"): the shared
         // pop-up inset (a picture needs a little less: its own box has air in it), and the switch's full height. It had
         // been `maxHeight` under a vertical `fixedSize`, which sized the box to the words, shorter than the switch.
@@ -662,8 +662,8 @@ struct SessionsHeaderView: View {
         .frame(height: SessionsMacControl.height)
         .background {
             let shape = RoundedRectangle(cornerRadius: SessionsMacControl.radius, style: .continuous)
-            shape.fill(scopeHover ? Color.hqLabel.opacity(0.18) : Color.clear)
-                .overlay { shape.strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline) }
+            shape.fill(scopeHover ? Color.inkBotLabel.opacity(0.18) : Color.clear)
+                .overlay { shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline) }
         }
         .fixedSize(horizontal: false, vertical: true)   // a long project's name is cut, not the counts after it
         .accessibilityHidden(true)
@@ -678,8 +678,8 @@ struct SessionsHeaderView: View {
         if projects {
             // [bot-home] Home's page: the house its row has.
             Image(systemName: model.pickedProjects == [SessionProjects.homeKey] ? "house" : model.pickedProjects.count == 1 ? "folder" : "square.stack")
-                .font(Font.hqSystem(size: HQFont.scaled(11), weight: .medium))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(size: InkBotFont.scaled(11), weight: .medium))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: side, height: side)
         } else if let id = model.picked, let face = model.face(id, side, dark, displayScale) {
             Image(uiImage: face).resizable().frame(width: side, height: side)
@@ -690,7 +690,7 @@ struct SessionsHeaderView: View {
                 ForEach(Array(faces.enumerated()), id: \.offset) { index, face in
                     Image(uiImage: face).resizable().frame(width: side, height: side)
                         .padding(1)
-                        .background(Circle().fill(Color.hqPage))
+                        .background(Circle().fill(Color.inkBotPage))
                         .zIndex(Double(faces.count - index))
                 }
             }
@@ -781,7 +781,7 @@ struct SessionsHeaderView: View {
                             Spacer(minLength: 0)
                             if model.showsInlineNew { iosStatusPill(.new, words: true).fixedSize() }
                         }
-                        .hqPickGlassRow()
+                        .inkBotPickGlassRow()
                     }
                 }
             } else if inlineNew && !model.showsSwitch {
@@ -791,7 +791,7 @@ struct SessionsHeaderView: View {
                         .hidden().accessibilityHidden(true)
                     if model.showsInlineNew { iosStatusPill(.new, words: true) } else { Color.clear.frame(width: 0) }
                 }
-                .hqPickGlassRow()
+                .inkBotPickGlassRow()
             } else {
                 ViewThatFits(in: .horizontal) {
                     iosPrimaryBarContent(phoneIcons: true)
@@ -818,7 +818,7 @@ struct SessionsHeaderView: View {
                 if model.botPicked { iosBotScopeDropdown(leading: true).id("sessions.scope") }
                 if let status = model.status { iosStatusPill(status, words: true) }
             }
-            .hqPickGlassRow()
+            .inkBotPickGlassRow()
         }
     }
 
@@ -841,7 +841,7 @@ struct SessionsHeaderView: View {
             }
             if inlineNew && !model.showsSwitch { Spacer(minLength: 0) }
         }
-        .hqPickGlassRow()
+        .inkBotPickGlassRow()
     }
 
     /// Composable `[All Bots ⌄]` scope dropdown shared by iPhone Chats and Projects, styled identically to `SessionPill` / `MorePill`.
@@ -850,7 +850,7 @@ struct SessionsHeaderView: View {
         let pickedBot = model.picked.flatMap { id in model.bots.first { $0.id == id } }
         let title = pickedBot?.name ?? String(localized: "All Bots")
         let oc = model.ocPills
-        let height = oc ? HQFont.scaled(34) : SessionPill<EmptyView>.height   // [openclaw-look] chats.html `.pill`: 34 pt
+        let height = oc ? InkBotFont.scaled(34) : SessionPill<EmptyView>.height   // [openclaw-look] chats.html `.pill`: 34 pt
         let side = SessionPill<EmptyView>.faceSize
         let active = pickedBot != nil
         return HStack(spacing: dp(6)) {
@@ -859,14 +859,14 @@ struct SessionsHeaderView: View {
                           working: pickedBot.isWorking, phase: HeadView.phase(for: pickedBot.id))
             }
             Text(short && !active ? String(localized: "All") : title)
-                .font(Font.hq(Theme.isDesktop || model.archiveSwitch ? .footnote : .subheadline, weight: .medium))
-                .foregroundStyle(active && !oc ? Theme.pickedPillInk : Color.hqLabel)
+                .font(Font.inkBot(Theme.isDesktop || model.archiveSwitch ? .footnote : .subheadline, weight: .medium))
+                .foregroundStyle(active && !oc ? Theme.pickedPillInk : Color.inkBotLabel)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             Image(systemName: "chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(active && !oc ? Theme.pickedPillInk.opacity(0.68) : Color.hqLabel2)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(active && !oc ? Theme.pickedPillInk.opacity(0.68) : Color.inkBotLabel2)
         }
         .padding(.leading, pickedBot != nil ? (height - side) / 2 : dp(oc ? 13 : 12))
         .padding(.trailing, dp(10))
@@ -876,10 +876,10 @@ struct SessionsHeaderView: View {
             if oc {
                 OCPillCapsule(picked: active)
             } else if Theme.isDesktop {
-                RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(active ? Color.hqTint : Color.hqFill3)
+                RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(active ? Color.inkBotTint : Color.inkBotFill3)
             }
         }
-        .hqPickGlass(active, in: Capsule(), prominent: true)
+        .inkBotPickGlass(active, in: Capsule(), prominent: true)
         .frame(minHeight: dp(44))
         .contentShape(Rectangle())
         .accessibilityHidden(true)
@@ -903,10 +903,10 @@ struct SessionsHeaderView: View {
             .padding(.horizontal, Theme.isDesktop ? DesktopRows.gutter : 16)
             .padding(.top, (underTopRow ? 0 : DesktopRows.underBar) + shadowRoom)
             .padding(.bottom, shadowRoom)
-            .hqPickGlassRow()
+            .inkBotPickGlassRow()
         }
         .scrollIndicators(.never)
-        .hqScrollEdgeFade(width: dp(20), preservesGlass: true, verticalInset: shadowRoom)
+        .inkBotScrollEdgeFade(width: dp(20), preservesGlass: true, verticalInset: shadowRoom)
         .padding(.vertical, -shadowRoom)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -937,16 +937,16 @@ struct SessionsHeaderView: View {
         let spokenWord = Self.statusName(chip)
         let picked = model.status == chip
         let oc = model.ocPills
-        let pillHeight = oc ? HQFont.scaled(28) : SessionPill<EmptyView>.height   // [openclaw-look] chats.html `.tp`: 28 pt
+        let pillHeight = oc ? InkBotFont.scaled(28) : SessionPill<EmptyView>.height   // [openclaw-look] chats.html `.tp`: 28 pt
         return Button {
             model.onPickStatus(picked ? nil : chip)
         } label: {
             HStack(spacing: words ? dp(6) : dp(4)) {
                 StatusChipMark(chip: chip, picked: picked && !oc)   // [openclaw-look] on the wash, its own colour
                 Text(caption ?? (inlineNew && chip == .new ? (SessionsNewChip.caption(count) ?? shortWord) : (words ? "\(count) \(shortWord)" : "\(count)")))
-                    .font(Font.hq(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
+                    .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(picked && !oc ? Theme.pickedPillInk : Color.hqLabel)
+                    .foregroundStyle(picked && !oc ? Theme.pickedPillInk : Color.inkBotLabel)
                     .lineLimit(1)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .fixedSize()
@@ -958,16 +958,16 @@ struct SessionsHeaderView: View {
                 if oc {
                     OCPillCapsule(picked: picked)
                 } else if Theme.isDesktop {
-                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(picked ? Color.hqTint : Color.hqFill3)
+                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(picked ? Color.inkBotTint : Color.inkBotFill3)
                 }
             }
-            .hqPickGlass(picked, in: Capsule(), prominent: true)
+            .inkBotPickGlass(picked, in: Capsule(), prominent: true)
             .frame(minHeight: dp(44))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .animation(HQMotion.reduced ? nil : .snappy(duration: 0.2), value: picked)
+        .animation(InkBotMotion.reduced ? nil : .snappy(duration: 0.2), value: picked)
         .accessibilityLabel("\(spokenWord), \(count) \(count == 1 ? "chat" : "chats")")
         .accessibilityAddTraits(picked ? .isSelected : [])
         .accessibilityIdentifier("sessions.chip.status.\(chip.rawValue)")
@@ -996,7 +996,7 @@ struct SessionsHeaderView: View {
     }
 
     private var railRule: some View {
-        HQHairline(axis: .vertical, length: 22)
+        InkBotHairline(axis: .vertical, length: 22)
             .accessibilityHidden(true)
     }
 
@@ -1008,13 +1008,13 @@ struct SessionsHeaderView: View {
                         model.onPick(nil)
                     } face: {
                         Image(systemName: "square.stack.3d.up")
-                            .font(Font.hqSystem(size: 19, weight: .medium))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBotSystem(size: 19, weight: .medium))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .frame(width: chipFace, height: chipFace)
                             .background {
                                 // [mac] Stress test 2026-10-28 #68: a circle in the look too, like the heads beside it.
-                                if Theme.isDesktop && !DeviceWord.isMac { RoundedRectangle(cornerRadius: DesktopRows.radius).fill(Color.hqFill3) }
-                                else { Circle().fill(Color.hqFill3) }
+                                if Theme.isDesktop && !DeviceWord.isMac { RoundedRectangle(cornerRadius: DesktopRows.radius).fill(Color.inkBotFill3) }
+                                else { Circle().fill(Color.inkBotFill3) }
                             }
                     }
                     .id(Self.allId)
@@ -1061,7 +1061,7 @@ struct SessionsHeaderView: View {
             .overlay(alignment: .trailing) { if moreAfter && !clamped { pager(forward: true) } }
             // item 20: the trailing chip read as clipped, not more to scroll to; the picked chip starts in view. The Mac
             // has its own fade and scroll buttons (above), so this is the iPhone's only.
-            .hqScrollEdgeFade(width: DeviceWord.isMac ? 0 : 20)
+            .inkBotScrollEdgeFade(width: DeviceWord.isMac ? 0 : 20)
             .onAppear { if !DeviceWord.isMac { proxy.scrollTo(model.picked ?? Self.allId, anchor: .center) } }
             .onChange(of: model.picked) { _, picked in
                 // [mac] Round 7: a clamped rail centres the picked chip on a whole-chip stop.
@@ -1069,13 +1069,13 @@ struct SessionsHeaderView: View {
                     let index = picked.flatMap { id in model.bots.firstIndex { $0.id == id }.map { $0 + 1 } } ?? 0
                     let most = max(0, contentWidth - clampedWidth)
                     let x = min(most, max(0, (CGFloat(index) - CGFloat(shown - 1) / 2).rounded(.down) * chipStep))
-                    if reduceMotion { position.scrollTo(x: x) } else { withAnimation(.easeInOut(duration: HQMotion.pane)) { position.scrollTo(x: x) } }
+                    if reduceMotion { position.scrollTo(x: x) } else { withAnimation(.easeInOut(duration: InkBotMotion.pane)) { position.scrollTo(x: x) } }
                     return
                 }
                 if reduceMotion {
                     proxy.scrollTo(picked ?? Self.allId, anchor: .center)
                 } else {
-                    withAnimation(.easeInOut(duration: HQMotion.pane)) { proxy.scrollTo(picked ?? Self.allId, anchor: .center) }
+                    withAnimation(.easeInOut(duration: InkBotMotion.pane)) { proxy.scrollTo(picked ?? Self.allId, anchor: .center) }
                 }
             }
         }
@@ -1094,14 +1094,14 @@ struct SessionsHeaderView: View {
             // [mac] Round 7: a clamped rail moves a page of whole chips.
             let step = clamped ? CGFloat(shown) * chipStep : max(80, railWidth - dp(120))
             let target = forward ? min(railOffset + step, max(0, contentWidth - railWidth)) : max(0, railOffset - step)
-            if reduceMotion { position.scrollTo(x: target) } else { withAnimation(.easeInOut(duration: HQMotion.pane)) { position.scrollTo(x: target) } }
+            if reduceMotion { position.scrollTo(x: target) } else { withAnimation(.easeInOut(duration: InkBotMotion.pane)) { position.scrollTo(x: target) } }
         } label: {
             Image(systemName: forward ? "chevron.forward" : "chevron.backward")
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: dp(24), height: dp(24))
-                .background(Circle().fill(Color.hqPage))
-                .overlay(Circle().strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+                .background(Circle().fill(Color.inkBotPage))
+                .overlay(Circle().strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
                 .frame(width: clamped ? 24 + 2 * Self.pagerSlack : 32, height: dp(44))   // [mac] Stress test 2026-10-28 round 9: was 28 clamped
                 .contentShape(Rectangle())
         }
@@ -1118,7 +1118,7 @@ struct SessionsHeaderView: View {
     /// by a rounded square that clears its corners.
     /// [desktoplook2] 32 pt faces in the look (the roster's), 44 pt otherwise.
     /// [density] UI Scale only: Compact tightens the list's rows, not the controls above it (owner 2026-11-09).
-    private var chipFace: CGFloat { Theme.isDesktop ? DesktopRows.face : HQFont.scaled(44) }
+    private var chipFace: CGFloat { Theme.isDesktop ? DesktopRows.face : InkBotFont.scaled(44) }
 
     static func isRound(_ head: Head) -> Bool {
         (head.theme == .shape && head.form == .round && head.tile == .none) || head.theme == .matrix
@@ -1143,7 +1143,7 @@ private struct SessionChip<Face: View>: View {
 
     /// [mac] Stress test 2026-10-28 round 7: a chip's width on the Mac, where Dynamic Type doesn't move (`scaledPitch`
     /// stays 64), so the rail can size itself to whole chips.
-    static var macPitch: CGFloat { min(max(64 * HQFont.scale, dp(64)), 96 * HQFont.scale).rounded() }
+    static var macPitch: CGFloat { min(max(64 * InkBotFont.scale, dp(64)), 96 * InkBotFont.scale).rounded() }
 
     /// [mac] Stress test 2026-10-28 #11: Dynamic Type doesn't move on the Mac but UI Scale grows the caption, so the
     /// pitch grows with UI Scale there ("Not…", "Her…", "Rese…" were cut at 64).
@@ -1166,19 +1166,19 @@ private struct SessionChip<Face: View>: View {
                             // [mac] Stress test 2026-10-28 #68: on the Mac the look's ring follows a round face too (the
                             // All chip read as a blue-outlined square among round heads).
                             if Theme.isDesktop && DeviceWord.isMac && round {
-                                Circle().strokeBorder(Color.hqTintText, lineWidth: dp(1.5))
+                                Circle().strokeBorder(Color.inkBotTintText, lineWidth: dp(1.5))
                             } else if Theme.isDesktop {   // [desktoplook2] the desktop's square ring in the accent
-                                RoundedRectangle(cornerRadius: DesktopRows.radius).strokeBorder(Color.hqTintText, lineWidth: dp(1.5))
+                                RoundedRectangle(cornerRadius: DesktopRows.radius).strokeBorder(Color.inkBotTintText, lineWidth: dp(1.5))
                             } else if round {
-                                Circle().strokeBorder(Color.hqTint, lineWidth: dp(2))
+                                Circle().strokeBorder(Color.inkBotTint, lineWidth: dp(2))
                             } else {
-                                RoundedRectangle(cornerRadius: Self.ringCorner, style: .continuous).strokeBorder(Color.hqTint, lineWidth: dp(2))
+                                RoundedRectangle(cornerRadius: Self.ringCorner, style: .continuous).strokeBorder(Color.inkBotTint, lineWidth: dp(2))
                             }
                         }
                     }
                 Text(caption)
-                    .font(Font.hq(.caption2, weight: picked && !DeviceWord.isMac ? .semibold : .regular))   // [type] Mac: the ring shows the pick
-                    .foregroundStyle(picked ? Color.hqLabel : Color.hqLabel2)
+                    .font(Font.inkBot(.caption2, weight: picked && !DeviceWord.isMac ? .semibold : .regular))   // [type] Mac: the ring shows the pick
+                    .foregroundStyle(picked ? Color.inkBotLabel : Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -1217,9 +1217,9 @@ struct SessionPill<Face: View>: View {
 
     /// [density] UI Scale in the iOS look too, but not Compact: the pills are controls, kept easy to tap and read beside
     /// the bar's buttons, and shrinking their one row saved about 6 pt (owner 2026-11-09).
-    static var faceSize: CGFloat { Theme.isDesktop ? HQFont.scaled(20) : HQFont.scaled(24) }
+    static var faceSize: CGFloat { Theme.isDesktop ? InkBotFont.scaled(20) : InkBotFont.scaled(24) }
     /// The pill's own height (its touch reaches 44 pt).
-    static var height: CGFloat { Theme.isDesktop ? HQFont.scaled(28) : HQFont.scaled(34) }
+    static var height: CGFloat { Theme.isDesktop ? InkBotFont.scaled(28) : InkBotFont.scaled(34) }
     private var height: CGFloat { Self.height }
 
     var body: some View {
@@ -1227,14 +1227,14 @@ struct SessionPill<Face: View>: View {
             HStack(spacing: dp(6)) {
                 if hasFace { face() }
                 Text(caption)
-                    .font(Font.hq(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
-                    .foregroundStyle(picked ? Theme.pickedPillInk : Color.hqLabel)
+                    .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
+                    .foregroundStyle(picked ? Theme.pickedPillInk : Color.inkBotLabel)
                     .lineLimit(1)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 if let detail {
                     Text(detail)
-                        .font(Font.hq(Theme.isDesktop ? .footnote : .subheadline)).monospacedDigit()
-                        .foregroundStyle((picked ? Theme.pickedPillInk : Color.hqLabel).opacity(0.68))
+                        .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline)).monospacedDigit()
+                        .foregroundStyle((picked ? Theme.pickedPillInk : Color.inkBotLabel).opacity(0.68))
                         .lineLimit(1)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .padding(.leading, -1)
@@ -1246,18 +1246,18 @@ struct SessionPill<Face: View>: View {
             .frame(minHeight: height)
             .background {
                 if Theme.isDesktop {
-                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(picked ? Color.hqTint : Color.hqFill3)
+                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(picked ? Color.inkBotTint : Color.inkBotFill3)
                 }
             }
             // Owner 2026-11-01: the rows scroll under the rail (the bar is clear), so in the iOS look each pill is glass,
             // as the bar's buttons beside it are: a row passing under it is blurred, never read through a grey fill.
-            .hqPickGlass(picked, in: Capsule(), prominent: true, still: lifted != nil)
+            .inkBotPickGlass(picked, in: Capsule(), prominent: true, still: lifted != nil)
             // The touch reaches 44 pt tall around the 34 pt pill.
             .frame(minHeight: dp(44))
             .contentShape(Rectangle())
         }
         .modifier(PillPress(carried: lifted))
-        .animation(HQMotion.reduced ? nil : .snappy(duration: 0.2), value: picked)
+        .animation(InkBotMotion.reduced ? nil : .snappy(duration: 0.2), value: picked)
         .accessibilityLabel(name)
         .accessibilityAddTraits(picked ? .isSelected : [])
         .accessibilityIdentifier(identifier)
@@ -1270,14 +1270,14 @@ private struct PillPress: ViewModifier {
     var carried: Bool?
 
     func body(content: Content) -> some View {
-        if let carried { content.buttonStyle(HQPressStyle.dims(carried ? 1 : 0.56)) } else { content.buttonStyle(.plain) }
+        if let carried { content.buttonStyle(InkBotPressStyle.dims(carried ? 1 : 0.56)) } else { content.buttonStyle(.plain) }
     }
 }
 
 /// Crisp rotated diamond mark reserved exclusively for `Needs You` (approval / user input required).
 struct StatusDiamond: View {
     var size: CGFloat = dp(6.5)
-    var color: Color = Color.hqOrange
+    var color: Color = Color.inkBotOrange
 
     var body: some View {
         RoundedRectangle(cornerRadius: dp(2), style: .continuous)
@@ -1289,7 +1289,7 @@ struct StatusDiamond: View {
 }
 
 /// Unified spinning ring for all working states across Sessions (status chips, 12pt status rail, subtitles,
-/// project rows, and project page counts). `neutral: true` draws in calm secondary ink (`HQPalette.label2`) so
+/// project rows, and project page counts). `neutral: true` draws in calm secondary ink (`InkBotPalette.label2`) so
 /// Working never visually collides with New/Unread system blue.
 struct StatusWorkingRing: View {
     var size: CGFloat = dp(11)
@@ -1313,15 +1313,15 @@ struct StatusChipMark: View {
     var body: some View {
         switch chip {
         case .needsYou:
-            StatusDiamond(size: dp(6.5), color: picked ? Theme.pickedPillInk : Color.hqOrange)
+            StatusDiamond(size: dp(6.5), color: picked ? Theme.pickedPillInk : Color.inkBotOrange)
         case .working:
             StatusWorkingRing(size: dp(11), lineWidth: dp(1.6), picked: picked, neutral: !picked)
         case .new:
-            Circle().fill(picked ? Theme.pickedPillInk : Color.hqTint).frame(width: dp(7), height: dp(7))
+            Circle().fill(picked ? Theme.pickedPillInk : Color.inkBotTint).frame(width: dp(7), height: dp(7))
         case .done:
             Image(systemName: "archivebox")
                 .font(.system(size: dp(10), weight: .medium))   // a11y-font-ok: compact chip glyph
-                .foregroundStyle(picked ? Theme.pickedPillInk : Color.hqLabel2)
+                .foregroundStyle(picked ? Theme.pickedPillInk : Color.inkBotLabel2)
         }
     }
 }
@@ -1345,7 +1345,7 @@ struct ProjectPillMark: View {
     /// Concentric diameter of the orbiting ring inside `SessionPill.height` (22 pt on iOS's 34 pt capsule, 20 pt on
     /// Desktop Look's 28 pt box, scaling with UI Scale).
     static var orbitDiameter: CGFloat {
-        orbitDiameter(desktop: Theme.isDesktop, scale: HQFont.scale)
+        orbitDiameter(desktop: Theme.isDesktop, scale: InkBotFont.scale)
     }
 
     nonisolated static func orbitDiameter(desktop: Bool, scale: CGFloat) -> CGFloat {
@@ -1385,10 +1385,10 @@ struct ProjectPillMark: View {
 
     var body: some View {
         let pickedInk = Theme.pickedPillInk
-        let ink = picked ? pickedInk : Color.hqLabel
+        let ink = picked ? pickedInk : Color.inkBotLabel
         Group {
             if archived {
-                Image(systemName: "archivebox").font(Font.hqSystem(size: HQFont.scaled(13), weight: .medium)).foregroundStyle(ink.opacity(0.68))
+                Image(systemName: "archivebox").font(Font.inkBotSystem(size: InkBotFont.scaled(13), weight: .medium)).foregroundStyle(ink.opacity(0.68))
             } else if Self.showsOrbitRing(state: state, archived: archived) {
                 let diameter = Self.orbitDiameter
                 ZStack {
@@ -1403,8 +1403,8 @@ struct ProjectPillMark: View {
                     .overlay(alignment: .topTrailing) {
                         Group {
                             switch state {
-                            case .needsYou: Circle().fill(picked ? pickedInk : Color.hqOrange).frame(width: dp(7), height: dp(7))
-                            case .ready: Circle().fill(picked ? pickedInk : Color.hqTint).frame(width: dp(7), height: dp(7))
+                            case .needsYou: Circle().fill(picked ? pickedInk : Color.inkBotOrange).frame(width: dp(7), height: dp(7))
+                            case .ready: Circle().fill(picked ? pickedInk : Color.inkBotTint).frame(width: dp(7), height: dp(7))
                             case .working, .quiet: EmptyView()
                             }
                         }
@@ -1412,12 +1412,12 @@ struct ProjectPillMark: View {
                     }
             } else {
                 switch state {
-                case .needsYou: Circle().fill(picked ? pickedInk : Color.hqOrange).frame(width: dp(8), height: dp(8))
-                case .ready: Circle().fill(picked ? pickedInk : Color.hqTint).frame(width: dp(8), height: dp(8))
+                case .needsYou: Circle().fill(picked ? pickedInk : Color.inkBotOrange).frame(width: dp(8), height: dp(8))
+                case .ready: Circle().fill(picked ? pickedInk : Color.inkBotTint).frame(width: dp(8), height: dp(8))
                 case .working, .quiet:
                     Image(systemName: picked ? "folder.fill" : "folder")
-                        .font(Font.hqSystem(size: HQFont.scaled(14), weight: .medium))
-                        .foregroundStyle(picked ? pickedInk : Color.hqLabel2)
+                        .font(Font.inkBotSystem(size: InkBotFont.scaled(14), weight: .medium))
+                        .foregroundStyle(picked ? pickedInk : Color.inkBotLabel2)
                 }
             }
         }
@@ -1485,7 +1485,7 @@ final class ProjectWorkingRingView: UIView {
         layer.addSublayer(arcLayer)
 
         let center = NotificationCenter.default
-        for name in [HQAccessibility.didChange, UIApplication.willEnterForegroundNotification, AppVisibility.didChange] {
+        for name in [InkBotAccessibility.didChange, UIApplication.willEnterForegroundNotification, AppVisibility.didChange] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.syncAnimation() }
             })
@@ -1537,7 +1537,7 @@ final class ProjectWorkingRingView: UIView {
 
     func paint() {
         let high = traitCollection.accessibilityContrast == .high
-        let base: UIColor = picked ? (softPaperPicked ? HQPalette.label : HQPalette.onTint) : (neutral ? HQPalette.label2 : HQPalette.tint)
+        let base: UIColor = picked ? (softPaperPicked ? InkBotPalette.label : InkBotPalette.onTint) : (neutral ? InkBotPalette.label2 : InkBotPalette.tint)
         let resolved = base.resolvedColor(with: traitCollection)
         let trackAlpha: CGFloat = picked ? (high ? 0.40 : 0.32) : (high ? 0.32 : 0.24)
         CATransaction.begin()
@@ -1547,7 +1547,7 @@ final class ProjectWorkingRingView: UIView {
         CATransaction.commit()
     }
 
-    func syncAnimation(reduced: Bool = HQMotion.reduced) {
+    func syncAnimation(reduced: Bool = InkBotMotion.reduced) {
         guard window != nil, !reduced, AppVisibility.shared.isVisible else {
             arcLayer.removeAnimation(forKey: Self.spinKey)
             return
@@ -1573,17 +1573,17 @@ struct SessionsNoMatchView: View {
     var clear: () -> Void
 
     var body: some View {
-        // [design-study step 2] The one empty state (`HQEmptyStateView`).
-        HQEmptyStateView(symbol: bot == nil ? "line.3.horizontal.decrease.circle" : "bubble.left.and.bubble.right",
+        // [design-study step 2] The one empty state (`InkBotEmptyStateView`).
+        InkBotEmptyStateView(symbol: bot == nil ? "line.3.horizontal.decrease.circle" : "bubble.left.and.bubble.right",
                          title: bot.map { String(localized: "\($0) Has No Chats Yet") } ?? String(localized: "No Matching Chats"),
                          text: bot.map { String(localized: "New chats you start with \($0) appear here.") } ?? String(localized: "No chats match these filters.")) {
             if let bot, let compose {
                 Button("New Chat with \(bot)", action: compose)
-                    .hqGlassButtonStyle()
+                    .inkBotGlassButtonStyle()
                     .accessibilityIdentifier("sessions.empty.compose")
             }
             Button("Clear Filters", action: clear)
-                .hqGlassButtonStyle()
+                .inkBotGlassButtonStyle()
                 .accessibilityIdentifier("sessions.empty.clear")
         }
     }
@@ -1597,7 +1597,7 @@ private struct ScrollEdgeFadeState: Equatable {
     var trailing = false
 }
 
-/// Pure rule for whether `hqScrollEdgeFade` applies a `.mask(...)`: skips masking when `preservesGlass` is set and
+/// Pure rule for whether `inkBotScrollEdgeFade` applies a `.mask(...)`: skips masking when `preservesGlass` is set and
 /// live Liquid Glass is active (masking a `GlassEffectContainer` flattens untinted `Glass.regular` to invisible).
 nonisolated enum ScrollEdgeFadeRule {
     static func appliesMask(width: CGFloat, preservesGlass: Bool, desktop: Bool, flatPicks: Bool, flatPills: Bool) -> Bool {
@@ -1611,7 +1611,7 @@ private struct ScrollEdgeFade: ViewModifier {
     var width: CGFloat = dp(20)
     var preservesGlass = false
     var verticalInset: CGFloat = 0
-    @Environment(\.hqFlatPicks) private var flatPicks
+    @Environment(\.inkBotFlatPicks) private var flatPicks
     @State private var state = ScrollEdgeFadeState()
 
     @ViewBuilder func body(content: Content) -> some View {
@@ -1643,10 +1643,10 @@ private struct ScrollEdgeFade: ViewModifier {
                 } action: { _, next in state = next }
                 .overlay {
                     HStack(spacing: 0) {
-                        LinearGradient(colors: [Color.hqPage, Color.hqPage.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [Color.inkBotPage, Color.inkBotPage.opacity(0)], startPoint: .leading, endPoint: .trailing)
                             .frame(width: state.leading ? width : 0)
                         Spacer(minLength: 0)
-                        LinearGradient(colors: [Color.hqPage.opacity(0), Color.hqPage], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [Color.inkBotPage.opacity(0), Color.inkBotPage], startPoint: .leading, endPoint: .trailing)
                             .frame(width: state.trailing ? width : 0)
                     }
                     .padding(.vertical, verticalInset)
@@ -1662,7 +1662,7 @@ extension View {
     /// A chip row cut off flat at the screen edge read as clipping, not more to scroll to (item 20): a short fade on
     /// the trailing edge while more chips lie off screen, and on the leading edge once scrolled.
     /// Pass `preservesGlass: true` on rails carrying live Liquid Glass pills so the mask never flattens the glass.
-    func hqScrollEdgeFade(width: CGFloat = 20, preservesGlass: Bool = false, verticalInset: CGFloat = 0) -> some View {
+    func inkBotScrollEdgeFade(width: CGFloat = 20, preservesGlass: Bool = false, verticalInset: CGFloat = 0) -> some View {
         modifier(ScrollEdgeFade(width: width, preservesGlass: preservesGlass, verticalInset: verticalInset))
     }
 }
@@ -1704,7 +1704,7 @@ struct SessionsScopeMenuButton: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> UIButton {
-        let button = UIButton(type: .custom).hqPad()
+        let button = UIButton(type: .custom).inkBotPad()
         button.showsMenuAsPrimaryAction = true
         button.accessibilityIdentifier = "pages.scope"
         #if targetEnvironment(macCatalyst)
@@ -1881,7 +1881,7 @@ extension SessionsHeaderModel {
     /// Uses `MacForm.controlHeight` so the Sessions controls stay one height across Native and Desktop looks (no 13% drift).
     static var height: CGFloat { MacForm.controlHeight }
     static let radius: CGFloat = MacRadius.chip
-    static var font: Font { Font.hq(.subheadline, weight: .medium) }
+    static var font: Font { Font.inkBot(.subheadline, weight: .medium) }
 }
 
 struct SessionsPillsSwitch: View {
@@ -1891,7 +1891,7 @@ struct SessionsPillsSwitch: View {
     /// On iPhone/iPad, icons show beside Chats and Projects (falling back to words-only only if horizontal space overflows).
     var phoneIcons = true
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.hqFlatPicks) private var flatPicks
+    @Environment(\.inkBotFlatPicks) private var flatPicks
 
     var body: some View {
         if DeviceWord.isMac { macBody } else { phoneBody }
@@ -1906,14 +1906,14 @@ struct SessionsPillsSwitch: View {
         let selectedIndex = model.switchShows(.projects) ? 1 : 0
         return SegmentedThumbLayout(selectedIndex: selectedIndex) {
             RoundedRectangle(cornerRadius: inner, style: .continuous)
-                .fill(Color.hqLabel.opacity(0.12))
+                .fill(Color.inkBotLabel.opacity(0.12))
             macSwitchButton(.bots)
             macSwitchButton(.projects)
         }
-        .animation(HQMotion.swiftUI(Self.switchSpring), value: selectedIndex)
+        .animation(InkBotMotion.swiftUI(Self.switchSpring), value: selectedIndex)
         .padding(dp(2))
         .frame(height: SessionsMacControl.height)
-        .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: SessionsMacControl.radius, style: .continuous))
+        .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: SessionsMacControl.radius, style: .continuous))
     }
 
     private func macSwitchButton(_ view: SessionPills) -> some View {
@@ -1921,12 +1921,12 @@ struct SessionsPillsSwitch: View {
         return Button { model.onSwitch(view) } label: {
             HStack(spacing: dp(4)) {
                 if macIcons {
-                    Image(systemName: model.switchSymbol(view)).font(Font.hqSystem(size: HQFont.scaled(11), weight: .medium))
+                    Image(systemName: model.switchSymbol(view)).font(Font.inkBotSystem(size: InkBotFont.scaled(11), weight: .medium))
                 }
                 Text(model.switchWord(view)).lineLimit(1).fixedSize()
             }
             .font(SessionsMacControl.font)
-            .foregroundStyle(here ? Color.hqLabel : Color.hqLabel2)
+            .foregroundStyle(here ? Color.inkBotLabel : Color.inkBotLabel2)
             .padding(.horizontal, dp(8))
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -1937,12 +1937,12 @@ struct SessionsPillsSwitch: View {
     }
 
     /// Fluid spring for the sliding selection pill: matches the 0.36 s list pager slide with a gentle cushion
-    /// (~0.5 pt overshoot, staying well inside the 2 pt track inset). Always wrapped in `HQMotion.swiftUI(...)`.
+    /// (~0.5 pt overshoot, staying well inside the 2 pt track inset). Always wrapped in `InkBotMotion.swiftUI(...)`.
     private static let switchSpring: Animation = .spring(duration: 0.36, bounce: 0.14)
 
     /// Joined Liquid Glass toggle (`[Chats | Projects]`) styled to match the app-wide `SessionPill` chrome on Tiles,
     /// Tasks, and Favorites: clear untinted Liquid Glass track (matching `[All Bots ⌄]` and unselected page pills) with
-    /// the active side highlighted in the same accent blue (`Color.hqTint` / dark-adjusted tint) and `Theme.pickedPillInk`.
+    /// the active side highlighted in the same accent blue (`Color.inkBotTint` / dark-adjusted tint) and `Theme.pickedPillInk`.
     private var phoneBody: some View {
         Group {
             let _ = Theme.touch()
@@ -1955,18 +1955,18 @@ struct SessionsPillsSwitch: View {
                 // the look's own segments (`OCColor.chosenSegment`), never the accent.
                 if quiet { return OCColor.hover }
                 if !Theme.isDesktop && (flatPicks || Theme.flatPills), paper == .soft {
-                    return Color(uiColor: HQPalette.iconTile)
+                    return Color(uiColor: InkBotPalette.iconTile)
                 }
                 if glass && dark && Theme.inkIcons == nil {
-                    return Color.hqTint.mix(with: .black, by: 0.3)
+                    return Color.inkBotTint.mix(with: .black, by: 0.3)
                 }
                 if !Theme.isDesktop && (flatPicks || Theme.flatPills) && dark && paper == nil {
-                    return Color.hqTint.mix(with: .black, by: 0.3)
+                    return Color.inkBotTint.mix(with: .black, by: 0.3)
                 }
-                return Color.hqTint
+                return Color.inkBotTint
             }()
             // [openclaw-look] chats.html `.sw`: 34 pt tall with 3 pt round the chosen side.
-            let side: CGFloat = quiet ? HQFont.scaled(28) : Theme.isDesktop ? HQFont.scaled(24) : HQFont.scaled(30)
+            let side: CGFloat = quiet ? InkBotFont.scaled(28) : Theme.isDesktop ? InkBotFont.scaled(24) : InkBotFont.scaled(30)
             let half = side + dp(8)
             // Each side's touch reaches this far past the capsule (into the rail's margin, and the gap before the
             // next control), so it is 44 pt wide as every pill's is.
@@ -2008,16 +2008,16 @@ struct SessionsPillsSwitch: View {
                     }
                 }
             }
-            .animation(HQMotion.swiftUI(Self.switchSpring), value: selectedIndex)
+            .animation(InkBotMotion.swiftUI(Self.switchSpring), value: selectedIndex)
             .padding(quiet ? dp(3) : dp(2))   // scale-ok: chats.html .sw padding
             .background {
                 if quiet {
                     OCPillCapsule(picked: false)
                 } else if Theme.isDesktop {
-                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(Color.hqFill3)
+                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(Color.inkBotFill3)
                 }
             }
-            .hqPickGlass(false, in: Capsule(), prominent: true)
+            .inkBotPickGlass(false, in: Capsule(), prominent: true)
             .accessibilityHidden(true)
             .frame(height: touch)
             // [switch-sides] The touch: a clear button over each side (its own drawing, unseen, sizes it), the outer one
@@ -2070,12 +2070,12 @@ struct SessionsPillsSwitch: View {
         HStack(spacing: dp(6)) {
             if phoneIcons {
                 Image(systemName: model.switchSymbol(view))
-                    .font(Font.hq(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
-                    .foregroundStyle(here ? (quietPick ? Color.hqLabel : Theme.pickedPillInk) : Color.hqLabel2)
+                    .font(Font.inkBot(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
+                    .foregroundStyle(here ? (quietPick ? Color.inkBotLabel : Theme.pickedPillInk) : Color.inkBotLabel2)
             }
             Text(model.switchWord(view))
-                .font(Font.hq(Theme.isDesktop ? .footnote : .subheadline, weight: quietPick && here ? .semibold : .medium))
-                .foregroundStyle(here ? (quietPick ? Color.hqLabel : Theme.pickedPillInk) : (quietPick ? Color.hqLabel2 : Color.hqLabel))
+                .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: quietPick && here ? .semibold : .medium))
+                .foregroundStyle(here ? (quietPick ? Color.inkBotLabel : Theme.pickedPillInk) : (quietPick ? Color.inkBotLabel2 : Color.inkBotLabel))
                 .lineLimit(1)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .fixedSize()
@@ -2166,8 +2166,8 @@ private struct OCPillCapsule: View {
 
     var body: some View {
         Capsule()
-            .fill(picked ? Color.hqTint.opacity(HQAlpha.border) : OCColor.glass)
-            .overlay(Capsule().strokeBorder(picked ? Color.hqTint.opacity(HQAlpha.borderStrong) : OCColor.glassEdge, lineWidth: 1))
+            .fill(picked ? Color.inkBotTint.opacity(InkBotAlpha.border) : OCColor.glass)
+            .overlay(Capsule().strokeBorder(picked ? Color.inkBotTint.opacity(InkBotAlpha.borderStrong) : OCColor.glassEdge, lineWidth: 1))
     }
 }
 
@@ -2300,8 +2300,8 @@ final class MacChatsProjectsTabsView: UIView {
             invalidateIntrinsicContentSize()
             setNeedsLayout()
         }
-        if pillsChanged && animated && !HQMotion.reduced && window != nil {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) {
+        if pillsChanged && animated && !InkBotMotion.reduced && window != nil {
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) {
                 self.positionUnderline()
             }
         } else {
@@ -2324,26 +2324,26 @@ final class MacChatsProjectsTabsView: UIView {
     }
 
     private func applyStyle() {
-        let subSize = HQFont.preferred(.subheadline).pointSize
+        let subSize = InkBotFont.preferred(.subheadline).pointSize
         let chatsActive = activePills == .bots || !showProjects
         let projectsActive = activePills == .projects && showProjects
 
-        chatsLabel.font = HQFont.face(ofSize: subSize, weight: chatsActive ? .semibold : .medium)
-        chatsLabel.textColor = chatsActive ? HQPalette.label : (hovered == .bots ? HQPalette.label.withAlphaComponent(0.80) : HQPalette.label2)
+        chatsLabel.font = InkBotFont.face(ofSize: subSize, weight: chatsActive ? .semibold : .medium)
+        chatsLabel.textColor = chatsActive ? InkBotPalette.label : (hovered == .bots ? InkBotPalette.label.withAlphaComponent(0.80) : InkBotPalette.label2)
         chatsButton.accessibilityLabel = unreadCount > 0 ? String(localized: "Chats, \(unreadCount) unread") : String(localized: "Chats")
         chatsButton.accessibilityTraits = chatsActive ? [.button, .selected] : [.button]
         chatsButton.toolTip = chatsActive ? String(localized: "Chats: back to top") : String(localized: "Show Chats")
 
-        projectsLabel.font = HQFont.face(ofSize: subSize, weight: projectsActive ? .semibold : .medium)
-        projectsLabel.textColor = projectsActive ? HQPalette.label : (hovered == .projects ? HQPalette.label.withAlphaComponent(0.80) : HQPalette.label2)
+        projectsLabel.font = InkBotFont.face(ofSize: subSize, weight: projectsActive ? .semibold : .medium)
+        projectsLabel.textColor = projectsActive ? InkBotPalette.label : (hovered == .projects ? InkBotPalette.label.withAlphaComponent(0.80) : InkBotPalette.label2)
         projectsButton.accessibilityLabel = String(localized: "Projects")
         projectsButton.accessibilityTraits = projectsActive ? [.button, .selected] : [.button]
         projectsButton.toolTip = projectsActive ? String(localized: "Projects: back to top") : String(localized: "Show Projects")
 
-        countLabel.font = HQFont.monoDigit(ofSize: HQFont.preferred(.caption2).pointSize, weight: .bold)
-        countLabel.textColor = HQPalette.tintText
-        countPill.backgroundColor = HQPalette.tint.withAlphaComponent(0.18)
-        underlineView.backgroundColor = HQPalette.tint
+        countLabel.font = InkBotFont.monoDigit(ofSize: InkBotFont.preferred(.caption2).pointSize, weight: .bold)
+        countLabel.textColor = InkBotPalette.tintText
+        countPill.backgroundColor = InkBotPalette.tint.withAlphaComponent(0.18)
+        underlineView.backgroundColor = InkBotPalette.tint
     }
 
     @objc private func hoverChats(_ gesture: UIHoverGestureRecognizer) {

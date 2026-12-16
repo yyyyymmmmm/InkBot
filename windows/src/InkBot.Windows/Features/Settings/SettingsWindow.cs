@@ -119,7 +119,7 @@ internal sealed class SettingsWindow : Window
         {
             if (!open) return; // a notification may already be queued at close
             ThemeService.RefreshContrastBrushes();
-            _root.Background = Automation.Enabled ? Automation.ShotBackground() : Kit.B("HQGroupedBrush");
+            _root.Background = Automation.Enabled ? Automation.ShotBackground() : Kit.B("InkBotGroupedBrush");
             Page?.ApplyWindowPalette();
         }
         void Changed(object sender, object args) => queue.TryEnqueue(Repaint);

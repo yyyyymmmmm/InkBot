@@ -5,7 +5,7 @@ import UIKit
 
 @MainActor @Suite struct MacToolsPanelTests {
     private func row(_ id: String, title: String) -> MoreRow {
-        MoreRow(id: id, title: title, symbol: "star", image: nil, tile: HQPalette.tint) {
+        MoreRow(id: id, title: title, symbol: "star", image: nil, tile: InkBotPalette.tint) {
             Issue.record("Opening All Tools should not instantiate any pages")
             return nil
         }

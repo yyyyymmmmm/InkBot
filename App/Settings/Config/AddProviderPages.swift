@@ -41,7 +41,7 @@ struct AddProviderChooser: View {
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .frame(minWidth: dp(44), minHeight: dp(44))
                         }
                         .buttonStyle(.plain)
@@ -67,7 +67,7 @@ struct AddProviderChooser: View {
             if !local.isEmpty {
                 Section {
                     ForEach(local) { presetRow($0, vars: vars, mine: mine) }
-                } header: { ModelDirectoryHeader(title: String(localized: "On Your Network")) } footer: { HQSectionFooter {
+                } header: { ModelDirectoryHeader(title: String(localized: "On Your Network")) } footer: { InkBotSectionFooter {
                     Text(sentence(String(localized: "127.0.0.1 is the computer Hermes runs on. If the model server is on another computer, change the address to that computer’s")))
                 } }
             }
@@ -109,16 +109,16 @@ struct AddProviderChooser: View {
             if !search.isEmpty, popular.isEmpty, local.isEmpty, !showCustom, builtIns.isEmpty, signIns.isEmpty,
                env.loaded, model.accountsLoaded {
                 Section {
-                    HQEmptyStateView(symbol: "magnifyingglass", title: String(localized: "No Results"),
+                    InkBotEmptyStateView(symbol: "magnifyingglass", title: String(localized: "No Results"),
                                      text: String(localized: "No providers match “\(search)”."), placement: .row) {
                         Button("Clear Search") { query = "" }
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("add-provider.clear-search")
                     }
                     .listRowBackground(Color.clear)
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .task {

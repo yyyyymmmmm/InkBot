@@ -3,7 +3,7 @@ using Hermes.Core.Transcripts;
 
 namespace Hermes.Core.Settings;
 
-/// SettingsRootView.SettingsCategoryColumn, MacForm.side, MacInset and HQFont at 484cd6acf. Layout DIPs in
+/// SettingsRootView.SettingsCategoryColumn, MacForm.side, MacInset and InkBotFont at 484cd6acf. Layout DIPs in
 /// the separate, untransformed Settings frame. The main frame already has ThemeService.ApplyScale; it does not use this.
 public readonly record struct SettingsColumnLayout(ThemeState State)
 {
@@ -32,7 +32,7 @@ public readonly record struct SettingsColumnLayout(ThemeState State)
     public double Body => Style(17, 15); // headline has the same size, semibold
     public double SearchIcon => Style(15, 13.5);
     public double Footnote => Catalyst * ChatStyle.NoticePoints(State.DesktopLook, State.UiScalePercent, 1);
-    public double GatewayIcon => Catalyst * Half(20 * TypeScale); // HQFont.scaled, not the fixed icon slot
+    public double GatewayIcon => Catalyst * Half(20 * TypeScale); // InkBotFont.scaled, not the fixed icon slot
     public double MarkRadius => Catalyst * DesktopLook.MarkRadius(State.DesktopLook);
 
     // Settings uses MacSelection.accent even when focus moves into the pane; the keyboard focus ring is separate.

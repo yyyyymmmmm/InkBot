@@ -45,12 +45,12 @@ public static class MermaidRenderer
         var sgFill = new SolidColorBrush(Color.FromArgb((byte)(dark ? 26 : 15), accentColor.R, accentColor.G, accentColor.B));
         var sgStroke = new SolidColorBrush(Color.FromArgb((byte)(dark ? 90 : 72), accentColor.R, accentColor.G, accentColor.B));
         var nodeFill = ThemeService.SystemHighContrast
-            ? ThemeBrushes.Get("HQPageBrush")
+            ? ThemeBrushes.Get("InkBotPageBrush")
             : new SolidColorBrush(dark ? Color.FromArgb(255, 43, 45, 50) : Colors.White);
 
         Brush[] slices =
         [
-            ThemeBrushes.Get("HQTintBrush"),
+            ThemeBrushes.Get("InkBotTintBrush"),
             new SolidColorBrush(dark ? Color.FromArgb(255, 45, 212, 191) : Color.FromArgb(255, 13, 148, 136)),  // Teal
             new SolidColorBrush(dark ? Color.FromArgb(255, 251, 146, 60) : Color.FromArgb(255, 234, 88, 12)),   // Orange
             new SolidColorBrush(dark ? Color.FromArgb(255, 192, 132, 252) : Color.FromArgb(255, 147, 51, 234)), // Purple
@@ -61,15 +61,15 @@ public static class MermaidRenderer
 
         return new Palette(
             NodeFill: nodeFill,
-            NodeStroke: ThemeBrushes.Get("HQSeparatorBrush"),
+            NodeStroke: ThemeBrushes.Get("InkBotSeparatorBrush"),
             SubgraphFill: sgFill,
             SubgraphStroke: sgStroke,
-            EdgeBrush: ThemeBrushes.Get("HQLabel2Brush"),
-            TextBrush: ThemeBrushes.Get("HQLabelBrush"),
-            SecondaryTextBrush: ThemeBrushes.Get("HQLabel2Brush"),
-            AccentBrush: ThemeBrushes.Get("HQTintBrush"),
-            LabelPillFill: ThemeBrushes.Get("HQCodeFillBrush"),
-            PieSeparatorBrush: ThemeBrushes.Get("HQCodeFillBrush"),
+            EdgeBrush: ThemeBrushes.Get("InkBotLabel2Brush"),
+            TextBrush: ThemeBrushes.Get("InkBotLabelBrush"),
+            SecondaryTextBrush: ThemeBrushes.Get("InkBotLabel2Brush"),
+            AccentBrush: ThemeBrushes.Get("InkBotTintBrush"),
+            LabelPillFill: ThemeBrushes.Get("InkBotCodeFillBrush"),
+            PieSeparatorBrush: ThemeBrushes.Get("InkBotCodeFillBrush"),
             SliceBrushes: slices);
     }
 
@@ -93,7 +93,7 @@ public static class MermaidRenderer
         {
             Width = natural.Width,
             Height = natural.Height,
-            Background = solidBackground ? ThemeBrushes.Get("HQCodeFillBrush") : new SolidColorBrush(Colors.Transparent),
+            Background = solidBackground ? ThemeBrushes.Get("InkBotCodeFillBrush") : new SolidColorBrush(Colors.Transparent),
         };
 
         switch (diagram.Kind)

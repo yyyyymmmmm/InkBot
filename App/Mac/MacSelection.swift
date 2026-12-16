@@ -53,9 +53,9 @@ import UIKit
     /// The pane whose mark is the accent: the one the last click landed in, while the window is in front.
     static func emphasized(_ pane: Pane) -> Bool {
         #if DEBUG
-        // [mac-inside-glass] Pictures with `-HQDebugGlassDesk` are taken of a window in the background: the sidebar's
+        // [mac-inside-glass] Pictures with `-InkBotDebugGlassDesk` are taken of a window in the background: the sidebar's
         // mark is drawn as in the front window.
-        if pane == .sidebar, UserDefaults.standard.string(forKey: "HQDebugGlassDesk") != nil { return true }
+        if pane == .sidebar, UserDefaults.standard.string(forKey: "InkBotDebugGlassDesk") != nil { return true }
         #endif
         return windowActive && focus == pane
     }
@@ -98,9 +98,9 @@ import UIKit
         let dark = traits.userInterfaceStyle == .dark
         let tokens = set.tokens(dark: dark)
         if set.isDefaultSkin, tokens.rowAccent == nil {
-            return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(dark ? 0.095 : 0.08)
+            return InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(dark ? 0.095 : 0.08)
         }
-        let tint = HQPalette.chosenRow.resolvedColor(with: traits)
+        let tint = InkBotPalette.chosenRow.resolvedColor(with: traits)
         return tint.withAlphaComponent(dark ? (inkTint(tint) ? inkDarkShare : 0.18) : 0.13)
     }
     /// [Mac AAA 2026-11-16] A skin whose accent is its ink (Paper; a grey message colour): in dark that ink is near
@@ -118,7 +118,7 @@ import UIKit
     }
     /// The unfocused mark and a press: quiet neutral ink wash (Sand active/hover range).
     nonisolated static let grey = UIColor { @Sendable traits in
-        HQPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.08 : 0.065)
+        InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.08 : 0.065)
     }
 
     /// [mac] Stress test 2026-10-28 round 7: the unfocused mark on a grouped card in the iOS look, opaque: the Mac's own
@@ -126,7 +126,7 @@ import UIKit
     /// skins so warm/tinted surfaces keep their hue.
     nonisolated static let unemphasized = UIColor { @Sendable traits in
         if !ThemeTable.set(generation: traits[ThemeGenerationTrait.self]).groupedPageIsSystem {
-            return HQPalette.cellPressed.resolvedColor(with: traits)
+            return InkBotPalette.cellPressed.resolvedColor(with: traits)
         }
         return traits.userInterfaceStyle == .dark ? UIColor(white: 70 / 255, alpha: 1) : UIColor(white: 220 / 255, alpha: 1)
     }
@@ -156,7 +156,7 @@ import UIKit
         if Theme.isDesktop {
             fitCardCornersLater(cell)   // a configuration update runs inside the list's layout pass (Mac download 447 crash)
             var background = UIBackgroundConfiguration.clear()
-            background.backgroundColor = HQPalette.card
+            background.backgroundColor = InkBotPalette.card
             guard let fill else { return background }
             let mark = MarkView()
             mark.box.backgroundColor = fill
@@ -178,7 +178,7 @@ import UIKit
             return background
         }
         // A coloured skin's card under the mark, as its rows take (SkinListCards).
-        let card = SkinListCards.skinned(cell.traitCollection) ? HQPalette.card : background.resolvedBackgroundColor(for: cell.tintColor)
+        let card = SkinListCards.skinned(cell.traitCollection) ? InkBotPalette.card : background.resolvedBackgroundColor(for: cell.tintColor)
         background.backgroundColor = UIColor { @Sendable traits in
             over(card.resolvedColor(with: traits), fill.resolvedColor(with: traits))
         }
@@ -203,7 +203,7 @@ import UIKit
     /// radius: on the one-row Settings card a capsule, so a selected row's fill left dark wedges and slivers of the
     /// outline at its corners. The cell now takes the outline's corners: round at the card's first and last rows,
     /// square where it meets another row.
-    /// A bare row (a segmented strip standing on the page, `hqDesktopBareRow`) is not clipped at all.
+    /// A bare row (a segmented strip standing on the page, `inkBotDesktopBareRow`) is not clipped at all.
     /// [mac] Stress test 2026-10-28 round 9: `path` is the row's place when the caller has it (a cell taking its layout
     /// attributes isn't always in its list yet). With no place to read, nothing is written: the fallback (every corner
     /// round) put 4 pt corners on rows the list then gave its own 22 pt card ends.
@@ -212,12 +212,12 @@ import UIKit
     /// UIKit's assertion. The write now waits for the pass to end (one per cell per turn of the run loop), and a cell
     /// the list keeps taking back is left with the list's corners rather than fought over.
     static func fitCardCornersLater(_ cell: UICollectionViewCell, bare: Bool = false, at path: IndexPath? = nil, iosLook: Bool = false) {
-        guard !cell.hqCornerFitPending else { return }
-        cell.hqCornerFitPending = true
+        guard !cell.inkBotCornerFitPending else { return }
+        cell.inkBotCornerFitPending = true
         DispatchQueue.main.async { [weak cell] in
             MainActor.assumeIsolated {
                 guard let cell else { return }
-                cell.hqCornerFitPending = false
+                cell.inkBotCornerFitPending = false
                 fitCardCornersNow(cell, bare: bare, at: path, iosLook: iosLook)
             }
         }
@@ -237,16 +237,16 @@ import UIKit
         // Only count against the retry budget when an actual write is needed.
         guard pairs.contains(where: { abs(cell.effectiveRadius(corner: $0.0) - want($0.1)) > 0.01 }) else { return }
         let now = CACurrentMediaTime()
-        var budget = cell.hqCornerFitBudget
+        var budget = cell.inkBotCornerFitBudget
         if now - budget.since > 2 { budget = (now, 0) }
         guard budget.count < 8 else {
             if budget.count == 8 { AppLog.note("mac", "card corners: the list keeps taking a row's corners back; left as the list has them") }
             budget.count += 1
-            cell.hqCornerFitBudget = budget
+            cell.inkBotCornerFitBudget = budget
             return
         }
         budget.count += 1
-        cell.hqCornerFitBudget = budget
+        cell.inkBotCornerFitBudget = budget
         func radius(_ corner: CACornerMask) -> UICornerRadius { .fixed(want(corner)) }
         cell.cornerConfiguration = .corners(topLeftRadius: radius(.layerMinXMinYCorner), topRightRadius: radius(.layerMaxXMinYCorner),
                                             bottomLeftRadius: radius(.layerMinXMaxYCorner), bottomRightRadius: radius(.layerMaxXMaxYCorner))
@@ -358,13 +358,13 @@ private extension UICollectionViewCell {
     private static let pendingKey = malloc(1)!
     private static let budgetKey = malloc(1)!
 
-    var hqCornerFitPending: Bool {
+    var inkBotCornerFitPending: Bool {
         get { (objc_getAssociatedObject(self, Self.pendingKey) as? Bool) ?? false }
         set { objc_setAssociatedObject(self, Self.pendingKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
     }
 
     /// Writes since `since` (two-second windows).
-    var hqCornerFitBudget: (since: CFTimeInterval, count: Int) {
+    var inkBotCornerFitBudget: (since: CFTimeInterval, count: Int) {
         get { (objc_getAssociatedObject(self, Self.budgetKey) as? [Double]).map { ($0[0], Int($0[1])) } ?? (0, 0) }
         set { objc_setAssociatedObject(self, Self.budgetKey, [newValue.since, Double(newValue.count)], .OBJC_ASSOCIATION_RETAIN) }
     }

@@ -23,10 +23,10 @@ public static class ScreenStageMotion
     /// `dimLayer.backgroundColor = UIColor.black.withAlphaComponent(0.4)`: the dim's alpha byte.
     public const byte DimAlpha = 0x66;
 
-    /// The ring's stroke: `HQShape.hairline`, one physical pixel.
+    /// The ring's stroke: `InkBotShape.hairline`, one physical pixel.
     public static double Hairline(double rasterizationScale) => rasterizationScale > 0 ? 1 / rasterizationScale : 1;
 
-    /// Whether a change animates: asked to, and motion is not reduced (`animated, !HQMotion.reduced`).
+    /// Whether a change animates: asked to, and motion is not reduced (`animated, !InkBotMotion.reduced`).
     public static bool Animates(bool animated, bool animationsEnabled) => animated && animationsEnabled;
 
     /// The ring's change: showing jumps to 0.9; going fades over 0.3 s, unless motion is reduced (then it jumps).

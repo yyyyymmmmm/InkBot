@@ -3,7 +3,7 @@
 # FrameMeter, against the back-to-Bots fixture (scripts/fixtures/botspop-gateway.py on 127.0.0.1:10000), and prints
 # the `frames` records the app uploads to it.
 #
-#   scripts/perf-botspop.sh <SIM_UDID> loop [n]   in-app loop (-HQDebugPopLoop, App/Debug/PopLoopDebugHook.swift): Inbox
+#   scripts/perf-botspop.sh <SIM_UDID> loop [n]   in-app loop (-InkBotDebugPopLoop, App/Debug/PopLoopDebugHook.swift): Inbox
 #                                                 starts a long turn, then n opens and Back pops (default 16) with
 #                                                 nothing querying the app from outside. The number to compare.
 #   scripts/perf-botspop.sh <SIM_UDID> ui         UITests/perf/BotsPopPerfTests.swift: Back button and edge swipe pops
@@ -64,8 +64,8 @@ if [[ $MODE == loop ]]; then
   CREDS=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["url"], d["username"], d["password"])' $FIX/botspop.json)
   read -r URL USER PASS <<< "$CREDS"
   SIMCTL_CHILD_HQN_SIGNIN_URL=$URL SIMCTL_CHILD_HQN_SIGNIN_USERNAME=$USER SIMCTL_CHILD_HQN_SIGNIN_PASSWORD=$PASS \
-    xcrun simctl launch $SIM $BUNDLE -HQDebugResetAccounts YES -HQDebugNoSwipePeek YES \
-    -HQDebugOpenBot inbox -HQDebugSend "slow: keep working" -HQDebugPopLoop $COUNT > /dev/null
+    xcrun simctl launch $SIM $BUNDLE -InkBotDebugResetAccounts YES -InkBotDebugNoSwipePeek YES \
+    -InkBotDebugOpenBot inbox -InkBotDebugSend "slow: keep working" -InkBotDebugPopLoop $COUNT > /dev/null
   for i in {1..400}; do grep -q '"m":"pop loop done"' $UPLOADS 2>/dev/null && break; sleep 0.5; done
   grep -q '"m":"pop loop done"' $UPLOADS || { echo "the loop did not finish (see $UPLOADS)"; STATUS=1; }
   sleep 1

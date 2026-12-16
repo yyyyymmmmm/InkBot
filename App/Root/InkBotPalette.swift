@@ -9,10 +9,10 @@ import UIKit
 nonisolated struct MacGlassCanvasTrait: UITraitDefinition {
     static let defaultValue = false
     static let affectsColorAppearance = true
-    static let name = "hqMacGlassCanvas"
+    static let name = "inkBotMacGlassCanvas"
 }
 
-nonisolated enum HQPalette {
+nonisolated enum InkBotPalette {
     /// Fixed black overlays for white indicators and controls over arbitrary attachment thumbnails.
     static let attachmentScrim = UIColor(white: 0, alpha: 0.32)
     static let attachmentBadge = UIColor(white: 0, alpha: 0.68)
@@ -25,7 +25,7 @@ nonisolated enum HQPalette {
     /// Page / list background.
     static let page = ThemedColor.make(\.page)
     /// Root pane surface inside the Mac floating glass canvas: `.clear` inside `macCanvas` (when window transparency
-    /// is active) so the canvas's unified translucent surface shows through; `HQPalette.page` everywhere else.
+    /// is active) so the canvas's unified translucent surface shows through; `InkBotPalette.page` everywhere else.
     static let panePage = UIColor { @Sendable traits in
         #if targetEnvironment(macCatalyst)
         if traits[MacGlassCanvasTrait.self], MacGlassShell.isTransparencyEnabled { return .clear }
@@ -36,7 +36,7 @@ nonisolated enum HQPalette {
     static let listPanel = panePage
     static let listPanelRows = panePage
     /// Grouped / inspector pane surface inside the Mac floating glass canvas: a subtle translucent tint over
-    /// `macCanvas` when window transparency is active, instead of an opaque grey block; `HQPalette.groupedPage` elsewhere.
+    /// `macCanvas` when window transparency is active, instead of an opaque grey block; `InkBotPalette.groupedPage` elsewhere.
     static let paneGroupedPage = UIColor { @Sendable traits in
         #if targetEnvironment(macCatalyst)
         if traits[MacGlassCanvasTrait.self], MacGlassShell.isTransparencyEnabled {
@@ -75,7 +75,7 @@ nonisolated enum HQPalette {
             return MacGlassShell.canvasBaseColor.resolvedColor(with: traits)
         }
         #endif
-        return (traits.userInterfaceStyle == .dark ? ChatPalette.elevated : HQPalette.card).resolvedColor(with: traits)
+        return (traits.userInterfaceStyle == .dark ? ChatPalette.elevated : InkBotPalette.card).resolvedColor(with: traits)
     }
     static let separator = ThemedColor.make(\.separator)
     #if targetEnvironment(macCatalyst)
@@ -124,7 +124,7 @@ nonisolated enum HQPalette {
     /// [desktoplook] Text or a glyph on the tint.
     static let onTint = ThemedColor.make(\.onTint)
     /// [desktoplook] The page behind grouped lists (More, Settings, forms, sheets): use it wherever
-    /// `HQPalette.groupedPage` would go. It IS that system colour until a skin with its own page is picked.
+    /// `InkBotPalette.groupedPage` would go. It IS that system colour until a skin with its own page is picked.
     static let groupedPage = ThemedColor.makeGroupedPage()
     /// A card on the grouped page: iOS's own card until a skin with its own page is picked, then the skin's card in
     /// the page's hue. Use it wherever `.secondarySystemGroupedBackground` would go.
@@ -220,7 +220,7 @@ nonisolated enum HQPalette {
     static func sheetCard(orOffGlass other: UIColor) -> UIColor {
         UIColor { @Sendable traits in (traits[GlassSheetTrait.self] ? sheetCard : other).resolvedColor(with: traits) }
     }
-    /// [glass-design] A sheet action's capsule (`hqSheetAction`): the solid card while it stands on the glass, where
+    /// [glass-design] A sheet action's capsule (`inkBotSheetAction`): the solid card while it stands on the glass, where
     /// the card is what stands out; on anything opaque (a card, the page at full height or on the iPad) a card-coloured
     /// capsule disappears into it, so there it is the tint (or the red) at 12 %, as iOS's tinted buttons.
     static func sheetActionFill(destructive: Bool = false, onCard: Bool = false) -> UIColor {
@@ -283,14 +283,14 @@ enum ListBarAppearance {
                 }
             } else {
                 for bar in [rest, scrolled] {
-                    DesktopFrost.barAppearance(bar, color: HQPalette.barSurface, hairline: ChatPalette.strokeSecondary)
+                    DesktopFrost.barAppearance(bar, color: InkBotPalette.barSurface, hairline: ChatPalette.strokeSecondary)
                 }
             }
             #else
             // [mac-polish-1209] Owner, choice A: the neutral pane divider grey for the bar's rule.
-            let hairline: UIColor = ThemeResolver.neutralStrokes ? HQPalette.paneLine : ChatPalette.strokeSecondary
+            let hairline: UIColor = ThemeResolver.neutralStrokes ? InkBotPalette.paneLine : ChatPalette.strokeSecondary
             for bar in [rest, scrolled] {
-                DesktopFrost.barAppearance(bar, color: HQPalette.barSurface, hairline: hairline)
+                DesktopFrost.barAppearance(bar, color: InkBotPalette.barSurface, hairline: hairline)
             }
             #endif
             // [mac] Stress test 2026-10-28 #57: the right pane's bars are the look's frost (`ThemeChrome.apply`) and the
@@ -344,12 +344,12 @@ enum ListBarAppearance {
         // The bar stays in its resting state (`pinTitle`), so it is the page colour there too: rows scroll under it.
         let rest = UINavigationBarAppearance()
         rest.configureWithOpaqueBackground()
-        rest.backgroundColor = grouped ? HQPalette.groupedPage : HQPalette.page
+        rest.backgroundColor = grouped ? InkBotPalette.groupedPage : InkBotPalette.page
         rest.shadowColor = .clear
         let scrolled = UINavigationBarAppearance()
         scrolled.configureWithOpaqueBackground()
-        scrolled.backgroundColor = grouped ? HQPalette.groupedPage : HQPalette.page
-        scrolled.shadowColor = HQPalette.separator
+        scrolled.backgroundColor = grouped ? InkBotPalette.groupedPage : InkBotPalette.page
+        scrolled.shadowColor = InkBotPalette.separator
         macTitle(rest, scrolled)
         item.scrollEdgeAppearance = rest
         item.standardAppearance = scrolled
@@ -405,8 +405,8 @@ enum ListBarAppearance {
             appearance.titleTextAttributes[.kern] = kern
             appearance.largeTitleTextAttributes[.kern] = kern
             // [Mac UI check 2026-11-13] The label colour, as `MacPlaceTitle`'s titles (the look's own ink).
-            appearance.titleTextAttributes[.foregroundColor] = HQPalette.label
-            appearance.largeTitleTextAttributes[.foregroundColor] = HQPalette.label
+            appearance.titleTextAttributes[.foregroundColor] = InkBotPalette.label
+            appearance.largeTitleTextAttributes[.foregroundColor] = InkBotPalette.label
         }
         #endif
     }
@@ -444,7 +444,7 @@ enum ListBarAppearance {
             controller.view.insertSubview(host, belowSubview: list)
             list.frame = host.bounds
             host.addSubview(list)
-            host.watch(list, page: grouped ? HQPalette.groupedPage : HQPalette.page)
+            host.watch(list, page: grouped ? InkBotPalette.groupedPage : InkBotPalette.page)
             #if targetEnvironment(macCatalyst)
             let still = UIScrollView()
             still.isScrollEnabled = false
@@ -529,13 +529,13 @@ private final class EdgeHostScrollView: UIScrollView {
     }
 
     private func updateDesktopBandStyle() {
-        let solid = HQAccessibility.reduceTransparency
+        let solid = InkBotAccessibility.reduceTransparency
         if solid {
             if desktopBand.effect != nil { desktopBand.effect = nil }
-            desktopVeil.backgroundColor = HQPalette.barSurface
+            desktopVeil.backgroundColor = InkBotPalette.barSurface
         } else {
             if desktopBand.effect == nil { desktopBand.effect = DesktopFrost.blur() }
-            desktopVeil.backgroundColor = DesktopFrost.barVeil(HQPalette.barSurface, alpha: DesktopFrost.barTintAlpha)
+            desktopVeil.backgroundColor = DesktopFrost.barVeil(InkBotPalette.barSurface, alpha: DesktopFrost.barTintAlpha)
         }
         desktopLine.backgroundColor = ChatPalette.strokeSecondary
     }
@@ -582,7 +582,7 @@ private final class EdgeHostScrollView: UIScrollView {
             host.updateDesktopBandStyle()   // the new skin's page & contrast
             host.setNeedsLayout()
         }
-        a11yToken = NotificationCenter.default.addObserver(forName: HQAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
+        a11yToken = NotificationCenter.default.addObserver(forName: InkBotAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateDesktopBandStyle() }
         }
         #endif
@@ -636,7 +636,7 @@ private final class EdgeHostScrollView: UIScrollView {
         if desktopBand.frame != bandFrame {
             CATransaction.begin(); CATransaction.setDisableActions(true)
             desktopBand.frame = bandFrame
-            let line = HQShape.pixel(traitCollection.displayScale)
+            let line = InkBotShape.pixel(traitCollection.displayScale)
             desktopLine.frame = CGRect(x: 0, y: bandFrame.height - line, width: bandFrame.width, height: line)
             CATransaction.commit()
         }
@@ -672,8 +672,8 @@ private final class EdgeHostScrollView: UIScrollView {
         if covered { cardBand.backgroundColor = SoftCard.tint(traitCollection) }
         let cardAlpha: CGFloat = covered && !usesInkBotHeader ? 1 : 0
         if cardBand.alpha != cardAlpha {
-            if window != nil, !HQMotion.reduced {
-                UIView.animate(withDuration: HQMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.cardBand.alpha = cardAlpha }   // motion-ok: a fade, nothing moves
+            if window != nil, !InkBotMotion.reduced {
+                UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.cardBand.alpha = cardAlpha }   // motion-ok: a fade, nothing moves
             } else {
                 cardBand.alpha = cardAlpha
             }
@@ -724,49 +724,49 @@ extension Color {
         themedCache[token] = made
         return made
     }
-    static var hqPage: Color { themed(\.page) }
-    static var hqLabel: Color { themed(\.label) }
-    static var hqLabel2: Color { themed(\.label2) }
-    static var hqLabel3: Color { themed(\.label3) }
-    static var hqTint: Color { themed(\.tint) }
-    /// `HQPalette.tintFill` and the ink on it.
-    static var hqTintFill: Color { themed(\.tintFill) }
-    static var hqOnTintFill: Color { themed(\.onTintFill) }
+    static var inkBotPage: Color { themed(\.page) }
+    static var inkBotLabel: Color { themed(\.label) }
+    static var inkBotLabel2: Color { themed(\.label2) }
+    static var inkBotLabel3: Color { themed(\.label3) }
+    static var inkBotTint: Color { themed(\.tint) }
+    /// `InkBotPalette.tintFill` and the ink on it.
+    static var inkBotTintFill: Color { themed(\.tintFill) }
+    static var inkBotOnTintFill: Color { themed(\.onTintFill) }
     /// A picked card's ring and tick (`ThemeTokens.selectionRing`).
-    static var hqSelectionRing: Color { Theme.touch(); return Color(uiColor: HQPalette.selectionRing) }
-    static var hqTintText: Color { themed(\.tintText) }
-    /// `HQPalette.detail` and `section`.
-    static var hqDetail: Color { themed(\.detail) }
-    static var hqSection: Color { themed(\.section) }
-    /// `HQPalette.groupStroke`.
-    static var hqGroupStroke: Color { Theme.touch(); return Color(uiColor: HQPalette.groupStroke) }
-    static var hqTabSelected: Color { themed(\.tabSelected) }
-    static var hqTabIdle: Color { themed(\.tabIdle) }
-    static var hqFill3: Color { themed(\.fill3) }
-    static var hqOrange: Color { themed(\.orange) }
-    static var hqRed: Color { themed(\.red) }
+    static var inkBotSelectionRing: Color { Theme.touch(); return Color(uiColor: InkBotPalette.selectionRing) }
+    static var inkBotTintText: Color { themed(\.tintText) }
+    /// `InkBotPalette.detail` and `section`.
+    static var inkBotDetail: Color { themed(\.detail) }
+    static var inkBotSection: Color { themed(\.section) }
+    /// `InkBotPalette.groupStroke`.
+    static var inkBotGroupStroke: Color { Theme.touch(); return Color(uiColor: InkBotPalette.groupStroke) }
+    static var inkBotTabSelected: Color { themed(\.tabSelected) }
+    static var inkBotTabIdle: Color { themed(\.tabIdle) }
+    static var inkBotFill3: Color { themed(\.fill3) }
+    static var inkBotOrange: Color { themed(\.orange) }
+    static var inkBotRed: Color { themed(\.red) }
     /// Ready, Connected: iOS's green in the shade that reads as small text on the page (the stock green is 2:1 on white).
-    static var hqGreen: Color { themed(\.green) }
-    static var hqMuted: Color { themed(\.muted) }
-    static var hqGroupedCard: Color { themed(\.groupedCard) }
-    static var hqStroke: Color { themed(\.strokeSecondary) }
-    static var hqControl: Color { themed(\.control) }
-    static var hqControlHover: Color { themed(\.controlHover) }
-    static var hqControlActive: Color { themed(\.controlActive) }
-    static var hqAccentSoft: Color { themed(\.accentSoft) }
-    static var hqSuccessSoft: Color { themed(\.successSoft) }
-    static var hqWarningSoft: Color { themed(\.warningSoft) }
-    static var hqDangerSoft: Color { themed(\.dangerSoft) }
-    static var hqOnTint: Color { themed(\.onTint) }
+    static var inkBotGreen: Color { themed(\.green) }
+    static var inkBotMuted: Color { themed(\.muted) }
+    static var inkBotGroupedCard: Color { themed(\.groupedCard) }
+    static var inkBotStroke: Color { themed(\.strokeSecondary) }
+    static var inkBotControl: Color { themed(\.control) }
+    static var inkBotControlHover: Color { themed(\.controlHover) }
+    static var inkBotControlActive: Color { themed(\.controlActive) }
+    static var inkBotAccentSoft: Color { themed(\.accentSoft) }
+    static var inkBotSuccessSoft: Color { themed(\.successSoft) }
+    static var inkBotWarningSoft: Color { themed(\.warningSoft) }
+    static var inkBotDangerSoft: Color { themed(\.dangerSoft) }
+    static var inkBotOnTint: Color { themed(\.onTint) }
     /// The chat's bubbles (Theme › Bubble Corners previews them).
-    static var hqMeBubble: Color { themed(\.meBubble) }
-    static var hqMeText: Color { themed(\.meText) }
-    static var hqBotBubble: Color { themed(\.botBubble) }
-    /// The page behind grouped content drawn by hand (not a List: those use `.hqGroupedPage()`).
-    static var hqGroupedPage: Color {
+    static var inkBotMeBubble: Color { themed(\.meBubble) }
+    static var inkBotMeText: Color { themed(\.meText) }
+    static var inkBotBotBubble: Color { themed(\.botBubble) }
+    /// The page behind grouped content drawn by hand (not a List: those use `.inkBotGroupedPage()`).
+    static var inkBotGroupedPage: Color {
         Theme.touch()
         let generation = Theme.shared.generation
-        if generation != groupedGeneration { groupedGeneration = generation; groupedColor = Color(uiColor: HQPalette.groupedPage) }
+        if generation != groupedGeneration { groupedGeneration = generation; groupedColor = Color(uiColor: InkBotPalette.groupedPage) }
         return groupedColor
     }
     private static var groupedGeneration = -1
@@ -778,8 +778,8 @@ extension Color {
 // background is hidden and the skin's grouped colour is drawn. Rows keep iOS's cards, so they keep its press highlight
 // (the web keeps iOS's cells under a skin too: phone-ios-tokens.css:113).
 private struct GroupedPageModifier: ViewModifier {
-    @Environment(\.hqGlassSheet) private var glassSheet
-    @Environment(\.hqChatLead) private var chatLead
+    @Environment(\.inkBotGlassSheet) private var glassSheet
+    @Environment(\.inkBotChatLead) private var chatLead
     @Environment(\.colorScheme) private var scheme
     #if targetEnvironment(macCatalyst)
     @Environment(\.macFormLeastSide) private var formSide
@@ -798,27 +798,27 @@ private struct GroupedPageModifier: ViewModifier {
         if Theme.isDesktop {
             content
                 .scrollContentBackground(.hidden)
-                .background((chatLead ? Color.clear : Color(uiColor: HQPalette.paneGroupedPage)).ignoresSafeArea())   // [tasks] on a chat: the chat's page
+                .background((chatLead ? Color.clear : Color(uiColor: InkBotPalette.paneGroupedPage)).ignoresSafeArea())   // [tasks] on a chat: the chat's page
                 .background(DesktopListProbe())
                 .listSectionSpacing(18)
-                .tint(Color.hqTintText)
-                .hqInkSwitches()   // [theme-audit] keep white switch knobs legible on bright accents in Desktop Look too
+                .tint(Color.inkBotTintText)
+                .inkBotInkSwitches()   // [theme-audit] keep white switch knobs legible on bright accents in Desktop Look too
         } else if chatLead {
             // [tasks] On a chat's page: no page of its own (the chat's colour or picture shows), cards as the chat's.
             content
                 .scrollContentBackground(.hidden)
                 .listSectionSpacing(.compact)
                 .tint(Self.inkTint)
-                .hqInkSwitches()   // [paper-ink]
+                .inkBotInkSwitches()   // [paper-ink]
         } else if glassSheet {
             // [glass] In a sheet on Liquid Glass: no page, so the glass shows around the rows (each Section keeps its
-            // rows' cards solid with `hqSheetRows`). [glass-design] Each section's cards get their thin edge.
+            // rows' cards solid with `inkBotSheetRows`). [glass-design] Each section's cards get their thin edge.
             content
                 .scrollContentBackground(.hidden)
                 .background(GlassListProbe())
                 .listSectionSpacing(.compact)
                 .tint(Self.inkTint)
-                .hqInkSwitches()   // [paper-ink]
+                .inkBotInkSwitches()   // [paper-ink]
         } else {
             // [compact] iOS's compact gap between sections (owner 2026-10-17: things too tall); a header still
             // draws above its section.
@@ -840,26 +840,26 @@ private struct GroupedPageModifier: ViewModifier {
                     // 2026-11-02 theme audit: the skin's page runs up under the bar too; a `.background { }` view
                     // stops at the safe area, which left iOS's black (or white) strip behind the clock and title.
                     if backdrop { PageBackdropLayer().ignoresSafeArea() }
-                    else if macCanvasGrouped { Color(uiColor: HQPalette.paneGroupedPage).ignoresSafeArea() }
-                    else if !system { Color.hqGroupedPage.ignoresSafeArea() }
-                    else if sheetForm { Color(uiColor: HQPalette.sheetPage).ignoresSafeArea() }
+                    else if macCanvasGrouped { Color(uiColor: InkBotPalette.paneGroupedPage).ignoresSafeArea() }
+                    else if !system { Color.inkBotGroupedPage.ignoresSafeArea() }
+                    else if sheetForm { Color(uiColor: InkBotPalette.sheetPage).ignoresSafeArea() }
                 }
-                .hqMacCardCorners()   // [mac-ui-issues] a Mac group box's corners, not iOS's card ends
+                .inkBotMacCardCorners()   // [mac-ui-issues] a Mac group box's corners, not iOS's card ends
                 // [backdrop-cards] On Soft Cards a little more room between sections, so each plate keeps its own.
                 .listSectionSpacing(backdrop && Backdrop.app.cards ? .custom(BackdropPlates.sectionSpacing) : .compact)
                 .tint(Self.inkTint)
-                .hqInkSwitches()   // [paper-ink]
+                .inkBotInkSwitches()   // [paper-ink]
         }
     }
 
     /// [paper-icons] A skin with ink icons draws its switches and controls in its ink too, not iOS's green; every other
     /// skin keeps what it had (nil: inherited).
     private static var inkTint: Color? {
-        Theme.usesInkBotPalette || Theme.inkIcons != nil ? Color.hqTintText : nil
+        Theme.usesInkBotPalette || Theme.inkIcons != nil ? Color.inkBotTintText : nil
     }
 }
 
-private struct HQInkSwitchStyle: ToggleStyle {
+private struct InkBotInkSwitchStyle: ToggleStyle {
     let color: Color?
     @ViewBuilder func makeBody(configuration: Configuration) -> some View {
         if let color {
@@ -877,22 +877,22 @@ extension View {
     /// [paper-ink] Switches when the skin's accent would wash out the white switch thumb: `Theme.inkSwitch` (other
     /// controls keep the accent). Always keeps one modifier type so switching between skins with and without
     /// `inkSwitch` never changes a `List`'s structural identity.
-    func hqInkSwitches() -> some View {
-        toggleStyle(HQInkSwitchStyle(color: Theme.inkSwitch.map { Color(uiColor: $0) }))
+    func inkBotInkSwitches() -> some View {
+        toggleStyle(InkBotInkSwitchStyle(color: Theme.inkSwitch.map { Color(uiColor: $0) }))
     }
 }
 
 /// [glass] A Section's rows on a glass sheet: solid cards (iOS draws them see-through on glass, and what is behind the
-/// sheet then tints the values; `HQPalette.sheetCard`). Anywhere else the rows are left as they are.
+/// sheet then tints the values; `InkBotPalette.sheetCard`). Anywhere else the rows are left as they are.
 private struct SheetRowsModifier: ViewModifier {
-    @Environment(\.hqGlassSheet) private var glassSheet
-    @Environment(\.hqChatLead) private var chatLead
+    @Environment(\.inkBotGlassSheet) private var glassSheet
+    @Environment(\.inkBotChatLead) private var chatLead
 
     @ViewBuilder func body(content: Content) -> some View {
         if chatLead && !Theme.isDesktop {
             content.listRowBackground(Color(uiColor: TaskPanel.card))   // [tasks] cards on the task's panel
         } else if glassSheet && !Theme.isDesktop {
-            content.listRowBackground(Color(uiColor: HQPalette.sheetCard))
+            content.listRowBackground(Color(uiColor: InkBotPalette.sheetCard))
         } else {
             content
         }
@@ -901,12 +901,12 @@ private struct SheetRowsModifier: ViewModifier {
 
 extension View {
     /// [glass] Put on each Section of a grouped List that can show in a glass sheet.
-    func hqSheetRows() -> some View { modifier(SheetRowsModifier()) }
+    func inkBotSheetRows() -> some View { modifier(SheetRowsModifier()) }
 
     /// Put on every grouped `List` / `Form` (scripts/desktoplook-migrate.py adds it and checks none is missing).
-    func hqGroupedPage() -> some View { modifier(GroupedPageModifier()) }
+    func inkBotGroupedPage() -> some View { modifier(GroupedPageModifier()) }
 
     /// A menu picker in a grouped row: its value and chevrons in the secondary grey, as Bot Info's Mute Notifications
     /// and the task sheet's rows draw theirs (UX study 2026-10-19 #102: some menu rows were blue, some grey).
-    func hqMenuPicker() -> some View { pickerStyle(.menu).tint(Color.hqLabel2) }
+    func inkBotMenuPicker() -> some View { pickerStyle(.menu).tint(Color.inkBotLabel2) }
 }

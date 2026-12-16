@@ -68,9 +68,9 @@ struct ProfilesListView: View {
         let rows = model.shown
         let searching = !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if rows.isEmpty && searching {
-            HQEmptyState.searchView(model.query, placement: .page)
+            InkBotEmptyState.searchView(model.query, placement: .page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.hqGroupedPage)
+                .background(Color.inkBotGroupedPage)
                 .accessibilityIdentifier("profiles.search-miss")
         } else {
             let entries = rows.map { (row: $0, content: model.rowContent($0)) }
@@ -80,7 +80,7 @@ struct ProfilesListView: View {
                         ProfileRowView(model: model, row: entry.row, content: entry.content)
                             .listRowInsets(EdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(16)))
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     VStack(alignment: .leading, spacing: dp(6)) {
                         // Owner 2026-11-17 (Mac calls Q5): no "5 profiles" under the list on the Mac (the iPhone keeps it).
                         if !searching, !DeviceWord.isMac {
@@ -91,17 +91,17 @@ struct ProfilesListView: View {
                             // [Mac UI check 2026-11-13] The Mac has no pull: the failed refresh offers its own retry.
                             Button("Try Again") { model.load() }
                                 .buttonStyle(.plain)
-                                .foregroundStyle(Color.hqTintText)
+                                .foregroundStyle(Color.inkBotTintText)
                                 .accessibilityIdentifier("profiles.stale.retry")
                         }
                     }
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                 } }
-                .hqFormGroup(entries.map { ($0.content.title, $0.content.detail) })
-            }.hqMacSettingsRowInsets() }
+                .inkBotFormGroup(entries.map { ($0.content.title, $0.content.detail) })
+            }.inkBotMacSettingsRowInsets() }
             .listStyle(.insetGrouped)
-            .hqMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-            .hqGroupedPage()
+            .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
+            .inkBotGroupedPage()
             // Item 9: the iPhone takes the shared top gap every pushed More page uses; the Mac keeps its own inset.
             .contentMargins(.top, MacInset.top(otherwise: MorePageMetrics.topGap), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
             .refreshable { await model.refresh() }
@@ -124,10 +124,10 @@ struct ProfileRowView: View {
             model.open(row)
         } label: {
             HStack(spacing: dp(12)) {
-                HeadImage(raw: model.bot(row)?.head, profile: row.name, size: HQFont.scaled(30))
+                HeadImage(raw: model.bot(row)?.head, profile: row.name, size: InkBotFont.scaled(30))
                     .accessibilityHidden(true)
-                HQFormRow(value: content.detail, valueFont: Font.hq(.footnote)) {
-                    Text(content.title).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                InkBotFormRow(value: content.detail, valueFont: Font.inkBot(.footnote)) {
+                    Text(content.title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                 }
                 SettingsChevron().fixedSize()
             }
@@ -185,8 +185,8 @@ struct ProfileDetailView: View {
                     HeadImage(raw: model.bot(row)?.head, profile: row.name, size: dp(56))
                         .accessibilityHidden(true)
                     Text(model.title(row))
-                        .font(Font.hq(.title3, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, dp(8))
@@ -218,14 +218,14 @@ struct ProfileDetailView: View {
                 if let provider = row.provider { fact(String(localized: "Provider"), provider, id: "provider") }
                 if !model.isOpenClaw || row.hasSkillCount { fact(String(localized: "Skills Installed"), String(row.skillCount), id: "skills") }
                 if let path = row.path { folder(path) }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 // [model-scope] Owner 2026-11-03: whose models these rows change, as Bot Info › Brain says.
                 if model.canChangeModel(row) {
                     Text(SettingsWords.botModelScope(bot: model.title(row), isDefault: row.isDefault))
                         .accessibilityIdentifier("profiles.detail.model-scope")
                 }
             } }
-            .hqFormGroup([
+            .inkBotFormGroup([
                 (String(localized: "Bot ID"), row.name),
                 (String(localized: "Default Model"), model.canChangeModel(row) ? model.modelValue(row) : model.modelName(row)),
                 (String(localized: "Provider"), row.provider),
@@ -240,26 +240,26 @@ struct ProfileDetailView: View {
                     link(String(localized: "Memory & Wiki"), id: "profiles.detail.openclaw-memory") { model.openOpenClawMemory(row, from: state.host) }
                     link(String(localized: "Memory Import"), id: "profiles.detail.openclaw-memory-import") { model.openOpenClawMemoryImport(row, from: state.host) }
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(BotInfoWords.instructionsFooter(botName: model.title(row)))
             } }
             changes(row)
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .listStyle(.insetGrouped)
-        .hqMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-        .hqGroupedPage()
+        .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
+        .inkBotGroupedPage()
         .accessibilityIdentifier("profiles.detail.list")
     }
 
     @ViewBuilder private func changes(_ row: ProfileRow) -> some View {
         if row.isDefault {
-            Section {} footer: { HQSectionFooter {
+            Section {} footer: { InkBotSectionFooter {
                 Text("The default profile can’t be renamed or deleted.").accessibilityIdentifier("profiles.detail.default-footer")
             } }
         } else if model.readOnly {
             EmptyView()
         } else if !model.online {
-            Section {} footer: { HQSectionFooter {
+            Section {} footer: { InkBotSectionFooter {
                 Text(MorePages.offlineFooter).accessibilityIdentifier("profiles.detail.offline-footer")
             } }
         } else {
@@ -282,7 +282,7 @@ struct ProfileDetailView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 0, leading: MacInset.side, bottom: 0, trailing: 0))
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
                 }
             } else {
             Section {
@@ -317,10 +317,10 @@ struct ProfileDetailView: View {
     }
 
     private func fact(_ label: String, _ value: String, id: String) -> some View {
-        HQFormRow(value: value) {
-            Text(label).foregroundStyle(Color.hqLabel)
+        InkBotFormRow(value: value) {
+            Text(label).foregroundStyle(Color.inkBotLabel)
         }
-        .font(Font.hq(.body))
+        .font(Font.inkBot(.body))
         .profileRowPadding()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(label), \(value)")
@@ -338,15 +338,15 @@ struct ProfileDetailView: View {
     /// The folder: its path under the label, wrapping (a large text size must not cut the profile's own name); hold to copy.
     private func folder(_ path: String) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text("Folder").foregroundStyle(Color.hqLabel)
+            Text("Folder").foregroundStyle(Color.inkBotLabel)
             Text(path)
-                .font(Font.hqMono(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotMono(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(4)
                 .truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(Font.hq(.body))
+        .font(Font.inkBot(.body))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, dp(6))
         .accessibilityElement(children: .ignore)
@@ -364,10 +364,10 @@ struct ProfileDetailView: View {
 }
 
 private extension View {
-    /// [macpass-settings2] On the Mac the form's one row height (`hqMacFormRowHeight`), as the Default Model row (a
+    /// [macpass-settings2] On the Mac the form's one row height (`inkBotMacFormRowHeight`), as the Default Model row (a
     /// `ValueRow`) already had: with 6 pt more above and under, Bot ID, Context Window and the rest stood 6 pt taller
     /// than the Default Model row between them. Elsewhere the 6 pt as before.
     @ViewBuilder func profileRowPadding() -> some View {
-        if DeviceWord.isMac { hqMacFormRowHeight() } else { padding(.vertical, 6) }
+        if DeviceWord.isMac { inkBotMacFormRowHeight() } else { padding(.vertical, 6) }
     }
 }

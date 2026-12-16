@@ -219,9 +219,9 @@ struct ModelChooserView: View {
                         Haptics.play(.selection)
                         onClear()
                     } label: {
-                        HQOptionRowLabel(title: clearTitle, selected: clearSelected)
+                        InkBotOptionRowLabel(title: clearTitle, selected: clearSelected)
                     }
-                    .hqRadioRow()
+                    .inkBotRadioRow()
                     .accessibilityAddTraits(clearSelected ? .isSelected : [])
                     .accessibilityIdentifier("model-chooser.clear")
                 }
@@ -235,16 +235,16 @@ struct ModelChooserView: View {
             } else if availableRows.isEmpty {
                 Section {
                     Text("No providers are set up on \(HostWord.localizedPhrase) yet. Add one in Settings › Models & Providers.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("model-chooser.empty")
                 }
             } else {
                 choices
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .onAppear { syncDefaultProvider() }
@@ -294,13 +294,13 @@ struct ModelChooserView: View {
                             Text(row.isReady ? row.name : String(localized: "\(row.name) (Not Set Up)")).tag(row.slug)
                         }
                     }
-                    .hqMenuPicker()
+                    .inkBotMenuPicker()
                     .accessibilityIdentifier("model-chooser.provider")
                 }
             }
         } header: {
-            if DeviceWord.isMac { HQSectionLabel { Text("Provider") } }
-        } footer: { HQSectionFooter {
+            if DeviceWord.isMac { InkBotSectionLabel { Text("Provider") } }
+        } footer: { InkBotSectionFooter {
             if let note { Text(note).accessibilityIdentifier("model-chooser.note") }
         } }
         // [provider-manager] Hidden models are left out, but the one in use stays, so the current value is never lost.
@@ -320,7 +320,7 @@ struct ModelChooserView: View {
                     if !query.isEmpty, !DeviceWord.isMac {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .frame(minWidth: dp(44), minHeight: dp(44))
                         }
                         .buttonStyle(.plain)
@@ -337,27 +337,27 @@ struct ModelChooserView: View {
                         pick(provider, model)
                     } label: {
                         HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : nil) {   // [mac] Stress test 2026-10-28 #51 (round 6): the radio on the first line; [mac] round 7: the one radio gap
-                            HQRadioMark(selected: selected)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
+                            InkBotRadioMark(selected: selected)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
                             VStack(alignment: .leading, spacing: dp(2)) {
                                 let name = catalog.modelName(provider, model)
-                                Text(name).foregroundStyle(Color.hqLabel)
+                                Text(name).foregroundStyle(Color.inkBotLabel)
                                 let facts = DeviceWord.isMac ? nil : modelFacts(for: model)
                                 if let detail = facts ?? (name != model ? model : nil) {
-                                    Text(detail).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                                    Text(detail).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                             Spacer()
-                            HQCheckMark(selected: selected)
+                            InkBotCheckMark(selected: selected)
                         }
-                        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                         .contentShape(Rectangle())
                     }
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("model-option.\(model)")
-                    .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+                    .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
                 }
-            } header: { HQSectionLabel { Text("Model") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Model") } } footer: { InkBotSectionFooter {
                 // [macpass-settings r3] A search that matched nothing left the Model heading over nothing at all.
                 if shown.isEmpty { Text("No model matches “\(query)”.") }
             } }
@@ -375,10 +375,10 @@ struct ModelChooserView: View {
                     pick(provider, custom.trimmingCharacters(in: .whitespaces))
                 }
                 .disabled(custom.trimmingCharacters(in: .whitespaces).isEmpty)
-                .hqMacPushButton(leading: true)
-            } header: { HQSectionLabel {
+                .inkBotMacPushButton(leading: true)
+            } header: { InkBotSectionLabel {
                 Text(models.isEmpty ? "Model" : "Another Model")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if let row = catalog.provider(provider), !row.isReady {
                     Text("\(row.name) isn’t set up on \(HostWord.localizedPhrase) yet. Add its key in Settings › Models & Providers, or sign in to it there.")
                 }
@@ -395,12 +395,12 @@ struct ModelDirectoryHeader: View {
     var count: Int? = nil
 
     var body: some View {
-        if DeviceWord.isMac { HQSectionLabel { Text(title) } }
+        if DeviceWord.isMac { InkBotSectionLabel { Text(title) } }
         else {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                Text(title).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                Text(title).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                 if let count {
-                    Text(verbatim: String(count)).font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                    Text(verbatim: String(count)).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -425,14 +425,14 @@ struct ModelSettingsIcon: View {
                 Group {
                     if ProviderBrand.resolve(provider: provider) == .custom {
                         Image(systemName: "server.rack")
-                            .font(Font.hq(.title3, weight: .medium))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.title3, weight: .medium))
+                            .foregroundStyle(Color.inkBotTint)
                     } else {
                         ProviderLogoView(provider: provider, size: dp(prominent ? 34 : 27))
                     }
                 }
                 .frame(width: side, height: side)
-                .background(Color.hqLabel.opacity(HQAlpha.hover), in: RoundedRectangle(cornerRadius: side * 0.27))
+                .background(Color.inkBotLabel.opacity(InkBotAlpha.hover), in: RoundedRectangle(cornerRadius: side * 0.27))
                 .accessibilityHidden(true)
             } else {
                 Group {
@@ -441,8 +441,8 @@ struct ModelSettingsIcon: View {
                     } else {
                         Image(systemName: provider == nil ? symbol : "server.rack")
                             .symbolVariant(.none)
-                            .font(Font.hq(.title3))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.title3))
+                            .foregroundStyle(Color.inkBotLabel)
                     }
                 }
                 .frame(width: dp(28))
@@ -465,17 +465,17 @@ struct ModelSettingsRow: View {
         Button(action: action) {
             HStack(spacing: dp(12)) {
                 ModelSettingsIcon(provider: provider, symbol: symbol)
-                HQFormRow(value: value, valueColor: valueColor) {
+                InkBotFormRow(value: value, valueColor: valueColor) {
                     VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                        Text(title).font(Font.hq(.body, weight: detail == nil ? .regular : .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                        Text(title).font(Font.inkBot(.body, weight: detail == nil ? .regular : .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         if let detail {
-                            Text(detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .multilineTextAlignment(.leading)
-                    .padding(.vertical, detail == nil ? 0 : dp(HQSpace.s2))
+                    .padding(.vertical, detail == nil ? 0 : dp(InkBotSpace.s2))
                 }
                 SettingsChevron()
             }
@@ -529,7 +529,7 @@ struct MainModelView: View {
                 }
                 ConfigFieldsContent(page: ConfigCatalog.page("model.main")!, store: store, router: router,
                                     excluding: ["agent.reasoning_effort", "agent.service_tier", "model"], showsLoadState: true)
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .saveFailureFeedback(applyError, anchor: Self.applyFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
@@ -540,7 +540,7 @@ struct MainModelView: View {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
                 didReveal = true
-                HQMotion.withAnimation { proxy.scrollTo(target, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(target, anchor: .center) }
                 marked = target
                 try? await Task.sleep(for: .seconds(1.4))
                 marked = nil
@@ -600,15 +600,15 @@ struct MainModelView: View {
                     .revealRow(ConfigFieldReveal.rowID("model"), marked)
             }
             if applying && DeviceWord.isMac {
-                HStack(spacing: dp(10)) { ProgressView(); Text("Switching…").foregroundStyle(Color.hqLabel2) }
+                HStack(spacing: dp(10)) { ProgressView(); Text("Switching…").foregroundStyle(Color.inkBotLabel2) }
             }
         } header: {
-            if DeviceWord.isMac { HQSectionLabel { Text(SettingsWords.mainModelHeader(defaultBot: defaultBot)) } }
+            if DeviceWord.isMac { InkBotSectionLabel { Text(SettingsWords.mainModelHeader(defaultBot: defaultBot)) } }
         } footer: {
             if DeviceWord.isMac {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     if let error = catalog.loadError {
-                        Text(error).foregroundStyle(Color.hqRed)
+                        Text(error).foregroundStyle(Color.inkBotRed)
                     } else {
                         Text(SettingsWords.mainModelFooter(defaultBot: defaultBot, otherBots: otherBots))
                             .accessibilityIdentifier("main-model.footer")
@@ -647,9 +647,9 @@ struct MainModelView: View {
             HStack(spacing: dp(InkBotSpacing.itemGap)) {
                 ModelSettingsIcon(provider: providerName == nil ? nil : catalog.mainProvider, symbol: add ? "plus.circle" : "cpu", prominent: true)
                 VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                    Text(detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     Text(applying ? String(localized: "Switching…") : title)
-                        .font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -659,9 +659,9 @@ struct MainModelView: View {
                 } else if retry || !providers.readOnly {
                     if !typeSize.isAccessibilitySize && (hasModel || retry) {
                         Text(retry ? String(localized: "Try Again") : String(localized: "Switch"))
-                            .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotTint)
                             .padding(.horizontal, dp(14)).padding(.vertical, dp(8))
-                            .background(Color.hqAccentSoft, in: Capsule())
+                            .background(Color.inkBotAccentSoft, in: Capsule())
                     } else {
                         SettingsChevron()
                     }
@@ -684,9 +684,9 @@ struct MainModelView: View {
                     .disabled(savingKey)
                 Button(savingKey ? String(localized: "Saving…") : String(localized: "Save Key")) { saveKey(keyEnv) }
                     .disabled(savingKey || keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("\(row.name) Key")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text("Saved on \(HostWord.localizedPhrase) as \(keyEnv). InkBot never keeps it.")
             } }
         }
@@ -719,9 +719,9 @@ struct MainModelView: View {
                 }
                 SwitchRow(title: String(localized: "Fast Mode"), isOn: fastMode)
                     .accessibilityIdentifier("main-model.fast")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Defaults")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(SettingsWords.mainDefaultsFooter(defaultBot: defaultBot)).accessibilityIdentifier("main-model.defaults-footer")
             } }
         }
@@ -738,7 +738,7 @@ struct MainModelView: View {
                 Toggle(isOn: fastMode) {
                     HStack(spacing: dp(12)) {
                         ModelSettingsIcon(symbol: "bolt")
-                        Text("Fast Mode").foregroundStyle(Color.hqLabel)
+                        Text("Fast Mode").foregroundStyle(Color.inkBotLabel)
                     }
                 }
                 .disabled(store.readOnly)
@@ -931,7 +931,7 @@ final class BotDefaultModel {
             navigation?.popViewController(animated: true)
             self?.save(bot, provider: provider, model: model, baseURL: catalog.provider(provider)?.apiURL, confirm: false, from: navigation)
         }
-        navigation.pushViewController(SettingsPageController(title: String(localized: "Default Model"), chooser.hqMacFormSide(in: navigation)), animated: true)
+        navigation.pushViewController(SettingsPageController(title: String(localized: "Default Model"), chooser.inkBotMacFormSide(in: navigation)), animated: true)
     }
 
     func save(_ bot: Bot, provider: String, model: String, baseURL: String?, confirm: Bool, from navigation: UINavigationController?) {
@@ -985,7 +985,7 @@ final class BotDefaultModel {
         Haptics.play(.selection)
         let router = SettingsRouter(services: services, navigation: navigation)
         let page = SettingsPageController(title: String(localized: "Fallback Models"), FallbackModelsView(store: store, router: router, botName: own ? nil : bot.name)
-                                                                 .hqMacFormSide(in: navigation))
+                                                                 .inkBotMacFormSide(in: navigation))
         page.onDisappear = { store.flush() }
         router.push(page)
     }
@@ -996,7 +996,7 @@ final class BotDefaultModel {
         let own = isDefault(bot.id)
         let router = SettingsRouter(services: services, navigation: navigation)
         router.push(String(localized: "Auxiliary Models"), AuxiliaryModelsView(router: router, profile: own ? nil : bot.id, botName: own ? nil : bot.name)
-                                            .hqMacFormSide(in: navigation))
+                                            .inkBotMacFormSide(in: navigation))
     }
 }
 
@@ -1073,20 +1073,20 @@ struct FallbackModelsView: View {
                     ForEach(Array(list.enumerated()), id: \.offset) { index, entry in
                         // [mac] Mac polish #93: the number on the model's line, not halfway down to the provider's.
                         HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center) {
-                            Text("\(index + 1).").foregroundStyle(Color.hqLabel2).monospacedDigit()
+                            Text("\(index + 1).").foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                             VStack(alignment: .leading, spacing: dp(2)) {
-                                Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.hqLabel)
-                                Text(catalog.providerName(entry.provider)).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                                Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.inkBotLabel)
+                                Text(catalog.providerName(entry.provider)).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                             }
                         }
-                        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("fallback-row-\(index)")
                         // [mac] Stress test 2026-10-28 #51: a click picks the row for −, as in a Mac table; its menu
                         // moves it (no iOS edit mode with ⊖ and ≡).
-                        .listRowBackground(DeviceWord.isMac && selected == index ? Color.hqTint.opacity(0.18) : nil)
+                        .listRowBackground(DeviceWord.isMac && selected == index ? Color.inkBotTint.opacity(0.18) : nil)
                         .onTapGesture { if DeviceWord.isMac { selected = index } }
                         .contextMenu {
                             if DeviceWord.isMac {
@@ -1127,7 +1127,7 @@ struct FallbackModelsView: View {
                     }
                     .accessibilityIdentifier("fallback.add")
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(SettingsWords.botScoped(list.isEmpty ? String(localized: "No fallback models. If the default model fails, the chat shows the error.")
                          : DeviceWord.isMac ? String(localized: "Tried in order when the default model fails. \(String(localized: "Control\u{2011}click")) one to reorder.")   // Mac polish #135: never "Control-" alone
                          : String(localized: "Tried in order when the default model fails."),
@@ -1135,7 +1135,7 @@ struct FallbackModelsView: View {
                         .accessibilityIdentifier("fallbacks.footer")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         // [mac] Always in Edit mode with a fallback listed: a lone one had only a swipe to remove it, which a mouse can't do.
@@ -1235,13 +1235,13 @@ struct AuxiliaryModelsView: View {
                         }
                         .accessibilityIdentifier("aux-task.\(task.task)")
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(SettingsWords.botScoped(String(localized: "Helper jobs (reading images, summarizing long chats, naming chats…) can use a cheaper or faster model than your main one."),
                                                  bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))   // [model-scope]
                         .accessibilityIdentifier("aux.footer")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(failure)
         .task {
@@ -1315,18 +1315,18 @@ struct AuxiliaryTaskView: View {
                     Button {
                         pick(catalog.mainProvider, catalog.mainModel)
                     } label: {
-                        HQOptionRowLabel(title: String(localized: "Use Main Model"), selected: task.followsMain)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
+                        InkBotOptionRowLabel(title: String(localized: "Use Main Model"), selected: task.followsMain)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
                     }
                     .disabled(catalog.mainModel.isEmpty)
                     .accessibilityIdentifier("aux.use-main")
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .frame(maxHeight: dp(150))
             ModelChooserView(catalog: catalog, title: String(localized: "Model"), currentProvider: task.followsMain ? "" : task.provider,
                              currentModel: task.followsMain ? "" : task.model, note: note, pick: pick)
         }
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
     }
 }
 
@@ -1567,7 +1567,7 @@ struct MixtureOfAgentsView: View {
                             get: { on },
                             set: { model.setShown($0, listed: listed) }), disabled: model.readOnly)
                             .accessibilityIdentifier("moa.enabled")
-                    } footer: { HQSectionFooter {
+                    } footer: { InkBotSectionFooter {
                         // [model-scope] Owner 2026-11-03: the default profile's presets (`/api/model/moa`); no other bot has this page.
                         Text(SettingsWords.moaFooter(defaultBot: router.defaultBotName, on: on))
                             .accessibilityIdentifier("moa.footer")
@@ -1586,7 +1586,7 @@ struct MixtureOfAgentsView: View {
                         }
                         .opacity(dim)
                         .accessibilityIdentifier("moa.aggregator")
-                    } footer: { HQSectionFooter {
+                    } footer: { InkBotSectionFooter {
                         // [moa-setup] What the two kinds of model do, and how often the references are asked (the
                         // preset's `fanout`): the page named them and said nothing of either.
                         Text(model.saving ? String(localized: "Saving…") : Self.localizedAdviceLine(preset))
@@ -1595,7 +1595,7 @@ struct MixtureOfAgentsView: View {
                     .disabled(!on)
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(model.saveError)
         .task {
@@ -1665,7 +1665,7 @@ struct MixtureOfAgentsView: View {
                     Label {
                         Text("New Preset…")
                     } icon: {
-                        Image(systemName: "plus").foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.hqLabel3))
+                        Image(systemName: "plus").foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkBotLabel3))
                     }
                 }
                 .opacity(dim)   // its words stayed full-strength beside the faded rows while the page is off
@@ -1682,7 +1682,7 @@ struct MixtureOfAgentsView: View {
         } footer: {
             // Which preset `/moa` sends a message through: only worth a line once there is more than one.
             if several {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     Text(isDefault ? "/moa uses this preset." : "/moa uses \(ConfigText.pretty(model.defaultPreset)).")
                         .accessibilityIdentifier("moa.preset-footer")
                 }
@@ -1704,7 +1704,7 @@ struct MixtureOfAgentsView: View {
             Picker("Preset", selection: selection) {
                 ForEach(model.presetNames, id: \.self) { Text(ConfigText.pretty($0)).tag($0) }
             }
-            .hqMenuPicker()
+            .inkBotMenuPicker()
         }
     }
 
@@ -1761,7 +1761,7 @@ struct MixtureOfAgentsView: View {
                 // [mac] Mac polish #40 (owner 2026-11-07): a click beside the pop-up picks the row for −,
                 // as Fallback Models' rows are picked.
                 .contentShape(Rectangle())
-                .listRowBackground(DeviceWord.isMac && pickedModel == index ? Color.hqTint.opacity(0.18) : nil)
+                .listRowBackground(DeviceWord.isMac && pickedModel == index ? Color.inkBotTint.opacity(0.18) : nil)
                 .onTapGesture { if DeviceWord.isMac { pickedModel = index } }
                 // [mac] A mouse has no swipe: Remove on a right-click (and a touch and hold).
                 .contextMenu {
@@ -1803,17 +1803,17 @@ struct MixtureOfAgentsView: View {
                         Text("Add Model…")
                     } icon: {
                         Image(systemName: "plus")
-                            .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.hqLabel3))
+                            .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkBotLabel3))
                     }
                 }
                 .opacity(dim)   // [moa-setup] as New Preset…: "Add Model…" read full-strength in a faded section
                 .accessibilityIdentifier("moa.add")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Reference Models")
         } } footer: {
             if DeviceWord.isMac, canRemove {
-                HQSectionFooter { Text("Click beside a model, then − to remove it.") }
+                InkBotSectionFooter { Text("Click beside a model, then − to remove it.") }
             }
         }
         .disabled(!on)

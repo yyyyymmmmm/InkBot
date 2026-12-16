@@ -132,7 +132,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
     static func make(_ prompt: ValuePrompt, botName: String? = nil) -> (sheet: PromptSheetController, navigation: UINavigationController) {
         let sheet = PromptSheetController(prompt: prompt, botName: botName)
         let navigation = ChatSheet.wrap(sheet, title: sheet.copy.title)
-        sheet.navigationItem.hqPlaceFormClose(sheet.closeItem)   // the frame's plain ✕ dismisses; ours tucks (beside the primary, so leading)
+        sheet.navigationItem.inkBotPlaceFormClose(sheet.closeItem)   // the frame's plain ✕ dismisses; ours tucks (beside the primary, so leading)
         sheet.navigation = navigation
         navigation.presentationController?.delegate = sheet
         return (sheet, navigation)
@@ -144,7 +144,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         let named = botName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         botLead = named.isEmpty ? String(localized: "The bot") : named
         // Every close tucks (MEM:password-request-chip, build 85): the ✕ too.
-        let close = UIBarButtonItem.hqClose(action: nil)   // [mac] #55: Done on the Mac
+        let close = UIBarButtonItem.inkBotClose(action: nil)   // [mac] #55: Done on the Mac
         close.accessibilityIdentifier = "sheet.close"
         closeItem = close
         super.init(nibName: nil, bundle: nil)
@@ -174,7 +174,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage   // [glass-design] on Liquid Glass at half height, the words on cards
+        view.backgroundColor = InkBotPalette.sheetPage   // [glass-design] on Liquid Glass at half height, the words on cards
         view.accessibilityIdentifier = "prompt.sheet.\(prompt.kind.rawValue)"
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.alwaysBounceVertical = true
@@ -198,20 +198,20 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         // (a paragraph never stands on the blurred chat); off the glass the words sit on the page as before.
         let words = SheetGlassCard(spacing: dp(12))
         words.verticalPadding = 14
-        let text = label(copy.text, style: .body, color: HQPalette.label)
+        let text = label(copy.text, style: .body, color: InkBotPalette.label)
         text.accessibilityIdentifier = "prompt.text"
         words.content.addArrangedSubview(text)
         if copy.command == nil, let missing = copy.commandMissing {
-            words.content.addArrangedSubview(label(missing, style: .footnote, color: HQPalette.label2))
+            words.content.addArrangedSubview(label(missing, style: .footnote, color: InkBotPalette.label2))
         }
         if let key = copy.key {
-            let line = label(key, style: .footnote, color: HQPalette.label2)
-            line.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13))
+            let line = label(key, style: .footnote, color: InkBotPalette.label2)
+            line.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13))
             line.accessibilityIdentifier = "prompt.key"
             words.content.addArrangedSubview(line)
         }
         if let hint = copy.hint {
-            let line = label(hint, style: .footnote, color: HQPalette.label2)
+            let line = label(hint, style: .footnote, color: InkBotPalette.label2)
             line.accessibilityIdentifier = "prompt.hint"
             words.content.addArrangedSubview(line)
         }
@@ -219,7 +219,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         let wordsLast = paired && copy.command != nil
         if !wordsLast { stack.addArrangedSubview(words) }
         if let command = copy.command {
-            let heading = label(paired ? String(localized: "\(botLead) wants to run") : String(localized: "Command"), style: .footnote, color: HQPalette.label2)
+            let heading = label(paired ? String(localized: "\(botLead) wants to run") : String(localized: "Command"), style: .footnote, color: InkBotPalette.label2)
             stack.addArrangedSubview(heading)
             stack.setCustomSpacing(dp(6), after: heading)
             let block = PromptCommandBlock(command: command)
@@ -229,16 +229,16 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         let group = UIStackView()
         group.axis = .vertical
         group.spacing = 0
-        group.backgroundColor = HQPalette.sheetCard   // [glass-design] the fields are frosted like the cards
+        group.backgroundColor = InkBotPalette.sheetCard   // [glass-design] the fields are frosted like the cards
         group.layer.cornerRadius = GlassSheetKit.designed ? GlassSheetKit.cardRadius : 12
         group.layer.cornerCurve = .continuous
-        group.hqGlassEdge()   // [glass-design] its thin edge on the glass
+        group.inkBotGlassEdge()   // [glass-design] its thin edge on the glass
         group.clipsToBounds = true
         for (i, kind) in copy.fields.enumerated() {
             if i > 0 {
                 let line = UIView()
-                line.backgroundColor = HQPalette.separator
-                line.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)).isActive = true
+                line.backgroundColor = InkBotPalette.separator
+                line.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)).isActive = true
                 group.addArrangedSubview(line)
             }
             let field = makeField(kind)
@@ -251,7 +251,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         stack.addArrangedSubview(group)
         if Self.siteBoxesEverywhere || OnePasswordAllowModel.known.supported { useWebFields() }
         if wordsLast {
-            let note = label(copy.text, style: .footnote, color: HQPalette.label2)
+            let note = label(copy.text, style: .footnote, color: InkBotPalette.label2)
             note.accessibilityIdentifier = "prompt.text"
             let row = UIStackView(arrangedSubviews: [note])
             row.isLayoutMarginsRelativeArrangement = true
@@ -262,17 +262,17 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         // [glass-design] The red decline as the sheets' solid action (the plain red word read 3.5:1 on the glass); the
         // Desktop Look keeps its plain red word. [mac] The Mac's push button at its own size, centred: stretched across
         // the sheet and 44 pt tall it read as a bar, not a button (stress test 2026-10-31).
-        var decline = UIButton.Configuration.hqSheetAction(destructive: true)
+        var decline = UIButton.Configuration.inkBotSheetAction(destructive: true)
         decline.title = copy.decline
-        let declineButton = UIButton(configuration: decline, primaryAction: UIAction { [weak self] _ in self?.send("") }).hqPad()
+        let declineButton = UIButton(configuration: decline, primaryAction: UIAction { [weak self] _ in self?.send("") }).inkBotPad()
         declineButton.accessibilityIdentifier = "prompt.decline"
         self.declineButton = declineButton
         if !DeviceWord.isMac { declineButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true }
         let declineRow = UIStackView(arrangedSubviews: [declineButton])
         if paired {
-            var send = UIButton.Configuration.hqSheetProminent()
+            var send = UIButton.Configuration.inkBotSheetProminent()
             send.title = copy.primary
-            let sendButton = UIButton(configuration: send, primaryAction: UIAction { [weak self] _ in self?.primaryTapped() }).hqPad()
+            let sendButton = UIButton(configuration: send, primaryAction: UIAction { [weak self] _ in self?.primaryTapped() }).inkBotPad()
             sendButton.accessibilityIdentifier = "prompt.primary"
             if !DeviceWord.isMac { sendButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true }
             pairedPrimary = sendButton
@@ -360,12 +360,12 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         guard on else { return }
         // Owner 2026-11-16, on the first cut (plain words under Don't Save): "The move it button doesn't look like a
         // button." It is the sheets' own action capsule now, the same shape as Don't Save beside it in grey.
-        var look = UIButton.Configuration.hqSheetAction()
+        var look = UIButton.Configuration.inkBotSheetAction()
         look.title = String(localized: "Move It in 1Password")
         look.image = UIImage(systemName: "arrow.right.arrow.left")
         look.imagePadding = 6
         look.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(scale: .small)
-        let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.openMove() }).hqPad()
+        let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.openMove() }).inkBotPad()
         button.accessibilityIdentifier = "prompt.move-1password"
         if !DeviceWord.isMac { button.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true }
         let row = UIStackView(arrangedSubviews: [button])
@@ -398,10 +398,10 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
             self.allowOpened = false
             stack?.setViewControllers([self], animated: true)
         })
-        let close = UIBarButtonItem.hqClose(action: nil)
+        let close = UIBarButtonItem.inkBotClose(action: nil)
         close.accessibilityIdentifier = "sheet.close"
         close.primaryAction = UIAction(title: close.title ?? "") { [weak self] _ in self?.tuck() }
-        page.navigationItem.hqPlaceFormClose(close)
+        page.navigationItem.inkBotPlaceFormClose(close)
         let title = SheetTitleLabel()
         title.text = "1Password"
         title.textAlignment = .center
@@ -427,10 +427,10 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
             stack?.setViewControllers([self], animated: true)
             self.fields.first?.becomeFirstResponder()
         })
-        let close = UIBarButtonItem.hqClose(action: nil)   // every close tucks, as this sheet's own
+        let close = UIBarButtonItem.inkBotClose(action: nil)   // every close tucks, as this sheet's own
         close.accessibilityIdentifier = "sheet.close"
         close.primaryAction = UIAction(title: close.title ?? "") { [weak self] _ in self?.tuck() }
-        page.navigationItem.hqPlaceFormClose(close)
+        page.navigationItem.inkBotPlaceFormClose(close)
         let title = SheetTitleLabel()
         title.text = byPassword ? "1Password" : String(localized: "Allow in 1Password")
         title.textAlignment = .center
@@ -457,7 +457,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
     private func label(_ text: String, style: UIFont.TextStyle, color: UIColor) -> UILabel {
         let l = UILabel()
         l.text = text
-        l.font = HQFont.preferred(style)
+        l.font = InkBotFont.preferred(style)
         l.adjustsFontForContentSizeCategory = true
         l.textColor = color
         l.numberOfLines = 0
@@ -466,7 +466,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
 
     private func makeField(_ kind: PromptSheetCopy.Field) -> UITextField {
         let f = InsetTextField()
-        f.font = HQFont.preferred(.body)
+        f.font = InkBotFont.preferred(.body)
         f.adjustsFontForContentSizeCategory = true
         f.autocorrectionType = .no
         f.autocapitalizationType = .none
@@ -508,7 +508,7 @@ final class PromptSheetController: UIViewController, UITextFieldDelegate, UIAdap
         // [glass-design] The card's faintest words, as the New Prompt fields: the system placeholder grey read 1.7:1
         // on the card (label2 on the glass, the Desktop Look's label3 there, a gain off the glass too).
         if let words = f.placeholder {
-            f.attributedPlaceholder = NSAttributedString(string: words, attributes: [.foregroundColor: HQPalette.cardNote])
+            f.attributedPlaceholder = NSAttributedString(string: words, attributes: [.foregroundColor: InkBotPalette.cardNote])
         }
         return f
     }
@@ -614,7 +614,7 @@ final class PromptCommandBlock: UIView {
     static let maxLines = 8
     var onShowAll: (() -> Void)?
     private let body = UITextView(usingTextLayoutManager: false)
-    private let showAll = UIButton(type: .system).hqPad()
+    private let showAll = UIButton(type: .system).inkBotPad()
     private let text: NSAttributedString
     private let font: UIFont
     private let preCut: Bool
@@ -622,16 +622,16 @@ final class PromptCommandBlock: UIView {
     init(command: String) {
         let (head, cut) = PromptLayout.bounded(command, maxLines: Self.maxLines)
         preCut = cut
-        font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
+        font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byCharWrapping
-        text = NSAttributedString(string: head, attributes: [.font: font, .foregroundColor: HQPalette.label, .paragraphStyle: paragraph])
+        text = NSAttributedString(string: head, attributes: [.font: font, .foregroundColor: InkBotPalette.label, .paragraphStyle: paragraph])
         super.init(frame: .zero)
         let card = UIView()
-        card.backgroundColor = HQPalette.sheetCard   // [glass-design] frosted on a glass sheet, solid off it
+        card.backgroundColor = InkBotPalette.sheetCard   // [glass-design] frosted on a glass sheet, solid off it
         card.layer.cornerRadius = dp(14)
         card.layer.cornerCurve = .continuous
-        card.hqGlassEdge()
+        card.inkBotGlassEdge()
         card.translatesAutoresizingMaskIntoConstraints = false
         addSubview(card)
         body.isEditable = false
@@ -649,10 +649,10 @@ final class PromptCommandBlock: UIView {
         config.title = String(localized: "Show All")
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
-            var a = a; a.font = HQFont.preferred(.footnote); return a
+            var a = a; a.font = InkBotFont.preferred(.footnote); return a
         }
         if GlassSheetKit.designed {   // [glass-design] the sheets' solid action, not a link on the glass
-            config = UIButton.Configuration.hqSheetAction()
+            config = UIButton.Configuration.inkBotSheetAction()
             config.title = String(localized: "Show All")
         }
         showAll.configuration = config
@@ -775,7 +775,7 @@ final class PromptChipView: UIView {
             .applying(UIImage.SymbolConfiguration(weight: .semibold))
         icon.tintColor = ChatPalette.label
         icon.setContentHuggingPriority(.required, for: .horizontal)
-        label.font = HQFont.preferred(.subheadline)
+        label.font = InkBotFont.preferred(.subheadline)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = ChatPalette.label
         label.lineBreakMode = .byTruncatingTail
@@ -841,7 +841,7 @@ final class SheetTitleLabel: UILabel {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     static func baseFont(for traits: UITraitCollection) -> UIFont {
-        UIFontMetrics(forTextStyle: .headline).scaledFont(for: HQFont.system(ofSize: 17, weight: .semibold), maximumPointSize: 22,
+        UIFontMetrics(forTextStyle: .headline).scaledFont(for: InkBotFont.system(ofSize: 17, weight: .semibold), maximumPointSize: 22,
                                                           compatibleWith: traits)
     }
 

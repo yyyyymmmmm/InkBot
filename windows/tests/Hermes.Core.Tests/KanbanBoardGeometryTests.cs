@@ -128,7 +128,7 @@ public class KanbanBoardGeometryTests
 
     /// UI Scale is a ScaleTransform over the window's content (ThemeService.ApplyScale): the page is laid out at the
     /// window's width over the scale, so the narrowest column on the screen is 212 × the scale (the Mac's
-    /// HQFont.scaled(212)), and the board and the bar's title share the same side however it scales.
+    /// InkBotFont.scaled(212)), and the board and the bar's title share the same side however it scales.
     [Theory]
     [InlineData(90)]
     [InlineData(100)]

@@ -9,7 +9,7 @@ final class StepPanelCell: UITableViewCell {
     private let text = UILabel()
     private let detail = UILabel()
     private let meta = UILabel()
-    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: HQFont.symbolSize(15, like: .subheadline, cap: 24))
+    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: InkBotFont.symbolSize(15, like: .subheadline, cap: 24))
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -19,7 +19,7 @@ final class StepPanelCell: UITableViewCell {
         text.font = InspectorLook.textFont
         text.textColor = ChatPalette.label
         text.lineBreakMode = .byTruncatingTail
-        detail.font = HQFont.monoFace(ofSize: InspectorLook.detailFont.pointSize)
+        detail.font = InkBotFont.monoFace(ofSize: InspectorLook.detailFont.pointSize)
         detail.textColor = ChatPalette.label2
         detail.lineBreakMode = .byTruncatingMiddle
         meta.font = InspectorLook.detailFont
@@ -37,7 +37,7 @@ final class StepPanelCell: UITableViewCell {
         row.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(row)
         NSLayoutConstraint.activate([
-            emoji.widthAnchor.constraint(equalToConstant: HQFont.scaled(18)),
+            emoji.widthAnchor.constraint(equalToConstant: InkBotFont.scaled(18)),
             row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: InspectorLook.margin),
             row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -InspectorLook.margin),
             row.topAnchor.constraint(equalTo: contentView.topAnchor, constant: dp(8)),

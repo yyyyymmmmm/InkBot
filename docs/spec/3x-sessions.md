@@ -813,14 +813,14 @@ when there is one.
 - Glass: the header draws no blur or tint of its own. It joins the bar's scroll edge effect with
   `UIScrollEdgeElementContainerInteraction` (scroll view = the collection view, edge = top), the iOS 26 way to extend
   the system effect under a custom bar. If that interaction is not available or misdraws on this SDK, the fallback is
-  an opaque band in the page colour (`HQPalette.page`) with a hairline (`HQPalette.separator`) under it. Never a
+  an opaque band in the page colour (`InkBotPalette.page`) with a hairline (`InkBotPalette.separator`) under it. Never a
   hand-made blur.
 - Rail: horizontal `ScrollView`, 16 pt leading and trailing content inset, 14 pt between chips, 8 pt above and below.
   The picked chip is scrolled into view when it changes.
 - Chip: a 44 pt face (`HeadImage(size: 44, working:)`, the bot's own head; never a hat or character head) with the
   caption under it (4 pt gap; `.caption2`, one line, tail-truncated, 64 pt wide). Picked: a 2 pt tint ring 2 pt outside
-  the face, caption semibold in the label colour. Not picked: caption in `hqLabel2`.
-- All chip: a 44 pt circle in `hqFill3` with `square.stack.3d.up` (the web's layers glyph), caption "All".
+  the face, caption semibold in the label colour. Not picked: caption in `inkBotLabel2`.
+- All chip: a 44 pt circle in `inkBotFill3` with `square.stack.3d.up` (the web's layers glyph), caption "All".
 - Order: All, then `services.bots` as Compose's chooser orders them (home bot first, then the Bots list's order,
   `NAT/App/Sessions/SessionsOrganizer.swift:221`), hidden bots left out.
 - Shown only with two or more bots. With fewer the header has zero height (and the strip, if any, sits alone).
@@ -988,8 +988,8 @@ Trailing text ("when"), `.subheadline`, monospaced digits, one line:
 
 Second line, in the web's order:
 1. search snippet (unchanged);
-2. `status == .needsInput` → "<Owner> · Needs your input" with the status words in `hqOrange`;
-   `status == .working` → "<Owner> · Working…" in `hqTintText` (unchanged words);
+2. `status == .needsInput` → "<Owner> · Needs your input" with the status words in `inkBotOrange`;
+   `status == .working` → "<Owner> · Working…" in `inkBotTintText` (unchanged words);
 3. `pending` → §9.4;
 4. Preview on and the chat has a preview → "<Owner> · <preview>" (unchanged);
    Preview off, or no preview → "<Owner> · <metadata>"; no metadata → the owner alone.
@@ -998,7 +998,7 @@ Metadata string, built in the store (`SessionSummary.metadata`): `gitBranch`, th
 "14 messages", "1 tool call" / "3 tool calls", joined " · ", empty parts dropped.
 
 The face: `HeadImage(working:)` while working (unchanged). While `needsInput` the badge on the face's corner is orange
-(`hqOrange`) in place of the tint unread badge, the same 17 pt disc (the web's `needs-you` badge).
+(`inkBotOrange`) in place of the tint unread badge, the same 17 pt disc (the web's `needs-you` badge).
 
 VoiceOver label, the web's order: title · status words · "<Owner>: <detail>" · figures and time · "Unread" · "Pinned" ·
 "Color: <name>" · "Deleting", joined ". ". **DECISION:** the figures are read ("1.2k tokens", "$0.34"); the web leaves
@@ -1064,9 +1064,9 @@ Native sources, wired in `AppModel` as the Bots row's draft already is (`NAT/App
   - If stream botslist or composer has already landed a store with this job on `m9/train`, reuse it and add only what
     is missing here. Never two stores.
 
-Drawing: after the owner and " · ", the prefix in semibold, then a space and the words in `hqLabel2`:
-- "Not Delivered:" in `hqRed`;
-- "Draft:" in `hqLabel`, as the Bots row draws it (`NAT/App/Bots/BotRowViews.swift:129`).
+Drawing: after the owner and " · ", the prefix in semibold, then a space and the words in `inkBotLabel2`:
+- "Not Delivered:" in `inkBotRed`;
+- "Draft:" in `inkBotLabel`, as the Bots row draws it (`NAT/App/Bots/BotRowViews.swift:129`).
 Two lines at most, as the preview. VoiceOver reads "<Owner>: Not Delivered: <words>" / "<Owner>: Draft: <words>".
 
 States: a chat with both shows Not Delivered. A working or needs-input chat shows its status words instead (the pending
@@ -1238,7 +1238,7 @@ while the list is off screen (`:495-497`). The parity row is open because none o
 
 1. **Counters.** `private(set) var probeStats = SidebarProbeStats()` (`probes`, `skipped`, `full`), bumped in
    `performRead`. Public, so the Diagnostics stream (parity L901, "sidebar-probe stats") reads it. With
-   `-HQDebugTextOut` set, each change writes `probe.txt` as `probes=2 skipped=1 full=3` (`DebugHooks.recordText`).
+   `-InkBotDebugTextOut` set, each change writes `probe.txt` as `probes=2 skipped=1 full=3` (`DebugHooks.recordText`).
 2. **Unread-only writes keep the last read** (port of `writeChangesSessionList`). Today every write drops the
    fingerprint, including the PATCH every chat open sends to mark it read, so the reconnect after reading one chat
    always re-reads in full, the exact cost the probe exists to save. Change:
@@ -1429,7 +1429,7 @@ never retry a failed sign-in in a loop.
 **Load**
 - `--seed big` (2,000 chats, 12 bots, 40 projects). First paint from the cache on relaunch under 300 ms after the tab
   shows; first network paint is the fixture's time plus one frame.
-- Every menu toggle to a settled list in under 100 ms with 300 rows loaded (Instruments or `-HQDebugMotionTrace`);
+- Every menu toggle to a settled list in under 100 ms with 300 rows loaded (Instruments or `-InkBotDebugMotionTrace`);
   no dropped frame over 2 frames while scrolling 300 rows with Tokens and Cost on.
 - Twelve chips, then `/__fixture/rows` to forty bots: the rail scrolls without a hitch; tapping chips ten times a
   second for five seconds leaves the list matching the last tap and sends at most one deeper read.

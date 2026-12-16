@@ -122,7 +122,7 @@ import UIKit
     private var reportedChild: String??
     private var inLayoutChange = false
     #if DEBUG
-    /// Per-frame motion sampler for the UI tests (`-HQDebugMotionProbe YES`).
+    /// Per-frame motion sampler for the UI tests (`-InkBotDebugMotionProbe YES`).
     private(set) var motionProbe: ActivityMotionProbe?
     #endif
     private weak var stepsSheet: StepsListViewController?
@@ -259,7 +259,7 @@ import UIKit
         updateShelf(animated: false)
         updateStatusTap()
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugMotionProbe") { motionProbe = ActivityMotionProbe(controller: self) }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugMotionProbe") { motionProbe = ActivityMotionProbe(controller: self) }
         #endif
     }
 
@@ -711,13 +711,13 @@ import UIKit
     private func fade(_ messageId: String) {
         guard let chat else { return }
         let cells = stepCells(of: messageId)
-        guard !cells.isEmpty, chat.view.window != nil, !HQMotion.reduced else { finishFold(messageId, slide: false); return }
+        guard !cells.isEmpty, chat.view.window != nil, !InkBotMotion.reduced else { finishFold(messageId, slide: false); return }
         #if DEBUG
         motionProbe?.foldStarted(messageId: messageId)
         #endif
         faded += cells.map { (view: $0.contentView, cell: $0, rowId: $0.rowId) }
         let curve = UICubicTimingParameters(controlPoint1: CGPoint(x: 0.4, y: 0), controlPoint2: CGPoint(x: 1, y: 1))
-        let animator = UIViewPropertyAnimator(duration: HQMotion.fade, timingParameters: curve)
+        let animator = UIViewPropertyAnimator(duration: InkBotMotion.fade, timingParameters: curve)
         animator.addAnimations {
             for v in cells.map(\.contentView) {
                 v.alpha = 0
@@ -748,7 +748,7 @@ import UIKit
         folding.remove(messageId)
         holdingActions.remove(messageId)
         foldPending = messageId
-        slideWanted = slide && !HQMotion.reduced && !chat.activityMotionBusy
+        slideWanted = slide && !InkBotMotion.reduced && !chat.activityMotionBusy
         chat.activityRebuild(messageIds: [messageId])
         if !chat.activityHasStepRows(of: messageId) {
             // Landed in that apply (or nothing was left to remove).
@@ -811,10 +811,10 @@ import UIKit
             if let frames = flipFrames, slideWanted { slid = slide(from: frames) || slid }
             flipFrames = nil
             slideWanted = false
-            if !HQMotion.reduced {
+            if !InkBotMotion.reduced {
                 for cell in stepCells(of: id) {
                     cell.contentView.alpha = 0
-                    UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.allowUserInteraction]) { cell.contentView.alpha = 1 }
+                    UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.allowUserInteraction]) { cell.contentView.alpha = 1 }
                 }
             }
         }
@@ -893,7 +893,7 @@ import UIKit
         revealed.insert(id)
         revealPending = id
         // The rows above make room by sliding, like the fold (the reply keeps its place).
-        slideWanted = !HQMotion.reduced && !chat.activityMotionBusy
+        slideWanted = !InkBotMotion.reduced && !chat.activityMotionBusy
         chat.activityRebuild(messageIds: [id])
         if revealPending == id && chat.activityHasStepRows(of: id) { revealPending = nil; slideWanted = false; flipFrames = nil }
     }
@@ -1144,7 +1144,7 @@ import UIKit
                 } else {
                     if openPieces.contains(.subagents), announcedEnd != sel, selectedSnapshot?.isLive == true {
                         announcedEnd = sel
-                        HQAnnounce.say(String(localized: "Helper finished"))   // [updates] helpers, as the work line says (owner, 2026-10-28)
+                        InkBotAnnounce.say(String(localized: "Helper finished"))   // [updates] helpers, as the work line says (owner, 2026-10-28)
                     }
                     if !(steerDrafts[sel] ?? "").isEmpty { ended = sel }
                 }
@@ -1389,7 +1389,7 @@ import UIKit
     private func layoutShelf(present: Set<ShelfPieceKind>, animated: Bool) {
         guard let chat, let view = chat.view else { return }
         shelf.setNeedsLayout()          // words may have changed (a chip's width)
-        let motion = animated && view.window != nil && chat.shelfMayAnimate && !HQMotion.reduced
+        let motion = animated && view.window != nil && chat.shelfMayAnimate && !InkBotMotion.reduced
         for kind in ShelfPieceKind.allCases {
             guard let piece = shelf.pieces[kind] else { continue }
             let show = present.contains(kind)
@@ -1420,7 +1420,7 @@ import UIKit
         }
         if motion && changed {
             let spring = UISpringTimingParameters(dampingRatio: 1)
-            let animator = UIViewPropertyAnimator(duration: HQMotion.move, timingParameters: spring)   // motion-ok: `motion` is false under Reduce Motion
+            let animator = UIViewPropertyAnimator(duration: InkBotMotion.move, timingParameters: spring)   // motion-ok: `motion` is false under Reduce Motion
             animator.addAnimations(apply)
             animator.startAnimation()
         } else if changed {
@@ -1459,7 +1459,7 @@ import UIKit
     /// About three lines of the transcript's text (at most 160 pt): with several live pieces, large text or the keyboard
     /// up, the shelf never covers the whole chat.
     private static var minTranscript: CGFloat {
-        min(160, (HQFont.preferred(.body).lineHeight * 3).rounded(.up) + 16)
+        min(160, (InkBotFont.preferred(.body).lineHeight * 3).rounded(.up) + 16)
     }
 
     /// 40 % of the chat's visible height; 60 % with a child's detail open and the keyboard down (§4.1). The Steer field
@@ -1587,7 +1587,7 @@ import UIKit
         if frame.maxY + dp(8) > y + visible { y = frame.maxY + dp(8) - visible }
         if frame.minY - dp(8) < y { y = frame.minY - dp(8) }
         y = max(0, min(y, scroll.contentSize.height - visible))
-        if abs(y - scroll.contentOffset.y) > 0.5 { scroll.setContentOffset(CGPoint(x: 0, y: y), animated: !HQMotion.reduced) }
+        if abs(y - scroll.contentOffset.y) > 0.5 { scroll.setContentOffset(CGPoint(x: 0, y: y), animated: !InkBotMotion.reduced) }
     }
 
     /// A tapped child's row and its detail (right under it) come into sight inside the card's one scroller: the row's
@@ -1603,7 +1603,7 @@ import UIKit
         if frame.maxY + dp(8) > y + visible { y = frame.maxY + dp(8) - visible }
         if frame.minY - dp(8) < y { y = frame.minY - dp(8) }
         y = max(0, min(y, scroll.contentSize.height - visible))
-        if abs(y - scroll.contentOffset.y) > 0.5 { scroll.setContentOffset(CGPoint(x: 0, y: y), animated: !HQMotion.reduced) }
+        if abs(y - scroll.contentOffset.y) > 0.5 { scroll.setContentOffset(CGPoint(x: 0, y: y), animated: !InkBotMotion.reduced) }
     }
 
     /// The topmost dock piece (for the transcript's inset and the placeholder).
@@ -1718,7 +1718,7 @@ import UIKit
         panel.onShown = { [weak self] in self?.reportVisibility() }
         helpersPanel = panel
         #if DEBUG
-        if let id = UserDefaults.standard.string(forKey: "HQDemoHelperOpen") { panelSelected = id }   // shots
+        if let id = UserDefaults.standard.string(forKey: "InkBotDemoHelperOpen") { panelSelected = id }   // shots
         #endif
         updateHelpersPanel()
         return panel
@@ -1823,7 +1823,7 @@ import UIKit
         let words = String(localized: "The helper didn’t accept your message.")
         steerFeedback[id] = .init(text: words, isError: true)
         Haptics.play(.error)
-        HQAnnounce.say(words)
+        InkBotAnnounce.say(words)
     }
 
     // MARK: Goal card (§6.3, §6.4)
@@ -1934,11 +1934,11 @@ import UIKit
                     let busy = chat.session.isRunning
                     p.sendHidden(message, display: dispatch.display)
                     if busy {
-                        HQAnnounce.say(String(localized: "Goal resumed. It continues after the current reply."))
+                        InkBotAnnounce.say(String(localized: "Goal resumed. It continues after the current reply."))
                     }
                 }
                 Haptics.play(.success)   // once the goal took it, as a steer
-                HQAnnounce.say(String(localized: "Action succeeded"))
+                InkBotAnnounce.say(String(localized: "Action succeeded"))
             } catch {
                 Haptics.play(.error)
             }
@@ -2063,7 +2063,7 @@ extension ChatViewController: ActivityCellDelegate, ChatCellMenuExtending {
             AppLog.note("tasks", "chat close card \(action.rawValue) → \(ok ? "ok" : "failed")")
             if !ok, let reason {
                 showNotice(reason, duration: 3, spinner: false)
-                HQAnnounce.say(reason)
+                InkBotAnnounce.say(reason)
             }
             done(ok)
         }

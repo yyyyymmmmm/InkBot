@@ -3,17 +3,17 @@
 // and the Kanban or Artifacts tab can each be hidden or moved, and a More page (Files, Changes, Settings…) can be a
 // tab of its own. Up to four tabs, then More, which always stays last. Bots or Sessions always stays: chats open
 // there. [mac-sidebar] The Mac's sidebar has no such cap (owner 2026-10-31: "you should be able to add more options to
-// the sidebar"): every main tab and every More page can have a row of its own there, as Mail's and Finder's places. Code that opens a tab asks for it by what it is (`HQTab`), never by its place in the bar.
+// the sidebar"): every main tab and every More page can have a row of its own there, as Mail's and Finder's places. Code that opens a tab asks for it by what it is (`InkBotTab`), never by its place in the bar.
 
 import Foundation
 
 /// The main tabs by what they are. The raw value is the tag on the tab's bar item, and also the place each tab had
 /// before tabs could move, so a tab saved by an older build (an index then) reads as the same tab.
-nonisolated enum HQTab: Int, CaseIterable, Sendable {
+nonisolated enum InkBotTab: Int, CaseIterable, Sendable {
     case bots = 0, sessions, jobs, workspace, more
 
     /// The tabs Settings › Tabs moves and hides, in their default order. More is not one of them.
-    static let movable: [HQTab] = [.sessions, .bots, .jobs, .workspace]
+    static let movable: [InkBotTab] = [.sessions, .bots, .jobs, .workspace]
 
     /// How the tabs are stored (readable in a launch argument: `-hqn.tabOrder "(sessions, jobs)"`).
     var key: String {
@@ -27,12 +27,12 @@ nonisolated enum HQTab: Int, CaseIterable, Sendable {
     }
 
     init?(key: String) {
-        guard let tab = HQTab.allCases.first(where: { $0.key == key }) else { return nil }
+        guard let tab = InkBotTab.allCases.first(where: { $0.key == key }) else { return nil }
         self = tab
     }
 
     /// [customtabs] The list tab a chat opens on while this one is hidden (one of the two always shows).
-    var otherList: HQTab? {
+    var otherList: InkBotTab? {
         switch self {
         case .bots: .sessions
         case .sessions: .bots
@@ -43,7 +43,7 @@ nonisolated enum HQTab: Int, CaseIterable, Sendable {
 
 /// [customtabs] A tab the bar can show: a main tab, or a More page (its More row's id) as a tab of its own.
 nonisolated enum TabChoice: Hashable, Sendable {
-    case main(HQTab)
+    case main(InkBotTab)
     case page(String)
 
     /// The More pages that can be tabs (every slot but a retired page's).
@@ -87,7 +87,7 @@ nonisolated enum TabChoice: Hashable, Sendable {
             guard Self.pageIDs.contains(id) else { return nil }
             self = .page(id)
         } else {
-            guard let tab = HQTab(key: key), tab != .more else { return nil }
+            guard let tab = InkBotTab(key: key), tab != .more else { return nil }
             self = .main(tab)
         }
     }
@@ -101,7 +101,7 @@ nonisolated enum TabChoice: Hashable, Sendable {
     }
 
     init?(tag: Int) {
-        if let tab = HQTab(rawValue: tag) {
+        if let tab = InkBotTab(rawValue: tag) {
             guard tab != .more else { return nil }
             self = .main(tab)
         } else {
@@ -125,7 +125,7 @@ nonisolated enum TabOrder {
     /// The tabs before More. With More that is five, all the bar holds before iOS adds a More of its own.
     static let barLimit = 4
     /// [mac-sidebar] The Mac's sidebar: every main tab and every page, More after them while it has rows left.
-    static let sidebarLimit = HQTab.movable.count + TabChoice.pageIDs.count
+    static let sidebarLimit = InkBotTab.movable.count + TabChoice.pageIDs.count
     /// The cap on this device: the iPhone's and iPad's bar, or the Mac's sidebar.
     static var limit: Int {
         #if targetEnvironment(macCatalyst)
@@ -134,7 +134,7 @@ nonisolated enum TabOrder {
         barLimit
         #endif
     }
-    static let defaultTabs: [TabChoice] = HQTab.movable.map(TabChoice.main)
+    static let defaultTabs: [TabChoice] = InkBotTab.movable.map(TabChoice.main)
 
     static func key(for accountId: String) -> String { accountPrefix + accountId }
 
@@ -193,7 +193,7 @@ nonisolated enum TabOrder {
         return next != before
     }
 
-    /// Clears the legacy global tab order and every per-gateway tab order (for `-HQDebugResetTabs`).
+    /// Clears the legacy global tab order and every per-gateway tab order (for `-InkBotDebugResetTabs`).
     static func resetAll(in defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: key)
         for existing in defaults.dictionaryRepresentation().keys where existing.hasPrefix(accountPrefix) {
@@ -235,7 +235,7 @@ nonisolated enum TabOrder {
     /// `items` as the bar shows them, by each one's tab tag: the shown tabs in `tabs` order, then More. A tab that is
     /// built but not shown is left out.
     static func arranged<Item>(_ items: [Item], tabs: [TabChoice], tag: (Item) -> Int) -> [Item] {
-        let order = tabs.map(\.tag) + [HQTab.more.rawValue]
+        let order = tabs.map(\.tag) + [InkBotTab.more.rawValue]
         let ranks = items.map { order.firstIndex(of: tag($0)) }
         return items.indices.compactMap { index in ranks[index].map { (rank: $0, index: index) } }
             .sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }

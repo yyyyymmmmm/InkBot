@@ -9,7 +9,7 @@ public static class SettingsWindows
     /// (the page or row to show, or null) → true when the window took it.
     public static Func<string?, bool>? Open { get; set; }
 
-    /// KeyCommands.hqSettings: the Settings window, else the Settings place.
+    /// KeyCommands.inkBotSettings: the Settings window, else the Settings place.
     public static void Show(string? argument = null)
     {
         if (Open?.Invoke(argument) == true) return;

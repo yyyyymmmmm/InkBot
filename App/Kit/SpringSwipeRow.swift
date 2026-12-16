@@ -37,13 +37,13 @@ private enum SwipeMotion {
         x > max(open + 44, width * 0.8)
     }
     static var enabled: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone && !HQMotion.reduced && !HQAccessibility.assistiveTouching
+        UIDevice.current.userInterfaceIdiom == .phone && !InkBotMotion.reduced && !InkBotAccessibility.assistiveTouching
     }
 }
 
 extension UISwipeActionsConfiguration {
     @MainActor func shortTitles() -> Self {
-        if !HQAccessibility.assistiveTouching {
+        if !InkBotAccessibility.assistiveTouching {
             for action in actions { action.title = action.title.map(SwipeTitle.short) }
         }
         return self
@@ -163,7 +163,7 @@ final class SpringRowPan: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
         case .ended:
             if row.full { activate(0) }
             else if SwipeMotion.shouldOpen(distance: row.distance, base: base, width: row.width) {
-                if HQMotion.reduced { row.draw(row.width) }
+                if InkBotMotion.reduced { row.draw(row.width) }
                 else { UIView.animate(SwipeMotion.open) { row.draw(row.width) } }
             } else { dismissRow() }
         default: clear(animated: true)
@@ -253,7 +253,7 @@ final class SpringRowPan: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
 
         private static func updateTitle(on button: UIButton, image: UIImage?) {
             guard var style = button.configuration else { return }
-            let font = HQFont.scaled(13, weight: .semibold, like: .footnote,
+            let font = InkBotFont.scaled(13, weight: .semibold, like: .footnote,
                                      category: button.traitCollection.preferredContentSizeCategory)
             let textWidth = ((style.title ?? "") as NSString).size(withAttributes: [.font: font]).width
             style.image = textWidth <= 36 ? image : nil
@@ -300,7 +300,7 @@ final class SpringRowPan: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
                 face.removeFromSuperview()
             }
             cell?.clipsToBounds = clipped
-            if animated && !HQMotion.reduced {
+            if animated && !InkBotMotion.reduced {
                 content?.bounds.origin.x = origin - sign * distance
                 UIView.animate(committed ? SwipeMotion.commit : SwipeMotion.close) {
                     self.draw(0)
@@ -391,7 +391,7 @@ private struct SpringSwipeModifier<Actions: View>: ViewModifier {
                                     close()
                                     fullAction()
                                 } else if SwipeMotion.shouldOpen(distance: distance, base: base, width: stop) {
-                                    HQMotion.withAnimation(reduced ? nil : SwipeMotion.open) { distance = stop }
+                                    InkBotMotion.withAnimation(reduced ? nil : SwipeMotion.open) { distance = stop }
                                 } else { close() }
                             default: close()
                             }
@@ -406,7 +406,7 @@ private struct SpringSwipeModifier<Actions: View>: ViewModifier {
 
     private func close(animated: Bool) {
         owner.release()
-        HQMotion.withAnimation(reduced || !animated ? nil : SwipeMotion.close) { distance = 0 }
+        InkBotMotion.withAnimation(reduced || !animated ? nil : SwipeMotion.close) { distance = 0 }
     }
 }
 
@@ -484,7 +484,7 @@ private struct SwipePillStyle: PrimitiveButtonStyle {
             configuration.trigger()
         } label: {
             configuration.label
-                .font(Font.hq(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65)
+                .font(Font.inkBot(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)

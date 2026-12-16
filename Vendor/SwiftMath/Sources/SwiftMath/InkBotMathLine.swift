@@ -3,7 +3,7 @@ import Foundation
 
 /// Hermes HQ's own way in (not upstream's): a formula set once, with its measures, drawn into a context in a colour.
 /// Upstream keeps the typesetter and a display's colour and position internal, behind its label and image classes.
-public final class HQMathLine {
+public final class InkBotMathLine {
     public let width: CGFloat
     public let ascent: CGFloat
     public let descent: CGFloat

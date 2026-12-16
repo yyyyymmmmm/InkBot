@@ -1,6 +1,6 @@
 // [tasks-first] Owner 2026-11-23 ("This looks a little high"): on a task's view the chat's own message box stands
 // aside and the view's one-line "Message <bot>" box sits at its foot. The shelf (here a browser chip, from the DEBUG
-// HQDebugBrowserChip hook) stood on the hidden box, about 50 pt over the visible one, across the page's last lines.
+// InkBotDebugBrowserChip hook) stood on the hidden box, about 50 pt over the visible one, across the page's last lines.
 // It stands just over the one-line box now, and over the chat's own box once the chat has the screen.
 // Run with scripts/e2e-pages.sh (HQN_PAGES_ONLY=testTasks_ShelfOnMessageLine).
 
@@ -8,9 +8,9 @@ import XCTest
 
 extension PagesTests {
     @MainActor func testTasks_ShelfOnMessageLine() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenTask", "Follow up with Ivy on the contract",
-                                          "-HQDebugBrowserChip", "Browsing example.test"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenTask", "Follow up with Ivy on the contract",
+                                          "-InkBotDebugBrowserChip", "Browsing example.test"])
         let message = app.buttons["task.message"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20), "the task opens with its one-line message box")
         let pill = app.buttons["chat.shelf.summary"].firstMatch

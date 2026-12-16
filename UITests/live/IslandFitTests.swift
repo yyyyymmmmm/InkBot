@@ -1,6 +1,6 @@
 // [island-fit] The Dynamic Island's small views, photographed in every shape they take: a reply's, a job's and Talk's
 // timers at each length (0:05, 16:10, 1:02:05, 12:00:00), over, and beside another app's activity ("twin",
-// TestSupport/IslandTwin: each then gets the small round view). The app puts them there itself (`-HQDebugIsland`, App/Debug/IslandDebugHook.swift): no gateway, no sign-in.
+// TestSupport/IslandTwin: each then gets the small round view). The app puts them there itself (`-InkBotDebugIsland`, App/Debug/IslandDebugHook.swift): no gateway, no sign-in.
 // Run: scripts/island-shots.sh [SIM_UDID] — shots land in .build/island (HQN_SHOTS); look at each one's top strip.
 // HQN_ISLAND_SPECS="turn:970;turn:970,talk:30" runs only those.
 
@@ -25,11 +25,11 @@ final class IslandFitTests: XCTestCase {
             // launch): first in the list, it was there before ours; last, it came after. Otherwise it has none.
             let twin = XCUIApplication(bundleIdentifier: "com.example.islandtwin")
             let parts = spec.split(separator: ",")
-            twin.launchArguments = parts.first == "twin" ? [] : ["-HQTwinEnd", "YES"]
+            twin.launchArguments = parts.first == "twin" ? [] : ["-InkBotTwinEnd", "YES"]
             twin.launch()
             Thread.sleep(forTimeInterval: parts.first == "twin" ? 5 : 2)
             let app = XCUIApplication()
-            app.launchArguments += ["-HQDebugIsland", spec]
+            app.launchArguments += ["-InkBotDebugIsland", spec]
             app.launch()
             Thread.sleep(forTimeInterval: 6)       // the hook starts them 2 s after the app is in front
             if parts.count > 1, parts.last == "twin" {

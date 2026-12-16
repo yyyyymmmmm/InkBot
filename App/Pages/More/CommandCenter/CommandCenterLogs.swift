@@ -77,7 +77,7 @@ enum CommandCenterLogs {
         bar.install()
         model.onLevelChange = { [weak bar] in bar?.install() }
         model.onShareAvailabilityChange = { [weak bar] available in bar?.setShareAvailable(available) }
-        model.onCopied = { [weak page] in if let page { HQToast.copied(in: page) } }
+        model.onCopied = { [weak page] in if let page { InkBotToast.copied(in: page) } }
         var started = false
         page.onAppear = { [weak model] in
             guard !started else { return }
@@ -142,15 +142,15 @@ struct CommandCenterLogsView: View {
             List { Group {
                 if model.refreshFailed {
                     HStack(spacing: dp(12)) {
-                        Text(model.refreshFailedText).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(model.refreshFailedText).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Button("Try Again") { model.retry() }.hqBorderedButtonStyle()
+                        Button("Try Again") { model.retry() }.inkBotBorderedButtonStyle()
                     }
                     .padding(.vertical, dp(4))
                     .listRowBackground(Color.clear)
                 }
                 if model.lines.isEmpty {
-                    HQEmptyStateView(symbol: "doc.text", title: model.shownLevel == .all ? "No Logs" : "No \(model.shownLevel.title)", text: model.emptyText, placement: .inline)
+                    InkBotEmptyStateView(symbol: "doc.text", title: model.shownLevel == .all ? "No Logs" : "No \(model.shownLevel.title)", text: model.emptyText, placement: .inline)
                         .padding(.vertical, dp(40))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -161,11 +161,11 @@ struct CommandCenterLogsView: View {
                             .accessibilityIdentifier("command-center.logs.line.\(index)")
                     }
                 }
-            }.hqMacSettingsRowInsets() }
-            .hqGroupedPage()   // [desktoplook] the page follows the skin
+            }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Color.hqGroupedPage)
+            .background(Color.inkBotGroupedPage)
             .refreshable { await model.read() }
             .accessibilityIdentifier("command-center.logs.list")
         }
@@ -181,8 +181,8 @@ struct LogLineRow: View {
     var body: some View {
         let level = LogLines.level(of: line)
         Text(line.isEmpty ? " " : line)
-            .font(Font.hqSystem(.caption, design: .monospaced))
-            .foregroundStyle(level == .error ? Color.hqRed : (level == .warning ? Color.hqOrange : Color.hqLabel))
+            .font(Font.inkBotSystem(.caption, design: .monospaced))
+            .foregroundStyle(level == .error ? Color.inkBotRed : (level == .warning ? Color.inkBotOrange : Color.inkBotLabel))
             .lineLimit(whole ? nil : 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, dp(2))
@@ -266,10 +266,10 @@ struct ActionOutputView: View {
                             ProgressView().controlSize(.small)
                         } else {
                             Image(systemName: words.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                                .foregroundStyle(words.isError ? Color.hqOrange : Color.green)
+                                .foregroundStyle(words.isError ? Color.inkBotOrange : Color.green)
                                 .accessibilityHidden(true)
                         }
-                        Text(words.text).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                        Text(words.text).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, dp(6))
                     .accessibilityElement(children: .combine)
@@ -279,18 +279,18 @@ struct ActionOutputView: View {
             Section {
                 if run.lines.isEmpty {
                     Text(run.isBusy ? String(localized: "Waiting for output…") : "No output.")
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(6))
                 } else {
                     Text(run.lines.suffix(visibleLineLimit).joined(separator: "\n"))
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, dp(8))
                         .accessibilityIdentifier("action-output.lines")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 ViewThatFits(in: .horizontal) {
                     HStack {
                         Text("Output")
@@ -303,9 +303,9 @@ struct ActionOutputView: View {
                     }
                 }
             } }
-        }.hqMacSettingsRowInsets() }
-        .hqMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-        .hqGroupedPage()
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("action-output.list")
     }

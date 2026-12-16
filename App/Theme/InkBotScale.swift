@@ -11,7 +11,7 @@ import CoreGraphics
 
 /// The steps, in design points. Gaps up to 16 move by 2, then by 4 and 8. From 30 up a length is a size (a row's
 /// height, a column's width), not a gap, and is not held to the scale.
-nonisolated enum HQSpace {
+nonisolated enum InkBotSpace {
     static let steps: [CGFloat] = [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96]
 
     /// Hairline nudges only.
@@ -38,26 +38,26 @@ nonisolated enum HQSpace {
 
 /// InkBot layout values in points. Width means the available pane, not the screen.
 nonisolated enum InkBotSpacing {
-    static let titleGap = HQSpace.s4
-    static let fieldGap = HQSpace.s6
-    static let controlGap = HQSpace.s8
-    static let itemGap = HQSpace.s12
-    static let cardInset = HQSpace.s16
-    static let sectionGap = HQSpace.s20
-    static let regionGap = HQSpace.s24
+    static let titleGap = InkBotSpace.s4
+    static let fieldGap = InkBotSpace.s6
+    static let controlGap = InkBotSpace.s8
+    static let itemGap = InkBotSpace.s12
+    static let cardInset = InkBotSpace.s16
+    static let sectionGap = InkBotSpace.s20
+    static let regionGap = InkBotSpace.s24
     static let iconSlot: CGFloat = 44
     static let rowHeight: CGFloat = 64
     static let narrowWidth: CGFloat = 370
     static func inset(_ width: CGFloat) -> CGFloat {
-        width < narrowWidth ? HQSpace.s12 : HQSpace.s20
+        width < narrowWidth ? InkBotSpace.s12 : InkBotSpace.s20
     }
 }
 
 /// Corner radii. Nest them: an inner shape's radius is the outer one less the padding between them
-/// (`HQShape.concentric`), as Grok Bot's 16-radius menu with 6 padding holds 10-radius rows. Above 40 means "fully
+/// (`InkBotShape.concentric`), as Grok Bot's 16-radius menu with 6 padding holds 10-radius rows. Above 40 means "fully
 /// round" (a pill or a circle). An odd radius that was half a dot's side moved up: a larger radius is clamped to
 /// the same circle.
-nonisolated enum HQRadius {
+nonisolated enum InkBotRadius {
     static let steps: [CGFloat] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 40]
     /// Above 40: fully round (a pill or a circle), any value.
     static let pill: CGFloat = 41
@@ -74,10 +74,10 @@ nonisolated enum HQRadius {
     static let sheet: CGFloat = 22
 }
 
-/// Literal text sizes. Text styles (`HQFont.preferred`) already sit on the ramp, and the Mac snaps them to whole
+/// Literal text sizes. Text styles (`InkBotFont.preferred`) already sit on the ramp, and the Mac snaps them to whole
 /// points (`MacTypeSteps`); this is for the few places that name a size. 40 and up is a display glyph (a face, an emoji,
 /// a hero number): any size.
-nonisolated enum HQTextSize {
+nonisolated enum InkBotTextSize {
     static let steps: [CGFloat] = [9, 10, 11, 12, 13, 14, 15, 17, 20, 22, 26, 28, 34]
     static let display: CGFloat = 40
 }
@@ -86,8 +86,8 @@ nonisolated enum HQTextSize {
 ///   fills    0.04 / 0.06 / 0.08 / 0.10 / 0.12 / 0.18   (hover, selected, pressed)
 ///   borders  0.06 / 0.08 / 0.12 / 0.24
 ///   ink      0.32 / 0.40 / 0.56 / 0.68 / 0.80 / 0.92   (faint icon … strong secondary text)
-/// A colour that already carries its role (`hqLabel2`, `hqFill3`) needs no extra opacity on top.
-nonisolated enum HQAlpha {
+/// A colour that already carries its role (`inkBotLabel2`, `inkBotFill3`) needs no extra opacity on top.
+nonisolated enum InkBotAlpha {
     static let steps: [CGFloat] = [0, 0.04, 0.06, 0.08, 0.10, 0.12, 0.18, 0.24, 0.32, 0.40, 0.56, 0.68, 0.80, 0.92, 1]
 
     static let hover: CGFloat = 0.06

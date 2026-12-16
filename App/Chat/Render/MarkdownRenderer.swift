@@ -6,25 +6,25 @@ import Markdown
 
 extension NSAttributedString.Key {
     /// A tappable link inside chat text (URL). We don't use `.link`: string drawing would restyle it.
-    nonisolated static let chatLink = NSAttributedString.Key("HQChatLink")
+    nonisolated static let chatLink = NSAttributedString.Key("InkBotChatLink")
     /// [morepages] A Markdown link's destination as written, on the link's text (3x-morepages §3).
-    nonisolated static let markdownDestination = NSAttributedString.Key("HQMarkdownDestination")
+    nonisolated static let markdownDestination = NSAttributedString.Key("InkBotMarkdownDestination")
     /// Inline code's text as written (String): one tap copies it, as Telegram copies its monospace spans.
-    nonisolated static let chatCopy = NSAttributedString.Key("HQChatCopy")
+    nonisolated static let chatCopy = NSAttributedString.Key("InkBotChatCopy")
     /// Inline code: `ChatLayoutManager` draws its `.backgroundColor` as a rounded box around the glyphs.
-    nonisolated static let inlineCodeBox = NSAttributedString.Key("HQInlineCodeBox")
+    nonisolated static let inlineCodeBox = NSAttributedString.Key("InkBotInlineCodeBox")
     /// A code block flattened into a page's text (a Markdown file's Preview): `ChatLayoutManager` draws its
     /// `.backgroundColor` as one padded box across the column.
-    nonisolated static let codeBlockBox = NSAttributedString.Key("HQCodeBlockBox")
+    nonisolated static let codeBlockBox = NSAttributedString.Key("InkBotCodeBlockBox")
     /// A diff's added or removed line (`WorkspaceTextPage`): `ChatLayoutManager` washes the whole row, edge to edge.
-    nonisolated static let lineWash = NSAttributedString.Key("HQLineWash")
+    nonisolated static let lineWash = NSAttributedString.Key("InkBotLineWash")
     /// [transcript] F17: a formula's drawn text (readable or, when it can't be drawn, its TeX source) — never treated
     /// as a bare file path by `linkBarePaths` (an inline fraction can read "(a+b)/c").
-    nonisolated static let mathFormula = NSAttributedString.Key("HQMathFormula")
+    nonisolated static let mathFormula = NSAttributedString.Key("InkBotMathFormula")
     /// [transcript] F17: a big operator's limit (`MathStyle`) carries its own baseline shift *on top of* the
     /// paragraph's line-centring offset (CGFloat); `appendParagraph` adds it in after setting the uniform offset, since
     /// that call would otherwise overwrite a per-run `.baselineOffset` across the whole paragraph.
-    nonisolated static let mathLimitOffset = NSAttributedString.Key("HQMathLimitOffset")
+    nonisolated static let mathLimitOffset = NSAttributedString.Key("InkBotMathLimitOffset")
 }
 
 /// One block of a rendered message, stacked vertically inside a bubble.
@@ -131,7 +131,7 @@ nonisolated struct MarkdownTheme: @unchecked Sendable, Hashable {
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
         }
-        let bubble = rgba(ChatPalette.meBubble).over(rgba(HQPalette.page).over(.white))
+        let bubble = rgba(ChatPalette.meBubble).over(rgba(InkBotPalette.page).over(.white))
         return ThemeMath.readable(rgba(ChatPalette.meTime), text: rgba(ChatPalette.meText), on: bubble).uiColor
     }
     // Inline code's box in your bubble is your text's own ink at 18 % (white over the tint; dark on a skin whose own
@@ -146,7 +146,7 @@ nonisolated struct MarkdownTheme: @unchecked Sendable, Hashable {
                                           colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
                                           return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
                                       }
-                                      let page = rgba(HQPalette.page)
+                                      let page = rgba(InkBotPalette.page)
                                       let bubble = rgba(ChatPalette.meBubble).over(page.over(.white))
                                       return ThemeMath.inlineCodeBox(ink: rgba(ChatPalette.meText), bubble: bubble).uiColor
                                   }, variant: 1)

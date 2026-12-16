@@ -1,4 +1,4 @@
-// [sidebar-separators] DEBUG: `-HQDebugMacShotsDivider YES`. Two pages that can join the sidebar are added (one saved
+// [sidebar-separators] DEBUG: `-InkBotDebugMacShotsDivider YES`. Two pages that can join the sidebar are added (one saved
 // between the main places: one list now, it stays there), a separator is added and moved, then the sidebar is
 // photographed open, folded to faces and folded with names; `<name>-divider.txt` logs the order, the ⌘ keys and which
 // moves are on. What was stored (tabs, the fold, the names) goes back at the end: the Debug app shares its container.

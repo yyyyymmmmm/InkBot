@@ -1517,7 +1517,7 @@ struct OCSystemsFamilyHeader: View {
             .accessibilityIdentifier("openclaw.systems.error")
         }
         if model.firstLoad {
-            HQDelayedProgressView(label: String(localized: "Loading \(model.tab.title.lowercased())…"))
+            InkBotDelayedProgressView(label: String(localized: "Loading \(model.tab.title.lowercased())…"))
         }
     }
 }

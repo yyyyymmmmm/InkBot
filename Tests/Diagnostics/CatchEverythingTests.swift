@@ -35,7 +35,7 @@ import UIKit
     }
 
     @Test func anExceptionRecordCarriesItsBuild() {
-        let text = "Uncaught exception\nName: NSRangeException\nReason: HQCrashTest\nThread: background\nBuild: 455\n\nStack:\n0   CoreFoundation                      0x00000001804e8ba4 __exceptionPreprocess + 176\n"
+        let text = "Uncaught exception\nName: NSRangeException\nReason: InkBotCrashTest\nThread: background\nBuild: 455\n\nStack:\n0   CoreFoundation                      0x00000001804e8ba4 __exceptionPreprocess + 176\n"
         let events = decoded(LogUploader.recordEvents(text, exception: true, rec: "r", date: Date()))
         #expect(events.first?["k"] as? String == "crash.exc" && events.first?["bld"] as? String == "455")
         #expect(events.contains { $0["k"] as? String == "crash.frame" })

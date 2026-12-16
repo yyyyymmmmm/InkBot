@@ -15,7 +15,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- The sidebar (App/Mac/MacSidebar.swift): its rows are drawn in code (Shell/SidebarItems.cs). -->
-        <Grid x:Name="SidebarPane" Grid.Row="0" Grid.RowSpan="2" Background="{ThemeResource HQSidebarPanelBrush}" Padding="8,0,6,8" RowSpacing="6">
+        <Grid x:Name="SidebarPane" Grid.Row="0" Grid.RowSpan="2" Background="{ThemeResource InkBotSidebarPanelBrush}" Padding="8,0,6,8" RowSpacing="6">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

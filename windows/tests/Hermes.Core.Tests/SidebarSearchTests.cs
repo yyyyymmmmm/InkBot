@@ -90,8 +90,8 @@ public class SidebarSearchTests
                      "label: \"Search\", tip: KeyCommands.tooltip(\"Search or jump to\u2026\", for: KeyCommands.openQuickly), id: \"mac-sidebar.search\"",
                      "label: \"New Chat\", tip: KeyCommands.tooltip(\"New Chat\", for: KeyCommands.newChat), id: \"mac-sidebar.compose\"",
                      "KeyCommands.openQuickly", "KeyCommands.newChat",
-                     "HQPalette.label.withAlphaComponent(dark ? 0.14 : 0.09)",
-                     "HQPalette.label.withAlphaComponent(dark ? 0.08 : 0.055)" })
+                     "InkBotPalette.label.withAlphaComponent(dark ? 0.14 : 0.09)",
+                     "InkBotPalette.label.withAlphaComponent(dark ? 0.08 : 0.055)" })
             Assert.Contains(s, header);
         var workspaceBar = File.ReadAllText(Path.Combine(root, "App", "Mac", "MacWorkspaceBar.swift"));
         Assert.Contains("searchButton.accessibilityIdentifier = \"mac-sidebar.search\"", workspaceBar);

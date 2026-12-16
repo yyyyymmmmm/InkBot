@@ -1,14 +1,14 @@
 #if DEBUG
 import Foundation
 
-// [clarify-context] `-HQDemoClarifyContext running|settled|media`: a reply whose clarify call carries a `context`, so a
-// screenshot shows the context as a bot bubble right above the question. `running` pairs with `-HQDemoPrompts ask`
+// [clarify-context] `-InkBotDemoClarifyContext running|settled|media`: a reply whose clarify call carries a `context`, so a
+// screenshot shows the context as a bot bubble right above the question. `running` pairs with `-InkBotDemoPrompts ask`
 // (the dock under the bubble); `settled` is the stored call with its answered card; `media` adds a file and a list.
 // Made-up demo words only.
 
 extension FakeChatSession {
     static var clarifyContextMessages: [ChatMessage] {
-        let mode = ChatDemo.argument("-HQDemoClarifyContext") ?? "running"
+        let mode = ChatDemo.argument("-InkBotDemoClarifyContext") ?? "running"
         let t = Date().addingTimeInterval(-300)
         let question = "Which branch should I deploy?"
         var context = "Both branches build, but they differ:\n\n- **main** has the reviewed changes\n- **staging** also has last week's unreviewed fix\n\nI'd go with `main` unless you need the fix today."

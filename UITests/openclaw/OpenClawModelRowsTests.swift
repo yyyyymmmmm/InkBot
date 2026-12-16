@@ -11,8 +11,8 @@ final class OpenClawModelRowsTests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_URL"] = url
         app.launchEnvironment["HQN_SIGNIN_OPENCLAW_TOKEN"] = env["HQN_OC_TOKEN"] ?? "demo-token-123"
         app.launchArguments = [
-            "-HQDebugResetAccounts", "YES", "-HQDebugResetTheme", "YES", "-HQDebugThemeSide", "openclaw",
-            "-HQDebugDesktopLook", "YES", "-HQDebugOpenClawPage", "models", "-HQDebugNoSwipePeek", "YES",
+            "-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetTheme", "YES", "-InkBotDebugThemeSide", "openclaw",
+            "-InkBotDebugDesktopLook", "YES", "-InkBotDebugOpenClawPage", "models", "-InkBotDebugNoSwipePeek", "YES",
             "-dispatch.notifications.asked", "YES"
         ]
         app.launch()

@@ -5,8 +5,8 @@ import UIKit
 nonisolated struct ChatStyle: @unchecked Sendable {
     let category: UIContentSizeCategory
     let isAccessibilitySize: Bool
-    /// [a11y] Bold Text: the transcript is drawn by the app, so its weights step up here (HQFont.drawn), but only
-    /// when the system has not already handed out heavier fonts (`HQAccessibility.stepsDrawnWeights`): on a real
+    /// [a11y] Bold Text: the transcript is drawn by the app, so its weights step up here (InkBotFont.drawn), but only
+    /// when the system has not already handed out heavier fonts (`InkBotAccessibility.stepsDrawnWeights`): on a real
     /// phone with Bold Text on, `systemFont` and `preferredFont` are already heavier and a second step would double up.
     let bold: Bool
 
@@ -56,7 +56,7 @@ nonisolated struct ChatStyle: @unchecked Sendable {
         var made: UIFont
         if f.familyName.hasPrefix(".") {   // a system face: monospaced in a mono skin, else SF
             let mono = f.fontDescriptor.symbolicTraits.contains(.traitMonoSpace)
-            made = HQFont.face(size: f.pointSize, weight: weight, family: mono ? Skin.monospacedFamily : nil)
+            made = InkBotFont.face(size: f.pointSize, weight: weight, family: mono ? Skin.monospacedFamily : nil)
         } else {
             made = UIFont(descriptor: UIFontDescriptor(fontAttributes: [
                 .family: f.familyName, .traits: [UIFontDescriptor.TraitKey.weight: weight.rawValue]]), size: f.pointSize)
@@ -67,7 +67,7 @@ nonisolated struct ChatStyle: @unchecked Sendable {
         return made
     }
 
-    static func make(category: UIContentSizeCategory, bold: Bool = HQAccessibility.stepsDrawnWeights) -> ChatStyle {
+    static func make(category: UIContentSizeCategory, bold: Bool = InkBotAccessibility.stepsDrawnWeights) -> ChatStyle {
         ChatStyle(category: category, bold: bold)
     }
 
@@ -76,19 +76,19 @@ nonisolated struct ChatStyle: @unchecked Sendable {
         self.bold = bold
         let sansBold = bold
         // `w`: code (the system monospace in every look). `ws`: the look's own text.
-        func w(_ weight: UIFont.Weight) -> UIFont.Weight { HQFont.drawn(weight, bold: bold) }
-        func ws(_ weight: UIFont.Weight) -> UIFont.Weight { HQFont.drawn(weight, bold: sansBold) }
+        func w(_ weight: UIFont.Weight) -> UIFont.Weight { InkBotFont.drawn(weight, bold: bold) }
+        func ws(_ weight: UIFont.Weight) -> UIFont.Weight { InkBotFont.drawn(weight, bold: sansBold) }
         isAccessibilitySize = category.isAccessibilityCategory
         let traits = UITraitCollection(preferredContentSizeCategory: category)
         func font(_ style: UIFont.TextStyle) -> UIFont {
-            let preferred = HQFont.preferred(style, compatibleWith: traits)
+            let preferred = InkBotFont.preferred(style, compatibleWith: traits)
             guard sansBold else { return preferred }
             let heavy = style == .headline ? UIFont.Weight.bold : .semibold
-            return HQFont.face(ofSize: preferred.pointSize, weight: heavy)
+            return InkBotFont.face(ofSize: preferred.pointSize, weight: heavy)
         }
         func capped(_ style: UIFont.TextStyle, _ cap: CGFloat, weight: UIFont.Weight = .regular, tabular: Bool = false) -> UIFont {
             let size = min(font(style).pointSize, cap)
-            var f = HQFont.face(ofSize: size, weight: ws(weight))
+            var f = InkBotFont.face(ofSize: size, weight: ws(weight))
             if tabular {
                 let d = f.fontDescriptor.addingAttributes([.featureSettings: [[
                     UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
@@ -120,31 +120,31 @@ nonisolated struct ChatStyle: @unchecked Sendable {
         // [type] Emphasis is semibold everywhere so bold words stand out cleanly without harsh bloom in dark mode;
         // Bold Text (`sansBold`) keeps heavy.
         let emphasisWeight: UIFont.Weight = .semibold
-        bodyBold = sansBold ? HQFont.face(ofSize: body.pointSize, weight: .heavy) : Self.weighted(body, emphasisWeight)
+        bodyBold = sansBold ? InkBotFont.face(ofSize: body.pointSize, weight: .heavy) : Self.weighted(body, emphasisWeight)
         bodyItalic = withTraits(body, .traitItalic)
         bodyBoldItalic = sansBold ? withTraits(bodyBold, .traitItalic) : Self.weighted(bodyItalic, emphasisWeight)
         // [mac] Grok Bot's 22 pt lines for 15 pt text: the Mac reads at arm's length, with room to spare.
         // [calm-chat] Slightly roomier 1.36× pitch on iOS/iPad so long structured briefings breathe cleanly.
         bodyLineHeight = (body.pointSize * (DeviceWord.isMac ? 1.45 : 1.36)).rounded(.up)
-        inlineCode = HQFont.monoFace(ofSize: (body.pointSize * 0.9).rounded(), weight: w(.regular))
+        inlineCode = InkBotFont.monoFace(ofSize: (body.pointSize * 0.9).rounded(), weight: w(.regular))
         let footnote = font(.footnote)
         let chatFootnote = chatFont(footnote)
         let codeSize = chatFootnote.pointSize
-        code = HQFont.monoFace(ofSize: codeSize, weight: w(.regular))
+        code = InkBotFont.monoFace(ofSize: codeSize, weight: w(.regular))
         codeLineHeight = (codeSize * 1.5).rounded(.up)
         codeLabel = chatFont(capped(.caption1, 20, weight: .medium), weight: .medium)
         // [tables] Figures of one width (owner 2026-12-07, "it just needs to be better"): a column of numbers lines up
         // digit under digit.
         let cellSize = chatFootnote.pointSize
         let headSize = chatFootnote.pointSize
-        table = HQFont.monoDigitFace(ofSize: cellSize, weight: ws(.regular))
+        table = InkBotFont.monoDigitFace(ofSize: cellSize, weight: ws(.regular))
         // [mac-polish-1209] Header cells semibold on the Mac too (medium barely stood out from the cells under them).
-        tableBold = HQFont.monoDigitFace(ofSize: headSize, weight: ws(.semibold))
+        tableBold = InkBotFont.monoDigitFace(ofSize: headSize, weight: ws(.semibold))
         tableLineHeight = (cellSize * 1.4).rounded(.up)
         // Native Look keeps clear semibold heading steps (1.25× / 1.125× / 1.0625×) over regular prose;
         // Desktop Look keeps its flatter semibold steps.
         let headingScales: [CGFloat] = nativeChat ? [1.25, 1.125, 1.0625] : [1.18, 1.08, 1.0]
-        headings = headingScales.map { HQFont.face(ofSize: (body.pointSize * $0).rounded(), weight: ws(.semibold)) }
+        headings = headingScales.map { InkBotFont.face(ofSize: (body.pointSize * $0).rounded(), weight: ws(.semibold)) }
         let timestamp: UIFont.TextStyle = nativeChat && !DeviceWord.isMac ? .footnote : .caption2
         time = capped(timestamp, 20, tabular: true)
         timeBold = capped(timestamp, 20, weight: .semibold)
@@ -153,7 +153,7 @@ nonisolated struct ChatStyle: @unchecked Sendable {
         tool = font(.subheadline)
         toolGlyph = max(18, min(36, (tool.pointSize * 1.2).rounded()))
         toolChevron = max(14, min(26, (tool.pointSize * 0.93).rounded()))
-        toolMeta = HQFont.monoDigitFace(ofSize: footnote.pointSize, weight: ws(.regular))
+        toolMeta = InkBotFont.monoDigitFace(ofSize: footnote.pointSize, weight: ws(.regular))
         notice = font(.footnote)
         stoppedLine = font(.footnote)
         caption = capped(.caption1, 22)
@@ -170,17 +170,17 @@ nonisolated struct ChatStyle: @unchecked Sendable {
     func forSlashMarkdown() -> ChatStyle {
         let base = notice
         let sansBold = bold
-        func w(_ weight: UIFont.Weight) -> UIFont.Weight { HQFont.drawn(weight, bold: bold) }
+        func w(_ weight: UIFont.Weight) -> UIFont.Weight { InkBotFont.drawn(weight, bold: bold) }
         func withTraits(_ f: UIFont, _ t: UIFontDescriptor.SymbolicTraits) -> UIFont {
             guard let d = f.fontDescriptor.withSymbolicTraits(f.fontDescriptor.symbolicTraits.union(t)) else { return f }
             return UIFont(descriptor: d, size: f.pointSize)
         }
-        let boldFont = sansBold ? HQFont.face(ofSize: base.pointSize, weight: .heavy) : withTraits(base, .traitBold)
+        let boldFont = sansBold ? InkBotFont.face(ofSize: base.pointSize, weight: .heavy) : withTraits(base, .traitBold)
         let italicFont = withTraits(base, .traitItalic)
         let boldItalicFont = withTraits(boldFont, .traitItalic)
         let lineHeight = (base.pointSize * (DeviceWord.isMac ? 1.4 : 1.35)).rounded(.up)
-        let monoInline = HQFont.monoFace(ofSize: (base.pointSize * 0.92).rounded(), weight: w(.regular))
-        let headingFonts = [1.15, 1.08, 1.0].map { HQFont.face(ofSize: (base.pointSize * $0).rounded(), weight: HQFont.drawn(.semibold, bold: sansBold)) }
+        let monoInline = InkBotFont.monoFace(ofSize: (base.pointSize * 0.92).rounded(), weight: w(.regular))
+        let headingFonts = [1.15, 1.08, 1.0].map { InkBotFont.face(ofSize: (base.pointSize * $0).rounded(), weight: InkBotFont.drawn(.semibold, bold: sansBold)) }
         let gap = (7 * base.pointSize / 13).rounded()
         let indent = min((1.5 * base.pointSize).rounded(), (24 * base.pointSize / 13).rounded())
         return ChatStyle(category: category, isAccessibilitySize: isAccessibilitySize, bold: bold,
@@ -225,8 +225,8 @@ nonisolated final class ChatStyleCache: @unchecked Sendable {
         // hashes `effectiveSansFamily`).
         // [a11y] Bold Text is part of the key: bold text is wider, so it is a different style. The system's own
         // bolding changes every font too, so it is part of the key as well.
-        let bold = HQAccessibility.stepsDrawnWeights
-        let key = category.rawValue + ThemeTable.layoutTag + (bold ? "|bold" : "") + (HQAccessibility.systemBoldsFonts ? "|system-bold" : "")
+        let bold = InkBotAccessibility.stepsDrawnWeights
+        let key = category.rawValue + ThemeTable.layoutTag + (bold ? "|bold" : "") + (InkBotAccessibility.systemBoldsFonts ? "|system-bold" : "")
         if let s = styles[key] { return s }
         let s = ChatStyle.make(category: category, bold: bold)
         styles[key] = s

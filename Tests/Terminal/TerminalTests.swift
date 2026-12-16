@@ -381,7 +381,7 @@ struct TerminalViewTests {
     /// cleared the layer colour and made it opaque, so the empty cells drew black.
     @Test func drawsOnThePanelColour() throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
-        let view = HQTerminalView(frame: window.bounds, font: TerminalSettings.font())
+        let view = InkBotTerminalView(frame: window.bounds, font: TerminalSettings.font())
         view.style()
         window.addSubview(view)
         window.isHidden = false
@@ -402,7 +402,7 @@ struct TerminalViewTests {
         let panel = [red, green, blue].map { Int(($0 * 255).rounded()) }
         func matches(_ pixel: [UInt8]) -> Bool { zip(pixel.prefix(3), panel).allSatisfy { abs(Int($0) - $1) <= 3 } && pixel[3] == 255 }
         #expect(!view.isOpaque)
-        #expect(HQTerminalView.palette.count == 16, "SwiftTerm ignores a palette that isn't 16 colours")
+        #expect(InkBotTerminalView.palette.count == 16, "SwiftTerm ignores a palette that isn't 16 colours")
         let before = try sample()
         #expect(matches(before), "before output: \(before), panel \(panel)")
         view.feed(text: "hello\r\n")
@@ -506,7 +506,7 @@ struct TerminalViewTests {
     /// and iOS stopped repeating once it read nothing before the caret (logged 2026-11-05: `position(from: 0, offset:
     /// -1)` → 0, then one deleteBackward). It now reads a space there.
     @Test func deleteAlwaysHasSomethingToDelete() throws {
-        let view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
+        let view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
         #expect(view.hasText)
         let caret = try #require(view.selectedTextRange?.start)
         func text(_ from: UITextPosition?, _ to: UITextPosition) -> String? {
@@ -527,7 +527,7 @@ struct TerminalViewTests {
     /// Without the keyboard the screen keeps an empty input view (typing focus stays, nothing slides up); asked for,
     /// the keyboard and its key bar come back.
     @Test func keyboardOnlyWhenAskedFor() {
-        let view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
+        let view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
         let bar = UIView()
         view.keyBar = bar
         #if targetEnvironment(macCatalyst)

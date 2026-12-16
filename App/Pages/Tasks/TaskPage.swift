@@ -14,14 +14,14 @@ import SwiftUI
 import UIKit
 
 /// The pinned task: the brief, or its bar once rolled up. No safe area of its own (it stands under the chat's bar).
-final class TaskBriefHost: UIHostingController<HQScaledRoot<TaskBriefRoot>> {
+final class TaskBriefHost: UIHostingController<InkBotScaledRoot<TaskBriefRoot>> {
     let model: TodoSheetModel
     /// The keys moved: the page caps the brief again.
     var onKeysChanged: (() -> Void)?
 
     init(model: TodoSheetModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(TaskBriefRoot(model: model)))
+        super.init(rootView: InkBotScaledRoot(TaskBriefRoot(model: model)))
         safeAreaRegions = []
     }
 
@@ -310,14 +310,14 @@ nonisolated enum TaskPanel {
     /// light, #202228 dark in the Nous look); the look's grouped page in the Desktop Look in dark.
     static let band = UIColor { @Sendable traits in
         let desktop = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { $0.state.desktopLook }
-        if desktop, traits.userInterfaceStyle == .dark { return HQPalette.groupedPage.resolvedColor(with: traits) }
+        if desktop, traits.userInterfaceStyle == .dark { return InkBotPalette.groupedPage.resolvedColor(with: traits) }
         return over(ChatPalette.fill4.resolvedColor(with: traits), ChatPalette.page.resolvedColor(with: traits))
     }
     /// The cards on the panel: the chat's page in light (white on grey); one more card fill over the panel in dark.
     /// In the Desktop Look, the look's grouped card (as its boxed rows).
     static let card = UIColor { @Sendable traits in
         let desktop = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { $0.state.desktopLook }
-        if desktop { return HQPalette.groupedCard.resolvedColor(with: traits) }
+        if desktop { return InkBotPalette.groupedCard.resolvedColor(with: traits) }
         return traits.userInterfaceStyle == .dark
             ? over(ChatPalette.fill4.resolvedColor(with: traits), fill.resolvedColor(with: traits))
             : ChatPalette.page.resolvedColor(with: traits)

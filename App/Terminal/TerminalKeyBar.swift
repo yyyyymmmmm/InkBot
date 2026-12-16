@@ -93,8 +93,8 @@ final class TerminalKeyBar: UIView, UIInputViewAudioFeedback {
     static func capConfiguration(held: Bool = false) -> UIButton.Configuration {
         var config: UIButton.Configuration
         if Theme.isDesktop {
-            config = held ? .hqProminentGlass() : .hqGlass()
-            config.baseForegroundColor = held ? HQPalette.onTint : .white
+            config = held ? .inkBotProminentGlass() : .inkBotGlass()
+            config.baseForegroundColor = held ? InkBotPalette.onTint : .white
         } else {
             config = .filled()
             config.baseBackgroundColor = held ? .white : capColor
@@ -107,7 +107,7 @@ final class TerminalKeyBar: UIView, UIInputViewAudioFeedback {
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
             // [ui-sizing] monoFace: `mono` multiplies by UI Scale, and at 125 % "ctrl" no longer fit its 48 pt key ("c…").
-            attributes.font = HQFont.monoFace(ofSize: 15, weight: .medium)  // key caps keep their size, as iOS's own keyboard does
+            attributes.font = InkBotFont.monoFace(ofSize: 15, weight: .medium)  // key caps keep their size, as iOS's own keyboard does
             return attributes
         }
         return config
@@ -122,7 +122,7 @@ final class TerminalKeyBar: UIView, UIInputViewAudioFeedback {
     }
 
     private func key(_ title: String, spoken: String, id: String, _ press: @escaping (TerminalView) -> Void) -> UIButton {
-        let button = UIButton(type: .custom).hqPad()
+        let button = UIButton(type: .custom).inkBotPad()
         button.accessibilityLabel = spoken
         button.accessibilityIdentifier = "terminal.key." + id
         button.showsLargeContentViewer = true
@@ -208,7 +208,7 @@ final class TerminalArrowPad: UIControl {
             cap.layer.cornerCurve = .continuous
             if desktop {
                 cap.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).cgColor
-                cap.layer.borderWidth = HQShape.hairline
+                cap.layer.borderWidth = InkBotShape.hairline
             } else {
                 cap.backgroundColor = TerminalKeyBar.capColor
             }

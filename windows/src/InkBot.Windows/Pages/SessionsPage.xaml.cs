@@ -441,8 +441,8 @@ public sealed partial class SessionsPage : Page, IKeyRefreshing
     private void PrepareRow(Border holder, VirtualRow row, SessionStore store)
     {
         var r = ThemeService.State.ShapeRadius(Hermes.Core.Settings.ShapeRole.Card, 12);
-        holder.Background = Res("HQListSoftCardBrush");
-        holder.BorderBrush = Res("HQListSoftCardStrokeBrush");
+        holder.Background = Res("InkBotListSoftCardBrush");
+        holder.BorderBrush = Res("InkBotListSoftCardStrokeBrush");
         holder.BorderThickness = new Thickness(1, row.First ? 1 : 0, 1, row.Last ? 1 : 0);
         holder.CornerRadius = new CornerRadius(row.First ? r : 0, row.First ? r : 0, row.Last ? r : 0, row.Last ? r : 0);
         holder.Padding = new Thickness(6, row.First ? 2 : 0, 6, row.Last ? 6 : 0);

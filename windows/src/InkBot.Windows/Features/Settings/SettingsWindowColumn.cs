@@ -148,10 +148,10 @@ internal sealed class SettingsWindowColumn
     public void ApplyPalette()
     {
         _contrast = ThemeService.SystemHighContrast;
-        Divider.Background = Kit.B("HQSettingsPaneLineBrush");
-        _field.Background = Kit.B("HQSettingsFieldBrush");
+        Divider.Background = Kit.B("InkBotSettingsPaneLineBrush");
+        _field.Background = Kit.B("InkBotSettingsFieldBrush");
         _field.BorderThickness = new Thickness(_contrast ? 1 : 0);
-        _lens.Foreground = Kit.B("HQLabel2Brush");
+        _lens.Foreground = Kit.B("InkBotLabel2Brush");
         PaintCategories();
         PaintGateway();
     }
@@ -162,7 +162,7 @@ internal sealed class SettingsWindowColumn
         {
             var (_, row, icon, label) = _rows[i];
             var selected = _list.SelectedIndex == i;
-            row.Background = selected ? Kit.B("HQSettingsMarkBrush") : null;
+            row.Background = selected ? Kit.B("InkBotSettingsMarkBrush") : null;
             Ink(icon, label, null, _contrast && selected);
         }
     }
@@ -177,7 +177,7 @@ internal sealed class SettingsWindowColumn
 
     private void PaintGateway()
     {
-        _gatewayRow.Background = _marked ? Kit.B("HQSettingsMarkBrush") : null;
+        _gatewayRow.Background = _marked ? Kit.B("InkBotSettingsMarkBrush") : null;
         Ink(_computer, _name, _address.Words, _contrast && _marked);
     }
 
@@ -189,7 +189,7 @@ internal sealed class SettingsWindowColumn
         {
             if (onHighlight)
             {
-                element.SetValue(ink, Kit.B("HQOnTintBrush"));
+                element.SetValue(ink, Kit.B("InkBotOnTintBrush"));
                 element.HighContrastAdjustment = ElementHighContrastAdjustment.None;
             }
             else
@@ -198,9 +198,9 @@ internal sealed class SettingsWindowColumn
                 if (_contrast) element.ClearValue(ink); else element.SetValue(ink, Kit.B(key));
             }
         }
-        Paint(icon, IconElement.ForegroundProperty, "HQTintTextBrush");
-        Paint(name, TextBlock.ForegroundProperty, "HQLabelBrush");
-        if (address != null) Paint(address, TextBlock.ForegroundProperty, "HQLabel2Brush");
+        Paint(icon, IconElement.ForegroundProperty, "InkBotTintTextBrush");
+        Paint(name, TextBlock.ForegroundProperty, "InkBotLabelBrush");
+        if (address != null) Paint(address, TextBlock.ForegroundProperty, "InkBotLabel2Brush");
     }
 
     // The address is one line cut in the middle, not a fixed character count. The zero-size canvas measures in the

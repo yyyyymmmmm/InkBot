@@ -27,12 +27,12 @@ nonisolated struct BotPhotoTiming: Sendable {
     /// The wait for a picture upload (`profiles.set_asset`) to answer (§8.1).
     var uploadTimeout: Duration = .seconds(30)
 
-    /// What the app runs with. DEBUG: `-HQDebugUploadTimeout <seconds>` shortens the wait for a picture upload, so a UI
+    /// What the app runs with. DEBUG: `-InkBotDebugUploadTimeout <seconds>` shortens the wait for a picture upload, so a UI
     /// test of "no gateway on Save" does not sit through the real 30 s (App/Debug/DebugHooks.swift).
     static let standard: BotPhotoTiming = {
         var timing = BotPhotoTiming()
         #if DEBUG
-        let seconds = UserDefaults.standard.double(forKey: "HQDebugUploadTimeout")
+        let seconds = UserDefaults.standard.double(forKey: "InkBotDebugUploadTimeout")
         if seconds > 0 { timing.uploadTimeout = .milliseconds(Int(seconds * 1000)) }
         #endif
         return timing

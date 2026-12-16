@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""desktoplook: routes every font call in App/ through the theme's font factory (HQFont / Font.hq) and adds the theme
+"""desktoplook: routes every font call in App/ through the theme's font factory (InkBotFont / Font.inkBot) and adds the theme
 trait to the views that recolour by hand. Mechanical and idempotent: run it again after merging another stream
 (python3 scripts/desktoplook-migrate.py), then build. With the Desktop Look off every rewritten call returns the very
 font it replaced (App/Theme/ThemeFonts.swift), so nothing changes for the standard look.
@@ -12,32 +12,32 @@ font it replaced (App/Theme/ThemeFonts.swift), so nothing changes for the standa
 import os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "App")
-SKIP = ("App/Theme/", "App/Debug/", "App/Kit/Accessibility/HQFont.swift")   # the font factory, debug hooks, and accessibility half
+SKIP = ("App/Theme/", "App/Debug/", "App/Kit/Accessibility/InkBotFont.swift")   # the font factory, debug hooks, and accessibility half
 STYLES = "largeTitle|title3|title2|title|headline|subheadline|body|callout|footnote|caption2|caption"
 RULES = [
-    (re.compile(r"UIFont\.preferredFont\(forTextStyle:\s*"), "HQFont.preferred("),
-    (re.compile(r"(?<![\w.)])\.preferredFont\(forTextStyle:\s*"), "HQFont.preferred("),
-    (re.compile(r"(?<![\w.])UIFont\.systemFont\(ofSize:"), "HQFont.system(ofSize:"),
-    (re.compile(r"(?<![\w.])UIFont\.monospacedSystemFont\(ofSize:"), "HQFont.mono(ofSize:"),
-    (re.compile(r"(?<![\w.])UIFont\.monospacedDigitSystemFont\(ofSize:"), "HQFont.monoDigit(ofSize:"),
-    (re.compile(r"(?<![\w.)])\.systemFont\(ofSize:"), "HQFont.system(ofSize:"),
-    (re.compile(r"(?<![\w.)])\.monospacedSystemFont\(ofSize:"), "HQFont.mono(ofSize:"),
-    (re.compile(r"(?<![\w.)])\.monospacedDigitSystemFont\(ofSize:"), "HQFont.monoDigit(ofSize:"),
-    (re.compile(r"(?<!\w)\.font\(\.(%s)\b(?!\()" % STYLES), r".font(Font.hq(.\1)"),
-    (re.compile(r"(?<!\w)\.font\(\.system\(size:"), ".font(Font.hqSystem(size:"),
-    (re.compile(r"(?<!\w)\.font\(\.system\(\.(%s)\b" % STYLES), r".font(Font.hqSystem(.\1"),
+    (re.compile(r"UIFont\.preferredFont\(forTextStyle:\s*"), "InkBotFont.preferred("),
+    (re.compile(r"(?<![\w.)])\.preferredFont\(forTextStyle:\s*"), "InkBotFont.preferred("),
+    (re.compile(r"(?<![\w.])UIFont\.systemFont\(ofSize:"), "InkBotFont.system(ofSize:"),
+    (re.compile(r"(?<![\w.])UIFont\.monospacedSystemFont\(ofSize:"), "InkBotFont.mono(ofSize:"),
+    (re.compile(r"(?<![\w.])UIFont\.monospacedDigitSystemFont\(ofSize:"), "InkBotFont.monoDigit(ofSize:"),
+    (re.compile(r"(?<![\w.)])\.systemFont\(ofSize:"), "InkBotFont.system(ofSize:"),
+    (re.compile(r"(?<![\w.)])\.monospacedSystemFont\(ofSize:"), "InkBotFont.mono(ofSize:"),
+    (re.compile(r"(?<![\w.)])\.monospacedDigitSystemFont\(ofSize:"), "InkBotFont.monoDigit(ofSize:"),
+    (re.compile(r"(?<!\w)\.font\(\.(%s)\b(?!\()" % STYLES), r".font(Font.inkBot(.\1)"),
+    (re.compile(r"(?<!\w)\.font\(\.system\(size:"), ".font(Font.inkBotSystem(size:"),
+    (re.compile(r"(?<!\w)\.font\(\.system\(\.(%s)\b" % STYLES), r".font(Font.inkBotSystem(.\1"),
     (re.compile(r"registerForTraitChanges\(\[UITraitUserInterfaceStyle\.self(?!, ThemeGenerationTrait\.self)"),
      "registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self"),
-    # The page behind grouped lists follows the skin (HQPalette.groupedPage is the system colour in the standard look).
-    (re.compile(r"Color\(uiColor:\s*\.systemGroupedBackground\)"), "Color.hqGroupedPage"),
-    (re.compile(r"(?<![\w.])UIColor\.systemGroupedBackground\b"), "HQPalette.groupedPage"),
-    (re.compile(r"(?<![\w.)])\.systemGroupedBackground\b"), "HQPalette.groupedPage"),
+    # The page behind grouped lists follows the skin (InkBotPalette.groupedPage is the system colour in the standard look).
+    (re.compile(r"Color\(uiColor:\s*\.systemGroupedBackground\)"), "Color.inkBotGroupedPage"),
+    (re.compile(r"(?<![\w.])UIColor\.systemGroupedBackground\b"), "InkBotPalette.groupedPage"),
+    (re.compile(r"(?<![\w.)])\.systemGroupedBackground\b"), "InkBotPalette.groupedPage"),
 ]
 
-# A SwiftUI List / Form: `.hqGroupedPage()` goes right after its closing brace, unless the modifiers that follow
+# A SwiftUI List / Form: `.inkBotGroupedPage()` goes right after its closing brace, unless the modifiers that follow
 # already carry it (directly or through `.settingsList()`).
 LIST_OPEN = re.compile(r"^(\s*)(?:return\s+)?(?:List|Form)\b(\([^{]*\))?\s*\{")
-GROUPED = ".hqGroupedPage()"
+GROUPED = ".inkBotGroupedPage()"
 
 
 def strip_code(line):
@@ -85,7 +85,7 @@ def _modifier_chain(lines, close_index):
             k += 1
             continue
         if stripped.startswith("}"):
-            # Enclosing wrapper (e.g. ScrollViewReader { List { ... } }.hqGroupedPage()): include its chain too.
+            # Enclosing wrapper (e.g. ScrollViewReader { List { ... } }.inkBotGroupedPage()): include its chain too.
             after = strip_code(lines[k]).rsplit("}", 1)[-1]
             depth = _balance_delta(after)
             chain += "\n" + lines[k]
@@ -141,7 +141,7 @@ def rewrite_rules(text):
 
 
 # --colors: system ink (.label, .secondaryLabel, .tertiaryLabel, SwiftUI .secondary) that stays iOS grey under a skin
-# and in the Desktop Look; HQPalette / Color.hq* follow the theme and are the system values in the standard look. Not
+# and in the Desktop Look; InkBotPalette / Color.inkBot* follow the theme and are the system values in the standard look. Not
 # rewritten (each site wants a look: label-3 is for glyphs, words take label-2), only listed. A line that keeps system
 # ink on purpose (UIKit text on system glass, which wants the vibrant colour) says so with "system-ink-ok".
 SYSTEM_INK = re.compile(r"\.secondary\)|secondaryLabel|tertiaryLabel|= \.label\b")

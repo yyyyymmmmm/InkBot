@@ -10,7 +10,7 @@ import UIKit
 
 @MainActor final class TerminalTab {
     var session: String
-    let view: HQTerminalView
+    let view: InkBotTerminalView
     var connection: TerminalConnection?
     /// Nil until it first dials.
     var phase: TerminalConnection.Phase?
@@ -34,7 +34,7 @@ import UIKit
     init(session: String, customName: String = "") {
         self.session = session
         self.customName = customName
-        view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: dp(320), height: dp(480)), font: TerminalSettings.font())
+        view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: dp(320), height: dp(480)), font: TerminalSettings.font())
         TerminalSettings.applyFont(to: view)
     }
 
@@ -89,9 +89,9 @@ final class TerminalTabStrip: UIView {
         addSubview(rule)
         // [mac] Mac polish 2026-11-06 #121: a pixel of the window's own display, kept right when the window moves to a
         // display of another scale (as the Helpers divider, Mac audit #12); UIScreen.main's scale was the main display's.
-        let ruleHeight = rule.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale))
+        let ruleHeight = rule.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale))
         registerForTraitChanges([UITraitDisplayScale.self]) { (strip: TerminalTabStrip, _) in
-            ruleHeight.constant = HQShape.pixel(strip.traitCollection.displayScale)
+            ruleHeight.constant = InkBotShape.pixel(strip.traitCollection.displayScale)
         }
         NSLayoutConstraint.activate([
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -124,7 +124,7 @@ final class TerminalTabStrip: UIView {
     }
 
     override var intrinsicContentSize: CGSize {
-        CGSize(width: UIView.noIntrinsicMetric, height: max(Self.height, HQFont.scaled(Self.height).rounded()))
+        CGSize(width: UIView.noIntrinsicMetric, height: max(Self.height, InkBotFont.scaled(Self.height).rounded()))
     }
 
     @MainActor required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -156,13 +156,13 @@ final class TerminalTabStrip: UIView {
         config.cornerStyle = desktop ? .fixed : .capsule
         config.background.cornerRadius = desktop ? DesktopRows.radius : 0
         config.titleLineBreakMode = .byTruncatingTail
-        config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: DeviceWord.isMac ? HQFont.scaled(36).rounded() : max(44, HQFont.scaled(36).rounded()))
+        config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: DeviceWord.isMac ? InkBotFont.scaled(36).rounded() : max(44, InkBotFont.scaled(36).rounded()))
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
-            attributes.font = HQFont.mono(ofSize: 13)   // The fill marks the selected tab without changing its measurements.
+            attributes.font = InkBotFont.mono(ofSize: 13)   // The fill marks the selected tab without changing its measurements.
             return attributes
         }
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.translatesAutoresizingMaskIntoConstraints = false
         button.accessibilityIdentifier = "terminal.tab.\(index + 1)"
         button.accessibilityLabel = title
@@ -177,12 +177,12 @@ final class TerminalTabStrip: UIView {
         if !first { actions.append(UIAccessibilityCustomAction(name: String(localized: "Move Left")) { [weak self] _ in self?.onMove?(index, index - 1); return true }) }
         if !last { actions.append(UIAccessibilityCustomAction(name: String(localized: "Move Right")) { [weak self] _ in self?.onMove?(index, index + 1); return true }) }
         button.accessibilityCustomActions = actions
-        let stripH = max(Self.height, HQFont.scaled(Self.height).rounded())
+        let stripH = max(Self.height, InkBotFont.scaled(Self.height).rounded())
         NSLayoutConstraint.activate([
             // [ui-sizing] At least 32: its label follows UI Scale, and at 150 % it was cut in a fixed 32 pt chip.
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: HQFont.scaled(32).rounded()),
-            button.widthAnchor.constraint(lessThanOrEqualToConstant: HQFont.scaled(220).rounded()),
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: HQFont.scaled(88).rounded()),
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: InkBotFont.scaled(32).rounded()),
+            button.widthAnchor.constraint(lessThanOrEqualToConstant: InkBotFont.scaled(220).rounded()),
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: InkBotFont.scaled(88).rounded()),
         ])
         guard front else {
             PointerEffects.outline(button) { [weak button] in
@@ -196,22 +196,22 @@ final class TerminalTabStrip: UIView {
         box.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(button)
         var x = UIButton.Configuration.plain()
-        x.image = UIImage(systemName: "xmark", withConfiguration: DeviceWord.isMac ? MacGlyph.close() : UIImage.SymbolConfiguration(pointSize: HQFont.scaled(10), weight: .bold))
+        x.image = UIImage(systemName: "xmark", withConfiguration: DeviceWord.isMac ? MacGlyph.close() : UIImage.SymbolConfiguration(pointSize: InkBotFont.scaled(10), weight: .bold))
         x.baseForegroundColor = UIColor(white: 1, alpha: 0.8)
         x.contentInsets = .zero
-        let close = UIButton(configuration: x).hqPad()
+        let close = UIButton(configuration: x).inkBotPad()
         close.translatesAutoresizingMaskIntoConstraints = false
         close.accessibilityLabel = String(localized: "Close Tab")
         close.accessibilityIdentifier = "terminal.tab.close"
         close.addAction(UIAction { [weak self] _ in self?.onClose?(index) }, for: .primaryActionTriggered)
         PointerEffects.outline(close) { [weak close] in
             guard let close, close.bounds.width > 0, close.bounds.height > 0 else { return nil }
-            let side = min(close.bounds.width, close.bounds.height, HQFont.scaled(22).rounded())
+            let side = min(close.bounds.width, close.bounds.height, InkBotFont.scaled(22).rounded())
             let rect = CGRect(x: (close.bounds.width - side) / 2, y: (close.bounds.height - side) / 2, width: side, height: side)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
         }
         box.addSubview(close)
-        let closeSide = DeviceWord.isMac ? HQFont.scaled(32).rounded() : 44
+        let closeSide = DeviceWord.isMac ? InkBotFont.scaled(32).rounded() : 44
         NSLayoutConstraint.activate([
             button.leadingAnchor.constraint(equalTo: box.leadingAnchor),
             button.trailingAnchor.constraint(equalTo: box.trailingAnchor),

@@ -95,7 +95,7 @@ public static class ProductDetailDialog
                 Text = product.Badge,
                 FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+                Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
@@ -126,7 +126,7 @@ public static class ProductDetailDialog
         if (ShoppingCards.AskedText(currentAsks) is { } askedText)
         {
             var askedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 4) };
-            askedRow.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Foreground = ThemeBrushes.Get("HQTintTextBrush") });
+            askedRow.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Foreground = ThemeBrushes.Get("InkBotTintTextBrush") });
             askedRow.Children.Add(new TextBlock
             {
                 Text = askedText,
@@ -175,9 +175,9 @@ public static class ProductDetailDialog
             body.Children.Add(TravelUi.SectionHeading("Why It Fits"));
             var lines = new StackPanel { Spacing = 8 };
             foreach (var w in product.Why)
-                lines.Children.Add(TravelUi.BulletRow(w, "\uE73E", "HQGreenBrush"));
+                lines.Children.Add(TravelUi.BulletRow(w, "\uE73E", "InkBotGreenBrush"));
             foreach (var c in product.Caution)
-                lines.Children.Add(TravelUi.BulletRow(c, "\uE7BA", "HQOrangeBrush"));
+                lines.Children.Add(TravelUi.BulletRow(c, "\uE7BA", "InkBotOrangeBrush"));
             body.Children.Add(TravelUi.SectionCard(lines));
         }
 

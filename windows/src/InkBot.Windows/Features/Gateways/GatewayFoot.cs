@@ -43,8 +43,8 @@ public sealed class GatewayFoot : UserControl
         _client = client;
         _name.Style = Style("CaptionTextBlockStyle");
         _name.FontSize = _measure.FontSize = Hermes.Core.Settings.ChatVisualTokens.SidebarSmall;
-        _name.Foreground = Brush("HQLabel2Brush");
-        _arrows.Foreground = Brush("HQLabel2Brush");
+        _name.Foreground = Brush("InkBotLabel2Brush");
+        _arrows.Foreground = Brush("InkBotLabel2Brush");
         _news.Fill = Brush("AccentFillColorDefaultBrush");
         _measure.Style = _name.Style;
         _measure.Foreground = _name.Foreground;

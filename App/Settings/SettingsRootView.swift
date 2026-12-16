@@ -13,7 +13,7 @@ import UserNotifications
 }
 
 private extension UISearchTextField {
-    @objc func hqSettingsResultKey(_ key: UIKeyCommand) {
+    @objc func inkBotSettingsResultKey(_ key: UIKeyCommand) {
         let owner = objc_getAssociatedObject(self, &SettingsRootController.keyboardOwnerKey) as? WeakSettingsRoot
         owner?.controller?.performSearchKey(key.input)
     }
@@ -39,8 +39,8 @@ final class SettingsRootModel {
     /// The category on show in two columns; nil shows every section (a search result's row being scrolled to).
     var category: SettingsCategory? = {
         #if DEBUG
-        // `-HQDebugSettingsCategory <appearance|chat|…>`: the category on show when Settings opens (pictures).
-        if let asked = UserDefaults.standard.string(forKey: "HQDebugSettingsCategory").flatMap(SettingsCategory.init(rawValue:)) { return asked }
+        // `-InkBotDebugSettingsCategory <appearance|chat|…>`: the category on show when Settings opens (pictures).
+        if let asked = UserDefaults.standard.string(forKey: "InkBotDebugSettingsCategory").flatMap(SettingsCategory.init(rawValue:)) { return asked }
         #endif
         // [macpass-settings2] The Mac's Settings window opens on the category it was closed on (it always came back
         // on General), as the Mac's own System Settings does.
@@ -596,7 +596,7 @@ private struct SearchSpring {
         self.completion = completion
         expand.target = open ? 1 : 0
         if open { pressL.v = -2.6 } else { pressR.v = -2.6 }
-        if immediate || HQMotion.reduced { finish(); return }
+        if immediate || InkBotMotion.reduced { finish(); return }
         guard link == nil else { return }
         last = 0
         let display = CADisplayLink(target: self, selector: #selector(step))
@@ -611,7 +611,7 @@ private struct SearchSpring {
         expand.step(dt)
         pressL.step(dt)
         pressR.step(dt)
-        if HQMotion.reduced || (abs(expand.x - expand.target) < 0.001 && abs(expand.v) < 0.02) { finish() }
+        if InkBotMotion.reduced || (abs(expand.x - expand.target) < 0.001 && abs(expand.v) < 0.02) { finish() }
     }
 
     private func finish() {
@@ -657,7 +657,7 @@ private struct SettingsSearchPill: View {
                 }
                 .frame(width: max(44, 44 + span * e), height: 44)
                 .clipShape(Capsule())
-                .hqGlassEffect(in: Capsule())
+                .inkBotGlassEffect(in: Capsule())
                 .scaleEffect(1 + motion.pressL.x * (1 - 0.6 * ec))
                 Button(action: cancel) {
                     Image(systemName: "xmark")
@@ -669,20 +669,20 @@ private struct SettingsSearchPill: View {
                 .accessibilityLabel(String(localized: "Cancel"))
                 .accessibilityIdentifier("settings.search.cancel")
                 .buttonStyle(.plain)
-                .hqPickGlass(false, in: Circle())
+                .inkBotPickGlass(false, in: Circle())
                 .scaleEffect(1 + motion.pressR.x * ec)
                 .opacity(cross)
                 .frame(width: 44 * ec)
                 .allowsHitTesting(motion.isOpen)
             }
-            .foregroundStyle(Color.hqLabel)
+            .foregroundStyle(Color.inkBotLabel)
             .frame(width: box.size.width, height: box.size.height, alignment: .trailing)
         }
         .frame(height: 44)
     }
 }
 
-final class SettingsRootController: UIHostingController<HQScaledRoot<SettingsRootView>>, UISearchResultsUpdating, KeySearchable {
+final class SettingsRootController: UIHostingController<InkBotScaledRoot<SettingsRootView>>, UISearchResultsUpdating, KeySearchable {
     let router: SettingsRouter
     let model: SettingsRootModel
     let actions: SettingsFileActions
@@ -701,9 +701,9 @@ final class SettingsRootController: UIHostingController<HQScaledRoot<SettingsRoo
     private var search: UISearchController { searchCapsule.searchController! }
     private weak var searchKeyHost: UIViewController?
     private lazy var searchKeys: [UIKeyCommand] = [
-        UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(UISearchTextField.hqSettingsResultKey(_:))),
-        UIKeyCommand(input: UIKeyCommand.inputDownArrow, modifierFlags: [], action: #selector(UISearchTextField.hqSettingsResultKey(_:))),
-        UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(UISearchTextField.hqSettingsResultKey(_:))),
+        UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(UISearchTextField.inkBotSettingsResultKey(_:))),
+        UIKeyCommand(input: UIKeyCommand.inputDownArrow, modifierFlags: [], action: #selector(UISearchTextField.inkBotSettingsResultKey(_:))),
+        UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(UISearchTextField.inkBotSettingsResultKey(_:))),
     ].map { command in
         command.wantsPriorityOverSystemBehavior = true
         return command
@@ -716,7 +716,7 @@ final class SettingsRootController: UIHostingController<HQScaledRoot<SettingsRoo
         self.router = router
         self.model = model
         self.actions = actions
-        super.init(rootView: HQScaledRoot(SettingsRootView(model: model, router: router, actions: actions)))
+        super.init(rootView: InkBotScaledRoot(SettingsRootView(model: model, router: router, actions: actions)))
         if services.account?.isOpenClaw == true && !DeviceWord.isMac { OCLookBar.mark(navigationItem) }
         actions.onStatus = { [weak model] in model?.fileStatus = $0 }
         actions.onResetting = { [weak model] in model?.resetting = $0 }
@@ -841,15 +841,15 @@ final class SettingsRootController: UIHostingController<HQScaledRoot<SettingsRoo
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.paneGroupedPage
+        view.backgroundColor = InkBotPalette.paneGroupedPage
         if router.navigation == nil { router.navigation = navigationController }
         if isSheetRoot {
-            let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in
+            let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in
                 self?.dismiss(animated: true)
             })
             close.accessibilityIdentifier = "settings.close"
             #if targetEnvironment(macCatalyst)
-            navigationItem.hqPlaceClose(close)
+            navigationItem.inkBotPlaceClose(close)
             navigationItem.largeTitleDisplayMode = .never
             #else
             if phoneField != nil { navigationItem.leftBarButtonItem = close }
@@ -957,13 +957,13 @@ final class SettingsRootController: UIHostingController<HQScaledRoot<SettingsRoo
         guard isViewLoaded else { return }
         if model.twoColumn {
             if paneStack == nil {
-                let page = UIHostingController(rootView: HQScaledRoot(SettingsRootView(model: model, router: router, actions: actions, pane: true)))
-                page.view.backgroundColor = HQPalette.paneGroupedPage
+                let page = UIHostingController(rootView: InkBotScaledRoot(SettingsRootView(model: model, router: router, actions: actions, pane: true)))
+                page.view.backgroundColor = InkBotPalette.paneGroupedPage
                 page.navigationItem.largeTitleDisplayMode = .never
                 let stack = UINavigationController(rootViewController: page)
                 stack.navigationBar.prefersLargeTitles = false
                 stack.delegate = PushedPageTitles.shared
-                stack.view.backgroundColor = HQPalette.paneGroupedPage
+                stack.view.backgroundColor = InkBotPalette.paneGroupedPage
                 // [Mac AAA 2026-11-16] Hosted by the SwiftUI page beside the column (`SettingsPaneHost`), not added to
                 // this hosting controller's own view: UIKit warned it does not support that ("Adding … as a subview
                 // of UIHostingController.view is not supported").
@@ -1218,12 +1218,12 @@ struct SettingsUsageCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Label(row.title, systemImage: "chart.bar.fill")
-                        .font(Font.hq(.headline))
+                        .font(Font.inkBot(.headline))
                     Spacer()
                     if !context.account.isOpenClaw {
-                        Text("Last 30 Days").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("Last 30 Days").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
-                    Image(systemName: "chevron.right").font(Font.hq(.caption).bold()).foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "chevron.right").font(Font.inkBot(.caption).bold()).foregroundStyle(Color.inkBotLabel2)
                 }
                 if let report {
                     ViewThatFits(in: .horizontal) {
@@ -1253,9 +1253,9 @@ struct SettingsUsageCard: View {
 
     private func metric(_ title: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
-            Text(title).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
-            Text(value).font(Font.hq(.title3, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(value == "—" ? Color.hqLabel2 : Color.hqLabel)
+            Text(title).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+            Text(value).font(Font.inkBot(.title3, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(value == "—" ? Color.inkBotLabel2 : Color.inkBotLabel)
         }
         .fixedSize(horizontal: true, vertical: false)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1313,8 +1313,8 @@ private struct AppLanguageRow: View {
         .accessibilityIdentifier("settings.language")
         if changed {
             Text("Fully close and reopen InkBot to apply the language. 请完全退出并重新打开 InkBot。")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .accessibilityIdentifier("settings.language.reopen")
         }
     }
@@ -1328,12 +1328,12 @@ struct SettingsIndexIcon: View {
     @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 19
 
     var body: some View {
-        let width = HQFont.scaled(iconWidth)
+        let width = InkBotFont.scaled(iconWidth)
         Image(systemName: SettingsRowLabel.outline(symbol, dark: scheme == .dark))
             .symbolRenderingMode(.monochrome)
             .symbolVariant(.none)
-            .font(Font.hqSystem(size: glyphSize, weight: .regular))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBotSystem(size: glyphSize, weight: .regular))
+            .foregroundStyle(Color.inkBotLabel)
             .minimumScaleFactor(0.75)
             .frame(width: width, height: width)
             .accessibilityHidden(true)
@@ -1363,9 +1363,9 @@ struct SettingsRootView: View {
                         // Overlaid on the column rather than taking fractional width in the HStack, so a 1-pixel divider on
                         // 2x Retina Macs never shifts `SettingsPaneHost` to a half-point origin/width.
                         #if targetEnvironment(macCatalyst)
-                        Rectangle().fill(Color(uiColor: HQPalette.paneLine)).frame(width: HQShape.pixel(displayScale)).ignoresSafeArea()
+                        Rectangle().fill(Color(uiColor: InkBotPalette.paneLine)).frame(width: InkBotShape.pixel(displayScale)).ignoresSafeArea()
                         #else
-                        Rectangle().fill(Color.hqStroke).frame(width: HQShape.pixel(displayScale)).ignoresSafeArea()
+                        Rectangle().fill(Color.inkBotStroke).frame(width: InkBotShape.pixel(displayScale)).ignoresSafeArea()
                         #endif
                     }
                 if let pane = model.pane {
@@ -1374,7 +1374,7 @@ struct SettingsRootView: View {
                     Color.clear
                 }
             }
-            .background(Color(uiColor: HQPalette.paneGroupedPage).ignoresSafeArea())
+            .background(Color(uiColor: InkBotPalette.paneGroupedPage).ignoresSafeArea())
         } else {
             list
         }
@@ -1394,7 +1394,7 @@ struct SettingsRootView: View {
                         searchSection
                     }
                 }
-                .hqMacSettingsRowInsets()
+                .inkBotMacSettingsRowInsets()
             }
             .inkBotSettingsList()
             #if !targetEnvironment(macCatalyst)
@@ -1402,7 +1402,7 @@ struct SettingsRootView: View {
             #endif
             .accessibilityIdentifier("settings.list")
             .modifier(SoftEdgeOnlyScrolled(on: model.ownWindow))
-            .hqMacListHeight()   // [Mac AAA 2026-11-16] the search's empty state centred in the pane
+            .inkBotMacListHeight()   // [Mac AAA 2026-11-16] the search's empty state centred in the pane
             .onChange(of: model.markedSearchID) { _, id in
                 if let id { proxy.scrollTo(id) }
             }
@@ -1411,7 +1411,7 @@ struct SettingsRootView: View {
                 // A beat for the list to come back from the search results before it scrolls.
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(60))
-                    HQMotion.withAnimation { proxy.scrollTo(row, anchor: .center) }
+                    InkBotMotion.withAnimation { proxy.scrollTo(row, anchor: .center) }
                 }
             }
         }
@@ -1448,7 +1448,7 @@ struct SettingsRootView: View {
                     } label: {
                         Text("Clear").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain).foregroundStyle(Color.hqTint)
+                        .buttonStyle(.plain).foregroundStyle(Color.inkBotTint)
                         .accessibilityIdentifier("settings.recent.clear")
                 }
             }
@@ -1467,7 +1467,7 @@ struct SettingsRootView: View {
         var text = AttributedString(value)
         for term in model.query.split(whereSeparator: \.isWhitespace) {
             if let range = text.range(of: String(term), options: [.caseInsensitive, .diacriticInsensitive]) {
-                text[range].foregroundColor = Color.hqTint
+                text[range].foregroundColor = Color.inkBotTint
             }
         }
         return Text(text)
@@ -1479,16 +1479,16 @@ struct SettingsRootView: View {
                 SettingsIndexIcon(symbol: SettingsDestination.searchSymbol(for: entry.target))
             }
             VStack(alignment: .leading, spacing: dp(InkBotSpacing.fieldGap / 2)) {
-                matchedText(entry.label).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                matchedText(entry.label).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                 if showContext && !entry.context.isEmpty && entry.context != entry.label {
-                    matchedText(entry.context).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    matchedText(entry.context).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Spacer(minLength: 0)
             if case .action = entry.target {
-                Image(systemName: "ellipsis").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                Image(systemName: "ellipsis").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
             } else {
                 SettingsChevron().fixedSize()
             }
@@ -1505,22 +1505,22 @@ struct SettingsRootView: View {
         #if targetEnvironment(macCatalyst)
         let selectionColor = Color(uiColor: MacSelection.accent)
         #else
-        let selectionColor = Color.hqTint.opacity(0.12)
+        let selectionColor = Color.inkBotTint.opacity(0.12)
         #endif
         if results.isEmpty {
             if DeviceWord.isMac {
                 // [Mac AAA 2026-11-16] The app's empty state, as Tools' and Voice's no-result pages draw it (and System
                 // Settings' search), not one grey line in a card at the top of a blank pane.
                 Section {
-                    HQEmptyStateView(symbol: "magnifyingglass", title: String(localized: "No Results for “\(model.query.trimmingCharacters(in: .whitespaces))”"), text: String(localized: "Check the spelling or try other words."), placement: .row)
+                    InkBotEmptyStateView(symbol: "magnifyingglass", title: String(localized: "No Results for “\(model.query.trimmingCharacters(in: .whitespaces))”"), text: String(localized: "Check the spelling or try other words."), placement: .row)
                     .listRowBackground(Color.clear)
-                    .hqMacEmptyPlacement()
-                    .hqMacListedEmptyState(above: 40)
+                    .inkBotMacEmptyPlacement()
+                    .inkBotMacListedEmptyState(above: 40)
                     .accessibilityIdentifier("settings.search-empty")
                 }
             } else {
                 Section {
-                    HQEmptyStateView(symbol: "magnifyingglass", title: String(localized: "No Results"),
+                    InkBotEmptyStateView(symbol: "magnifyingglass", title: String(localized: "No Results"),
                                      text: String(localized: "Check the spelling or try other words."), placement: .row)
                         .listRowBackground(Color.clear)
                         .accessibilityElement(children: .combine)
@@ -1536,23 +1536,23 @@ struct SettingsRootView: View {
                             searchFace(result, showContext: true)
                         } else {
                             HStack(spacing: dp(8)) {
-                                HQFormRow(value: result.context, valueColor: Color.hqDetail, valueFont: Font.hqDetail) {
-                                    Text(result.label).foregroundStyle(Color.hqLabel)
+                                InkBotFormRow(value: result.context, valueColor: Color.inkBotDetail, valueFont: Font.inkBotDetail) {
+                                    Text(result.label).foregroundStyle(Color.inkBotLabel)
                                 }
                                 SettingsChevron().fixedSize()
                             }
                             .contentShape(Rectangle())
-                            .hqMacRowHover()
+                            .inkBotMacRowHover()
                         }
                     }
-                    .hqMacFormRowHeight()
+                    .inkBotMacFormRowHeight()
                     .id(result.id)
                     .listRowBackground(result.id == markedID ? selectionColor : nil)
                     .accessibilityAddTraits(result.id == markedID ? .isSelected : [])
                     .accessibilityIdentifier("settings.result.\(result.id)")
                 }
             }
-            .hqFormGroup(results.map { ($0.label, $0.context) })
+            .inkBotFormGroup(results.map { ($0.label, $0.context) })
         }
     }
 
@@ -1561,11 +1561,11 @@ struct SettingsRootView: View {
         if !DeviceWord.isMac {
             switch model.connection {
             case .offline, .signedOut:
-                HQSectionFooter {
+                InkBotSectionFooter {
                     Text("Tap your gateway to reconnect. You can still change preferences on this device.")
                 }
             case .ready where model.gatewaySettings?.isReadOnlyGateway == true:
-                HQSectionFooter { Text("Gateway settings are read-only.") }
+                InkBotSectionFooter { Text("Gateway settings are read-only.") }
             default: EmptyView()
             }
         }
@@ -1576,10 +1576,10 @@ struct SettingsRootView: View {
             Button {
                 Task { await store.load(force: true) }
             } label: {
-                HQFormRow(value: String(localized: "Try Again"), valueColor: Color.hqTint) {
+                InkBotFormRow(value: String(localized: "Try Again"), valueColor: Color.inkBotTint) {
                     Text("Couldn’t load agent settings.")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel)
                 }
                 .contentShape(Rectangle())
             }
@@ -1596,7 +1596,7 @@ struct SettingsRootView: View {
                 }
                 .accessibilityIdentifier("settings.gateway-card")
             } header: {
-                if DeviceWord.isMac { HQSectionLabel { Text("Current Connection") } }
+                if DeviceWord.isMac { InkBotSectionLabel { Text("Current Connection") } }
             } footer: { connectionNotice }
         }
 
@@ -1616,7 +1616,7 @@ struct SettingsRootView: View {
                     directoryRow(.notifications, more: [])
                     if model.configStore == nil { directoryRow(.deviceAccess, more: []) }
                 }
-            } header: { HQSectionLabel { Text("System & Alerts") } }
+            } header: { InkBotSectionLabel { Text("System & Alerts") } }
             Section {
                 if model.configStore != nil {
                     Toggle(isOn: Binding(get: { model.resumeLastSession }, set: { model.setResumeLastSession($0) })) {
@@ -1646,16 +1646,16 @@ struct SettingsRootView: View {
                             UIApplication.shared.open(url)
                         }
                     }
-                    .hqMacPushButton()
+                    .inkBotMacPushButton()
                     .fixedSize()
                     .accessibilityIdentifier("settings.share-menu")
                 }
-                .hqMacFormRowHeight()
+                .inkBotMacFormRowHeight()
                 .revealRow("row:share-menu", model.revealed)
                 #endif
-            } header: { HQSectionLabel { Text("App & Sharing") } } footer: {
+            } header: { InkBotSectionLabel { Text("App & Sharing") } } footer: {
                 #if targetEnvironment(macCatalyst)
-                HQSectionFooter {
+                InkBotSectionFooter {
                     Text("To send files, links and text to a bot from other apps' Share menus, switch on InkBot in System Settings › General › Login Items & Extensions › Sharing.")
                 }
                 #endif
@@ -1697,7 +1697,7 @@ struct SettingsRootView: View {
                         AppLanguageRow().revealRow("row:language", model.revealed)
                     }
                 } header: {
-                    HQSectionLabel {
+                    InkBotSectionLabel {
                         HStack {
                             Text(group.title)
                             if let agentStore, agentStore.phase == .loading {
@@ -1714,8 +1714,8 @@ struct SettingsRootView: View {
                         SettingsDocumentLinks { model.openResult?($0) }
                     }
                 }
-                .environment(\.hqSourceListRows, true)
-                .hqFormGroup(items.map { ($0.title(services: model.services, moreRows: more), summary($0)) })
+                .environment(\.inkBotSourceListRows, true)
+                .inkBotFormGroup(items.map { ($0.title(services: model.services, moreRows: more), summary($0)) })
             }
         }
     }
@@ -1781,8 +1781,8 @@ extension View {
 
     func inkBotSettingsList(settingsPage: Bool = true) -> some View {
         self.inkBotSettingsSpacing()
-            .hqMacForm(settings: settingsPage)
-            .hqGroupedPage()
+            .inkBotMacForm(settings: settingsPage)
+            .inkBotGroupedPage()
             .listStyle(.insetGrouped)
     }
 }
@@ -1796,8 +1796,8 @@ struct SettingsDocumentLinks: View {
             Text("·").accessibilityHidden(true)
             link(.terms)
         }
-        .font(Font.hq(.footnote))
-        .foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.footnote))
+        .foregroundStyle(Color.inkBotLabel2)
         .frame(maxWidth: .infinity)
         .textCase(nil)
     }
@@ -1871,7 +1871,7 @@ struct SettingsCategoryColumn: View {
         #if targetEnvironment(macCatalyst)
         Color(uiColor: appearsActive ? MacSelection.accent : MacSelection.grey)
         #else
-        Color.hqTint.opacity(0.32)
+        Color.inkBotTint.opacity(0.32)
         #endif
     }
     private static var markRadius: CGFloat {
@@ -1911,16 +1911,16 @@ struct SettingsCategoryColumn: View {
 
     private var searchField: some View {
         HStack(spacing: dp(6)) {
-            Image(systemName: "magnifyingglass").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            Image(systemName: "magnifyingglass").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             // [macpass-settings] Only a real change: the field writes its words back when it loses focus (a sheet opening
             // over the window), and each write popped the pane to its root, so Add Gateway… closed the Gateway page.
             // [macpass-settings] One line of body text sets the field's height, the field laid over it: an
             // editing field is a point taller than a resting one, and the whole column jumped as you typed.
-            Text(verbatim: " ").font(Font.hq(.body)).frame(maxWidth: .infinity).hidden().accessibilityHidden(true)
+            Text(verbatim: " ").font(Font.inkBot(.body)).frame(maxWidth: .infinity).hidden().accessibilityHidden(true)
                 .overlay {
                     TextField(String(localized: "Search Settings"), text: Binding(get: { model.query }, set: { guard $0 != model.query else { return }; model.query = $0; model.columnChanged?() }))
                         .textFieldStyle(.plain)
-                        .font(Font.hq(.body))
+                        .font(Font.inkBot(.body))
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .accessibilityIdentifier("settings.search")
@@ -1951,7 +1951,7 @@ struct SettingsCategoryColumn: View {
                 }
             // Always laid out, shown only with words in the field (it is laid out the same either way).
             Button { model.query = ""; model.columnChanged?() } label: {
-                Image(systemName: "xmark.circle.fill").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel3)
+                Image(systemName: "xmark.circle.fill").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel3)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "Clear Search"))
@@ -1961,7 +1961,7 @@ struct SettingsCategoryColumn: View {
         }
         .padding(.horizontal, dp(8))
         .padding(.vertical, dp(6))
-        .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
+        .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
         .padding(.bottom, dp(10))
     }
 
@@ -1979,18 +1979,18 @@ struct SettingsCategoryColumn: View {
                 // [macpass-settings2] The column's pictures follow UI Scale as its words do (they stayed 20 and
                 // 16 pt beside text that grew and shrank).
                 Image(systemName: "desktopcomputer")
-                    .font(.system(size: HQFont.scaled(20)))   // a11y-font-ok: the Mac Settings window's column picture; the Mac has no Dynamic Type
+                    .font(.system(size: InkBotFont.scaled(20)))   // a11y-font-ok: the Mac Settings window's column picture; the Mac has no Dynamic Type
                     .symbolRenderingMode(.monochrome)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(width: dp(30))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(model.gatewayName.isEmpty ? String(localized: "Gateway") : model.gatewayName)
-                        .font(Font.hq(.headline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.headline))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2)
                     Text(model.host)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -1999,7 +1999,7 @@ struct SettingsCategoryColumn: View {
             .padding(.horizontal, dp(10))
             .padding(.vertical, dp(8))
             .background(model.gatewayMarked ? mark : Color.clear, in: RoundedRectangle(cornerRadius: Self.markRadius, style: .continuous))
-            .hqPointerFill(Self.markRadius, on: !model.gatewayMarked)   // [mac] Feel list B: the column's rows light under the pointer
+            .inkBotPointerFill(Self.markRadius, on: !model.gatewayMarked)   // [mac] Feel list B: the column's rows light under the pointer
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -2012,20 +2012,20 @@ struct SettingsCategoryColumn: View {
                     // [type-body] On the Mac the glyph at its words' size (MacIcon.rowSize, the body), as Mail's and
                     // Finder's sidebars draw theirs: 16 × UI Scale stood a size bigger than 13 pt words.
                     Image(systemName: category.symbol)
-                        .font(.system(size: DeviceWord.isMac ? MacIcon.rowSize : HQFont.scaled(16)))   // a11y-font-ok: as above
+                        .font(.system(size: DeviceWord.isMac ? MacIcon.rowSize : InkBotFont.scaled(16)))   // a11y-font-ok: as above
                         .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .frame(width: dp(30))
                     Text(category.title(isOpenClaw: model.isOpenClaw))
-                        .font(Font.hq(.body, weight: on && !DeviceWord.isMac ? .semibold : .regular))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: on && !DeviceWord.isMac ? .semibold : .regular))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, dp(10))
                 .padding(.vertical, dp(8))
                 .background(on ? mark : Color.clear, in: RoundedRectangle(cornerRadius: Self.markRadius, style: .continuous))
-                .hqPointerFill(Self.markRadius, on: !on)
+                .inkBotPointerFill(Self.markRadius, on: !on)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -2079,8 +2079,8 @@ struct GatewayCardView: View {
             }
             if !DeviceWord.isMac {   // [mac] Stress test 2026-10-28 #51: More and Settings are source lists on the Mac
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2107,7 +2107,7 @@ struct GatewayCardView: View {
     /// 19.5 pt at 100 % against iOS's 15) but `statusCap` isn't, so the dot sat about 2 pt low. There its middle is the
     /// middle of the font's own x-height, as "Connected" is drawn.
     private var dotLift: CGFloat {
-        if DeviceWord.isMac { return (HQFont.preferred(.subheadline).xHeight / 2).rounded(.toNearestOrAwayFromZero) }
+        if DeviceWord.isMac { return (InkBotFont.preferred(.subheadline).xHeight / 2).rounded(.toNearestOrAwayFromZero) }
         return statusCap / 2 - 2.25
     }
 
@@ -2117,20 +2117,20 @@ struct GatewayCardView: View {
                 // [mac] Stress test 2026-10-28 (leftover): in a 320 pt list "127.0.0.1:9871" broke after its colon;
                 // an address (one word) keeps one line and gives up its middle.
                 Text(model.gatewayName)
-                    .font(Font.hq(.title3, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .truncationMode(.middle)
             } else {
                 Text(model.gatewayNameForWrapping)
-                    .font(Font.hq(.title3, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if showsAddress {
                 Text(model.host)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -2144,8 +2144,8 @@ struct GatewayCardView: View {
                 // indented under "Connected", and read as an accident. The state has its own line; the facts sit
                 // under it, smaller and quieter, from the column's left edge.
                 Text(model.stateWords)
-                    .font(Font.hq(.subheadline, weight: .medium))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             // [gateway-card] Owner 2026-11-10 (design pick 19): when the state and the facts fit one line they share
             // it ("● Connected · 8 Bots · Hermes 0.21.5"), so the card is two lines. When they don't, the 2026-11-04
@@ -2163,16 +2163,16 @@ struct GatewayCardView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         state.fixedSize()
                         Text(facts)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color(uiColor: HQPalette.cardNote))
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color(uiColor: InkBotPalette.cardNote))
                             .lineLimit(1)
                             .fixedSize()
                     }
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                         Circle().fill(model.dotColor).frame(width: dp(7), height: dp(7))
                             .alignmentGuide(.firstTextBaseline) { $0.height / 2 + lift - 0.5 }
-                        Text("\(Text(model.stateWords).hqWeight(.medium, in: .caption).foregroundStyle(Color.hqLabel2))\(Text(facts).foregroundStyle(Color(uiColor: HQPalette.cardNote)))")
-                            .font(Font.hq(.caption))
+                        Text("\(Text(model.stateWords).inkBotWeight(.medium, in: .caption).foregroundStyle(Color.inkBotLabel2))\(Text(facts).foregroundStyle(Color(uiColor: InkBotPalette.cardNote)))")
+                            .font(Font.inkBot(.caption))
                             .lineLimit(1)
                             .fixedSize()
                     }
@@ -2187,8 +2187,8 @@ struct GatewayCardView: View {
             state
             // Mac polish #68: label 2 in the iOS look (label 3 read about 2.1:1 on the card); the Desktop Look's 3.
             DotSeparatedText(pieces: model.factPieces)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color(uiColor: HQPalette.cardNote))
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color(uiColor: InkBotPalette.cardNote))
         }
     }
 }
@@ -2204,10 +2204,10 @@ struct NavRow: View {
     var body: some View {
         Button(action: action) {
             SettingsDisclosureFace(title: title, systemImage: systemImage, value: value,
-                                   valueColor: valueIsIssue ? Color.hqRed : nil)
+                                   valueColor: valueIsIssue ? Color.inkBotRed : nil)
         }
-        .hqMacFormRowHeight()
-        .hqMacRowHover()
+        .inkBotMacFormRowHeight()
+        .inkBotMacRowHover()
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -2238,13 +2238,13 @@ struct SettingsMenuRowFace<RowLabel: View>: View {
     var body: some View {
         HStack(spacing: dp(8)) {
             if let value {
-                HQFormRow(value: value) { label }
+                InkBotFormRow(value: value) { label }
             } else {
                 label.frame(maxWidth: .infinity, alignment: .leading)
             }
             Image(systemName: "chevron.up.chevron.down")
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize()
         }
         .accessibilityHidden(true)
@@ -2276,7 +2276,7 @@ struct SettingsRowLabel: View {
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 19
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.hqSourceListRows) private var sourceList
+    @Environment(\.inkBotSourceListRows) private var sourceList
     @Environment(\.colorScheme) private var scheme
 
     @ViewBuilder private var titleText: some View {
@@ -2287,20 +2287,20 @@ struct SettingsRowLabel: View {
     @ViewBuilder private var titleWords: some View {
         if let subtitle {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(title).foregroundStyle(Color.hqLabel)
-                Text(subtitle).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                Text(title).foregroundStyle(Color.inkBotLabel)
+                Text(subtitle).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else if let value, !value.isEmpty, sourceList, !DeviceWord.isMac, !typeSize.isAccessibilitySize {
-            HQFormRow(value: value, valueColor: valueColor, controlSuppliesValue: true) {
-                Text(title).foregroundStyle(Color.hqLabel)
+            InkBotFormRow(value: value, valueColor: valueColor, controlSuppliesValue: true) {
+                Text(title).foregroundStyle(Color.inkBotLabel)
             }
         } else if let value, !value.isEmpty {
-            HQFormRow(value: value, valueColor: valueColor) {
-                Text(title).foregroundStyle(Color.hqLabel)
+            InkBotFormRow(value: value, valueColor: valueColor) {
+                Text(title).foregroundStyle(Color.inkBotLabel)
             }
         } else {
-            Text(title).foregroundStyle(Color.hqLabel)
+            Text(title).foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
@@ -2316,8 +2316,8 @@ struct SettingsRowLabel: View {
             Label {
                 titleText
             } icon: {
-                let width = DeviceWord.isMac ? MacIcon.rowColumn : HQFont.scaled(iconWidth)
-                let capHalf = HQFont.preferred(.body).capHeight / 2
+                let width = DeviceWord.isMac ? MacIcon.rowColumn : InkBotFont.scaled(iconWidth)
+                let capHalf = InkBotFont.preferred(.body).capHeight / 2
                 if symbol == "app.badge" {
                     WornAppIcon(side: DeviceWord.isMac ? width : max(width, dp(32)))
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + capHalf }
@@ -2329,8 +2329,8 @@ struct SettingsRowLabel: View {
                                 .symbolRenderingMode(.monochrome)
                                 .symbolVariant(.none)
                                 .font(DeviceWord.isMac ? Self.fittedFont(systemImage, column: width)
-                                                      : Font.hqSystem(size: glyphSize, weight: .regular))
-                                .foregroundStyle(Color.hqLabel)
+                                                      : Font.inkBotSystem(size: glyphSize, weight: .regular))
+                                .foregroundStyle(Color.inkBotLabel)
                                 .minimumScaleFactor(0.75)
                         }
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + capHalf }
@@ -2340,7 +2340,7 @@ struct SettingsRowLabel: View {
                     Color.clear.frame(width: width, height: 1).accessibilityHidden(true)
                 }
             }
-            // [mac-idiom] Its own gap (`titleText`), not the app-wide one (`HQMacLabelGap`).
+            // [mac-idiom] Its own gap (`titleText`), not the app-wide one (`InkBotMacLabelGap`).
             .labelStyle(.titleAndIcon)
         }
     }
@@ -2385,10 +2385,10 @@ struct RevealMark: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             RoundedRectangle(cornerRadius: dp(10), style: .continuous)
-                .fill(Color.hqTint.opacity(on ? 0.18 : 0))
+                .fill(Color.inkBotTint.opacity(on ? 0.18 : 0))
                 .padding(.horizontal, -dp(10))
                 .padding(.vertical, -dp(6))
-                .animation(HQMotion.swiftUI(.easeInOut(duration: HQMotion.move)), value: on)
+                .animation(InkBotMotion.swiftUI(.easeInOut(duration: InkBotMotion.move)), value: on)
                 .accessibilityHidden(true)
         }
     }

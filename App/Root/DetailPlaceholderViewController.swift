@@ -1,6 +1,6 @@
 // [m9/ipad] The right pane with nothing open (docs/spec/3x-ipad.md §6, D8): a quiet placeholder. It never opens a
 // chat by itself (opening one marks it read). In Projects the words follow the directory or the open folder.
-// Colours are the theme's (HQPalette), so Desktop Look, skins and High Contrast reach it. Its background follows the
+// Colours are the theme's (InkBotPalette), so Desktop Look, skins and High Contrast reach it. Its background follows the
 // list beside it (grouped for More, the page elsewhere). The pane only suggests choosing an item
 // when the list has items. A list posts `listStateChanged` when its empty state changes (the roster loads, the store answers), so the words keep up.
 
@@ -33,7 +33,7 @@ final class DetailPlaceholderViewController: UIViewController {
         listIsEmpty = (list as? PaneListEmptiness)?.paneListIsEmpty ?? (list?.contentUnavailableConfiguration != nil)
         if DeviceWord.isMac { return followOnMac(list) }
         let words = Self.projectWords(for: list) ?? (title: String(localized: "Nothing Selected"), detail: String(localized: "Choose an item from the list."))
-        HQEmptyState.styleSymbol(symbol, symbol: symbolName)
+        InkBotEmptyState.styleSymbol(symbol, symbol: symbolName)
         heading.text = words.title
         detail.text = words.detail
         detail.isHidden = listIsEmpty
@@ -65,7 +65,7 @@ final class DetailPlaceholderViewController: UIViewController {
             #endif
         } : nil
         let words = Self.macWords(for: list)
-        HQEmptyState.styleSymbol(symbol, symbol: symbolName)
+        InkBotEmptyState.styleSymbol(symbol, symbol: symbolName)
         heading.text = words?.title
         detail.text = words?.detail
         detail.isHidden = false
@@ -146,7 +146,7 @@ final class DetailPlaceholderViewController: UIViewController {
         #if targetEnvironment(macCatalyst)
         if let drawn = list.flatMap(Self.drawnColour) { color = drawn }
         #endif
-        let next = color == nil || color == .clear ? HQPalette.panePage : color
+        let next = color == nil || color == .clear ? InkBotPalette.panePage : color
         if view.backgroundColor != next { view.backgroundColor = next }
     }
 
@@ -157,7 +157,7 @@ final class DetailPlaceholderViewController: UIViewController {
     /// Files and Changes beside them do.
     private static func drawnColour(of list: UIViewController) -> UIColor? {
         switch list {
-        case is TerminalViewController, is MarketplaceController: HQPalette.groupedPage
+        case is TerminalViewController, is MarketplaceController: InkBotPalette.groupedPage
         default: nil
         }
     }
@@ -183,7 +183,7 @@ final class DetailPlaceholderViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        if view.backgroundColor == nil { view.backgroundColor = HQPalette.panePage }
+        if view.backgroundColor == nil { view.backgroundColor = InkBotPalette.panePage }
         navigationItem.largeTitleDisplayMode = .never
         #if targetEnvironment(macCatalyst)
         clearBar()   // [mac-polish-1209] no grey band over the empty pane
@@ -197,16 +197,16 @@ final class DetailPlaceholderViewController: UIViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(listLaidOut), name: MacSidebar.neighbourMayChange, object: nil)
         #endif
 
-        // [design-study step 2] The one empty state's symbol, title, line and gaps (`HQEmptyState`), on every device.
-        HQEmptyState.styleSymbol(symbol, symbol: symbolName)
+        // [design-study step 2] The one empty state's symbol, title, line and gaps (`InkBotEmptyState`), on every device.
+        InkBotEmptyState.styleSymbol(symbol, symbol: symbolName)
         if heading.text == nil { heading.text = String(localized: "Nothing Selected") }   // [mac] `follow` may have named it already
-        HQEmptyState.styleTitle(heading)
+        InkBotEmptyState.styleTitle(heading)
         if detail.text == nil { detail.text = String(localized: "Choose an item from the list.") }
-        HQEmptyState.styleText(detail)
+        InkBotEmptyState.styleText(detail)
         detail.isHidden = listIsEmpty
 
         [symbol, heading, detail].forEach(stack.addArrangedSubview)
-        HQEmptyState.styleStack(stack, symbol: symbol)
+        InkBotEmptyState.styleStack(stack, symbol: symbol)
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isAccessibilityElement = true
@@ -271,9 +271,9 @@ final class DetailPlaceholderViewController: UIViewController {
     private lazy var measure = stack.widthAnchor.constraint(lessThanOrEqualToConstant: MacInset.emptyMeasure)
 
     @objc private func refreshFonts() {
-        HQEmptyState.styleSymbol(symbol, symbol: symbolName)
-        HQEmptyState.styleTitle(heading)
-        HQEmptyState.styleText(detail)
+        InkBotEmptyState.styleSymbol(symbol, symbol: symbolName)
+        InkBotEmptyState.styleTitle(heading)
+        InkBotEmptyState.styleText(detail)
         view.setNeedsLayout()
     }
 
@@ -281,6 +281,6 @@ final class DetailPlaceholderViewController: UIViewController {
         super.viewDidLayoutSubviews()
         guard DeviceWord.isMac else { return }
         if measure.constant != MacInset.emptyMeasure { measure.constant = MacInset.emptyMeasure }
-        hqPlaceMacEmptyTitle()   // a folded list's state (offline, no bots) level with the lists' own, at the measure
+        inkBotPlaceMacEmptyTitle()   // a folded list's state (offline, no bots) level with the lists' own, at the measure
     }
 }

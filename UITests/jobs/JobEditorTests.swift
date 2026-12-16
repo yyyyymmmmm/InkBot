@@ -38,11 +38,11 @@ class JobEditorCase: XCTestCase {
 
     @MainActor func launchSignedIn(_ arguments: [String] = [], environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQPagesHUDSeconds", "6"] + arguments
+        app.launchArguments = ["-InkBotPagesHUDSeconds", "6"] + arguments
         app.launchEnvironment = environment
         if !Self.freshThisRun {
             Self.freshThisRun = true
-            app.launchArguments += ["-HQDebugResetAccounts", "YES"]
+            app.launchArguments += ["-InkBotDebugResetAccounts", "YES"]
         }
         app.launch()
         // A Desktop Look skin may letter the tabs in capitals: match them whatever the case.
@@ -934,7 +934,7 @@ final class JobEditorTests: JobEditorCase {
         try account.control("/__fixture/job", ["set": ["id": "j-fail", "profile": "research", "last_run_at": earlier]])
         try account.control("/__fixture/job", ["set": ["id": "j-triage", "profile": "inbox", "last_status": "error",
                                                        "last_run_at": earlier]])
-        app = launchSignedIn(["-HQPagesReadOnly", "YES"])
+        app = launchSignedIn(["-InkBotPagesReadOnly", "YES"])
         openJobs()
         func shows(_ text: String, in row: XCUIElement) -> Bool {
             row.label.contains(text) || row.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
@@ -1118,7 +1118,7 @@ final class JobEditorTests: JobEditorCase {
 
     /// §4.5: read-only gateways retain local actions and the viewer, without any job writes.
     @MainActor func testJE14_ReadOnlyGateway() throws {
-        app = launchSignedIn(["-HQPagesReadOnly", "YES"])
+        app = launchSignedIn(["-InkBotPagesReadOnly", "YES"])
         openJobs()
         XCTAssertTrue(jobRow("research|j-fail").waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["jobs.new"].isEnabled, "+ is off")
@@ -1338,7 +1338,7 @@ final class JobEditorTests: JobEditorCase {
         app.terminate()
         for skin in ["catppuccin", "midnight"] {
             app = XCUIApplication()
-            app.launchArguments = ["-HQPagesHUDSeconds", "6", "-HQDebugSkin", skin, "-HQDebugDesktopLook", "YES"]
+            app.launchArguments = ["-InkBotPagesHUDSeconds", "6", "-InkBotDebugSkin", skin, "-InkBotDebugDesktopLook", "YES"]
             app.launch()
             // Desktop Look docks its own tab bar (`desktop-tab-bar`), with the tabs' ids.
             let jobs = app.buttons["tab-jobs"]
@@ -1373,7 +1373,7 @@ final class JobEditorTests: JobEditorCase {
         }
         // Leave the simulator on the standard look for whatever runs next.
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetTheme", "YES"]
+        app.launchArguments = ["-InkBotDebugResetTheme", "YES"]
         app.launch()
         XCTAssertTrue(app.tabButton(id: "tab-bots", label: "Bots").waitForExistence(timeout: 30), "the system tab bar is back")
         app.terminate()

@@ -4,7 +4,7 @@
 import SwiftUI
 import UIKit
 
-nonisolated struct HQFormMeasure {
+nonisolated struct InkBotFormMeasure {
     /// Space for a useful title and value, independent of unusually short current settings.
     static func inlineWidth(_ rows: [(String, String?)], font: UIFont, gap: CGFloat, minimum: CGFloat = 0) -> CGFloat {
         func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
@@ -32,8 +32,8 @@ private struct FormGroup: ViewModifier {
     @Environment(\.fontResolutionContext) private var context
 
     func body(content: Content) -> some View {
-        let font = Font.hq(.body).resolve(in: context).ctFont as UIFont
-        let width = HQFormMeasure.inlineWidth(rows, font: font, gap: dp(12), minimum: max(minimum, font.pointSize * 14))
+        let font = Font.inkBot(.body).resolve(in: context).ctFont as UIFont
+        let width = InkBotFormMeasure.inlineWidth(rows, font: font, gap: dp(12), minimum: max(minimum, font.pointSize * 14))
         content.environment(\.formInlineWidth, width)
     }
 }
@@ -41,13 +41,13 @@ private struct FormGroup: ViewModifier {
 extension View {
     /// Apply to a section of related settings. Each row compares the same requirement with
     /// its actual text column after icon and disclosure space are reserved.
-    func hqFormGroup(_ rows: [(String, String?)], minimum: CGFloat = 0) -> some View {
+    func inkBotFormGroup(_ rows: [(String, String?)], minimum: CGFloat = 0) -> some View {
         modifier(FormGroup(rows: rows, minimum: minimum))
     }
 }
 
 /// Only the words change arrangement. Keep the icon and the action outside this column.
-struct HQFormRow<Title: View>: View {
+struct InkBotFormRow<Title: View>: View {
     var value: String?
     var valueColor: Color?
     var valueFont: Font?
@@ -58,8 +58,8 @@ struct HQFormRow<Title: View>: View {
     var body: some View {
         Group {
             if let value, !value.isEmpty {
-                let detail = Text(value).font(valueFont ?? Font.hq(DeviceWord.isMac ? .body : .subheadline))
-                    .foregroundStyle(valueColor ?? Color.hqLabel2)
+                let detail = Text(value).font(valueFont ?? Font.inkBot(DeviceWord.isMac ? .body : .subheadline))
+                    .foregroundStyle(valueColor ?? Color.inkBotLabel2)
                     .allowsHitTesting(!controlSuppliesValue)
                     .accessibilityHidden(controlSuppliesValue)
                 ViewThatFits(in: .horizontal) {

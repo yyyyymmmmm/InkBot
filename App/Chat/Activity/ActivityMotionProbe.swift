@@ -1,7 +1,7 @@
 import UIKit
 
 #if DEBUG
-/// The UI tests' per-frame motion sampler (`-HQDebugMotionProbe YES`; docs/spec/1x-activity.md §16 checks 18 and 22).
+/// The UI tests' per-frame motion sampler (`-InkBotDebugMotionProbe YES`; docs/spec/1x-activity.md §16 checks 18 and 22).
 /// Screenshots can't show a jump or a bounce, so while the chat shows, every display frame reads each visible row's
 /// on-screen rectangle from its presentation layer (what is really drawn, transforms and animated offsets included) and
 /// keeps, since the last reset: how far any row moved from where it first stood (`still`), how much any row's height
@@ -36,8 +36,8 @@ final class ActivityMotionProbe: NSObject {
     private var gapRow: String?
     private var gapMax: CGFloat = 0
     private var lastText = ""
-    /// `-HQDebugMotionTrace YES`: every row's move printed per frame (for working out a failed check).
-    private let trace = UserDefaults.standard.bool(forKey: "HQDebugMotionTrace")
+    /// `-InkBotDebugMotionTrace YES`: every row's move printed per frame (for working out a failed check).
+    private let trace = UserDefaults.standard.bool(forKey: "InkBotDebugMotionTrace")
     // Phase observations are additive; lifetime metrics below remain unchanged.
     private lazy var phaseAudit = ActivityMotionPhaseAudit(controller: controller) { [weak self] line in
         self?.note(line)

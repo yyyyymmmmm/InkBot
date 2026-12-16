@@ -8,15 +8,15 @@ import UIKit
 enum KanbanTone {
     static func color(_ status: String) -> Color {
         switch status {
-        case "blocked": return .hqRed   // the theme's red, as the blocked alert beside it
-        case "triage": return .hqLabel3
-        case "todo": return .hqLabel2
+        case "blocked": return .inkBotRed   // the theme's red, as the blocked alert beside it
+        case "triage": return .inkBotLabel3
+        case "todo": return .inkBotLabel2
         case "scheduled": return Color(red: 0xAF / 255, green: 0x52 / 255, blue: 0xDE / 255)
-        case "ready": return .hqTintText
-        case "running": return .hqGreen
-        case "review": return .hqOrange
-        case "done": return .hqLabel3
-        default: return .hqLabel3
+        case "ready": return .inkBotTintText
+        case "running": return .inkBotGreen
+        case "review": return .inkBotOrange
+        case "done": return .inkBotLabel3
+        default: return .inkBotLabel3
         }
     }
 }
@@ -90,11 +90,11 @@ struct KanbanUnassignedAvatar: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
-            shape.fill(Color.hqFill3.opacity(0.4))
-            shape.strokeBorder(Color.hqLabel3.opacity(0.68), style: StrokeStyle(lineWidth: strokeWidth, dash: dash))
+            shape.fill(Color.inkBotFill3.opacity(0.4))
+            shape.strokeBorder(Color.inkBotLabel3.opacity(0.68), style: StrokeStyle(lineWidth: strokeWidth, dash: dash))
             Image(systemName: "person.fill")
-                .hqSymbolFont(max(9, (size * 0.44).rounded()), weight: .medium, cap: size * 0.55)
-                .foregroundStyle(Color.hqLabel3.opacity(0.8))
+                .inkBotSymbolFont(max(9, (size * 0.44).rounded()), weight: .medium, cap: size * 0.55)
+                .foregroundStyle(Color.inkBotLabel3.opacity(0.8))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -114,14 +114,14 @@ struct KanbanPriorityMark: View {
             Text("\(priority)")
                 .monospacedDigit()
         }
-        .font(Font.hq(compact ? .caption2 : .footnote, weight: .semibold))
-        .foregroundStyle(high ? Color.hqOrange : Color.hqLabel2)
+        .font(Font.inkBot(compact ? .caption2 : .footnote, weight: .semibold))
+        .foregroundStyle(high ? Color.inkBotOrange : Color.inkBotLabel2)
         .padding(.horizontal, compact ? dp(6) : dp(6))
         .padding(.vertical, compact ? dp(2) : dp(2))
         .background {
-            let radius = Theme.isDesktop ? HQShape.desktopRadius(.inline) : 5
+            let radius = Theme.isDesktop ? InkBotShape.desktopRadius(.inline) : 5
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(high ? Color.hqOrange.opacity(0.12) : Color.hqFill3.opacity(0.8))
+                .fill(high ? Color.inkBotOrange.opacity(0.12) : Color.inkBotFill3.opacity(0.8))
         }
         .fixedSize()
     }
@@ -134,7 +134,7 @@ struct KanbanRowView: View {
     static let side: CGFloat = 16, faceGap: CGFloat = 14
     /// Where the row's words start in its card: the hairline starts there too. On the Mac it follows the face as UI
     /// Scale grows it; the iPhone and iPad keep their 62.
-    static var textLeading: CGFloat { side + (DeviceWord.isMac ? HQFont.scaled(32) : 32) + faceGap }
+    static var textLeading: CGFloat { side + (DeviceWord.isMac ? InkBotFont.scaled(32) : 32) + faceGap }
 
     var body: some View {
         HStack(alignment: .top, spacing: Self.faceGap) {
@@ -142,8 +142,8 @@ struct KanbanRowView: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                     Text(row.title.isEmpty ? row.id : row.title)
-                        .font(Font.hq(.body, weight: .medium))
-                        .foregroundStyle(row.isDone ? Color.hqLabel.opacity(0.8) : Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .medium))
+                        .foregroundStyle(row.isDone ? Color.inkBotLabel.opacity(0.8) : Color.inkBotLabel)
                         .lineSpacing(1.5)
                         .lineLimit(typeSize.isAccessibilitySize ? 6 : 3)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,8 +151,8 @@ struct KanbanRowView: View {
                         HStack(spacing: dp(4)) {
                             if row.isDone {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(Font.hq(.caption2))
-                                    .foregroundStyle(Color.hqGreen.opacity(0.8))
+                                    .font(Font.inkBot(.caption2))
+                                    .foregroundStyle(Color.inkBotGreen.opacity(0.8))
                             }
                             edgeText(age)
                         }
@@ -169,11 +169,11 @@ struct KanbanRowView: View {
                             if let count = edgeComments {
                                 HStack(spacing: dp(4)) {
                                     Image(systemName: "bubble.left")
-                                        .font(Font.hq(.caption2, weight: .medium))
+                                        .font(Font.inkBot(.caption2, weight: .medium))
                                     Text("\(count)").monospacedDigit()
                                 }
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .fixedSize()
                             }
                         }
@@ -191,11 +191,11 @@ struct KanbanRowView: View {
     }
 
     @ViewBuilder private var face: some View {
-        let avatarSize = HQFont.scaled(32)
+        let avatarSize = InkBotFont.scaled(32)
         if let who = row.assignee {
             HeadImage(raw: row.head, profile: who, size: avatarSize)   // [ui-sizing] × UI Scale, as its title
         } else {
-            KanbanUnassignedAvatar(size: avatarSize, cornerRadius: HQShape.radius(8, .control), strokeWidth: 1.5, dash: [3, 3])
+            KanbanUnassignedAvatar(size: avatarSize, cornerRadius: InkBotShape.radius(8, .control), strokeWidth: 1.5, dash: [3, 3])
         }
     }
 
@@ -206,7 +206,7 @@ struct KanbanRowView: View {
     private var flowBits: [KanbanRowModel.Bit] { edged ? row.bits.filter { $0.edge == nil } : row.bits }
 
     private func edgeText(_ text: String) -> some View {
-        Text(text).font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel3).lineLimit(1).fixedSize()
+        Text(text).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel3).lineLimit(1).fixedSize()
     }
 
     /// Bits joined by " · ". The dot stays with the bit before it (a no-break space), so a bit that wraps starts its
@@ -219,22 +219,22 @@ struct KanbanRowView: View {
                 HStack(alignment: .center, spacing: dp(4)) {
                     if bit.alert {
                         Image(systemName: "exclamationmark.circle.fill")
-                            .font(Font.hq(.caption2))
-                            .foregroundStyle(Color.hqRed)
+                            .font(Font.inkBot(.caption2))
+                            .foregroundStyle(Color.inkBotRed)
                     } else if isRunBit {
                         Circle()
-                            .fill(Color.hqGreen)
+                            .fill(Color.inkBotGreen)
                             .frame(width: dp(6), height: dp(6))
                     }
                     HStack(alignment: .lastTextBaseline, spacing: 0) {
                         Text(bit.text)
                             .fixedSize(horizontal: false, vertical: true)
-                            .hqWeight(bit.alert ? .semibold : isRunBit ? .medium : .regular)
-                            .foregroundStyle(bit.alert ? Color.hqRed : isRunBit ? Color.hqGreen : Color.hqLabel2)
-                        if index < bits.count - 1 { Text("\u{00A0}·").foregroundStyle(Color.hqLabel3).layoutPriority(1) }
+                            .inkBotWeight(bit.alert ? .semibold : isRunBit ? .medium : .regular)
+                            .foregroundStyle(bit.alert ? Color.inkBotRed : isRunBit ? Color.inkBotGreen : Color.inkBotLabel2)
+                        if index < bits.count - 1 { Text("\u{00A0}·").foregroundStyle(Color.inkBotLabel3).layoutPriority(1) }
                     }
                 }
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
             }
             if !edged && row.priority > 0 {
                 KanbanPriorityMark(priority: row.priority, compact: false)
@@ -293,7 +293,7 @@ struct KanbanChipView: View {
     /// 36 pt at the standard sizes; at larger text the pill grows with its words (stress round 2: the text stood
     /// taller than the pill at the largest size). The chip row's layout uses the same number.
     static func height(for traits: UITraitCollection) -> CGFloat {
-        max(36, ceil(HQFont.preferred(.subheadline, compatibleWith: traits).lineHeight) + MacIdiom.pt(14))
+        max(36, ceil(InkBotFont.preferred(.subheadline, compatibleWith: traits).lineHeight) + MacIdiom.pt(14))
     }
 
     var body: some View {
@@ -301,18 +301,18 @@ struct KanbanChipView: View {
         let empty = count == 0 && !selected
         // [paper-pills] the picked chip is the solid accent or the soft pill; [paper-glass] in an ink skin the solid ink
         let solid = selected && (Theme.flatPills || Theme.inkIcons != nil)
-        let textColor: Color = solid ? Theme.pickedPillInk : selected ? .hqTintText : alert ? .hqRed : empty ? .hqLabel2 : .hqLabel
+        let textColor: Color = solid ? Theme.pickedPillInk : selected ? .inkBotTintText : alert ? .inkBotRed : empty ? .inkBotLabel2 : .inkBotLabel
         let dotColor: Color = solid ? Theme.pickedPillInk : KanbanTone.color(status).opacity(empty ? 0.45 : 1)
         HStack(spacing: dp(6)) {
             // [theme review] On the solid picked chip the dot takes the chip's own ink (a green dot vanished on a green accent).
             Circle().fill(dotColor).frame(width: dp(8), height: dp(8))
             Text(KanbanModel.label(status))
-                .font(Font.hq(.subheadline, weight: empty ? .regular : .semibold))
+                .font(Font.inkBot(.subheadline, weight: empty ? .regular : .semibold))
                 .foregroundStyle(textColor)
             Text("\(count)")
-                .font(Font.hq(.footnote, weight: selected || alert ? .semibold : .medium))
+                .font(Font.inkBot(.footnote, weight: selected || alert ? .semibold : .medium))
                 .monospacedDigit()
-                .foregroundStyle(solid ? Theme.pickedPillInk.opacity(0.8) : selected ? Color.hqTintText.opacity(0.92) : alert ? Color.hqRed : empty ? Color.hqLabel3 : Color.hqLabel2)
+                .foregroundStyle(solid ? Theme.pickedPillInk.opacity(0.8) : selected ? Color.inkBotTintText.opacity(0.92) : alert ? Color.inkBotRed : empty ? Color.inkBotLabel3 : Color.inkBotLabel2)
         }
         .lineLimit(1)
         .padding(.horizontal, dp(14))
@@ -333,40 +333,40 @@ private struct KanbanChipShape: ViewModifier {
 
     func body(content: Content) -> some View {
         if Theme.isDesktop {
-            let shape = RoundedRectangle(cornerRadius: HQShape.desktopRadius(.control), style: .continuous)
-            let fill: Color = selected ? Color(uiColor: HQPalette.cellPressed) : alert ? Color.hqRed.opacity(0.10) : .clear
-            let stroke: Color = selected ? Color.hqTintText : alert ? Color.hqRed.opacity(0.56) : Color.hqStroke.opacity(empty ? 0.65 : 1)
+            let shape = RoundedRectangle(cornerRadius: InkBotShape.desktopRadius(.control), style: .continuous)
+            let fill: Color = selected ? Color(uiColor: InkBotPalette.cellPressed) : alert ? Color.inkBotRed.opacity(0.10) : .clear
+            let stroke: Color = selected ? Color.inkBotTintText : alert ? Color.inkBotRed.opacity(0.56) : Color.inkBotStroke.opacity(empty ? 0.65 : 1)
             content
                 .background(fill, in: shape)
-                .overlay(shape.strokeBorder(stroke, lineWidth: HQShape.hairline))
-                .hqPointerFill(shape, on: !selected)
+                .overlay(shape.strokeBorder(stroke, lineWidth: InkBotShape.hairline))
+                .inkBotPointerFill(shape, on: !selected)
                 .contentShape(shape)
         } else if let paper = Theme.paperPills, paper != .glass {
             // [paper-pills] As every pill in a flat-pill skin (`Theme.PaperPills`).
-            let picked: Color = paper == .soft ? Color(uiColor: HQPalette.iconTile) : .hqTint
-            let rest: Color = alert ? Color.hqRed.opacity(0.10) : paper == .outlined ? Color(uiColor: HQPalette.card) : .clear
-            let stroke: Color = alert ? Color.hqRed.opacity(0.32) : Color.hqStroke
+            let picked: Color = paper == .soft ? Color(uiColor: InkBotPalette.iconTile) : .inkBotTint
+            let rest: Color = alert ? Color.inkBotRed.opacity(0.10) : paper == .outlined ? Color(uiColor: InkBotPalette.card) : .clear
+            let stroke: Color = alert ? Color.inkBotRed.opacity(0.32) : Color.inkBotStroke
             content
                 .background(Capsule().fill(selected ? picked : rest))
-                .overlay(Capsule().strokeBorder(stroke, lineWidth: selected ? 0 : (alert || paper == .outlined ? HQShape.hairline : 0)))
-                .hqPointerFill(Capsule(), on: !selected)
+                .overlay(Capsule().strokeBorder(stroke, lineWidth: selected ? 0 : (alert || paper == .outlined ? InkBotShape.hairline : 0)))
+                .inkBotPointerFill(Capsule(), on: !selected)
                 .contentShape(Capsule())
         } else {
             let fill: Color = selected
-                ? (Theme.inkIcons != nil ? Color.hqTint : Color.hqTint.opacity(0.18))
-                : alert ? Color.hqRed.opacity(0.12)
-                : empty ? Color.hqFill3.opacity(0.56)
-                : Color.hqFill3
+                ? (Theme.inkIcons != nil ? Color.inkBotTint : Color.inkBotTint.opacity(0.18))
+                : alert ? Color.inkBotRed.opacity(0.12)
+                : empty ? Color.inkBotFill3.opacity(0.56)
+                : Color.inkBotFill3
             let stroke: Color = selected
-                ? (Theme.inkIcons != nil ? .clear : Color.hqTint.opacity(0.32))
-                : alert ? Color.hqRed.opacity(0.32)
+                ? (Theme.inkIcons != nil ? .clear : Color.inkBotTint.opacity(0.32))
+                : alert ? Color.inkBotRed.opacity(0.32)
                 : empty ? .clear
-                : Color(uiColor: HQPalette.cardEdge)
+                : Color(uiColor: InkBotPalette.cardEdge)
             content
                 // [paper-glass] An ink skin's picked chip is the solid ink: its 16 % wash vanished on Paper's ink.
                 .background(Capsule().fill(fill))
-                .overlay(Capsule().strokeBorder(stroke, lineWidth: HQShape.hairline))
-                .hqPointerFill(Capsule(), on: !selected)
+                .overlay(Capsule().strokeBorder(stroke, lineWidth: InkBotShape.hairline))
+                .inkBotPointerFill(Capsule(), on: !selected)
                 .contentShape(Capsule())
         }
     }
@@ -383,17 +383,17 @@ struct KanbanEmptyView: View {
     var top: CGFloat = dp(40)
 
     var body: some View {
-        // [design-study step 2] The one empty state (`HQEmptyStateView`), with the board's own picture for its symbol.
-        HQEmptyStateView(symbol: nil, title: title, text: help, placement: .inline) {
+        // [design-study step 2] The one empty state (`InkBotEmptyStateView`), with the board's own picture for its symbol.
+        InkBotEmptyStateView(symbol: nil, title: title, text: help, placement: .inline) {
             if let newTask, query.isEmpty {
                 Button("New Task…", action: newTask)
-                    .hqEmptyActionButtonStyle(glass: true)   // [mac] Stress test 2026-10-28 #55 (round 6): the plain push button on the Mac
+                    .inkBotEmptyActionButtonStyle(glass: true)   // [mac] Stress test 2026-10-28 #55 (round 6): the plain push button on the Mac
                     .accessibilityIdentifier("kanban.empty.new")
             }
         }
         .picture(PagesTabIcons.kanban)
         .frame(maxWidth: DeviceWord.isMac ? MacInset.emptyMeasure : 320)
-        .hqPictureBacking()   // [backdrop-cards]
+        .inkBotPictureBacking()   // [backdrop-cards]
         .frame(maxWidth: .infinity)
         .padding(.top, top)
         .padding(.bottom, dp(40))
@@ -421,22 +421,22 @@ struct KanbanStatusView: View {
 
     var body: some View {
         if let error {
-            let shape = RoundedRectangle(cornerRadius: HQShape.radius(18, .card), style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: InkBotShape.radius(18, .card), style: .continuous)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: dp(12)) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(Font.hq(.body))
-                        .foregroundStyle(Color.hqOrange)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotOrange)
                         .padding(.top, 1)
                     VStack(alignment: .leading, spacing: dp(4)) {
                         Text("Couldn’t Load the Board")
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         // The gateway's own reason, in the card: a fixed red "Check your connection" sat over it for an
                         // auth or server error too, and the reason hung below the card in an overlay that took no room.
                         Text(error)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineSpacing(1.5)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -451,12 +451,12 @@ struct KanbanStatusView: View {
                             ProgressView().controlSize(.small)
                         } else {
                             Image(systemName: "arrow.clockwise")
-                                .font(Font.hq(.footnote, weight: .semibold))
+                                .font(Font.inkBot(.footnote, weight: .semibold))
                         }
                         Text(retrying ? String(localized: "Trying…") : String(localized: "Try Again"))
-                            .font(Font.hq(.subheadline, weight: .semibold))
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
                     }
-                    .foregroundStyle(Color.hqTintText)
+                    .foregroundStyle(Color.inkBotTintText)
                     .padding(.vertical, dp(12))
                     .padding(.horizontal, dp(16))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -465,8 +465,8 @@ struct KanbanStatusView: View {
                 .buttonStyle(.plain)
                 .disabled(retrying)
             }
-            .background(shape.fill(Theme.isDesktop ? Color.hqGroupedCard : Color(uiColor: HQPalette.card)))
-            .overlay(shape.strokeBorder(Color(uiColor: Theme.isDesktop ? UIColor(Color.hqStroke) : HQPalette.cardEdge), lineWidth: HQShape.hairline))
+            .background(shape.fill(Theme.isDesktop ? Color.inkBotGroupedCard : Color(uiColor: InkBotPalette.card)))
+            .overlay(shape.strokeBorder(Color(uiColor: Theme.isDesktop ? UIColor(Color.inkBotStroke) : InkBotPalette.cardEdge), lineWidth: InkBotShape.hairline))
             .frame(maxWidth: DeviceWord.isMac ? dp(480) : .infinity)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, ListGutter.side)
@@ -476,10 +476,10 @@ struct KanbanStatusView: View {
             HStack(spacing: dp(10)) {
                 ProgressView()
                 Text("Loading…")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
-            .hqPictureBacking(capsule: true)   // [backdrop-cards]
+            .inkBotPictureBacking(capsule: true)   // [backdrop-cards]
             .frame(maxWidth: .infinity)
             .padding(.vertical, dp(40))
         }

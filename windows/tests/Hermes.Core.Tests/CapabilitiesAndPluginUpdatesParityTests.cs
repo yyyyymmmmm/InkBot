@@ -70,13 +70,13 @@ public class CapabilitiesAndPluginUpdatesParityTests
     [Fact]
     public void AddOnChangesIdentifiesHQPluginsAndDisplayMetadata()
     {
-        Assert.True(AddOnChanges.IsHQPlugin("hermes-hq-push"));
-        Assert.True(AddOnChanges.IsHQPlugin("hermes-hq-browser"));
-        Assert.True(AddOnChanges.IsHQPlugin("hermes-hq-proactive"));
-        Assert.True(AddOnChanges.IsHQPlugin("  HERMES-HQ-FUTURE  "));
-        Assert.False(AddOnChanges.IsHQPlugin("web-clipper"));
-        Assert.False(AddOnChanges.IsHQPlugin(""));
-        Assert.False(AddOnChanges.IsHQPlugin(null));
+        Assert.True(AddOnChanges.IsInkBotPlugin("hermes-hq-push"));
+        Assert.True(AddOnChanges.IsInkBotPlugin("hermes-hq-browser"));
+        Assert.True(AddOnChanges.IsInkBotPlugin("hermes-hq-proactive"));
+        Assert.True(AddOnChanges.IsInkBotPlugin("  HERMES-HQ-FUTURE  "));
+        Assert.False(AddOnChanges.IsInkBotPlugin("web-clipper"));
+        Assert.False(AddOnChanges.IsInkBotPlugin(""));
+        Assert.False(AddOnChanges.IsInkBotPlugin(null));
 
         Assert.Equal("Hermes HQ Add-on", AddOnChanges.DisplayTitle("hermes-hq-push"));
         Assert.Equal("Browser Add-on", AddOnChanges.DisplayTitle("hermes-hq-browser"));

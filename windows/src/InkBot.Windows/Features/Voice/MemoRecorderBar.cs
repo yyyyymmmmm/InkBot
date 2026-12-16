@@ -234,8 +234,8 @@ public sealed class MemoRecorderBar : UserControl
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(12, 8, 12, 8),
             BorderThickness = new Thickness(1),
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             Child = root,
         };
     }

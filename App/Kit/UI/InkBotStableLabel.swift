@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-struct HQStableLabel: View {
+struct InkBotStableLabel: View {
     var active: String
     var candidates: [String]
     var alignment: Alignment = .center

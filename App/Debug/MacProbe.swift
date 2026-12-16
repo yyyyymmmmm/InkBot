@@ -1,5 +1,5 @@
-// [Mac AAA 2026-11-16] DEBUG: `-HQDebugProbe http://127.0.0.1:<port>` (with `-HQDebugMacShots <name>` and a long
-// `-HQDebugMacShotsWait`): while a held tour waits, the app asks that address for one command at a time (GET /next)
+// [Mac AAA 2026-11-16] DEBUG: `-InkBotDebugProbe http://127.0.0.1:<port>` (with `-InkBotDebugMacShots <name>` and a long
+// `-InkBotDebugMacShotsWait`): while a held tour waits, the app asks that address for one command at a time (GET /next)
 // and answers each with a file sent where the tour's pictures go (`MacShots.post`), then GET /done. It lets a script
 // check what the photo tours cannot: the menu bar's enabled state, where the keyboard focus is, which controls on
 // screen have no hover, no tip or no VoiceOver name (a census), the cursor, while the script presses keys and moves a
@@ -17,7 +17,7 @@
 //                   marked row is in view), the Terminal's tabs
 //   shortcuts <name> Help › Keyboard Shortcuts' sections and rows, as the sheet would list them now
 //   tap <name> <label> what a click on that control or table row does (its own action, the row's selection)
-//   set <key> <value> a launch default changed while the app runs (`HQDebugTypeToChat insert`; "-" removes it)
+//   set <key> <value> a launch default changed while the app runs (`InkBotDebugTypeToChat insert`; "-" removes it)
 //   quit            ends the app (the tour's wait is long)
 
 #if DEBUG && targetEnvironment(macCatalyst)
@@ -27,8 +27,8 @@ import UIKit
     private static var started = false
 
     static func startIfAsked(_ window: UIWindow) {
-        guard !started, let base = UserDefaults.standard.string(forKey: "HQDebugProbe").flatMap(URL.init(string:)),
-              let name = UserDefaults.standard.string(forKey: "HQDebugMacShots") else { return }
+        guard !started, let base = UserDefaults.standard.string(forKey: "InkBotDebugProbe").flatMap(URL.init(string:)),
+              let name = UserDefaults.standard.string(forKey: "InkBotDebugMacShots") else { return }
         started = true
         let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "mac-shots")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -511,8 +511,8 @@ import UIKit
     private static func keys() -> String {
         var out = ""
         guard let root = KeyCommands.root else { return "no main page\n" }
-        let first = root.view.window?.hqFirstResponder
-        out += "main window AppKit key: \(root.view.window?.hqIsAppKitKey == true)\n"
+        let first = root.view.window?.inkBotFirstResponder
+        out += "main window AppKit key: \(root.view.window?.inkBotIsAppKitKey == true)\n"
         out += "first responder: \(first.map { String(describing: type(of: $0)) } ?? "none")\n"
         out += "presented: \(KeyCommands.presented(root).map { String(describing: type(of: $0)) } ?? "none")\n"
         if let chat = root.chatOnShow {

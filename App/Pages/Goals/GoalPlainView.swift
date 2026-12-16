@@ -12,7 +12,7 @@ struct GoalPlainView: View {
     @FocusState private var focus: Field?
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title3) private var textRing: CGFloat = 24
-    private var ringSize: CGFloat { HQFont.scaled(textRing) }
+    private var ringSize: CGFloat { InkBotFont.scaled(textRing) }
     /// [goals step 2] A row's words and what stands at its end ("48 days left", Update, a milestone's date): side by side,
     /// and at the accessibility sizes one under the other, so neither is cut ("By W…") or squeezed to a letter a line.
     private var rowLine: AnyLayout {
@@ -26,7 +26,7 @@ struct GoalPlainView: View {
             if let goal = model.goal {
                 content(goal)
             } else {
-                HStack(spacing: dp(8)) { ProgressView(); Text("Loading…").foregroundStyle(Color.hqLabel2) }
+                HStack(spacing: dp(8)) { ProgressView(); Text("Loading…").foregroundStyle(Color.inkBotLabel2) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -34,23 +34,23 @@ struct GoalPlainView: View {
         .overlay(alignment: .top) {
             if let notice = model.notice {
                 Text(notice)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, dp(14)).padding(.vertical, dp(8))
-                    .hqGlassEffect(in: .capsule)
+                    .inkBotGlassEffect(in: .capsule)
                     .padding(.top, dp(6))
                     .padding(.horizontal, dp(24))
                     .transition(.opacity)
                     .accessibilityIdentifier("goal.notice")
             }
         }
-        .animation(.easeInOut(duration: HQMotion.fade), value: model.notice)   // motion-ok: the notice fades (opacity transition)
+        .animation(.easeInOut(duration: InkBotMotion.fade), value: model.notice)   // motion-ok: the notice fades (opacity transition)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 if focus != nil {
                     Spacer()
                     Button("Done") { PagesHaptics.selection(); focus = nil }
-                        .font(Font.hq(.body, weight: .semibold))
+                        .font(Font.inkBot(.body, weight: .semibold))
                         .accessibilityIdentifier("goal.edit-done")
                 }
             }
@@ -77,7 +77,7 @@ struct GoalPlainView: View {
                     quietWords(goal)
                     if model.gone {
                         TaskGridRow(last: true, topLine: true) { Image(systemName: "trash") } text: {
-                            Text("This goal was deleted.").foregroundStyle(Color.hqLabel2)
+                            Text("This goal was deleted.").foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     planAsk(goal)
@@ -136,12 +136,12 @@ struct GoalPlainView: View {
         if model.store.goalBotsSupported, model.hasBots, GoalBots.whoLine(goal, botName: model.botName) == nil {
             Button { model.openTeam() } label: {
                 TaskGridRow {
-                    Image(systemName: "person").foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "person").foregroundStyle(Color.inkBotLabel2)
                 } text: {
                     rowLine {
-                        Text(GoalBots.justMe).foregroundStyle(Color.hqLabel).lineLimit(1)
+                        Text(GoalBots.justMe).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                        Text("Add Bots").font(Font.hq(.subheadline, weight: .medium)).foregroundStyle(Color.hqTintText).lineLimit(1)
+                        Text("Add Bots").font(Font.inkBot(.subheadline, weight: .medium)).foregroundStyle(Color.inkBotTintText).lineLimit(1)
                             .accessibilityIdentifier("goal.who.add")
                     }
                 }
@@ -158,21 +158,21 @@ struct GoalPlainView: View {
         } else if model.store.goalBotsSupported, let line = GoalBots.whoLine(goal, botName: model.botName) {
             Button { model.openTeam() } label: {
                 TaskGridRow {
-                    Image(systemName: "person").foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "person").foregroundStyle(Color.inkBotLabel2)
                 } text: {
                     rowLine {
                         HStack(spacing: dp(6)) {
                             if let lead = goal.lead {
                                 HeadImage(raw: model.head(lead), profile: lead, size: dp(20)).frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
                             }
-                            Text(line).foregroundStyle(Color.hqLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                            Text(line).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             ForEach(goal.lead == nil ? Array(goal.helpers.dropFirst()) : goal.helpers, id: \.self) { helper in
                                 HeadImage(raw: model.head(helper), profile: helper, size: dp(20)).frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
                             }
                         }
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         if goal.lead != nil, goal.review != nil {
-                            Text(GoalBots.reviewWords(goal.review)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                            Text(GoalBots.reviewWords(goal.review)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                         }
                     }
                 }
@@ -198,9 +198,9 @@ struct GoalPlainView: View {
                     if let by {
                         HeadImage(raw: model.head(by), profile: by, size: dp(16)).frame(width: dp(16), height: dp(16)).accessibilityHidden(true)
                     }
-                    (Text(model.botName(by)).hqWeight(.semibold, in: .footnote).foregroundStyle(Color.hqLabel)
-                     + Text(GoalBots.standsWhen(stands, now: Date()).map { " · \($0)" } ?? "").foregroundStyle(Color.hqLabel2))
-                        .font(Font.hq(.footnote))
+                    (Text(model.botName(by)).inkBotWeight(.semibold, in: .footnote).foregroundStyle(Color.inkBotLabel)
+                     + Text(GoalBots.standsWhen(stands, now: Date()).map { " · \($0)" } ?? "").foregroundStyle(Color.inkBotLabel2))
+                        .font(Font.inkBot(.footnote))
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     if model.offersGoalPage {
@@ -210,8 +210,8 @@ struct GoalPlainView: View {
                                 Text("Page ›")
                             }
                         }
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTintText)
                         .buttonStyle(.plain)
                         .frame(minHeight: dp(30))
                         .contentShape(Rectangle().inset(by: -8))
@@ -221,14 +221,14 @@ struct GoalPlainView: View {
                     }
                 }
                 Text(stands.text)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("goal.stands.text")
                 if !stands.next.isEmpty {
-                    (Text("Next: ").hqWeight(.semibold, in: .footnote) + Text(stands.next))
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel)
+                    (Text("Next: ").inkBotWeight(.semibold, in: .footnote) + Text(stands.next))
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -279,7 +279,7 @@ struct GoalPlainView: View {
         } text: {
             if model.editingTitle {
                 TextField("Goal", text: $model.titleDraft, axis: .vertical)
-                    .font(Font.hqSystem(.title3, design: .default, weight: .semibold))
+                    .font(Font.inkBotSystem(.title3, design: .default, weight: .semibold))
                     .lineLimit(1...4)
                     .focused($focus, equals: .title)
                     .submitLabel(.done)
@@ -290,8 +290,8 @@ struct GoalPlainView: View {
                     .accessibilityIdentifier("goal.title.field")
             } else {
                 Text(goal.title.isEmpty ? String(localized: "Untitled Goal") : goal.title)
-                    .font(Font.hqSystem(.title3, design: .default, weight: .semibold))
-                    .foregroundStyle(goal.state == .active ? Color.hqLabel : Color.hqLabel2)
+                    .font(Font.inkBotSystem(.title3, design: .default, weight: .semibold))
+                    .foregroundStyle(goal.state == .active ? Color.inkBotLabel : Color.inkBotLabel2)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 4)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, dp(4))
@@ -314,16 +314,16 @@ struct GoalPlainView: View {
         if let line = GoalViews.statusLine(goal, now: Date()) {
             let symbol = switch goal.state { case .paused: "pause.circle"; case .achieved: "checkmark.seal"; default: "wind" }
             TaskGridRow {
-                Image(systemName: symbol).foregroundStyle(goal.state == .achieved ? Color(uiColor: TodoInk.ready) : Color.hqLabel2)
+                Image(systemName: symbol).foregroundStyle(goal.state == .achieved ? Color(uiColor: TodoInk.ready) : Color.inkBotLabel2)
             } text: {
                 rowLine {
-                    Text(line).foregroundStyle(Color.hqLabel2).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    Text(line).foregroundStyle(Color.inkBotLabel2).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .accessibilityIdentifier("goal.status")
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     if goal.state == .paused, !model.gone {
                         Button("Resume") { model.setStatus(.active) }
-                            .font(Font.hq(.footnote, weight: .medium))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.footnote, weight: .medium))
+                            .foregroundStyle(Color.inkBotTintText)
                             .buttonStyle(.plain)
                             .frame(minHeight: dp(32))
                             .contentShape(Rectangle().inset(by: -8))
@@ -340,7 +340,7 @@ struct GoalPlainView: View {
         if let measure = goal.measure {
             let words = GoalViews.measureWords(measure, unit: true)
             TaskGridRow {
-                Image(systemName: "flag").foregroundStyle(Color.hqLabel2)
+                Image(systemName: "flag").foregroundStyle(Color.inkBotLabel2)
             } text: {
                 rowLine {
                     Menu {
@@ -348,7 +348,7 @@ struct GoalPlainView: View {
                         Button("Edit Number…", systemImage: "slider.horizontal.3") { model.editNumber() }
                         Button("Remove Number", systemImage: "minus.circle", role: .destructive) { model.removeNumber() }
                     } label: {
-                        Text(words).foregroundStyle(Color.hqLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        Text(words).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -360,8 +360,8 @@ struct GoalPlainView: View {
                     if model.store.goalBotsSupported, let source = GoalBots.sourceWords(measure, now: Date(), botName: model.botName) {
                         // [goals step 3] A bot reads it: where from and when, in place of Update (a tap still sets it).
                         Button(source) { model.updateNumber() }
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                             .buttonStyle(.plain)
                             .frame(minHeight: dp(32))
@@ -372,8 +372,8 @@ struct GoalPlainView: View {
                             .accessibilityIdentifier("goal.number.source")
                     } else if goal.state == .active || goal.state == .paused {   // a finished goal's number is history
                         Button("Update") { model.updateNumber() }
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .buttonStyle(.plain)
                             .frame(minHeight: dp(32))
                             .contentShape(Rectangle().inset(by: -8))
@@ -396,14 +396,14 @@ struct GoalPlainView: View {
                 Button("No Date", systemImage: "minus.circle", role: .destructive) { model.setDue(nil) }
             } label: {
                 TaskGridRow {
-                    Image(systemName: "calendar").foregroundStyle(late ? Color.hqRed : Color.hqLabel2)
+                    Image(systemName: "calendar").foregroundStyle(late ? Color.inkBotRed : Color.inkBotLabel2)
                 } text: {
                     rowLine {
-                        Text(words).foregroundStyle(Color.hqLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        Text(words).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         if let left {
-                            Text(left).font(Font.hq(.footnote)).foregroundStyle(late ? Color.hqRed : Color.hqLabel2)
+                            Text(left).font(Font.inkBot(.footnote)).foregroundStyle(late ? Color.inkBotRed : Color.inkBotLabel2)
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         }
                     }
@@ -421,7 +421,7 @@ struct GoalPlainView: View {
     @ViewBuilder private func whyRow(_ goal: Goal) -> some View {
         if model.editingWhy || !goal.why.isEmpty {
             TaskGridRow(last: true) {
-                Image(systemName: "text.alignleft").foregroundStyle(Color.hqLabel2)
+                Image(systemName: "text.alignleft").foregroundStyle(Color.inkBotLabel2)
             } text: {
                 if model.editingWhy {
                     TextField("Why It Matters", text: $model.whyDraft, axis: .vertical)
@@ -435,7 +435,7 @@ struct GoalPlainView: View {
                         .accessibilityIdentifier("goal.why.field")
                 } else {
                     Text(goal.why)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, dp(8))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -460,7 +460,7 @@ struct GoalPlainView: View {
         return VStack(alignment: .leading, spacing: dp(6)) {
             GoalProgressBar(fraction: fraction, even: even, color: goal.state == .active || goal.state == .achieved ? goal.tint : .gray)
             barWords(line, pace: pace)
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -477,11 +477,11 @@ struct GoalPlainView: View {
         guard let pace, case .behind = pace else {
             if let pace, line.hasSuffix(pace.words) {
                 let head = String(line.dropLast(pace.words.count))
-                return Text("\(Text(head).foregroundStyle(Color.hqLabel2))\(Text(pace.words).foregroundStyle(pace.tone.ink))")
+                return Text("\(Text(head).foregroundStyle(Color.inkBotLabel2))\(Text(pace.words).foregroundStyle(pace.tone.ink))")
             }
-            return Text(line).foregroundStyle(Color.hqLabel2)
+            return Text(line).foregroundStyle(Color.inkBotLabel2)
         }
-        return Text(line).foregroundStyle(Color.hqLabel2)
+        return Text(line).foregroundStyle(Color.inkBotLabel2)
     }
 
     /// What is not set yet, one line: + Number, + Date, + Why (and + Milestones on a goal with none: the way to its
@@ -520,8 +520,8 @@ struct GoalPlainView: View {
             action()
         } label: {
             Text(words)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .frame(minHeight: dp(32))
                 .contentShape(Rectangle())
@@ -543,20 +543,20 @@ struct GoalPlainView: View {
             VStack(alignment: .leading, spacing: dp(10)) {
                 if GoalViews.barLine(goal, tasks: model.tasks, now: Date()) != "No plan yet" {
                     Text("No Plan Yet")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("goal.no-plan")
                 }
                 Button { model.askForPlan() } label: {
                     HStack(spacing: dp(8)) {
                         HeadImage(raw: model.head(lead), profile: lead, size: dp(20)).frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
-                        Text(words).font(Font.hq(.subheadline, weight: .semibold)).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        Text(words).font(Font.inkBot(.subheadline, weight: .semibold)).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
-                    .foregroundStyle(Color.hqOnTintFill)
+                    .foregroundStyle(Color.inkBotOnTintFill)
                     .padding(.horizontal, dp(14))
                     .frame(minHeight: dp(40))
-                    .background(Capsule().fill(Color.hqTintFill))
+                    .background(Capsule().fill(Color.inkBotTintFill))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -597,8 +597,8 @@ struct GoalPlainView: View {
             model.addingMilestone = true
         } label: {
             Image(systemName: "plus")
-                .font(Font.hq(.callout))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.callout))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: dp(32), minHeight: dp(32))
                 .contentShape(Rectangle())
         }
@@ -609,7 +609,7 @@ struct GoalPlainView: View {
 
     private func milestoneField(proxy: ScrollViewProxy) -> some View {
         TaskGridRow(last: true) {
-            Image(systemName: "square").font(Font.hq(.title3, weight: .light)).foregroundStyle(Color.hqLabel3)
+            Image(systemName: "square").font(Font.inkBot(.title3, weight: .light)).foregroundStyle(Color.inkBotLabel3)
         } text: {
             TextField("Milestone", text: $model.newMilestone)
                 .focused($focus, equals: .milestone)
@@ -620,7 +620,7 @@ struct GoalPlainView: View {
                 .accessibilityIdentifier("goal.milestones.field")
         }
         .id("goal.milestones.field")
-        .onAppear { DispatchQueue.main.async { HQMotion.withAnimation(.snappy) { proxy.scrollTo("goal.milestones.field", anchor: .bottom) } } }
+        .onAppear { DispatchQueue.main.async { InkBotMotion.withAnimation(.snappy) { proxy.scrollTo("goal.milestones.field", anchor: .bottom) } } }
     }
 
     /// One line: a square box (a task's is round), its name, and at the end its date and "1 of 4". The open one has its
@@ -636,8 +636,8 @@ struct GoalPlainView: View {
         TaskGridRow(last: last && !open) {
             Button { model.toggleMilestone(milestone) } label: {
                 Image(systemName: milestone.done ? "checkmark.square.fill" : "square")
-                    .font(Font.hq(.title3, weight: .light))
-                    .foregroundStyle(milestone.done ? Color.hqLabel3 : Color.hqLabel2)
+                    .font(Font.inkBot(.title3, weight: .light))
+                    .foregroundStyle(milestone.done ? Color.inkBotLabel3 : Color.inkBotLabel2)
                     .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.plain)
@@ -649,14 +649,14 @@ struct GoalPlainView: View {
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(2)))
                                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(8)))) {
                 Text(milestone.title)
-                    .font(Font.hq(.callout, weight: milestone.done ? .regular : .semibold))
-                    .foregroundStyle(milestone.done ? Color.hqLabel3 : Color.hqLabel)
-                    .strikethrough(milestone.done, color: Color.hqLabel3)
+                    .font(Font.inkBot(.callout, weight: milestone.done ? .regular : .semibold))
+                    .foregroundStyle(milestone.done ? Color.inkBotLabel3 : Color.inkBotLabel)
+                    .strikethrough(milestone.done, color: Color.inkBotLabel3)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !detail.isEmpty {
-                    Text(detail).font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                    Text(detail).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
@@ -752,7 +752,7 @@ struct GoalPlainView: View {
         Group {
             if model.adding == spot {
                 TaskGridRow(last: last) {
-                    Image(systemName: "circle").font(Font.hq(.title3, weight: .light)).foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "circle").font(Font.inkBot(.title3, weight: .light)).foregroundStyle(Color.inkBotLabel3)
                 } text: {
                     TextField("Add a Task", text: $model.newTask)
                         .focused($focus, equals: .task)
@@ -763,16 +763,16 @@ struct GoalPlainView: View {
                         .accessibilityIdentifier("goal.add-task.field")
                 }
                 .id(id)
-                .onAppear { DispatchQueue.main.async { HQMotion.withAnimation(.snappy) { proxy.scrollTo(id, anchor: .bottom) } } }
+                .onAppear { DispatchQueue.main.async { InkBotMotion.withAnimation(.snappy) { proxy.scrollTo(id, anchor: .bottom) } } }
             } else {
                 Button {
                     PagesHaptics.selection()
                     model.adding = spot
                 } label: {
                     TaskGridRow(last: last) {
-                        Image(systemName: "plus").foregroundStyle(Color.hqTintText)
+                        Image(systemName: "plus").foregroundStyle(Color.inkBotTintText)
                     } text: {
-                        Text("Add a Task").foregroundStyle(Color.hqTintText)
+                        Text("Add a Task").foregroundStyle(Color.inkBotTintText)
                     }
                 }
                 .buttonStyle(.plain)

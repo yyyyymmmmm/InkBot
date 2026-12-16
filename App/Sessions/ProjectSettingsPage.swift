@@ -65,9 +65,9 @@ struct ProjectSettingsPage: View {
             notifications
             if !isHome { newChats }
             iconGuide
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .settingsList()
-        .hqMacSettingsRows()
+        .inkBotMacSettingsRows()
         .accessibilityIdentifier("sessions.projectSettings")
         .onAppear { tick += 1 }
         .task {
@@ -87,7 +87,7 @@ struct ProjectSettingsPage: View {
             Section {
                 Toggle("Keep Chats in This Project", isOn: bound({ store.isProjectKept(project) }) { store.setProjectKept(project, $0) })
                     .accessibilityIdentifier("sessions.projectSettings.keep")
-            } header: { HQSectionLabel { Text("Chats") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Chats") } } footer: { InkBotSectionFooter {
                 Text("Its chats leave Recent and Pinned. Chats that need you still show in New for You. To keep a shortcut under a bot, choose Show Under in the chat’s menu.")
             } }
         }
@@ -95,7 +95,7 @@ struct ProjectSettingsPage: View {
             Toggle("Pins Stay in Project", isOn: bound({ store.isProjectPinsLocal(project) }) { store.setProjectPinsLocal(project, $0) })
                 .accessibilityHint("Pinning a chat here pins it in this project only, not in your other lists")
                 .accessibilityIdentifier("sessions.projectPage.localPins")
-        } header: { if isHome { HQSectionLabel { Text("Chats") } } } footer: { HQSectionFooter {
+        } header: { if isHome { InkBotSectionLabel { Text("Chats") } } } footer: { InkBotSectionFooter {
             Text("Pinning a chat on this page pins it here only.")
         } }
         Section {
@@ -117,7 +117,7 @@ struct ProjectSettingsPage: View {
                 })
                 .accessibilityIdentifier("sessions.projectSettings.autoDoneMerged")
             }
-        } footer: { HQSectionFooter { Text("Only on this page. Nothing is archived.") } }
+        } footer: { InkBotSectionFooter { Text("Only on this page. Nothing is archived.") } }
     }
 
     // MARK: Coding
@@ -131,23 +131,23 @@ struct ProjectSettingsPage: View {
                 let needsLink = repo == nil && store.prAutoLinkFailed.contains(project)
                 Button(action: onRepository) {
                     HStack(spacing: dp(8)) {
-                        Text("Repository").foregroundStyle(Color.hqLabel)
+                        Text("Repository").foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 12)
                         Text(repo.map { SessionStore.folderName($0.path) } ?? String(localized: "Not Linked"))
-                            .foregroundStyle(needsLink ? Color.hqOrange : Color.hqLabel2)
+                            .foregroundStyle(needsLink ? Color.inkBotOrange : Color.inkBotLabel2)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         SettingsChevron()
                     }
                     .contentShape(Rectangle())
-                    .hqMacRowHover()
+                    .inkBotMacRowHover()
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("sessions.projectSettings.repository")
             }
-        } header: { HQSectionLabel { Text("Coding") } } footer: { HQSectionFooter {
+        } header: { InkBotSectionLabel { Text("Coding") } } footer: { InkBotSectionFooter {
             Text("Shows pull request status, checks, and diff size on this project’s chats.")
         } }
     }
@@ -161,7 +161,7 @@ struct ProjectSettingsPage: View {
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("sessions.projectSettings.notify")
-        } header: { HQSectionLabel { Text("Notifications") } } footer: { HQSectionFooter {
+        } header: { InkBotSectionLabel { Text("Notifications") } } footer: { InkBotSectionFooter {
             Text("Approval requests and questions always notify you. New chats are included once this \(DeviceWord.name) has seen them.")
         } }
     }
@@ -227,7 +227,7 @@ struct ProjectSettingsPage: View {
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("sessions.projectSettings.reasoning")
-        } header: { HQSectionLabel { Text("New Chats") } } footer: { HQSectionFooter {
+        } header: { InkBotSectionLabel { Text("New Chats") } } footer: { InkBotSectionFooter {
             Text(Self.newChatsFooter(bot: bot?.name, loaded: modelsLoaded, any: !providers.isEmpty))
         } }
     }
@@ -267,18 +267,18 @@ struct ProjectSettingsPage: View {
                 Button(action: onLook) {
                     HStack(spacing: dp(12)) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: HQShape.radius(10, .control), style: .continuous)
-                                .fill(colour.map { $0.opacity(current.emoji != nil ? 0.24 : 0.16) } ?? Color.hqFill3)
-                                .frame(width: HQFont.scaled(36), height: HQFont.scaled(36))
+                            RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous)
+                                .fill(colour.map { $0.opacity(current.emoji != nil ? 0.24 : 0.16) } ?? Color.inkBotFill3)
+                                .frame(width: InkBotFont.scaled(36), height: InkBotFont.scaled(36))
                             ProjectLookMark(look: current, size: 19, defaultFilled: false)
                         }
                         VStack(alignment: .leading, spacing: dp(2)) {
                             Text("Icon & Color")
-                                .font(Font.hq(.body, weight: .medium))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.body, weight: .medium))
+                                .foregroundStyle(Color.inkBotLabel)
                             Text(current.summaryLabel)
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 8)
@@ -286,7 +286,7 @@ struct ProjectSettingsPage: View {
                     }
                     .padding(.vertical, dp(2))
                     .contentShape(Rectangle())
-                    .hqMacRowHover()
+                    .inkBotMacRowHover()
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
@@ -297,6 +297,6 @@ struct ProjectSettingsPage: View {
                 Toggle("Show Branch on Rows", isOn: bound({ store.isProjectBranchRows(project) }) { store.setProjectBranchRows(project, $0) })
                     .accessibilityIdentifier("sessions.projectSettings.branchRows")
             }
-        } header: { HQSectionLabel { Text("Look") } }
+        } header: { InkBotSectionLabel { Text("Look") } }
     }
 }

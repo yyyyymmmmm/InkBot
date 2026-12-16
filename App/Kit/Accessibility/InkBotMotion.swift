@@ -5,9 +5,9 @@
 import SwiftUI
 import UIKit
 
-enum HQMotion {
-    /// Reduce Motion (or the DEBUG `-HQA11yReduceMotion YES`). Safe from any thread.
-    nonisolated static var reduced: Bool { HQAccessibility.reduceMotion }
+enum InkBotMotion {
+    /// Reduce Motion (or the DEBUG `-InkBotA11yReduceMotion YES`). Safe from any thread.
+    nonisolated static var reduced: Bool { InkBotAccessibility.reduceMotion }
 
     // [Mac AAA 2026-11-16] Feel list C27: the one scale of durations, shortest first. Every plain curve in the app uses
     // one of these five (a spring keeps its own, which is a feel, not a time); the fourteen literals found between
@@ -60,9 +60,9 @@ enum HQMotion {
             }
         }
 
-        /// SwiftUI spring animation (returns `nil` or a plain fade under Reduce Motion via `HQMotion.swiftUI`).
+        /// SwiftUI spring animation (returns `nil` or a plain fade under Reduce Motion via `InkBotMotion.swiftUI`).
         func animation(fades: Bool = false) -> Animation? {
-            HQMotion.swiftUI(.spring(response: response, dampingFraction: dampingFraction), fades: fades)
+            InkBotMotion.swiftUI(.spring(response: response, dampingFraction: dampingFraction), fades: fades)
         }
     }
 
@@ -164,7 +164,7 @@ enum HQMotion {
 
 extension AnyTransition {
     /// A transition that moves or scales, replaced by a plain fade under Reduce Motion.
-    static func hqMotion(_ moving: AnyTransition) -> AnyTransition { HQMotion.reduced ? .opacity : moving }
+    static func inkBotMotion(_ moving: AnyTransition) -> AnyTransition { InkBotMotion.reduced ? .opacity : moving }
 }
 
 extension UIView {
@@ -172,20 +172,20 @@ extension UIView {
     /// without the system's transition, the composer's drawer). Drawn on the layer, so it plays where UIKit has view
     /// animations switched off (during key input), and the view itself is at full alpha from the start: nothing waits
     /// for the fade and nothing can be left half shown. Opacity only; nothing under Reduce Motion.
-    func hqFadeIn(_ duration: TimeInterval = HQMotion.quick) {
-        guard !HQMotion.reduced else { return }
+    func inkBotFadeIn(_ duration: TimeInterval = InkBotMotion.quick) {
+        guard !InkBotMotion.reduced else { return }
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = layer.opacity
         fade.duration = duration
         fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        layer.add(fade, forKey: "hqFade")
+        layer.add(fade, forKey: "inkBotFade")
     }
 
     /// [mac-feel] The matching fade-out; `done` runs when it ends (at once under Reduce Motion). The view is left at
     /// alpha 0: for a view that is about to be dismissed or removed.
-    func hqFadeOut(_ duration: TimeInterval = HQMotion.quick, then done: @escaping () -> Void) {
-        guard !HQMotion.reduced else { alpha = 0; return done() }
+    func inkBotFadeOut(_ duration: TimeInterval = InkBotMotion.quick, then done: @escaping () -> Void) {
+        guard !InkBotMotion.reduced else { alpha = 0; return done() }
         CATransaction.begin()
         CATransaction.setCompletionBlock(done)
         let fade = CABasicAnimation(keyPath: "opacity")
@@ -193,15 +193,15 @@ extension UIView {
         fade.toValue = 0
         fade.duration = duration
         fade.timingFunction = CAMediaTimingFunction(name: .easeIn)
-        layer.add(fade, forKey: "hqFade")
+        layer.add(fade, forKey: "inkBotFade")
         UIView.performWithoutAnimation { alpha = 0 }
         CATransaction.commit()
     }
 
     /// Sand optical blur-dissolve state morph: cross-dissolves a button/icon/label state change with a subtle
     /// `0.86 → 1.0` optical settle on Sand's exponential ease-out curve. Under Reduce Motion, swaps immediately.
-    func hqBlurMorph(_ duration: TimeInterval = 0.20, changes: @escaping () -> Void) {
-        guard !HQMotion.reduced else {
+    func inkBotBlurMorph(_ duration: TimeInterval = 0.20, changes: @escaping () -> Void) {
+        guard !InkBotMotion.reduced else {
             UIView.performWithoutAnimation(changes)
             return
         }
@@ -222,13 +222,13 @@ extension UIView {
         let group = CAAnimationGroup()
         group.animations = [scale, fade]
         group.duration = duration
-        target.layer.add(group, forKey: "hqBlurMorph")
+        target.layer.add(group, forKey: "inkBotBlurMorph")
     }
 }
 
 /// Weak target proxy for `CADisplayLink` so display links never retain their owning view or controller and
 /// automatically invalidate themselves if the owner deallocates.
-final class HQDisplayLinkProxy: NSObject {
+final class InkBotDisplayLinkProxy: NSObject {
     private let onTick: @MainActor (CADisplayLink) -> Void
 
     init<Owner: AnyObject>(owner: Owner, _ handler: @escaping @MainActor (Owner, CADisplayLink) -> Void) {
@@ -244,21 +244,21 @@ final class HQDisplayLinkProxy: NSObject {
     }
 }
 
-private struct HQAmbientMotionActiveKey: EnvironmentKey {
+private struct InkBotAmbientMotionActiveKey: EnvironmentKey {
     static let defaultValue = true
 }
 
 extension EnvironmentValues {
     /// Subtree-scoped ambient motion flag (set `false` on off-screen tabs or hidden panels).
-    var hqAmbientMotionActive: Bool {
-        get { self[HQAmbientMotionActiveKey.self] }
-        set { self[HQAmbientMotionActiveKey.self] = newValue }
+    var inkBotAmbientMotionActive: Bool {
+        get { self[InkBotAmbientMotionActiveKey.self] }
+        set { self[InkBotAmbientMotionActiveKey.self] = newValue }
     }
 }
 
 extension View {
     /// Marks whether ambient loops inside this subtree are allowed to run.
-    func hqAmbientMotion(active: Bool) -> some View {
-        environment(\.hqAmbientMotionActive, active)
+    func inkBotAmbientMotion(active: Bool) -> some View {
+        environment(\.inkBotAmbientMotionActive, active)
     }
 }

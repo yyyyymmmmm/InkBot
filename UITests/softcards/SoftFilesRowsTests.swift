@@ -24,12 +24,12 @@ final class SoftFilesRowsTests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
         app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugNoSwipePeek", "YES", "-HQDebugTalkIntroSeen", "YES",
-                               "-HQDebugResetTheme", "YES", "-HQDebugSkin", environment["HQN_SOFT_SKIN"] ?? "ember",
-                               "-HQDebugDesktopLook", "NO", "-HQDebugAppearance", mode, "-hqn.appearance", mode,
-                               "-HQDebugAppBackground", environment["HQN_SOFT_PIC"] ?? "aurora", "-HQDebugAppBackgroundCards", "YES",
-                               "-HQFilesForgetFolders", "YES",
-                               "-HQDebugAppBackgroundCardStyle", environment["HQN_SOFT_STYLE"] ?? "solid"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoSwipePeek", "YES", "-InkBotDebugTalkIntroSeen", "YES",
+                               "-InkBotDebugResetTheme", "YES", "-InkBotDebugSkin", environment["HQN_SOFT_SKIN"] ?? "ember",
+                               "-InkBotDebugDesktopLook", "NO", "-InkBotDebugAppearance", mode, "-hqn.appearance", mode,
+                               "-InkBotDebugAppBackground", environment["HQN_SOFT_PIC"] ?? "aurora", "-InkBotDebugAppBackgroundCards", "YES",
+                               "-InkBotFilesForgetFolders", "YES",
+                               "-InkBotDebugAppBackgroundCardStyle", environment["HQN_SOFT_STYLE"] ?? "solid"]
         app.launch()
         self.app = app
         let more = app.tabBars.buttons["More"].exists ? app.tabBars.buttons["More"] : app.tabButton(id: "tab-more", label: "More")

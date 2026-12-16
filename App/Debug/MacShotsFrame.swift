@@ -1,4 +1,4 @@
-// [Mac AAA 2026-11-16] DEBUG: `-HQDebugMacShotsFrame YES`, the window's frame at many sizes (round 2, "frame"): the
+// [Mac AAA 2026-11-16] DEBUG: `-InkBotDebugMacShotsFrame YES`, the window's frame at many sizes (round 2, "frame"): the
 // sidebar's foot and top fades from the smallest window to a tall one at 1280 and 1000 wide, ⌘9 (the last Tool) at
 // each, the folded rail at the smallest and a tall height, and a wide 1800 window. `<name>-frame.txt` lists each
 // list's offset and fades so a cut row can be read without a picture.
@@ -22,7 +22,7 @@ extension MacShots {
         let delegate = UIApplication.shared.delegate as? AppDelegate
         func select(_ number: Int) async {
             let command = UIKeyCommand(title: "?", action: KeyCommands.selectTab, input: String(number + 1), modifierFlags: .command, propertyList: number)
-            delegate?.hqSelectTab(command)
+            delegate?.inkBotSelectTab(command)
             try? await Task.sleep(for: .seconds(1))
         }
         if let first = tabs.services.bots.first?.id { tabs.botsViewController.open(first) }

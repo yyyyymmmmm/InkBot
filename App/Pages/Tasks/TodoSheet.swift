@@ -57,7 +57,7 @@ final class TodoSheetModel {
         composer.isUserInteractionEnabled = !hidden
         composer.accessibilityElementsHidden = hidden
         guard (composer.alpha < 0.5) != hidden else { return }
-        UIView.animate(withDuration: animated && !HQMotion.reduced ? 0.2 : 0) {   // motion-ok: a fade, none under Reduce Motion
+        UIView.animate(withDuration: animated && !InkBotMotion.reduced ? 0.2 : 0) {   // motion-ok: a fade, none under Reduce Motion
             composer.alpha = hidden ? 0 : 1
         }
     }
@@ -156,7 +156,7 @@ final class TodoSheetModel {
             return
         }
         tuckReason = reason
-        HQMotion.withAnimation(.snappy) { tucked = true }
+        InkBotMotion.withAnimation(.snappy) { tucked = true }
     }
 
     /// [tasks] The chat's newest message, for the task view's line (owner 2026-11-08, "I like A": the whole task, its
@@ -239,11 +239,11 @@ final class TodoSheetModel {
         chat?.voice.composerCovered()
         if let field = chat?.composer.textView, field.isFirstResponder { field.resignFirstResponder() }
         PagesHaptics.selection()
-        HQMotion.withAnimation(.snappy) { tucked = false }
+        InkBotMotion.withAnimation(.snappy) { tucked = false }
     }
 
     #if DEBUG
-    /// The task opened last (`-HQPagesTaskPage`, PagesDebug).
+    /// The task opened last (`-InkBotPagesTaskPage`, PagesDebug).
     static weak var debugLast: TodoSheetModel?
     #endif
 
@@ -269,7 +269,7 @@ final class TodoSheetModel {
         // away with them).
         if embedded, let chat {
             chat.showNotice(text, duration: 3, spinner: false)
-            HQAnnounce.say(text)
+            InkBotAnnounce.say(text)
             return
         }
         notice = text
@@ -277,7 +277,7 @@ final class TodoSheetModel {
         let work = DispatchWorkItem { [weak self] in self?.notice = nil }
         noticeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
     }
 
     /// A refused edit gets the error tap with its notice (the change's own tap played as it was made).
@@ -544,7 +544,7 @@ final class TodoSheetModel {
         let view = TodoHistoryView(task: task, origin: TodoWords.origin(task, now: Date(), botName: botName),
                                    botName: { [weak self] in self?.botName($0) ?? "" },
                                    head: { [weak self] in self?.head($0) }, open: { [weak self] in self?.openPath($0) })
-        top.present(ChatSheet.wrap(UIHostingController(rootView: HQScaledRoot(view)), title: String(localized: "History")), animated: true)
+        top.present(ChatSheet.wrap(UIHostingController(rootView: InkBotScaledRoot(view)), title: String(localized: "History")), animated: true)
     }
 
     /// A step's long title, whole or folded to two lines.
@@ -579,7 +579,7 @@ final class TodoSheetModel {
             let note = TodoNoteView(title: made.title, text: made.ref, open: { [weak self] path in self?.openPath(path) },
                                     share: { [weak self] in self?.share(made) },
                                     askChanges: chatAtHand ? { [weak self] in self?.askForChanges(made) } : nil)
-            top.present(ChatSheet.wrap(UIHostingController(rootView: HQScaledRoot(note)), title: String(localized: "Note")), animated: true)
+            top.present(ChatSheet.wrap(UIHostingController(rootView: InkBotScaledRoot(note)), title: String(localized: "Note")), animated: true)
         }
     }
 
@@ -793,7 +793,7 @@ enum TodoSheet {
     }
 }
 
-final class TodoSheetHost: UIHostingController<HQScaledRoot<TodoSheetView>> {
+final class TodoSheetHost: UIHostingController<InkBotScaledRoot<TodoSheetView>> {
     let model: TodoSheetModel
 
     /// [tasks-first] The bar's title: the list the task is in, a menu to move it (as on a shared task's page).
@@ -801,7 +801,7 @@ final class TodoSheetHost: UIHostingController<HQScaledRoot<TodoSheetView>> {
 
     init(model: TodoSheetModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(TodoSheetView(model: model)))
+        super.init(rootView: InkBotScaledRoot(TodoSheetView(model: model)))
         model.controller = self
         title = String(localized: "Task")
         listTitle.accessibilityIdentifier = "task.list"
@@ -888,7 +888,7 @@ final class TodoSheetHost: UIHostingController<HQScaledRoot<TodoSheetView>> {
         details.append(UIAction(title: String(localized: "Copy Title"), image: UIImage(systemName: "doc.on.doc")) { _ in
             UIPasteboard.general.string = task.title
             PagesHaptics.success()
-            HQToast.copied()   // [toast] the one "Copied"
+            InkBotToast.copied()   // [toast] the one "Copied"
         })
         return [
             UIMenu(title: TodoWords.origin(task, now: Date(), botName: model.botName), options: .displayInline, children: top),
@@ -953,24 +953,24 @@ struct TodoSheetView: View {
             if let task = model.task {
                 content(task)
             } else {
-                HStack(spacing: dp(8)) { ProgressView(); Text("Loading…").foregroundStyle(Color.hqLabel2) }
+                HStack(spacing: dp(8)) { ProgressView(); Text("Loading…").foregroundStyle(Color.inkBotLabel2) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .overlay(alignment: .top) {
             if let notice = model.notice {
                 Text(notice)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, dp(14)).padding(.vertical, dp(8))
-                    .hqGlassEffect(in: .capsule)
+                    .inkBotGlassEffect(in: .capsule)
                     .padding(.top, dp(6))
                     .padding(.horizontal, dp(24))
                     .transition(.opacity)
                     .accessibilityIdentifier("task.notice")
             }
         }
-        .animation(.easeInOut(duration: HQMotion.fade), value: model.notice)   // motion-ok: the notice fades (opacity transition)
+        .animation(.easeInOut(duration: InkBotMotion.fade), value: model.notice)   // motion-ok: the notice fades (opacity transition)
         .ignoresSafeArea(.keyboard)
     }
 
@@ -978,7 +978,7 @@ struct TodoSheetView: View {
         if model.embedded {
             // [tasks] Owner 2026-11-09: the plain task view (TaskPlainView), on the chat's own page.
             TaskPlainView(model: model, task: task)
-                .environment(\.hqChatLead, true)
+                .environment(\.inkBotChatLead, true)
                 .background(alignment: .bottom) { TaskPanelBacking() }
         } else {
             // [tasks-first] A task of your own: the same view, standing alone. Nobody to message, so no message box.
@@ -995,8 +995,8 @@ struct TodoSheetView: View {
         var out = AttributedString(text)
         if let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) <= 12,
            let range = out.range(of: String(text[...colon])) {
-            out[range].font = Font.hq(.subheadline, weight: .semibold)
-            out[range].foregroundColor = Color.hqLabel
+            out[range].font = Font.inkBot(.subheadline, weight: .semibold)
+            out[range].foregroundColor = Color.inkBotLabel
         }
         return out
     }
@@ -1009,10 +1009,10 @@ struct TodoSheetView: View {
     static func statusColor(_ status: String) -> Color {
         switch status {
         case "ready": return Color(uiColor: TodoInk.ready)
-        case "working": return Color.hqTintText
-        case "needs_you": return Color.hqOrange
+        case "working": return Color.inkBotTintText
+        case "needs_you": return Color.inkBotOrange
         case "done": return Color(uiColor: TodoInk.ready)
-        default: return Color.hqLabel2
+        default: return Color.inkBotLabel2
         }
     }
 
@@ -1029,15 +1029,15 @@ struct TodoSheetView: View {
     static func madeLook(_ made: TodoMade) -> (symbol: String, color: Color) {
         switch made.kind {
         case "file":
-            let blue = Color.hqTint
+            let blue = Color.inkBotTint
             switch (made.ref as NSString).pathExtension.lowercased() {
             case "png", "jpg", "jpeg", "heic", "gif", "webp": return ("photo.fill", blue)
             case "pdf": return ("doc.richtext.fill", blue)
             case "csv", "xlsx", "xls", "numbers", "tsv": return ("tablecells.fill", blue)
             default: return ("doc.text.fill", blue)
             }
-        case "link": return ("link", Color.hqGreen)
-        default: return ("note.text", Color.hqOrange)
+        case "link": return ("link", Color.inkBotGreen)
+        default: return ("note.text", Color.inkBotOrange)
         }
     }
 
@@ -1084,8 +1084,8 @@ struct TodoNoteView: View {
                 VStack(alignment: .leading, spacing: dp(12)) {
                     if !title.isEmpty {
                         Text(title)
-                            .font(Font.hqSystem(.title3, design: .default, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBotSystem(.title3, design: .default, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                             .accessibilityAddTraits(.isHeader)
@@ -1094,7 +1094,7 @@ struct TodoNoteView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(dp(16))
-                .hqGlassCard()
+                .inkBotGlassCard()
                 // Copy and Share… side by side; Ask for Changes, which goes to the chat, under them.
                 if typeSize.isAccessibilitySize {
                     VStack(spacing: dp(10)) { copyButton; shareButton; changesButton }
@@ -1108,23 +1108,23 @@ struct TodoNoteView: View {
             .padding(.top, dp(16)).padding(.bottom, dp(16))
             .padding(.leading, dp(16)).padding(.trailing, 16 + ScrollBarLane.listTrailing)
         }
-        .background(Color(uiColor: HQPalette.sheetPage))
+        .background(Color(uiColor: InkBotPalette.sheetPage))
     }
 
     private var copyButton: some View {
         Button {
             UIPasteboard.general.string = text
             PagesHaptics.success()
-            HQToast.copied()   // [toast] the one "Copied"
+            InkBotToast.copied()   // [toast] the one "Copied"
         } label: { noteLabel(String(localized: "Copy"), symbol: "doc.on.doc") }
-            .hqBorderedButtonStyle().buttonBorderShape(.capsule)
+            .inkBotBorderedButtonStyle().buttonBorderShape(.capsule)
             .accessibilityIdentifier("task.note.copy")
     }
 
     @ViewBuilder private var shareButton: some View {
         if let share {
             Button { share() } label: { noteLabel(String(localized: "Share…"), symbol: "square.and.arrow.up") }
-                .hqBorderedButtonStyle().buttonBorderShape(.capsule)
+                .inkBotBorderedButtonStyle().buttonBorderShape(.capsule)
                 .accessibilityIdentifier("task.note.share")
         }
     }
@@ -1132,14 +1132,14 @@ struct TodoNoteView: View {
     @ViewBuilder private var changesButton: some View {
         if let askChanges {
             Button { askChanges() } label: { noteLabel(String(localized: "Ask for Changes"), symbol: "bubble.left") }
-                .hqBorderedButtonStyle().buttonBorderShape(.capsule)
+                .inkBotBorderedButtonStyle().buttonBorderShape(.capsule)
                 .accessibilityIdentifier("task.note.changes")
         }
     }
 
     private func noteLabel(_ words: String, symbol: String) -> some View {
         HStack(spacing: dp(6)) { Image(systemName: symbol).accessibilityHidden(true); Text(words) }
-            .font(Font.hq(.subheadline, weight: .semibold))
+            .font(Font.inkBot(.subheadline, weight: .semibold))
             .frame(maxWidth: .infinity, minHeight: dp(40))
     }
 }
@@ -1165,22 +1165,22 @@ enum TodoDatePicker {
         #if targetEnvironment(macCatalyst)
         // [mac] Mac polish #42: the frame's bold Done stood at the trailing edge, where a Mac keeps its default button,
         // and closed without saving. As New Task: Cancel leading, Set trailing, ⌘Return sets.
-        let cancel = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak host] _ in host?.dismiss(animated: true) })
+        let cancel = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak host] _ in host?.dismiss(animated: true) })
         cancel.accessibilityIdentifier = "sheet.close"
-        host.navigationItem.hqPlaceFormClose(cancel)
+        host.navigationItem.inkBotPlaceFormClose(cancel)
         #endif
         return nav
     }
 }
 
-final class TodoDateHost: UIHostingController<HQScaledRoot<TodoDateView>> {
+final class TodoDateHost: UIHostingController<InkBotScaledRoot<TodoDateView>> {
     let model: TodoDateModel
     private let done: (Date, Bool) -> Void
 
     init(model: TodoDateModel, done: @escaping (Date, Bool) -> Void) {
         self.model = model
         self.done = done
-        super.init(rootView: HQScaledRoot(TodoDateView(model: model)))
+        super.init(rootView: InkBotScaledRoot(TodoDateView(model: model)))
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -1218,16 +1218,16 @@ struct TodoDateView: View {
             Section {
                 DatePicker("Day", selection: $model.date, displayedComponents: .date)
                     .datePickerStyle(.graphical)
-                    .tint(Color.hqTint)
+                    .tint(Color.inkBotTint)
                 if !model.dayOnly {
                     Toggle("Time", isOn: Binding(get: { model.hasTime }, set: { PagesHaptics.selection(); model.hasTime = $0 }))
-                        .tint(Color.hqTint)
+                        .tint(Color.inkBotTint)
                     if model.hasTime {
-                        HQDatePicker("At", selection: $model.date)
+                        InkBotDatePicker("At", selection: $model.date)
                     }
                 }
             } footer: {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     if let note = model.note {
                         Text(note)
                     } else if model.dayOnly {
@@ -1237,9 +1237,9 @@ struct TodoDateView: View {
                     }
                 }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
     }
 }
 

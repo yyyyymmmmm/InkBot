@@ -282,9 +282,9 @@ import UIKit
         }
         if strip.isHidden == shown {
             strip.isHidden = !shown
-            if shown { HQAnnounce.say(strip.spoken) }
-            if animated, isOnScreen, !HQMotion.reduced {
-                UIView.animate(withDuration: HQMotion.fade) {
+            if shown { InkBotAnnounce.say(strip.spoken) }
+            if animated, isOnScreen, !InkBotMotion.reduced {
+                UIView.animate(withDuration: InkBotMotion.fade) {
                     screen.view.setNeedsLayout()
                     screen.view.layoutIfNeeded()
                     if screen.placeJumpButton() { screen.view.layoutIfNeeded() }
@@ -354,7 +354,7 @@ final class ReadAloudStrip: UIView {
     private let bars = ReadAloudBars()
     private let label = UILabel()
     private let route = TalkRouteButton()
-    private let stopButton = UIButton(type: .system).hqPad()
+    private let stopButton = UIButton(type: .system).inkBotPad()
     private let row = UIStackView()
     private(set) var spoken = ""
 
@@ -362,7 +362,7 @@ final class ReadAloudStrip: UIView {
         super.init(frame: frame)
         accessibilityIdentifier = "read.strip"
         addSubview(glass)
-        label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .semibold))
+        label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .semibold))
         label.adjustsFontForContentSizeCategory = true
         label.maximumContentSizeCategory = .accessibilityMedium
         label.textColor = .label   // system-ink-ok: words on the strip's system glass take its vibrant ink
@@ -376,7 +376,7 @@ final class ReadAloudStrip: UIView {
         stop.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(10), bottom: 0, trailing: dp(6))
         stop.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
-            outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .semibold))
+            outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .semibold))
             return outgoing
         }
         stopButton.configuration = stop
@@ -477,7 +477,7 @@ final class ReadAloudBars: UIView {
 
     func setLevel(_ level: Double) {
         self.level = max(0, min(1, level.isFinite ? level : 0))
-        place(animated: !HQMotion.reduced)
+        place(animated: !InkBotMotion.reduced)
     }
 
     override func layoutSubviews() {

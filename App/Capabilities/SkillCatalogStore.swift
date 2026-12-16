@@ -20,8 +20,8 @@ final class SkillCatalogStore {
 
     private var url: URL {
         #if DEBUG
-        // UI tests and tours point it at a stand-in page (`-HQDebugSkillCatalogURL http://127.0.0.1:…/skills.html`).
-        if let raw = UserDefaults.standard.string(forKey: "HQDebugSkillCatalogURL"), let url = URL(string: raw) { return url }
+        // UI tests and tours point it at a stand-in page (`-InkBotDebugSkillCatalogURL http://127.0.0.1:…/skills.html`).
+        if let raw = UserDefaults.standard.string(forKey: "InkBotDebugSkillCatalogURL"), let url = URL(string: raw) { return url }
         #endif
         return Self.pageURL
     }
@@ -30,11 +30,11 @@ final class SkillCatalogStore {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent(keptName)
     }
 
-    /// The kept copy's name. Each stand-in list keeps its own (Mac pass 2026-11-14: `-HQDebugSkillCatalogURL` was never read while
+    /// The kept copy's name. Each stand-in list keeps its own (Mac pass 2026-11-14: `-InkBotDebugSkillCatalogURL` was never read while
     /// the public list's copy, shared by every Debug app on the Mac, was under six hours old).
     private var keptName: String {
         #if DEBUG
-        if let raw = UserDefaults.standard.string(forKey: "HQDebugSkillCatalogURL") {
+        if let raw = UserDefaults.standard.string(forKey: "InkBotDebugSkillCatalogURL") {
             return "skill-catalog-" + String(raw.unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init)) + ".json"
         }
         #endif

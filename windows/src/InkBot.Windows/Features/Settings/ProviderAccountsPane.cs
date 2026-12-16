@@ -282,7 +282,7 @@ internal static class ProviderAccountsPane
             oauthBox.Children.Add(new Border
             {
                 Child = cmdGrid, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(6),
-                Background = Kit.B("HQGroupedBrush"), BorderBrush = Kit.B("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
+                Background = Kit.B("InkBotGroupedBrush"), BorderBrush = Kit.B("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
             });
             body.Children.Add(oauthBox);
 
@@ -485,9 +485,9 @@ internal static class ProviderAccountsPane
         {
             var dotBrush = item.Tone switch
             {
-                CredentialPoolAccountTone.Ready => Kit.B("HQGreenBrush"),
+                CredentialPoolAccountTone.Ready => Kit.B("InkBotGreenBrush"),
                 CredentialPoolAccountTone.Expired => Kit.B("SystemFillColorCriticalBrush"),
-                _ => Kit.B("HQOrangeBrush"),
+                _ => Kit.B("InkBotOrangeBrush"),
             };
 
             var content = new StackPanel { Spacing = 4, Padding = new Thickness(14, 10, 14, 10) };
@@ -498,9 +498,9 @@ internal static class ProviderAccountsPane
             var titleLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
             titleLine.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = dotBrush, VerticalAlignment = VerticalAlignment.Center });
             titleLine.Children.Add(new TextBlock { Text = item.DisplayName, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            titleLine.Children.Add(Badge(item.KindBadge, Kit.B("HQPressedBrush"), Kit.B("TextFillColorSecondaryBrush")));
+            titleLine.Children.Add(Badge(item.KindBadge, Kit.B("InkBotPressedBrush"), Kit.B("TextFillColorSecondaryBrush")));
             if (showActive && item.IsPrimary)
-                titleLine.Children.Add(Badge("Active", Kit.B("HQPressedBrush"), Kit.B("HQGreenBrush")));
+                titleLine.Children.Add(Badge("Active", Kit.B("InkBotPressedBrush"), Kit.B("InkBotGreenBrush")));
             top.Children.Add(titleLine);
 
             var removeBtn = Kit.Push("Remove", onRemove, destructive: true);

@@ -800,7 +800,7 @@ struct OpenClawDashboardsView: View {
             }
             if model.sessions.isEmpty {
                 if model.loading {
-                    HQDelayedProgressView(label: String(localized: "Loading dashboards…"))
+                    InkBotDelayedProgressView(label: String(localized: "Loading dashboards…"))
                 } else if model.galleryError == nil {
                     OCEmpty(String(localized: "No dashboards yet"), message: String(localized: "Dashboards created in your tasks will appear here."),
                             systemImage: "square.grid.2x2")
@@ -824,9 +824,9 @@ struct OpenClawDashboardsView: View {
             let summary = count == total ? loaded : "\(count) of \(loaded)"
             HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                 Text(summary)
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                 OCLabel(total == 1 ? "dashboard" : "dashboards")
             }
             .accessibilityElement(children: .combine)
@@ -985,14 +985,14 @@ private struct OpenClawDashboardGalleryCard: View {
             previewArea
                 .frame(maxWidth: .infinity, minHeight: dp(96), alignment: .topLeading)
                 .background(OCColor.inset, in: inner)
-                .overlay { if look { inner.strokeBorder(OCColor.edge, lineWidth: HQShape.hairline) } }
+                .overlay { if look { inner.strokeBorder(OCColor.edge, lineWidth: InkBotShape.hairline) } }
                 .clipShape(inner)
                 .padding([.horizontal, .top], dp(8))
             VStack(alignment: .leading, spacing: dp(6)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Text(session.title)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if session.status == "running" {
@@ -1005,8 +1005,8 @@ private struct OpenClawDashboardGalleryCard: View {
                 HStack(spacing: dp(6)) {
                     OpenClawInitialFace(name: session.author, diameter: 18)
                     Text("By \(session.author)")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                 }
             }
@@ -1017,12 +1017,12 @@ private struct OpenClawDashboardGalleryCard: View {
             if look { OCDivider() }
             HStack(spacing: dp(8)) {
                 Text(session.updatedAtMs > 0 ? "Updated \(OpenClawActivityWords.ago(session.updatedAtMs))" : "Not updated yet")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.right")
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, dp(14))
@@ -1039,14 +1039,14 @@ private struct OpenClawDashboardGalleryCard: View {
             VStack(alignment: .leading, spacing: dp(6)) {
                 if !preview.title.isEmpty && preview.title != session.title {
                     Text(preview.title)
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2)
                 }
                 if !preview.text.isEmpty {
                     Text(preview.text)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1072,10 +1072,10 @@ private struct OpenClawDashboardGalleryCard: View {
         } else if failed {
             Label("Preview unavailable", systemImage: "square.grid.2x2")
                 .font(OCLook.rowNote)
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(maxWidth: .infinity, minHeight: dp(96))
         } else {
-            HQDelayedProgressView(label: String(localized: "Loading preview…"))
+            InkBotDelayedProgressView(label: String(localized: "Loading preview…"))
                 .frame(maxWidth: .infinity, minHeight: dp(96))
         }
     }
@@ -1086,13 +1086,13 @@ extension OpenClawDashboardGalleryCard {
     fileprivate func figure(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text(label)
-                .font(Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(value)
-                .font(Font.hq(.subheadline, weight: .semibold))
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, dp(10))
@@ -1110,7 +1110,7 @@ extension OpenClawDashboardGalleryCard {
             ForEach(values.indices, id: \.self) { i in
                 BarMark(x: .value("Position", String(i)), y: .value("Value", values[i]), width: .ratio(0.72))
                     .cornerRadius(dp(2))
-                    .foregroundStyle(values[i] < 0 ? Color.hqLabel2 : OCColor.accent)
+                    .foregroundStyle(values[i] < 0 ? Color.inkBotLabel2 : OCColor.accent)
             }
         }
         .chartXAxis(.hidden)
@@ -1129,12 +1129,12 @@ private struct OpenClawFillMenuLabel: View {
             Text(text).lineLimit(2).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             Image(systemName: "chevron.up.chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
-        .font(Font.hq(.subheadline))
-        .foregroundStyle(Color.hqLabel)
+        .font(Font.inkBot(.subheadline))
+        .foregroundStyle(Color.inkBotLabel)
         .padding(.horizontal, dp(12))
         .frame(maxWidth: .infinity, minHeight: dp(DeviceWord.isMac ? 28 : 44))
         .ocFieldBack()
@@ -1160,7 +1160,7 @@ struct OpenClawDashboardBoardView: View {
             HStack(spacing: 0) {
                 board(wide: wide, columns: wide && bounds.size.width - (showPanel && !focus ? dp(312) : 0) >= dp(688))
                 if wide && showPanel && !focus {
-                    Rectangle().fill(OCColor.divider).frame(width: HQShape.hairline)
+                    Rectangle().fill(OCColor.divider).frame(width: InkBotShape.hairline)
                     sidePanel.frame(width: dp(312))
                 }
             }
@@ -1203,8 +1203,8 @@ struct OpenClawDashboardBoardView: View {
         HStack(spacing: dp(6)) {
             OpenClawInitialFace(name: session?.author ?? "", diameter: 18)
             Text(byLine)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -1277,8 +1277,8 @@ struct OpenClawDashboardBoardView: View {
             OpenClawDashboardTabStrip(model: model)
             if wide {
                 Text(tabNote)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .layoutPriority(1)
             }
@@ -1298,7 +1298,7 @@ struct OpenClawDashboardBoardView: View {
         let shown = model.activeTabWidgets
         if model.tabs.isEmpty && model.widgets.isEmpty {
             if model.busy || model.loading {
-                HQDelayedProgressView(label: String(localized: "Loading dashboard…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading dashboard…"))
             } else if model.boardError == nil {
                 OCEmpty(String(localized: "No dashboard yet"), systemImage: "square.grid.2x2") {
                     if model.canWriteBoard {
@@ -1366,8 +1366,8 @@ struct OpenClawDashboardBoardView: View {
             HStack(spacing: dp(6)) {
                 OCDot(.ok)
                 Text("\(name) is working")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         OCEmpty(String(localized: "Chat"), message: String(localized: "Talk to \(name) about this dashboard in the task's chat."),
@@ -1384,8 +1384,8 @@ private struct OpenClawDashboardIcon: View {
 
     var body: some View {
         Image(systemName: systemName)
-            .font(Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
             .frame(width: dp(DeviceWord.isMac ? 28 : 34), height: dp(DeviceWord.isMac ? 28 : 34))
             .contentShape(Rectangle())
     }
@@ -1407,8 +1407,8 @@ private struct OpenClawDashboardTabStrip: View {
                     if model.canWriteBoard {
                         Button { model.showNewTabSheet = true } label: {
                             Image(systemName: "plus")
-                                .font(Font.hq(.subheadline, weight: .semibold))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.subheadline, weight: .semibold))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .frame(width: dp(32), height: dp(32))
                                 .contentShape(Rectangle())
                         }
@@ -1420,12 +1420,12 @@ private struct OpenClawDashboardTabStrip: View {
                 .padding(.horizontal, dp(1))
             }
             .onChange(of: model.selectedTabId) { _, tab in
-                if HQMotion.reduced { proxy.scrollTo(tab, anchor: .center) }
-                else { withAnimation(.easeOut(duration: HQMotion.fade)) { proxy.scrollTo(tab, anchor: .center) } }
+                if InkBotMotion.reduced { proxy.scrollTo(tab, anchor: .center) }
+                else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { proxy.scrollTo(tab, anchor: .center) } }
             }
         }
         .overlay(alignment: .bottom) {
-            if look { Rectangle().fill(OCColor.edge).frame(height: HQShape.hairline).allowsHitTesting(false) }
+            if look { Rectangle().fill(OCColor.edge).frame(height: InkBotShape.hairline).allowsHitTesting(false) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("openclaw.dashboards.tabs")
@@ -1464,10 +1464,10 @@ private struct OpenClawDashboardTabStrip: View {
     }
 
     @ViewBuilder private func tabLabel(_ title: String, chosen: Bool, look: Bool) -> some View {
-        let words = Text(title).font(Font.hq(.subheadline, weight: chosen ? .semibold : .regular)).lineLimit(1)
+        let words = Text(title).font(Font.inkBot(.subheadline, weight: chosen ? .semibold : .regular)).lineLimit(1)
         if look {
             words
-                .foregroundStyle(chosen ? Color.hqLabel : Color.hqLabel2)
+                .foregroundStyle(chosen ? Color.inkBotLabel : Color.inkBotLabel2)
                 .padding(.top, dp(8))
                 .padding(.bottom, dp(10))
                 .overlay(alignment: .bottom) {
@@ -1476,7 +1476,7 @@ private struct OpenClawDashboardTabStrip: View {
                 .contentShape(Rectangle())
         } else {
             words
-                .foregroundStyle(chosen ? Color.hqOnTint : Color.hqLabel)
+                .foregroundStyle(chosen ? Color.inkBotOnTint : Color.inkBotLabel)
                 .padding(.horizontal, dp(12))
                 .frame(minHeight: dp(DeviceWord.isMac ? 26 : 32))
                 .background(chosen ? OCColor.accent : OCColor.inset, in: Capsule())
@@ -1578,8 +1578,8 @@ private struct OpenClawDashboardWidgetCard: View {
         OCCard(spacing: 12) {
             HStack(alignment: .center, spacing: dp(8)) {
                 Text(widget.title)
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 if !authorized {
@@ -1631,8 +1631,8 @@ private struct OpenClawDashboardWidgetCard: View {
     @ViewBuilder private var declared: some View {
         if !widget.declaredSummary.isEmpty {
             Text(widget.declaredSummary.joined(separator: " • "))
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if !widget.declaredTools.isEmpty {
@@ -1646,11 +1646,11 @@ private struct OpenClawDashboardWidgetCard: View {
     private func declaredLine(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
             Text(name)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
             Text(value)
-                .font(Font.hqSystem(.caption, design: .monospaced))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBotSystem(.caption, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }
@@ -1661,11 +1661,11 @@ private struct OpenClawDashboardWidgetCard: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Image(systemName: "shield")
-                    .foregroundStyle(Color.hqOrange)
+                    .foregroundStyle(Color.inkBotOrange)
                     .accessibilityHidden(true)
                 Text("\(widget.title) wants access")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OCChip(String(localized: "Waiting"), tone: .warn)
                 menu
@@ -1694,7 +1694,7 @@ private struct OpenClawDashboardWidgetCard: View {
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ocCardBack(fill: Color.hqOrange.opacity(0.08))
+        .ocCardBack(fill: Color.inkBotOrange.opacity(0.08))
     }
 
     /// The ••• menu: shown when there is anything in it (board edits, or hiding a live view).
@@ -1715,8 +1715,8 @@ private struct OpenClawDashboardWidgetCard: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minWidth: dp(DeviceWord.isMac ? 28 : 44), minHeight: dp(DeviceWord.isMac ? 24 : 36))
                     .contentShape(Rectangle())
             }
@@ -1794,8 +1794,8 @@ private struct OpenClawDashboardProgressCard: View {
             OCCard {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Text("Session progress")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
                     if let health { OCChip(health.text, tone: health.tone) }
@@ -1825,22 +1825,22 @@ private struct OpenClawDashboardProgressCard: View {
                 }
                 if !card.markdown.isEmpty {
                     Text(card.markdown)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
                 if card.updatedAtMs > 0 {
                     Text("as of \(OpenClawActivityWords.ago(card.updatedAtMs))")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             } else if loading || model.busy {
-                HQDelayedProgressView(label: String(localized: "Loading progress…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading progress…"))
             } else if progressError == nil {
                 Text("No progress card recorded for this session yet.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             if linked == nil && model.canWriteBoard && progressError == nil && !loading {
                 HStack(spacing: dp(8)) {
@@ -1869,11 +1869,11 @@ private struct OpenClawDashboardProgressCard: View {
         let now = step.status == "in_progress"
         return HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             Image(systemName: done ? "checkmark.circle.fill" : (now ? "circle.dotted" : "circle"))
-                .foregroundStyle(done ? Color.hqGreen : (now ? Color.hqTintText : Color.hqLabel3))
+                .foregroundStyle(done ? Color.inkBotGreen : (now ? Color.inkBotTintText : Color.inkBotLabel3))
                 .accessibilityHidden(true)
             Text(step.step)
-                .font(Font.hq(.footnote, weight: now ? .semibold : .regular))
-                .foregroundStyle(done || now ? Color.hqLabel : Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: now ? .semibold : .regular))
+                .foregroundStyle(done || now ? Color.inkBotLabel : Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -1895,7 +1895,7 @@ private struct OpenClawDashboardSheets: ViewModifier {
                             TextField("Tab title", text: $model.draftTabTitle)
                         }
                     }
-                    .hqGroupedPage()
+                    .inkBotGroupedPage()
                     .navigationTitle("Add tab")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.showNewTabSheet = false } }
@@ -1914,7 +1914,7 @@ private struct OpenClawDashboardSheets: ViewModifier {
                             TextField("Tab title", text: $model.renameTabTitle)
                         }
                     }
-                    .hqGroupedPage()
+                    .inkBotGroupedPage()
                     .navigationTitle("Rename tab")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.renamingTab = nil } }
@@ -1937,12 +1937,12 @@ private struct OpenClawDashboardSheets: ViewModifier {
                             TextEditor(text: $model.draftWidgetHTML)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .font(Font.hqSystem(.caption, design: .monospaced))
+                                .font(Font.inkBotSystem(.caption, design: .monospaced))
                                 .frame(minHeight: dp(160))
                                 .accessibilityLabel("HTML")
                         }
                     }
-                    .hqGroupedPage()
+                    .inkBotGroupedPage()
                     .navigationTitle("Add widget")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.showAddWidgetSheet = false } }
@@ -1959,12 +1959,12 @@ private struct OpenClawDashboardSheets: ViewModifier {
                         if let error = model.errorMessage { OCNotice(error, tone: .bad) }
                         Section("Progress card Markdown") {
                             TextEditor(text: $model.draftProgressMarkdown)
-                                .font(Font.hqSystem(.footnote, design: .monospaced))
+                                .font(Font.inkBotSystem(.footnote, design: .monospaced))
                                 .frame(minHeight: dp(200))
                                 .accessibilityLabel("Progress card Markdown")
                         }
                     }
-                    .hqGroupedPage()
+                    .inkBotGroupedPage()
                     .navigationTitle("Edit progress card")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.showEditProgressSheet = false } }

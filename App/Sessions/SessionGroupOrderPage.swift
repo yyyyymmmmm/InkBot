@@ -35,13 +35,13 @@ struct SessionGroupOrderPage: View {
             if !bots, !favoriteItems.isEmpty {
                 Section {
                     rows(favoriteItems, favorite: true)
-                } header: { HQSectionLabel { Text("Favorites") } }
+                } header: { InkBotSectionLabel { Text("Favorites") } }
             }
             Section {
                 rows(bots ? items : otherItems, favorite: false)
             } header: {
-                if !bots, !favoriteItems.isEmpty { HQSectionLabel { Text("Projects") } }
-            } footer: { HQSectionFooter {
+                if !bots, !favoriteItems.isEmpty { InkBotSectionLabel { Text("Projects") } }
+            } footer: { InkBotSectionFooter {
                 Text(bots ? String(localized: "Drag a bot by its handle to move its chats’ group.")
                           : String(localized: "Drag a project by its handle to move it. A starred project is a Favorite and stays on top."))
             } }
@@ -53,11 +53,11 @@ struct SessionGroupOrderPage: View {
                         items = onDefault()
                     }
                     .accessibilityIdentifier("group-order.default")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(bots ? String(localized: "The bot with the newest chat first.") : String(localized: "The project with the newest chat first, Home last. Favorites stay on top."))
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .settingsList()
         .environment(\.editMode, .constant(DeviceWord.isMac ? .inactive : .active))
     }
@@ -70,16 +70,16 @@ struct SessionGroupOrderPage: View {
                     Group {
                         if item.isHome {
                             Image(systemName: "house")
-                                .font(Font.hqSystem(size: HQFont.scaled(15), weight: .medium))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBotSystem(size: InkBotFont.scaled(15), weight: .medium))
+                                .foregroundStyle(Color.inkBotLabel2)
                         } else {
                             ProjectLookMark(look: item.look, size: 17, defaultFilled: false)
                         }
                     }
-                    .frame(width: HQFont.scaled(24))
+                    .frame(width: InkBotFont.scaled(24))
                     .accessibilityHidden(true)
                 }
-                Text(item.title).foregroundStyle(Color.hqLabel).lineLimit(2)
+                Text(item.title).foregroundStyle(Color.inkBotLabel).lineLimit(2)
                 Spacer(minLength: 0)
                 if !bots {
                     if item.canDelete {
@@ -99,7 +99,7 @@ struct SessionGroupOrderPage: View {
                         onFavorite(item.key, on)
                     } label: {
                         Image(systemName: favorite ? "star.fill" : "star")
-                            .foregroundStyle(favorite ? Color.hqTintText : Color.hqLabel3)
+                            .foregroundStyle(favorite ? Color.inkBotTintText : Color.inkBotLabel3)
                             .frame(minWidth: dp(44), minHeight: dp(44))
                             .contentShape(Rectangle())
                     }
@@ -109,8 +109,8 @@ struct SessionGroupOrderPage: View {
                 }
                 #if targetEnvironment(macCatalyst)
                 Image(systemName: "line.3.horizontal")
-                    .font(Font.hqSystem(size: HQFont.scaled(16), weight: .medium))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBotSystem(size: InkBotFont.scaled(16), weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .frame(width: dp(36), height: dp(36))
                     .overlay { MacGroupOrderHandle() }
                     .accessibilityElement(children: .ignore)

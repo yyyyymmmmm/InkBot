@@ -955,8 +955,8 @@ kill "$(cat build/fixtures/questions.pid)" && rm build/fixtures/questions.pid
   ```
   Recipe from spec 05 §A9 (`NAT:docs/spec/05-fixtures-release.md:331-341`). Never use that folder's `creds.json`.
 - Simulator: clone your own (`HQN-questions`). Never use the integration sim "HQ Native" or another stream's sim.
-- **DEBUG hooks** (`NAT:App/Debug/DebugHooks.swift`): the existing `-HQDebugOpenBot default -HQDebugSend "please approve"`
-  drives a prompt with no typing. Add `-HQDebugTuckPrompts YES` (open sheets start tucked, for chip screenshots).
+- **DEBUG hooks** (`NAT:App/Debug/DebugHooks.swift`): the existing `-InkBotDebugOpenBot default -InkBotDebugSend "please approve"`
+  drives a prompt with no typing. Add `-InkBotDebugTuckPrompts YES` (open sheets start tucked, for chip screenshots).
 - Never point anything at the owner's gateway (100.101.102.104, `*.ts.net`). Never retry sign-ins in a loop.
 
 ---
@@ -1107,4 +1107,4 @@ sends `tool.start` without `args` gets no bubble until `tool.complete` or histor
   (`"<context>\n\n<question>"`). When the call's context is exactly that prefix, the dock, the note and the settled card drop
   it from the question (`ClarifyContext.strip`); the late-answer key is taken from the stripped text on both sides.
 - Absent, empty, blank or non-string `context`: nothing changes.
-- Debug: `-HQDemoClarifyContext running|settled|media` (`-HQDemoPrompts ask` for the dock).
+- Debug: `-InkBotDemoClarifyContext running|settled|media` (`-InkBotDemoPrompts ask` for the dock).

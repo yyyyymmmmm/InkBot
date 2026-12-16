@@ -7,7 +7,7 @@ final class MoreLauncherUITests: MorePagesCase {
         app = XCUIApplication()
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                  "HQN_SIGNIN_PASSWORD": account.password]
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugResetTabs", "YES", "-HQDebugOpenMore", "YES",
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetTabs", "YES", "-InkBotDebugOpenMore", "YES",
                                "-hqn.more.discordInvite.closed.v2", "YES"]
         app.launch()
         let layout = app.buttons["more.layout"]
@@ -61,7 +61,7 @@ final class MoreLauncherUITests: MorePagesCase {
     @MainActor func testOptionsPinSurvivesRelaunchAndSearchShowsOneFilesTab() throws {
         try launchGrid()
         let files = app.cells["more-row-files"]
-        defer { relaunch(["-HQDebugResetTabs", "YES"]) }
+        defer { relaunch(["-InkBotDebugResetTabs", "YES"]) }
         let origin = files.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: files.frame.width - 25, dy: 25)).tap()
         let pin = app.buttons["Pin to Tab Bar"].firstMatch
@@ -72,7 +72,7 @@ final class MoreLauncherUITests: MorePagesCase {
         jobs.tap()
         XCTAssertTrue(app.tabBars.buttons["Files"].waitForExistence(timeout: 6))
         app.terminate()
-        app.launchArguments = ["-HQDebugOpenMore", "YES"]
+        app.launchArguments = ["-InkBotDebugOpenMore", "YES"]
         app.launch()
         let tab = app.tabBars.buttons["Files"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15))

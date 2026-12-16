@@ -356,7 +356,7 @@ nonisolated extension ModelPanelModel {
 
 #if DEBUG
 extension ModelPanelModel {
-    /// Screenshots (`-HQDebugModelPanelSample YES`): a full panel the stand-in gateway can't give.
+    /// Screenshots (`-InkBotDebugModelPanelSample YES`): a full panel the stand-in gateway can't give.
     static var debugSample: ModelPanelState {
         func choice(_ id: String, _ name: String, _ provider: String, _ providerName: String) -> ModelChoice {
             ModelChoice(id: id, name: name, provider: provider, providerName: providerName)
@@ -386,7 +386,7 @@ extension ModelPanelModel {
                 choice("Hermes-4-405B", "nous", "Nous Portal"), choice("llama3.1:8b", "ollama", "Ollama")]
     }
 
-    /// Screenshots of the hard cases (`-HQDebugModelPanelCase long|bare|onestop|offline|tag|yolo`): any model, any provider.
+    /// Screenshots of the hard cases (`-InkBotDebugModelPanelCase long|bare|onestop|offline|tag|yolo`): any model, any provider.
     static func debugCase(_ name: String) -> ModelPanelState? {
         func choice(_ id: String, _ provider: String, _ providerName: String? = nil) -> ModelChoice {
             ModelChoice(id: id, name: ModelNames.displayModelName(id), provider: provider, providerName: providerName)

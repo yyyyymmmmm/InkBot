@@ -705,15 +705,15 @@ struct OpenClawSessionWorkspaceView: View {
         HStack(alignment: .center, spacing: dp(10)) {
             // The kind tile (a chat), in the chat kind's colour as the Sessions list draws it, not the accent.
             Image(systemName: "bubble.left.fill")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqGreen)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotGreen)
                 .frame(width: dp(32), height: dp(32))
-                .ocCardBack(.small, fill: Color.hqGreen.opacity(0.12))
+                .ocCardBack(.small, fill: Color.inkBotGreen.opacity(0.12))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(model.companion.sessionTitle)
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: dp(6)) {
@@ -721,15 +721,15 @@ struct OpenClawSessionWorkspaceView: View {
                         HeadImage(raw: nil, profile: agentName, size: dp(16))
                             .clipShape(Circle())
                             .accessibilityHidden(true)
-                        Text(agentName).font(Font.hq(.footnote))
-                        if !model.branchName.isEmpty { Text("·").font(Font.hq(.footnote)) }
+                        Text(agentName).font(Font.inkBot(.footnote))
+                        if !model.branchName.isEmpty { Text("·").font(Font.inkBot(.footnote)) }
                     }
                     if !model.branchName.isEmpty {
                         Text(model.branchName).font(OCLook.mono)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if wide {
@@ -764,15 +764,15 @@ private struct OpenClawSessionPatchCard: View {
         for (index, line) in lines.enumerated() {
             var piece = AttributedString(index == lines.count - 1 ? line : line + "\n")
             if line.hasPrefix("@@") || line.hasPrefix("diff ") || line.hasPrefix("index ") {
-                piece.foregroundColor = Color.hqLabel2
+                piece.foregroundColor = Color.inkBotLabel2
             } else if line.hasPrefix("+++") || line.hasPrefix("---") {
-                piece.foregroundColor = Color.hqLabel2
+                piece.foregroundColor = Color.inkBotLabel2
             } else if line.hasPrefix("+") {
-                piece.foregroundColor = Color.hqGreen
+                piece.foregroundColor = Color.inkBotGreen
             } else if line.hasPrefix("-") {
-                piece.foregroundColor = Color.hqRed
+                piece.foregroundColor = Color.inkBotRed
             } else {
-                piece.foregroundColor = Color.hqLabel
+                piece.foregroundColor = Color.inkBotLabel
             }
             out.append(piece)
         }
@@ -782,7 +782,7 @@ private struct OpenClawSessionPatchCard: View {
     var body: some View {
         if let patch, !patch.isEmpty {
             Text(tinted)
-                .font(Font.hqSystem(.caption, design: .monospaced))
+                .font(Font.inkBotSystem(.caption, design: .monospaced))
                 .lineLimit(maxLines)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -878,15 +878,15 @@ private struct OpenClawSessionDiffTab: View {
         if let branchLine {
             Text(branchLine)
                 .font(OCLook.mono)
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if !model.loading && model.readError == nil && model.diffUnavailableReason == nil {
             HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-                Text("+\(model.totalAdditions)").foregroundStyle(Color.hqGreen)
-                Text("/").foregroundStyle(Color.hqLabel2)
-                Text("-\(model.totalDeletions)").foregroundStyle(Color.hqRed)
-                if model.diffTruncated { Text("(truncated)").foregroundStyle(Color.hqOrange) }
+                Text("+\(model.totalAdditions)").foregroundStyle(Color.inkBotGreen)
+                Text("/").foregroundStyle(Color.inkBotLabel2)
+                Text("-\(model.totalDeletions)").foregroundStyle(Color.inkBotRed)
+                if model.diffTruncated { Text("(truncated)").foregroundStyle(Color.inkBotOrange) }
             }
             .font(OCLook.mono)
             .accessibilityElement(children: .combine)
@@ -906,8 +906,8 @@ private struct OpenClawSessionDiffTab: View {
                 } label: {
                     HStack(spacing: dp(10)) {
                         Image(systemName: "doc")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(wide && shownFile?.id == file.id ? OCColor.accentText : Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(wide && shownFile?.id == file.id ? OCColor.accentText : Color.inkBotLabel2)
                             .accessibilityHidden(true)
                         let layout = typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(6)))
@@ -916,14 +916,14 @@ private struct OpenClawSessionDiffTab: View {
                             VStack(alignment: .leading, spacing: dp(2)) {
                                 Text(file.path)
                                     .font(OCLook.mono)
-                                    .foregroundStyle(Color.hqLabel)
+                                    .foregroundStyle(Color.inkBotLabel)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text(file.status).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                                Text(file.status).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             HStack(spacing: dp(8)) {
-                                Text("+\(file.additions)").foregroundStyle(Color.hqGreen)
-                                Text("−\(file.deletions)").foregroundStyle(Color.hqRed)
+                                Text("+\(file.additions)").foregroundStyle(Color.inkBotGreen)
+                                Text("−\(file.deletions)").foregroundStyle(Color.inkBotRed)
                             }.font(OCLook.mono)
                         }
                     }
@@ -1036,7 +1036,7 @@ private struct OpenClawSessionDiffTab: View {
                 }
                 if let pr = model.prUrl, let url = URL(string: pr) {
                     Link("Open Pull Request", destination: url)
-                        .font(Font.hq(.footnote, weight: .semibold))
+                        .font(Font.inkBot(.footnote, weight: .semibold))
                         .foregroundStyle(OCColor.accentText)
                 }
             }
@@ -1054,8 +1054,8 @@ private struct OpenClawSessionCompanionTab: View {
         OCCard(spacing: 12) {
             HStack(spacing: dp(8)) {
                 Text("Session Companion")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OpenClawCompanionClearButton(model: companion)
             }
@@ -1125,8 +1125,8 @@ private struct OpenClawSessionBranchesTab: View {
         if let restored = model.restoredEditorText, !restored.isEmpty {
             OCCard(spacing: 10) {
                 Text("Restored draft from fork / rewind")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 OCCode(restored)
                 if model.restoredAttachmentCount > 0 {
                     OCHint(String(localized: "\(model.restoredAttachmentCount) attachment(s) returned with draft."))
@@ -1145,11 +1145,11 @@ private struct OpenClawSessionBranchesTab: View {
     private func turnRow(_ turn: OpenClawSessionWorkspaceModel.UserTurnEntry) -> some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text(turn.timestamp.map { "You · \($0.formatted(.relative(presentation: .named)))" } ?? "You")
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
             Text(turn.preview)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             // Side by side when both fit; stacked on a narrow phone so neither label is cut off.
@@ -1188,8 +1188,8 @@ private struct OpenClawSessionStorageTab: View {
     var body: some View {
         OCCard(spacing: 10) {
             Text("Transcript Storage")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             line(String(localized: "Hot Transcripts"), "\(model.hotTranscripts)")
             line(String(localized: "Archived Transcripts"), "\(model.coldTranscripts)")
             if !model.dbSizeText.isEmpty { line(String(localized: "Total Storage"), model.dbSizeText) }
@@ -1197,10 +1197,10 @@ private struct OpenClawSessionStorageTab: View {
             if !model.archiveSizeText.isEmpty { line(String(localized: "Archive + Embedded"), model.archiveSizeText) }
             OCDivider()
             HStack(spacing: dp(6)) {
-                Text("Maintenance").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text("Maintenance").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: dp(8))
                 OCDot(model.maintenanceRunning ? .ok : .neutral)
-                Text(model.maintenanceRunning ? String(localized: "Running") : String(localized: "Idle")).font(OCLook.mono).foregroundStyle(Color.hqLabel)
+                Text(model.maintenanceRunning ? String(localized: "Running") : String(localized: "Idle")).font(OCLook.mono).foregroundStyle(Color.inkBotLabel)
             }
             .accessibilityElement(children: .combine)
             if let last = model.maintenanceLastCompleted {
@@ -1210,7 +1210,7 @@ private struct OpenClawSessionStorageTab: View {
                 line(String(localized: "Archived by Maintenance"), "\(model.maintenanceArchivedCount)")
             }
             if let err = model.maintenanceLastError, !err.isEmpty {
-                Text(err).font(Font.hq(.caption)).foregroundStyle(Color.hqRed).fixedSize(horizontal: false, vertical: true)
+                Text(err).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotRed).fixedSize(horizontal: false, vertical: true)
             }
             Button {
                 Task { await model.runStorageMaintenance() }
@@ -1225,9 +1225,9 @@ private struct OpenClawSessionStorageTab: View {
 
     private func line(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-            Text(name).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Text(name).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             Spacer(minLength: dp(8))
-            Text(value).font(OCLook.mono).foregroundStyle(Color.hqLabel).textSelection(.enabled)
+            Text(value).font(OCLook.mono).foregroundStyle(Color.inkBotLabel).textSelection(.enabled)
         }
         .accessibilityElement(children: .combine)
     }

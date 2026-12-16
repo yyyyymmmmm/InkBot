@@ -480,8 +480,8 @@ public sealed partial class TasksPage : Page, IKeyRefreshing
                 _list.Children.Add(new Border
                 {
                     Child = section,
-                    Background = Brush("HQListSoftCardBrush"),
-                    BorderBrush = Brush("HQListSoftCardStrokeBrush"),
+                    Background = Brush("InkBotListSoftCardBrush"),
+                    BorderBrush = Brush("InkBotListSoftCardStrokeBrush"),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(InkBot.Features.Settings.ThemeService.State.ShapeRadius(Hermes.Core.Settings.ShapeRole.Card, 12)),
                     Padding = new Thickness(10, 2, 10, 8),
@@ -653,7 +653,7 @@ public sealed partial class TasksPage : Page, IKeyRefreshing
         {
             Text = title.ToUpperInvariant(),
             FontWeight = FontWeights.SemiBold,
-            Foreground = TodoViews.HeadingIsRed(group.Kind) ? Brush("HQRedBrush") : Secondary,
+            Foreground = TodoViews.HeadingIsRed(group.Kind) ? Brush("InkBotRedBrush") : Secondary,
         };
         head.Inlines.Add(name);
         if (detail is { } d) head.Inlines.Add(new Run { Text = "  ·  " + d.ToUpperInvariant(), Foreground = Secondary, FontSize = 11.5 });

@@ -230,7 +230,7 @@ nonisolated struct AccountVault: Sendable {
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    /// [onboarding] Simulator checks only (`-HQDebugCorruptSignIn`): the item's bytes become something that is not a
+    /// [onboarding] Simulator checks only (`-InkBotDebugCorruptSignIn`): the item's bytes become something that is not a
     /// saved-accounts record, so the next read fails as unreadable.
     func debugMakeUnreadable() {
         serialized {

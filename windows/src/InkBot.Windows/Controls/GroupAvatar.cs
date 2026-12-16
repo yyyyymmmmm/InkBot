@@ -29,7 +29,7 @@ public sealed partial class GroupAvatar : Canvas
             var glyph = new FontIcon
             {
                 Glyph = "\uE716", FontSize = size * 0.4, Width = size, Height = size,   // person.2.fill
-                Foreground = ThemeBrushes.Get("HQLabel3Brush"),
+                Foreground = ThemeBrushes.Get("InkBotLabel3Brush"),
             };
             Children.Add(glyph);
             return;

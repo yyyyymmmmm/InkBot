@@ -133,7 +133,7 @@ internal sealed class AllToolsPanel
         _groups.Children.Clear();
         _scroll.ChangeView(null, 0, null, true);
         if (_launcher.Groups.Count == 0)
-            _groups.Children.Add(new TextBlock { Text = "No tools found", Foreground = ThemeBrushes.Get("HQLabel2Brush") });
+            _groups.Children.Add(new TextBlock { Text = "No tools found", Foreground = ThemeBrushes.Get("InkBotLabel2Brush") });
         foreach (var group in _launcher.Groups)
         {
             var section = new StackPanel { Spacing = 8 };
@@ -159,7 +159,7 @@ internal sealed class AllToolsPanel
         foreach (var (id, button) in _buttons)
         {
             var active = id == _launcher.MarkedId;
-            button.BorderBrush = ThemeBrushes.Get(active ? "HQTintBrush" : "CardStrokeColorDefaultBrush");
+            button.BorderBrush = ThemeBrushes.Get(active ? "InkBotTintBrush" : "CardStrokeColorDefaultBrush");
             if (active) button.StartBringIntoView();
         }
         if (!announce) return;
@@ -188,10 +188,10 @@ internal sealed class AllToolsPanel
         }
         var tint = place.Id switch
         {
-            "quick-actions" or "files" or "briefs" => "HQOrangeBrush",
-            "tasks" or "review" or "usage" => "HQGreenBrush",
-            "terminal" or "command-center" => "HQLabel2Brush",
-            _ => "HQTintBrush",
+            "quick-actions" or "files" or "briefs" => "InkBotOrangeBrush",
+            "tasks" or "review" or "usage" => "InkBotGreenBrush",
+            "terminal" or "command-center" => "InkBotLabel2Brush",
+            _ => "InkBotTintBrush",
         };
         content.Children.Add(new FontIcon
         {
@@ -207,7 +207,7 @@ internal sealed class AllToolsPanel
         });
         if (detail != null) labels.Children.Add(new TextBlock
         {
-            Text = detail, FontSize = 12, Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+            Text = detail, FontSize = 12, Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
         });
         content.Children.Add(labels);
@@ -238,7 +238,7 @@ internal sealed class AllToolsPanel
         var button = new Button
         {
             Style = (Style)Application.Current.Resources["QuietButtonStyle"],
-            Padding = new(0), Width = 32, Height = 32, Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+            Padding = new(0), Width = 32, Height = 32, Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
         };
         AutomationProperties.SetAutomationId(button, id);
         SetIcon(button, name, glyph);

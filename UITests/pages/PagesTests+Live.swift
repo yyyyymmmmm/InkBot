@@ -1,5 +1,5 @@
 // [live] A job run from Jobs on the Lock Screen and in the Dynamic Island (a Live Activity), and its link, end to end
-// against the pages fixture. The app's "debug.live" probe (`-HQDebugLiveProbe YES`) says what is on show. Two builds:
+// against the pages fixture. The app's "debug.live" probe (`-InkBotDebugLiveProbe YES`) says what is on show. Two builds:
 //   HQ_ORIGINAL=YES TEST_RUNNER_HQN_LIVE=1 HQN_PAGES_ONLY="testJob13_…" scripts/e2e-pages.sh <SIM>   the widget extension is in
 //   HQN_PAGES_ONLY="testJob13_…" scripts/e2e-pages.sh <SIM>                                       a shipping-like (native identity) build
 // The widget extension is InkBotTalkActivity — the same one Talk's own Live Activity already ships in — so the
@@ -16,7 +16,7 @@ extension PagesTests {
     @MainActor func testJob13_RunNowShowsOnTheLockScreen() throws {
         // The run answers after 12 s: time to leave the app while it is out.
         try account.control("/__fixture/fail", ["method": "POST", "path": "/api/cron/jobs/j-triage/trigger", "delay": 12])
-        app = launchSignedIn(["-HQDebugLiveProbe", "YES", "-HQDebugLiveReset", "YES"])
+        app = launchSignedIn(["-InkBotDebugLiveProbe", "YES", "-InkBotDebugLiveReset", "YES"])
         tab("Jobs")
         let row = jobRow("inbox|j-triage")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -50,7 +50,7 @@ extension PagesTests {
         try XCTSkipUnless(liveBuild, "the probe only lists activities in a build with the extension (testJob13 covers the other)")
         try account.control("/__fixture/fail", ["method": "POST", "path": "/api/cron/jobs/j-triage/trigger", "status": 409,
                                                 "detail": "Job is already running", "count": 1])
-        app = launchSignedIn(["-HQDebugLiveProbe", "YES", "-HQDebugLiveReset", "YES"])
+        app = launchSignedIn(["-InkBotDebugLiveProbe", "YES", "-InkBotDebugLiveReset", "YES"])
         tab("Jobs")
         let row = jobRow("inbox|j-triage")
         XCTAssertTrue(row.waitForExistence(timeout: 10))

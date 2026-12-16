@@ -66,7 +66,7 @@ final class EndToEndTests: XCTestCase {
     @MainActor func test1_SignInShowsBots() throws {
         let account = try FixtureAccount.load()
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
         app.launch()
         signIn(app, account)
         XCTAssertTrue(app.collectionViews["bots.list"].waitForExistence(timeout: 15), "the Bots list shows after sign-in")
@@ -315,7 +315,7 @@ final class EndToEndTests: XCTestCase {
     @MainActor func test10_FreshSignInChatOpensPainted() throws {
         let account = try FixtureAccount.load()
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
         app.launch()
         signIn(app, account)
         XCTAssertTrue(app.cells[Self.botRow].waitForExistence(timeout: 15), "the Bots list shows")

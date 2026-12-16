@@ -78,7 +78,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         tableView.dataSource = self
         tableView.delegate = self
         tableView.translatesAutoresizingMaskIntoConstraints = false
@@ -90,7 +90,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         view.accessibilityIdentifier = "models.sheet"
-        tableView.backgroundColor = HQPalette.sheetPage
+        tableView.backgroundColor = InkBotPalette.sheetPage
         tableView.register(ModelRowCell.self, forCellReuseIdentifier: ModelRowCell.reuse)
         tableView.register(MenusSkeletonCell.self, forCellReuseIdentifier: MenusSkeletonCell.reuse)
         tableView.register(MenusSectionHeader.self, forHeaderFooterViewReuseIdentifier: MenusSectionHeader.reuse)
@@ -218,7 +218,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
                     self.state = .failed(MenusError.details(error), words: ModelLoad.words(for: error, offline: self.context.offline))
                 } else if refresh {
                     self.showsRefreshNotice = true
-                    HQAnnounce.say(ModelLoad.savedModelsNotice)
+                    InkBotAnnounce.say(ModelLoad.savedModelsNotice)
                     self.clearRefreshNotice = Task { [weak self] in
                         try? await Task.sleep(for: .seconds(5))
                         guard let self, !Task.isCancelled else { return }
@@ -271,9 +271,9 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         let label = UILabel()
         label.accessibilityIdentifier = id
         label.text = text
-        label.font = HQFont.preferred(.footnote)
+        label.font = InkBotFont.preferred(.footnote)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = HQPalette.label2
+        label.textColor = InkBotPalette.label2
         label.numberOfLines = 0
         label.accessibilityTraits = .staticText
         return label
@@ -364,7 +364,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
                         actions: GlassSheetKit.designed ? [UIAction(title: String(localized: "Check Again")) { [weak self] _ in self?.load(refresh: true) },
                                                            addProviderAction] : [])
                 } else {
-                    var config = UIContentUnavailableConfiguration.search().hqScaled()
+                    var config = UIContentUnavailableConfiguration.search().inkBotScaled()
                     config.text = String(localized: "No Results for “\(query)”")
                     contentUnavailableConfiguration = config
                 }
@@ -397,17 +397,17 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(10), leading: dp(20), bottom: dp(10), trailing: dp(20))
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
-            attributes.font = HQFont.preferred(.body)
+            attributes.font = InkBotFont.preferred(.body)
             return attributes
         }
-        let button = UIButton(configuration: config, primaryAction: addProviderAction).hqPad()
+        let button = UIButton(configuration: config, primaryAction: addProviderAction).inkBotPad()
         button.contentHorizontalAlignment = .leading
         button.accessibilityIdentifier = "models.add-provider"
         // [model-facts] Under Add Provider…, the scope line (and what the prices are, once a row shows one).
         footNote.accessibilityIdentifier = "models.scope"
-        footNote.font = HQFont.preferred(.footnote)
+        footNote.font = InkBotFont.preferred(.footnote)
         footNote.adjustsFontForContentSizeCategory = true
-        footNote.textColor = HQPalette.label2
+        footNote.textColor = InkBotPalette.label2
         footNote.numberOfLines = 0
         footNote.text = scope
         let footer = UIView(frame: CGRect(x: 0, y: 0, width: tableView.bounds.width, height: dp(96)))
@@ -548,7 +548,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
 
     // [glass] Rows keep a solid card while the sheet sits on glass.
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        cell.hqSolidOnGlass()
+        cell.inkBotSolidOnGlass()
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -600,7 +600,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
             applyState()
             tableView.layoutIfNeeded()
             if let path = rowPath(model.key, provider: provider) {
-                tableView.hqHoldRow(at: path, onScreenAt: before)
+                tableView.inkBotHoldRow(at: path, onScreenAt: before)
             }
             return
         }
@@ -624,7 +624,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
             }
 
             if let path = rowPath(model.key, provider: provider) {
-                tableView.hqHoldRow(at: path, onScreenAt: before)
+                tableView.inkBotHoldRow(at: path, onScreenAt: before)
             }
         }
     }
@@ -672,10 +672,10 @@ final class ModelProviderHeader: UITableViewHeaderFooterView, UIContextMenuInter
         self.canFoldAll = canFoldAll
         self.canOpenAll = canOpenAll
         // MenusSectionHeader's type and grey, drawn as attributed words for the count and caret.
-        var content = UIListContentConfiguration.header().hqScaled()
+        var content = UIListContentConfiguration.header().inkBotScaled()
         content.textProperties.transform = .none
-        // [design-study step 2] the one section header's type (`HQSectionHeaderStyle`)
-        let font = DeviceWord.isMac && !Theme.isDesktop ? MacType.sectionHeader : HQSectionHeaderStyle.uiFont
+        // [design-study step 2] the one section header's type (`InkBotSectionHeaderStyle`)
+        let font = DeviceWord.isMac && !Theme.isDesktop ? MacType.sectionHeader : InkBotSectionHeaderStyle.uiFont
         let words = NSMutableAttributedString(string: title, attributes: [.font: font, .foregroundColor: ChatPalette.label2])
         if folded {
             words.append(NSAttributedString(string: "  \(count)", attributes: [.font: font, .foregroundColor: ChatPalette.label3]))
@@ -683,7 +683,7 @@ final class ModelProviderHeader: UITableViewHeaderFooterView, UIContextMenuInter
             words.append(NSAttributedString(string: "  ·  \(basisLine)", attributes: [.font: font, .foregroundColor: ChatPalette.label3]))
         }
         let caret = UIImage(systemName: folded ? "chevron.forward" : "chevron.down",
-                            withConfiguration: UIImage.SymbolConfiguration(font: HQFont.system(ofSize: font.pointSize * 0.7, weight: .semibold)))
+                            withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.system(ofSize: font.pointSize * 0.7, weight: .semibold)))
         if let caret {
             words.append(NSAttributedString(string: "  "))
             words.append(NSAttributedString(attachment: NSTextAttachment(image: caret.withTintColor(ChatPalette.label3, renderingMode: .alwaysOriginal))))
@@ -740,14 +740,14 @@ final class ModelRowCell: UITableViewCell {
     private let subtitle = UILabel()
     private let fact = UILabel()
     private let check = UIImageView(image: UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .medium)))
-    private let star = UIButton(type: .system).hqPad()
+    private let star = UIButton(type: .system).inkBotPad()
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        title.font = HQFont.preferred(.body)
+        title.font = InkBotFont.preferred(.body)
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 0
-        subtitle.font = HQFont.preferred(.footnote)
+        subtitle.font = InkBotFont.preferred(.footnote)
         subtitle.adjustsFontForContentSizeCategory = true
         subtitle.textColor = ChatPalette.label2
         subtitle.numberOfLines = 0
@@ -758,7 +758,7 @@ final class ModelRowCell: UITableViewCell {
         check.setContentHuggingPriority(.required, for: .horizontal)
         check.setContentCompressionResistancePriority(.required, for: .horizontal)
         check.isAccessibilityElement = false
-        fact.font = HQFont.preferred(.footnote)
+        fact.font = InkBotFont.preferred(.footnote)
         fact.adjustsFontForContentSizeCategory = true
         fact.textColor = ChatPalette.label2
         fact.isAccessibilityElement = false
@@ -788,7 +788,7 @@ final class ModelRowCell: UITableViewCell {
             contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(40)),
         ])
         check.contentMode = .center
-        hqSolidOnGlass()
+        inkBotSolidOnGlass()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -811,8 +811,8 @@ final class ModelRowCell: UITableViewCell {
 
     func configure(_ model: ModelChoice, subtitle provider: String?, fact found: (text: String, spoken: String)? = nil,
                    usageChip: UsageMultiplierChip? = nil, rowWidth: CGFloat = 0, selected: Bool, favorite: Bool, offline: Bool) {
-        let titleFont = selected ? HQFont.preferred(.headline) : HQFont.preferred(.body)
-        let factFont = HQFont.preferred(.footnote)
+        let titleFont = selected ? InkBotFont.preferred(.headline) : InkBotFont.preferred(.body)
+        let factFont = InkBotFont.preferred(.footnote)
         title.font = titleFont
         fact.font = factFont
         title.preferredMaxLayoutWidth = 0

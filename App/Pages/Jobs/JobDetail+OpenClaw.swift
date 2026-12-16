@@ -15,7 +15,7 @@ extension JobDetailModel {
 
     func openOpenClawRunTranscript(_ run: CronRun, job: CronJob, client: any GatewayClient, from host: UIViewController) {
         let model = OpenClawCronRunTranscriptModel(client: client, jobId: job.id, jobTitle: store.title(job), run: run)
-        let vc = UIHostingController(rootView: HQScaledRoot(OpenClawCronRunTranscriptSheet(model: model)))
+        let vc = UIHostingController(rootView: InkBotScaledRoot(OpenClawCronRunTranscriptSheet(model: model)))
         vc.modalPresentationStyle = .pageSheet
         host.present(vc, animated: true)
     }
@@ -23,7 +23,7 @@ extension JobDetailModel {
     func openOpenClawScratchpad() {
         guard let job, let client = services?.gateway, let host = controller else { return }
         let model = OpenClawCronScratchpadModel(client: client, jobId: job.id, jobTitle: store.title(job), readOnly: isOpenClawReadOnly)
-        let vc = UIHostingController(rootView: HQScaledRoot(OpenClawCronScratchpadSheet(model: model)))
+        let vc = UIHostingController(rootView: InkBotScaledRoot(OpenClawCronScratchpadSheet(model: model)))
         vc.modalPresentationStyle = .formSheet
         host.present(vc, animated: true)
     }
@@ -31,7 +31,7 @@ extension JobDetailModel {
     func openOpenClawAllRuns() {
         guard let client = services?.gateway, let host = controller else { return }
         let model = OpenClawCronAllRunsModel(client: client)
-        let vc = UIHostingController(rootView: HQScaledRoot(OpenClawCronAllRunsSheet(model: model)))
+        let vc = UIHostingController(rootView: InkBotScaledRoot(OpenClawCronAllRunsSheet(model: model)))
         vc.modalPresentationStyle = .pageSheet
         host.present(vc, animated: true)
     }
@@ -107,12 +107,12 @@ private struct OpenClawJobFacts: View {
             ForEach(facts) { fact in
                 GridRow {
                     Text(fact.name)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .gridColumnAlignment(.leading)
                     Text(fact.value)
                         .font(OCLook.mono)
-                        .foregroundStyle(fact.tone == .neutral ? Color.hqLabel : fact.tone.color)
+                        .foregroundStyle(fact.tone == .neutral ? Color.inkBotLabel : fact.tone.color)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -206,8 +206,8 @@ struct OpenClawJobPage: View {
                     let icon = ScheduleIcon.resolve(job)
                     if UIDevice.current.userInterfaceIdiom == .phone { ScheduleMark(icon: icon, size: 40) }
                     Text(UIDevice.current.userInterfaceIdiom == .phone ? icon.title(store.title(job)) : store.title(job))
-                        .font(Font.hq(DeviceWord.isMac ? .title3 : .title2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(DeviceWord.isMac ? .title3 : .title2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("job.title")
@@ -226,8 +226,8 @@ struct OpenClawJobPage: View {
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - dp(2) }
                         .accessibilityHidden(true)
                     Text(summary(now: context.date))
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -305,7 +305,7 @@ struct OpenClawJobPage: View {
                 OCNotice(String(localized: "Last run failed: \(JobWords.lastErrorSummary(error))"), tone: .bad) {
                     Button(model.errorOpen ? "Hide" : "Details") {
                         Haptics.play(.selection)
-                        HQMotion.withAnimation(.snappy) { model.errorOpen.toggle() }
+                        InkBotMotion.withAnimation(.snappy) { model.errorOpen.toggle() }
                     }
                     .ocButton(.ghost)
                     .accessibilityIdentifier("job.error")
@@ -359,7 +359,7 @@ struct OpenClawJobPage: View {
                 OCRow(String(localized: "Agent"), trailing: {
                     HStack(spacing: dp(6)) {
                         HeadImage(raw: nil, profile: job.owner, size: dp(18)).clipShape(Circle()).accessibilityHidden(true)
-                        Text(agentName).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(agentName).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 })
                 if let jobModel = job.model, !jobModel.isEmpty {
@@ -398,11 +398,11 @@ struct OpenClawJobPage: View {
             let scriptOnly = JobWords.jobIsScriptOnly(job) && (job.prompt ?? "").isEmpty
             let long = text.count > 360 || text.split(separator: "\n", omittingEmptySubsequences: false).count > 6
             VStack(alignment: .leading, spacing: dp(8)) {
-                Text(scriptOnly ? "Script" : "Prompt").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text(scriptOnly ? "Script" : "Prompt").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 OCCode(text, lineLimit: model.promptOpen ? nil : 6)
                     .accessibilityIdentifier("job.prompt")
                 if long && !model.promptOpen {
-                    Button("Show All") { Haptics.play(.selection); HQMotion.withAnimation(.snappy) { model.promptOpen = true } }
+                    Button("Show All") { Haptics.play(.selection); InkBotMotion.withAnimation(.snappy) { model.promptOpen = true } }
                         .ocButton(.ghost)
                 }
             }
@@ -498,7 +498,7 @@ struct OpenClawJobPage: View {
             OCCard {
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Text("Loading runs…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Loading runs…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         } else if model.runs.isEmpty {
@@ -807,7 +807,7 @@ struct OpenClawCronRunTranscriptSheet: View {
                         OCCard(spacing: 12) {
                             if let status = model.run.ocStatus, !status.isEmpty {
                                 HStack(spacing: dp(8)) {
-                                    Text("Status").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                    Text("Status").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                     OCChip(OpenClawRunWords.chip(status), tone: OpenClawRunWords.tone(status))
                                 }
                                 .accessibilityElement(children: .combine)
@@ -826,8 +826,8 @@ struct OpenClawCronRunTranscriptSheet: View {
                         OCCard(spacing: 6) {
                             ForEach(Array(model.activities.enumerated()), id: \.offset) { _, line in
                                 Text(line)
-                                    .font(Font.hq(.caption))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.caption))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -870,14 +870,14 @@ struct OpenClawCronRunTranscriptSheet: View {
             OCCard {
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Text("Loading run transcript…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Loading run transcript…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         } else if model.messages.isEmpty {
             OCCard {
                 Text(model.run.preview ?? String(localized: "No transcript messages saved for this run."))
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
@@ -885,11 +885,11 @@ struct OpenClawCronRunTranscriptSheet: View {
                 ForEach(model.messages) { msg in
                     VStack(alignment: .leading, spacing: dp(4)) {
                         Text(OpenClawJobWords.role(msg.role))
-                            .font(Font.hq(.caption, weight: .semibold))
-                            .foregroundStyle(msg.role == "user" ? OCColor.accentText : Color.hqLabel2)
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(msg.role == "user" ? OCColor.accentText : Color.inkBotLabel2)
                         Text(msg.text)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1071,7 +1071,7 @@ struct OpenClawCronScratchpadSheet: View {
         VStack(alignment: .leading, spacing: dp(12)) {
             TextEditor(text: $model.content)
                 .font(OCLook.mono)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .scrollContentBackground(.hidden)
                 .padding(dp(8))
                 .frame(minHeight: dp(240))
@@ -1280,7 +1280,7 @@ struct OpenClawCronAllRunsSheet: View {
             OCCard {
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Text("Loading runs…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Loading runs…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         } else if rows.isEmpty {
@@ -1327,32 +1327,32 @@ private struct OpenClawCronRunRow: View {
                 }
                 Text(jobName ?? label.title)
                     .font(OCLook.rowTitle.weight(.medium))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Spacer(minLength: dp(4))
                 if let dur = run.ocDurationMs {
-                    Text(OpenClawRunWords.duration(dur)).font(OCLook.mono).foregroundStyle(Color.hqLabel2)
+                    Text(OpenClawRunWords.duration(dur)).font(OCLook.mono).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             if jobName != nil {
-                Text(label.title).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(label.title).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             } else if run.preview?.isEmpty != false, !label.detail.isEmpty {
-                Text(label.detail).font(Font.hq(.footnote))
-                    .foregroundStyle(label.detail.hasPrefix(String(localized: "Failed")) ? Color.hqRed : Color.hqLabel2)
+                Text(label.detail).font(Font.inkBot(.footnote))
+                    .foregroundStyle(label.detail.hasPrefix(String(localized: "Failed")) ? Color.inkBotRed : Color.inkBotLabel2)
             }
             if let preview = run.preview, !preview.isEmpty {
                 Text(preview)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
             if !facts.isEmpty || run.ocDeliveryStatus?.isEmpty == false {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                    Text(facts).font(Font.hqSystem(.caption2, design: .monospaced)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    Text(facts).font(Font.inkBotSystem(.caption2, design: .monospaced)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                     Spacer(minLength: dp(4))
                     if let delivery = OpenClawRunWords.delivery(run.ocDeliveryStatus) {
-                        Text(delivery).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                        Text(delivery).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }

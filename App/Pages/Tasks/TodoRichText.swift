@@ -25,7 +25,7 @@ enum TodoRich {
         let full = NSRange(location: 0, length: rendered.length)
         if style != .body {
             let traits = UITraitCollection(preferredContentSizeCategory: category)
-            let ratio = HQFont.preferred(style, compatibleWith: traits).pointSize / HQFont.preferred(.body, compatibleWith: traits).pointSize
+            let ratio = InkBotFont.preferred(style, compatibleWith: traits).pointSize / InkBotFont.preferred(.body, compatibleWith: traits).pointSize
             rendered.enumerateAttribute(.font, in: full) { value, range, _ in
                 guard let font = value as? UIFont else { return }
                 rendered.addAttribute(.font, value: font.withSize((font.pointSize * ratio).rounded()), range: range)

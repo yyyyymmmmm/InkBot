@@ -97,9 +97,9 @@ struct ConnectorsSections: View {
                 }
             if model.connectorsKnownEmpty {
                 Section {
-                    HQEmptyStateView(symbol: "powerplug", title: String(localized: "No connectors yet."), text: nil, placement: .row) {
+                    InkBotEmptyStateView(symbol: "powerplug", title: String(localized: "No connectors yet."), text: nil, placement: .row) {
                         Button("Browse Apps") { model.showConnectedConnectors = false }
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("connectors.browse")
                     }
                     .listRowBackground(Color.clear)
@@ -121,7 +121,7 @@ struct ConnectorsSections: View {
                model.managed == nil || model.managed?.phase == .ready || ManagedAppsSection.isQuiet(model),
                model.managed?.apps.contains(where: { !$0.isMine }) != true {
                 Section {
-                    HQEmptyStateView(symbol: "powerplug", title: String(localized: "No connectors available."), text: nil, placement: .row)
+                    InkBotEmptyStateView(symbol: "powerplug", title: String(localized: "No connectors available."), text: nil, placement: .row)
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("connectors.available.empty")
                 }
@@ -170,7 +170,7 @@ struct ConnectorsSections: View {
         }
         if model.servers == nil, model.serversError == nil {
             if !model.isConnected {
-                Section { Text("Waiting for your gateway…").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+                Section { Text("Waiting for your gateway…").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             } else if apps.isEmpty {
                 Section { ForEach(0..<3, id: \.self) { _ in SkeletonLine() } }
             }
@@ -212,8 +212,8 @@ struct ConnectorsSections: View {
                 Text("Agents using the same Nous account share these connections.")
             }
         }
-        .font(Font.hq(.footnote))
-        .foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.footnote))
+        .foregroundStyle(Color.inkBotLabel2)
         .fixedSize(horizontal: false, vertical: true)
         .listRowInsets(EdgeInsets(top: dp(10), leading: dp(4), bottom: 0, trailing: dp(4)))
     }
@@ -259,9 +259,9 @@ struct ConnectorsSections: View {
                         }
                         VStack(alignment: .leading, spacing: dp(4)) {
                             Text("Explore More Connectors")
-                                .font(Font.hq(.callout, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                             Text(count == 1 ? String(localized: "View 1 available app") : String(localized: "View \(count) available apps"))
-                                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -269,11 +269,11 @@ struct ConnectorsSections: View {
                     }
                     .padding(.vertical, dp(16))
                     .padding(.horizontal, dp(16))
-                    .background(Color.hqAccentSoft.opacity(0.56), in: RoundedRectangle(cornerRadius: dp(20)))
-                    .background(Color.hqGroupedCard, in: RoundedRectangle(cornerRadius: dp(20)))
+                    .background(Color.inkBotAccentSoft.opacity(0.56), in: RoundedRectangle(cornerRadius: dp(20)))
+                    .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: dp(20)))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.card)
+                .buttonStyle(InkBotPressStyle.card)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("connectors.explore")
                 .listRowInsets(EdgeInsets())
@@ -286,7 +286,7 @@ struct ConnectorsSections: View {
         if let error = model.catalogError {
             LoadErrorSection(title: String(localized: "Couldn’t Load Apps"), reason: error) { Task { await model.reloadCatalog() } }
         } else if model.catalog == nil, !model.isConnected, query.isEmpty {
-            Section { Text("Waiting for your gateway…").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+            Section { Text("Waiting for your gateway…").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
         }
     }
 
@@ -297,10 +297,10 @@ struct ConnectorsSections: View {
         if model.catalog == nil, model.isConnected, model.catalogError == nil {
             Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: dp(8)), count: columns), spacing: dp(12)) {
-                    ForEach(0..<8, id: \.self) { _ in RoundedRectangle(cornerRadius: dp(12)).fill(Color.hqFill3).frame(height: dp(70)).accessibilityHidden(true) }
+                    ForEach(0..<8, id: \.self) { _ in RoundedRectangle(cornerRadius: dp(12)).fill(Color.inkBotFill3).frame(height: dp(70)).accessibilityHidden(true) }
                 }
                 .padding(.vertical, dp(6))
-            } header: { HQSectionLabel { Text("Popular") } }
+            } header: { InkBotSectionLabel { Text("Popular") } }
         } else if !model.catalogPopular.isEmpty {
             Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: dp(8), alignment: .top), count: columns), spacing: dp(12)) {
@@ -308,7 +308,7 @@ struct ConnectorsSections: View {
                         Button { open(entry) } label: {
                             VStack(spacing: dp(6)) {
                                 CatalogLogo(entry: entry, size: 44)
-                                Text(entry.title).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel).multilineTextAlignment(.center)
+                                Text(entry.title).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.center)
                                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                             }
                             .frame(maxWidth: .infinity, minHeight: dp(70))
@@ -329,7 +329,7 @@ struct ConnectorsSections: View {
                     .accessibilityLabel("See all \(all) apps")
                     .accessibilityIdentifier("connectors.all-apps")
                 }
-            } header: { HQSectionLabel { Text("Popular") } }
+            } header: { InkBotSectionLabel { Text("Popular") } }
         }
     }
 
@@ -347,7 +347,7 @@ struct ConnectorsSections: View {
                     ForEach(matches) { entry in
                         CatalogRow(entry: entry) { open(entry) }
                     }
-                } header: { HQSectionLabel { Text("Available to Connect") } }
+                } header: { InkBotSectionLabel { Text("Available to Connect") } }
             } else {
                 AvailableAppGroup(model: model, title: String(localized: "Available to Connect"), entries: matches, open: open)
             }
@@ -360,7 +360,7 @@ struct ConnectorsSections: View {
                 Section { SkeletonLine() }
             } else if model.catalog != nil, managedSettled {
                 Section {
-                    Text("No Results for “\(query)”").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12))
+                    Text("No Results for “\(query)”").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12))
                         .accessibilityIdentifier("connectors.search.empty")
                 }
                 ComposioSection(model: model, router: router)
@@ -431,7 +431,7 @@ private struct AvailableCatalog: View {
         if model.catalog == nil, model.isConnected, model.catalogError == nil, discovery.categories.isEmpty {
             Section {
                 RoundedRectangle(cornerRadius: dp(22))
-                    .fill(Color.hqFill3)
+                    .fill(Color.inkBotFill3)
                     .frame(height: dp(146))
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
@@ -446,7 +446,7 @@ private struct AvailableCatalog: View {
                             Button { open(entry, false) } label: {
                                 ConnectorFeature(name: entry.title, title: title) { CatalogLogo(entry: entry, size: $0) }
                             }
-                            .buttonStyle(HQPressStyle.card)
+                            .buttonStyle(InkBotPressStyle.card)
                             .accessibilityIdentifier("catalog-tile-\(entry.name)")
                         } else if let app = discovery.featuredApp, let title = app.directoryFeatureTitle {
                             Button {
@@ -454,7 +454,7 @@ private struct AvailableCatalog: View {
                             } label: {
                                 ConnectorFeature(name: app.name, title: title) { ManagedLogo(app: app, size: $0) }
                             }
-                            .buttonStyle(HQPressStyle.card)
+                            .buttonStyle(InkBotPressStyle.card)
                             .accessibilityIdentifier("managed-tile-\(app.slug)")
                         }
                         if discovery.categories.count > 1 { filters(discovery) }
@@ -503,16 +503,16 @@ private struct AvailableCatalog: View {
             selection = category
         } label: {
             Text(title)
-                .font(Font.hqSystem(size: chipSize, weight: active ? .semibold : .medium))
-                .foregroundStyle(active ? Color.hqGroupedCard : Color.hqLabel)
+                .font(Font.inkBotSystem(size: chipSize, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? Color.inkBotGroupedCard : Color.inkBotLabel)
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(8))
                 .frame(minWidth: dp(44), minHeight: dp(36))
-                .background(active ? Color.hqLabel : Color.hqGroupedCard, in: Capsule())
+                .background(active ? Color.inkBotLabel : Color.inkBotGroupedCard, in: Capsule())
                 .frame(minHeight: dp(44))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle.tile)
+        .buttonStyle(InkBotPressStyle.tile)
         .accessibilityIdentifier("connectors.category.\(id)")
         .accessibilityAddTraits(active ? .isSelected : [])
         .id(id)
@@ -569,12 +569,12 @@ struct AvailableAppRow<Logo: View>: View {
                     logo()
                     VStack(alignment: .leading, spacing: dp(4)) {
                         Text(title)
-                            .font(Font.hq(.callout, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.callout, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         if !purpose.isEmpty {
                             Text(purpose)
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(stacked ? nil : 2)
                         }
                     }
@@ -586,7 +586,7 @@ struct AvailableAppRow<Logo: View>: View {
                 .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.dims(0.72))
+            .buttonStyle(InkBotPressStyle.dims(0.72))
             .accessibilityIdentifier(rowID)
 
             if busy {
@@ -595,7 +595,7 @@ struct AvailableAppRow<Logo: View>: View {
             } else if !readOnly {
                 Button { open(true) } label: {
                     Text("Connect")
-                        .font(Font.hqSystem(size: actionSize, weight: .semibold))
+                        .font(Font.inkBotSystem(size: actionSize, weight: .semibold))
                         .foregroundStyle(Color(uiColor: UIColor(hex: scheme == .dark ? 0x92BDFF : 0x0661DF)))
                         .padding(.horizontal, dp(10))
                         .padding(.vertical, dp(8))
@@ -604,7 +604,7 @@ struct AvailableAppRow<Logo: View>: View {
                         .frame(minHeight: dp(44))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle(dim: 0.78, shrink: 0.975, disabled: 0.5))
+                .buttonStyle(InkBotPressStyle(dim: 0.78, shrink: 0.975, disabled: 0.5))
                 .fixedSize()
                 .disabled(!canConnect)
                 .accessibilityLabel("Connect \(title)")
@@ -628,17 +628,17 @@ private struct ConnectorFeature<Logo: View>: View {
             VStack(alignment: .leading, spacing: dp(12)) {
                 HStack(spacing: dp(8)) {
                     logo(19)
-                    Text(name).font(Font.hq(.footnote, weight: .semibold))
+                    Text(name).font(Font.inkBot(.footnote, weight: .semibold))
                 }
                 Text(title)
-                    .font(Font.hqSystem(size: titleSize, weight: .hqBold))
+                    .font(Font.inkBotSystem(size: titleSize, weight: .inkBotBold))
                     .tracking(-0.6)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: dp(4)) {
                     Text("See how it works")
-                    Image(systemName: "chevron.forward").font(Font.hq(.caption2, weight: .semibold))
+                    Image(systemName: "chevron.forward").font(Font.inkBot(.caption2, weight: .semibold))
                 }
-                .font(Font.hq(.footnote, weight: .semibold))
+                .font(Font.inkBot(.footnote, weight: .semibold))
             }
             .padding(.leading, dp(20))
             .padding(.vertical, dp(20))
@@ -732,7 +732,7 @@ private struct ConnectorFeaturePaper<Logo: View>: View {
             .overlay {
                 if checked {
                     Image(systemName: "checkmark")
-                        .font(Font.hqSystem(size: 13, weight: .bold))
+                        .font(Font.inkBotSystem(size: 13, weight: .bold))
                         .foregroundStyle(ink)
                         .offset(x: 3, y: -2)
                 }
@@ -754,8 +754,8 @@ struct ConnectorWayRow: View {
         HStack(spacing: dp(12)) {
             ConnectorSymbolTile(name: title, symbol: symbol, size: 34)
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(title).font(Font.hq(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.hqLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
-                Text(detail).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
+                Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             SettingsChevron()
@@ -792,7 +792,7 @@ struct ComposioSection: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("connectors.connect-apps")
                 .onAppear { keySaved = ComposioKeychain().status().saved }
-            } header: { HQSectionLabel { Text(Self.header) } }
+            } header: { InkBotSectionLabel { Text(Self.header) } }
         }
     }
 }
@@ -808,10 +808,10 @@ struct CatalogRow: View {
                 // [connectors-ux] the names semibold as every other row on Connectors, and the description without the
                 // name it often repeats ("GitLab: issues, …")
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(entry.title).font(Font.hq(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.hqLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
+                    Text(entry.title).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
                     let words = entry.shortDescription
                     if !words.isEmpty {
-                        Text(words).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(2)
+                        Text(words).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -829,12 +829,12 @@ struct CatalogRow: View {
 
 /// [connectors-ux] Popular › See All Apps: every catalog app this bot hasn't installed, A to Z, with its own search (as
 /// Managed Apps' Browse Apps page has).
-final class CatalogBrowseController: SearchPageHost<HQScaledRoot<CatalogBrowseView>>, UISearchResultsUpdating {
+final class CatalogBrowseController: SearchPageHost<InkBotScaledRoot<CatalogBrowseView>>, UISearchResultsUpdating {
     private let state = CatalogBrowseState()
 
     init(model: CapabilitiesModel, router: SettingsRouter) {
         let state = self.state
-        super.init(rootView: HQScaledRoot(CatalogBrowseView(model: model, state: state, router: router)))
+        super.init(rootView: InkBotScaledRoot(CatalogBrowseView(model: model, state: state, router: router)))
         title = String(localized: "All Apps")
         navigationItem.largeTitleDisplayMode = .never
         let search = UISearchController(searchResultsController: nil)
@@ -869,20 +869,20 @@ struct CatalogBrowseView: View {
             Section {
                 if shown.isEmpty {
                     Text(all.isEmpty ? "Every app here is installed for \(model.botName)." : "No app matches “\(state.query)”.")
-                        .foregroundStyle(Color.hqLabel2).padding(.vertical, dp(4))
+                        .foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(4))
                 }
                 ForEach(shown) { entry in
                     CatalogRow(entry: entry) { router.push(CatalogAppController(model: model, entry: entry, router: router)) }
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("Apps Hermes ships with, approved by Nous. Installing one adds it to \(model.botName) on \(HostWord.phrase).")
             } }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("catalog.all")
-        .hqMacForm(settings: model.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
+        .inkBotMacForm(settings: model.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
     }
 }
 
@@ -1196,7 +1196,7 @@ struct CatalogLogo: View {
     }
 
     var body: some View {
-        let side = HQFont.scaled(size)
+        let side = InkBotFont.scaled(size)
         Group {
             if let brand {
                 let width = side * brand.scale
@@ -1226,7 +1226,7 @@ struct CatalogLogo: View {
                 Image(uiImage: loaded.image)
                     .renderingMode(template ? .template : .original)
                     .resizable().scaledToFit()
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(width: side, height: side)
                     .clipShape(RoundedRectangle(cornerRadius: side * 0.24))
             } else {
@@ -1285,13 +1285,13 @@ struct CatalogLogo: View {
 
 // MARK: - App page
 
-final class CatalogAppController: UIHostingController<HQScaledRoot<CatalogAppView>> {
+final class CatalogAppController: UIHostingController<InkBotScaledRoot<CatalogAppView>> {
     private var startConnecting: Bool
 
     init(model: CapabilitiesModel, entry: McpCatalogEntry, router: SettingsRouter, startConnecting: Bool = false) {
         let page = CatalogAppModel(parent: model, entry: entry)
         self.startConnecting = startConnecting
-        super.init(rootView: HQScaledRoot(CatalogAppView(page: page, router: router)))
+        super.init(rootView: InkBotScaledRoot(CatalogAppView(page: page, router: router)))
         title = DeviceWord.isMac ? entry.title : nil
         navigationItem.largeTitleDisplayMode = .never
         page.host = self
@@ -1432,8 +1432,8 @@ struct ConnectorAppHero<Logo: View>: View {
                 logo().accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(title)
-                        .font(Font.hq(.title, weight: .hqBold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title, weight: .inkBotBold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                     HStack(spacing: dp(4)) {
                         if !category.isEmpty {
@@ -1442,14 +1442,14 @@ struct ConnectorAppHero<Logo: View>: View {
                         }
                         Text(status).accessibilityIdentifier(statusID)
                     }
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                 }
             }
             if !purpose.isEmpty {
                 Text(purpose)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqDetail)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotDetail)
                     .lineSpacing(dp(4))
             }
         }
@@ -1466,14 +1466,14 @@ struct ConnectorDetailSection<Content: View>: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             if !title.isEmpty {
                 Text(title)
-                    .font(Font.hq(.title3, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .padding(.horizontal, dp(4))
                     .accessibilityAddTraits(.isHeader)
             }
             VStack(alignment: .leading, spacing: 0, content: content)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.hqGroupedCard)
+                .background(Color.inkBotGroupedCard)
                 .clipShape(RoundedRectangle(cornerRadius: dp(20), style: .continuous))
         }
     }
@@ -1481,7 +1481,7 @@ struct ConnectorDetailSection<Content: View>: View {
 
 struct ConnectorDetailDivider: View {
     var body: some View {
-        Divider().overlay(Color.hqStroke).padding(.leading, dp(16))
+        Divider().overlay(Color.inkBotStroke).padding(.leading, dp(16))
     }
 }
 
@@ -1495,18 +1495,18 @@ struct ConnectorDetailRow: View {
         Button(action: action) {
             HStack(spacing: dp(12)) {
                 Image(systemName: icon)
-                    .font(Font.hq(.body))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(width: dp(20))
                     .accessibilityHidden(true)
-                HQResponsiveRow(spacing: dp(4), verticalSpacing: dp(4)) {
-                    Text(title).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                InkBotResponsiveRow(spacing: dp(4), verticalSpacing: dp(4)) {
+                    Text(title).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                 } trailing: {
-                    Text(value).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(value).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 Image(systemName: "chevron.forward")
-                    .font(Font.hq(.caption, weight: .medium))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, dp(16))
@@ -1514,7 +1514,7 @@ struct ConnectorDetailRow: View {
             .frame(maxWidth: .infinity, minHeight: dp(52))
             .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle.row)
+        .buttonStyle(InkBotPressStyle.row)
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(value))
     }
@@ -1534,13 +1534,13 @@ struct ConnectorExamples: View {
                         HStack(spacing: dp(12)) {
                             Text(examples[index])
                                 .multilineTextAlignment(.leading)
-                                .font(Font.hq(.subheadline))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.subheadline))
+                                .foregroundStyle(Color.inkBotLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                             Image(systemName: "arrow.up.right")
-                                .font(Font.hq(.body))
-                                .foregroundStyle(Color.hqTintText)
+                                .font(Font.inkBot(.body))
+                                .foregroundStyle(Color.inkBotTintText)
                                 .accessibilityHidden(true)
                         }
                         .padding(.horizontal, dp(16))
@@ -1548,7 +1548,7 @@ struct ConnectorExamples: View {
                         .frame(maxWidth: .infinity, minHeight: dp(52))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(HQPressStyle(pressedFill: Color(uiColor: HQPalette.cellPressed), disabled: HQAlpha.disabled))
+                    .buttonStyle(InkBotPressStyle(pressedFill: Color(uiColor: InkBotPalette.cellPressed), disabled: InkBotAlpha.disabled))
                     .accessibilityIdentifier("\(identifier).\(index)")
                 }
             }
@@ -1567,17 +1567,17 @@ struct ConnectorActionBar<Caption: View>: View {
     var body: some View {
         VStack(spacing: dp(10)) {
             caption()
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.center)
             Button(action: action) {
                 HStack(spacing: dp(8)) {
-                    if working { ProgressView().tint(Color.hqOnTintFill) }
+                    if working { ProgressView().tint(Color.inkBotOnTintFill) }
                     Text(title)
                 }
                 .frame(minHeight: dp(26))
             }
-            .buttonStyle(HQButtonStyle(.primary, size: .large, fullWidth: true))
+            .buttonStyle(InkBotButtonStyle(.primary, size: .large, fullWidth: true))
             .disabled(!enabled || working)
             .accessibilityIdentifier(identifier)
         }
@@ -1585,7 +1585,7 @@ struct ConnectorActionBar<Caption: View>: View {
         .padding(.vertical, dp(12))
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
-        .background(Color.hqGroupedCard)
+        .background(Color.inkBotGroupedCard)
         .overlay(alignment: .top) { Divider() }
     }
 }
@@ -1687,7 +1687,7 @@ struct CatalogAppView: View {
             .padding(.bottom, dp(16))
             .frame(maxWidth: 600)
         }
-        .background(Color.hqGroupedPage.ignoresSafeArea())
+        .background(Color.inkBotGroupedPage.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("catalog-app.page")
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -1737,7 +1737,7 @@ struct CatalogAppView: View {
                 ForEach(entry.requiredEnv, id: \.name) { key in
                     if key.name != entry.requiredEnv.first?.name { ConnectorDetailDivider() }
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(key.prompt).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(key.prompt).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                         let value = Binding(get: { page.values[key.name] ?? "" }, set: { page.values[key.name] = $0 })
                         let hint = key.required ? String(localized: "Required") : String(localized: "Optional")
@@ -1761,7 +1761,7 @@ struct CatalogAppView: View {
                 }
             }
             Text("Saved in \(page.agentName)’s settings on \(HostWord.phrase), never on this \(DeviceWord.name).")
-                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 .padding(.horizontal, dp(4))
         }
     }
@@ -1774,13 +1774,13 @@ struct CatalogAppView: View {
         } else if !page.parent.isConnected {
             Text("Waiting for your gateway…")
         } else if let error = page.parent.serversError {
-            HQBanner(tone: .warning, title: String(localized: "Couldn’t Load Connectors"), message: error,
+            InkBotBanner(tone: .warning, title: String(localized: "Couldn’t Load Connectors"), message: error,
                      recordError: false, actionTitle: String(localized: "Try Again"),
                      onAction: { Task { await page.parent.reloadServers() } })
         } else if page.parent.servers == nil || page.parent.serversFromCache {
             Text("Checking connection…")
         } else if let error = page.error {
-            Text(error).foregroundStyle(Color.hqRed)
+            Text(error).foregroundStyle(Color.inkBotRed)
                 .accessibilityIdentifier("catalog-app.error")
         } else if !page.missing.isEmpty {
             Text("Fill in the required fields to continue.")
@@ -1840,20 +1840,20 @@ struct CatalogAppView: View {
         VStack(alignment: .leading, spacing: dp(8)) {
             HStack(alignment: .center, spacing: dp(12)) {
                 Text(sheetTitle(panel))
-                    .font(Font.hq(.title2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button { self.panel = nil } label: {
                     Image(systemName: "xmark")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .frame(width: dp(32), height: dp(32))
-                        .background(Color.hqFill3, in: Circle())
+                        .background(Color.inkBotFill3, in: Circle())
                         .frame(width: dp(44), height: dp(44))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.card)
+                .buttonStyle(InkBotPressStyle.card)
                 .accessibilityLabel(Text("Close"))
                 .accessibilityIdentifier("catalog-app.close")
             }
@@ -1867,11 +1867,11 @@ struct CatalogAppView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineSpacing(dp(4))
                 .padding(dp(16))
-                .background(Color.hqGroupedCard, in: RoundedRectangle(cornerRadius: dp(20)))
+                .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: dp(20)))
                 if panel == .confirm {
                     Button {
                         guard page.canInstall else { return }
@@ -1880,7 +1880,7 @@ struct CatalogAppView: View {
                     } label: {
                         Text(entry.needsSignIn && !optionalSignIn && !runsCode ? String(localized: "Continue authorization") : actionTitle)
                     }
-                    .buttonStyle(HQButtonStyle(.primary, size: .large, fullWidth: true))
+                    .buttonStyle(InkBotButtonStyle(.primary, size: .large, fullWidth: true))
                     .disabled(!page.canInstall)
                     .accessibilityIdentifier("catalog-app.confirm")
                     .padding(.top, dp(16))
@@ -1891,7 +1891,7 @@ struct CatalogAppView: View {
         .padding(.top, dp(16))
         .padding(.bottom, dp(12))
         // The primary action underneath must not show through the authorization sheet.
-        .presentationBackground(Color.hqGroupedPage)
+        .presentationBackground(Color.inkBotGroupedPage)
         .presentationDragIndicator(.visible)
         .presentationDetents(typeSize.isAccessibilitySize || runsCode ? [.large] : [.medium, .large])
     }
@@ -1899,10 +1899,10 @@ struct CatalogAppView: View {
     private var connectionIdentity: some View {
         HStack(spacing: dp(12)) {
             CatalogLogo(entry: entry, size: 38).accessibilityLabel(Text(entry.title))
-            Image(systemName: "chevron.forward").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel3)
+            Image(systemName: "chevron.forward").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
             HeadImage(raw: page.parent.botHead, profile: page.profile, size: dp(32)).accessibilityHidden(true)
-            Text(page.agentName).font(Font.hq(.body, weight: .semibold))
+            Text(page.agentName).font(Font.inkBot(.body, weight: .semibold))
         }
     }
 
@@ -1912,21 +1912,21 @@ struct CatalogAppView: View {
             if runsCode { installationDetails }
             Text(permissions)
             if panel == .confirm {
-                if entry.needsSignIn { Text(signInSummary).foregroundStyle(Color.hqLabel2) }
+                if entry.needsSignIn { Text(signInSummary).foregroundStyle(Color.inkBotLabel2) }
                 if let prompt = page.suggestion {
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text("Draft").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
-                        Text(prompt).font(Font.hq(.subheadline))
+                        Text("Draft").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
+                        Text(prompt).font(Font.inkBot(.subheadline))
                     }
                     .padding(dp(12))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.hqAccentSoft, in: RoundedRectangle(cornerRadius: dp(14)))
+                    .background(Color.inkBotAccentSoft, in: RoundedRectangle(cornerRadius: dp(14)))
                 }
-                if !page.canInstall { actionCaption.font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
+                if !page.canInstall { actionCaption.font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2) }
             }
         case .signIn:
             Text(signInSummary)
-            if entry.needsSignIn { Text(permissions).foregroundStyle(Color.hqLabel2) }
+            if entry.needsSignIn { Text(permissions).foregroundStyle(Color.inkBotLabel2) }
         case .source:
             sourceDetails
         case .agent:
@@ -1947,7 +1947,7 @@ struct CatalogAppView: View {
                         Text(bot.name)
                         Spacer(minLength: 0)
                         if bot.id == page.profile {
-                            Image(systemName: "checkmark").foregroundStyle(Color.hqTintText)
+                            Image(systemName: "checkmark").foregroundStyle(Color.inkBotTintText)
                         }
                     }
                     .frame(minHeight: dp(48))
@@ -1957,10 +1957,10 @@ struct CatalogAppView: View {
                 .accessibilityAddTraits(bot.id == page.profile ? .isSelected : [])
             }
             Text("Each agent has its own connections and permissions.")
-                .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             if choices.count > 1 {
                 Text("Switching agents clears this form and opens the selected agent’s directory.")
-                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
         }
     }
@@ -1979,7 +1979,7 @@ struct CatalogAppView: View {
             detail(String(localized: "Connects to"), host)
         }
         Text(entry.builtIn ? String(localized: "Official remote MCP integration hosted by the provider.") : String(localized: "Reviewed and approved by Nous for Hermes’s app catalog."))
-            .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
         if let source = URL(string: entry.source), source.scheme == "https", source.host != nil {
             Button {
                 nextStep = .learnMore(source)
@@ -1987,15 +1987,15 @@ struct CatalogAppView: View {
             } label: {
                 Label("Learn More", systemImage: "arrow.up.right")
             }
-            .hqSheetActionButtonStyle()
+            .inkBotSheetActionButtonStyle()
             .accessibilityIdentifier("catalog-app.learn-more")
         }
     }
 
     private func detail(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(label).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
-            Text(value).foregroundStyle(Color.hqLabel).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(label).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+            Text(value).foregroundStyle(Color.inkBotLabel).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }

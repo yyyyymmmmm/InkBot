@@ -207,7 +207,7 @@ struct BrowserWireTests {
                                                      query: [URLQueryItem(name: "profile", value: "wren"), URLQueryItem(name: "ticket", value: "evil")],
                                                      ticket: "T1"))
         #expect(url.absoluteString == "wss://mac.example.test/hermes/api/plugins/inkbot-browser/sessions/\(id)/watch?profile=wren&ticket=T1")
-        #expect(BrowserWire.socketURL(base: base, path: BrowserWire.hqPlugin + "/activity", query: [], ticket: "T2")?
+        #expect(BrowserWire.socketURL(base: base, path: BrowserWire.inkBotPlugin + "/activity", query: [], ticket: "T2")?
             .absoluteString == "wss://mac.example.test/hermes/api/plugins/hermes-hq-browser/activity?ticket=T2")
         #expect(BrowserWire.socketURL(base: base, path: BrowserWire.plugin + "-other/activity", query: [], ticket: "T2") == nil)
         #expect(BrowserWire.socketURL(base: URL(string: "http://127.0.0.1:9800")!, path: "\(BrowserWire.legacyPlugin)/activity", query: [], ticket: "t")?

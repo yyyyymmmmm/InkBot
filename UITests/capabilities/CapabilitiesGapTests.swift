@@ -243,7 +243,7 @@ extension CapabilitiesEndToEndTests {
                                   "_entry": ["url": "https://mcp.composio.example/s/abc", "headers": ["x-api-key": "${COMPOSIO_API_KEY}"]]]
         try control(gateway.url, "/__seed", ["mcp": ["ivy": [row]]])
         try control(gateway.url, "/__seed", ["env": ["profile": "ivy", "key": "COMPOSIO_API_KEY", "value": "ak_mock_dispatch"]])
-        let app = launch(["-HQDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
+        let app = launch(["-InkBotDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
         openConnectApps(app)
         let use = app.buttons["connect-apps.use-gateway-key"]
         for _ in 0..<3 where !use.exists { app.swipeUp(velocity: .slow) }

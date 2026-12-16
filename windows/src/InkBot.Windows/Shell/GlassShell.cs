@@ -110,20 +110,20 @@ public static class GlassShell
     }
 
     /// Styles the outer sidebar pane: transparent over the live behind-window glass shell when transparency is effective,
-    /// or the solid `HQSidebarPanelBrush` fallback when transparency is off or during automation shots.
+    /// or the solid `InkBotSidebarPanelBrush` fallback when transparency is off or during automation shots.
     public static void StyleSidebar(Panel sidebar)
     {
         if (AppShutdown.Stopping) return;
         sidebar.Background = IsTransparencyEffective
             ? new SolidColorBrush(Colors.Transparent)
-            : ThemeBrushes.Get("HQSidebarPanelBrush");
+            : ThemeBrushes.Get("InkBotSidebarPanelBrush");
     }
 
     /// Unified subtly translucent surface brush for the floating content canvas (`MacGlassShell.canvasSurfaceColor`).
     public static Brush CanvasSurfaceBrush()
     {
         if (ThemeService.SystemHighContrast || !IsTransparencyEffective)
-            return ThemeBrushes.Get("HQPageBrush");
+            return ThemeBrushes.Get("InkBotPageBrush");
 
         return new SolidColorBrush(ThemeService.ToColor(
             WindowTransparency.CanvasSurfaceColor(ThemeService.Set, ThemeService.Dark, transparent: true)));
@@ -133,7 +133,7 @@ public static class GlassShell
     public static Brush PageBarVeilBrush()
     {
         if (ThemeService.SystemHighContrast || !IsTransparencyEffective)
-            return ThemeBrushes.Get("HQPageBrush");
+            return ThemeBrushes.Get("InkBotPageBrush");
 
         return new SolidColorBrush(ThemeService.ToColor(
             WindowTransparency.CanvasPageBarVeilColor(ThemeService.Set, ThemeService.Dark)));

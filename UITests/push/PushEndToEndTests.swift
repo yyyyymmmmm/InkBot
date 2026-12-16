@@ -78,7 +78,7 @@ final class PushEndToEndTests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 10) { self.devices().isEmpty && !self.removed().isEmpty }, "off removes the device")
         tapSwitch("notifications.enabled")
         XCTAssertTrue(waitUntil(timeout: 10) { !self.devices().isEmpty }, "on registers again")
-        attach("settings-final")   // (the next launch resets the switches: -HQDebugResetNotificationPrefs)
+        attach("settings-final")   // (the next launch resets the switches: -InkBotDebugResetNotificationPrefs)
     }
 
     // MARK: 2. Another chat's reply while the app is open: the peek, Back's count, tap opens it
@@ -426,7 +426,7 @@ final class PushEndToEndTests: XCTestCase {
         for (desktop, dark) in [(false, true), (true, false), (true, true)] {
             try account.control("/__fixture/push/reset", [:])
             try account.control("/__fixture/push", ["plugin": "outdated"])
-            launch(extra: ["-HQDebugDesktopLook", desktop ? "YES" : "NO", "-hqn.appearance", dark ? "dark" : "light"])
+            launch(extra: ["-InkBotDebugDesktopLook", desktop ? "YES" : "NO", "-hqn.appearance", dark ? "dark" : "light"])
             let name = (desktop ? "desktop" : "ios") + (dark ? "-dark" : "-light")
             XCTAssertTrue(updateSheetAsks().exists, "\(name): the offer")
             attach("look-\(name)-0-offer")
@@ -452,7 +452,7 @@ final class PushEndToEndTests: XCTestCase {
     @MainActor func test8_DeviceAccessContacts() throws {
         try account.control("/__fixture/push", ["plugin": "ready"])
         try account.control("/__fixture/device/setup", [:])   // Contacts allowed, Ann Fixture added (before launch)
-        launch(extra: ["-HQDebugResetDeviceAccess", "YES"])
+        launch(extra: ["-InkBotDebugResetDeviceAccess", "YES"])
         dismissSetupOffer()
         ensurePermission()   // the simulator takes a push only for an app allowed to notify
         openDeviceAccess()
@@ -517,7 +517,7 @@ final class PushEndToEndTests: XCTestCase {
         try account.control("/__fixture/device/setup", ["grants": ["location-always"]])
         for (desktop, dark) in [(false, false), (false, true), (true, false), (true, true)] {
             let look = (desktop ? "desktop" : "ios") + (dark ? "-dark" : "-light")
-            launch(extra: ["-HQDebugResetDeviceAccess", "YES", "-HQDebugDesktopLook", desktop ? "YES" : "NO",
+            launch(extra: ["-InkBotDebugResetDeviceAccess", "YES", "-InkBotDebugDesktopLook", desktop ? "YES" : "NO",
                            "-hqn.appearance", dark ? "dark" : "light"])
             dismissSetupOffer()
             openDeviceAccess()
@@ -548,7 +548,7 @@ final class PushEndToEndTests: XCTestCase {
         try account.control("/__fixture/push", ["plugin": "ready"])
         try account.control("/__fixture/device/setup", ["grants": ["reminders", "calendar", "photos", "location-always"],
                                                          "location": "41.8781,-87.6298", "photo": true])
-        launch(extra: ["-HQDebugResetDeviceAccess", "YES"])
+        launch(extra: ["-InkBotDebugResetDeviceAccess", "YES"])
         dismissSetupOffer()
         ensurePermission()
         openDeviceAccess()
@@ -754,8 +754,8 @@ final class PushEndToEndTests: XCTestCase {
     /// `reset`: false keeps the sign-in and what the app remembers (a second launch of the same install).
     @MainActor private func launch(reset: Bool = true, extra: [String] = []) {
         let app = XCUIApplication()
-        app.launchArguments = (reset ? ["-HQDebugResetAccounts", "YES", "-HQDebugResetNotificationPrefs", "YES"] : [])
-            + ["-HQDebugPushAnyTopic", "YES", "-HQDebugPeekHold", "YES"] + extra
+        app.launchArguments = (reset ? ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetNotificationPrefs", "YES"] : [])
+            + ["-InkBotDebugPushAnyTopic", "YES", "-InkBotDebugPeekHold", "YES"] + extra
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                  "HQN_SIGNIN_PASSWORD": account.password, "HQN_APNS_TOKEN": String(repeating: "ab", count: 32)]
         app.launch()

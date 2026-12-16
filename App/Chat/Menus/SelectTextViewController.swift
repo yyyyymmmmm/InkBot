@@ -21,26 +21,26 @@ final class SelectTextViewController: UIViewController, UITextViewDelegate {
         root.title = String(localized: "Select Text")
         root.navigationItem.largeTitleDisplayMode = .never
         // The ✕ leading, as every sheet's bar (ChatSheet.wrap).
-        let done = UIBarButtonItem.hqClose(action: UIAction { [weak root] _ in root?.dismiss(animated: true) })
+        let done = UIBarButtonItem.inkBotClose(action: UIAction { [weak root] _ in root?.dismiss(animated: true) })
         done.accessibilityIdentifier = "select.done"
-        root.navigationItem.hqPlaceClose(done)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
+        root.navigationItem.inkBotPlaceClose(done)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
         let navigation = UINavigationController(rootViewController: root)
         SheetStyle.apply(navigation, from: nil)   // UX study #161: a form sheet in two panes
         if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
-            sheet.hqPreferLargeAtAccessibilitySizes()   // [a11y]
+            sheet.inkBotPreferLargeAtAccessibilitySizes()   // [a11y]
             sheet.prefersGrabberVisible = false
             // [glass] One block of selectable text across the whole page: it stays on the opaque page, not glass.
-            sheet.hqOpaqueGroupedPage()   // solid-ok: one block of selectable text, no cards to hold it
+            sheet.inkBotOpaqueGroupedPage()   // solid-ok: one block of selectable text, no cards to hold it
         }
         return navigation
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.groupedPage
+        view.backgroundColor = InkBotPalette.groupedPage
         textView.text = text
-        textView.font = HQFont.preferred(.body)
+        textView.font = InkBotFont.preferred(.body)
         textView.adjustsFontForContentSizeCategory = true
         textView.textColor = ChatPalette.label
         textView.backgroundColor = .clear
@@ -56,7 +56,7 @@ final class SelectTextViewController: UIViewController, UITextViewDelegate {
         textView.accessibilityIdentifier = "select.text"
         textView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(textView)
-        errorLabel.font = HQFont.preferred(.footnote)
+        errorLabel.font = InkBotFont.preferred(.footnote)
         errorLabel.adjustsFontForContentSizeCategory = true
         errorLabel.textColor = .systemRed
         errorLabel.textAlignment = .center
@@ -125,6 +125,6 @@ final class SelectTextViewController: UIViewController, UITextViewDelegate {
         }
         errorLabel.isHidden = true
         Haptics.play(.success)
-        HQToast.copied(over: view)
+        InkBotToast.copied(over: view)
     }
 }

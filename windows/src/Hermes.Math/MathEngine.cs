@@ -7,7 +7,7 @@ using Typesetter = CSharpMath.Display.Typesetter;
 
 namespace Hermes.Typeset;
 
-// [WIN-MATH-ENGINE] The Mac's typesetter, headless (Vendor/SwiftMath/Sources/SwiftMath/HQMathLine.swift and the drawing
+// [WIN-MATH-ENGINE] The Mac's typesetter, headless (Vendor/SwiftMath/Sources/SwiftMath/InkBotMathLine.swift and the drawing
 // in App/Chat/Render/MathTypeset.swift's MathAttachment.picture, at 93f984bb1). A formula is read (nil when the TeX
 // can't be), set in Latin Modern Math at a size in display style (large operators, limits above and below) or text
 // style, measured, and drawn into BGRA pixels in one colour with the Mac's pad of 1 all round. CSharpMath is iosMath's
@@ -59,7 +59,7 @@ public static class MathEngine
     // CSharpMath's fonts and glyph caches are shared statics; one formula is set at a time.
     private static readonly object Gate = new();
 
-    /// What `latex` measures set at `size` points: nil when it can't be read (the Mac's `HQMathLine.init?`) or sets to
+    /// What `latex` measures set at `size` points: nil when it can't be read (the Mac's `InkBotMathLine.init?`) or sets to
     /// nothing (`MathTypeset.line`'s guard: a width not above zero, or a measure that isn't a number).
     public static (double Width, double Ascent, double Descent)? Measure(string latex, double size, bool block)
     {
@@ -154,7 +154,7 @@ public static class MathEngine
         return (left, right);
     }
 
-    // The Mac's HQMathLine: read the TeX (any error is nil), set it in Latin Modern at the size in display or text
+    // The Mac's InkBotMathLine: read the TeX (any error is nil), set it in Latin Modern at the size in display or text
     // style. A formula the typesetter can't lay out (it throws) can't be set either.
     private static Set? Line(string latex, double size, bool block)
     {

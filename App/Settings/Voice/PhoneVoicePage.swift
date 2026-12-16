@@ -19,7 +19,7 @@ struct PhoneVoicePage: View {
         List { Group {
             Section {
                 row(title: PhoneVoicePreference.automatic, identifier: nil)
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(PhoneVoicePreference.automaticHint)
             } }
             ForEach(groups) { group in
@@ -27,16 +27,16 @@ struct PhoneVoicePage: View {
                     ForEach(group.voices, id: \.identifier) { voice in
                         row(title: group.title(for: voice), identifier: voice.identifier)
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(Locale.current.localizedString(forLanguageCode: group.language) ?? group.language)
                 } }
             }
             if loaded, suggestsBetterVoice || groups.isEmpty {
-                Section {} footer: { HQSectionFooter {
+                Section {} footer: { InkBotSectionFooter {
                     Text(PhoneVoiceWords.enhancedHint).accessibilityIdentifier("voice.phone-voice.enhanced-hint")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .task {
             let candidates = await PhoneVoiceList.load()
@@ -55,13 +55,13 @@ struct PhoneVoicePage: View {
             PhoneVoicePreference.set(identifier)
             sample.play(identifier)
         } label: {
-            HQOptionRowLabel(title: title, selected: chosen == identifier)   // [mac] a leading radio on the Mac
-            .hqRowPadding(4)
+            InkBotOptionRowLabel(title: title, selected: chosen == identifier)   // [mac] a leading radio on the Mac
+            .inkBotRowPadding(4)
             .contentShape(Rectangle())
         }
         .accessibilityAddTraits(chosen == identifier ? .isSelected : [])
         .accessibilityIdentifier("voice.phone-voice.\(identifier ?? "automatic")")
-        .hqRadioRow()
+        .inkBotRadioRow()
     }
 }
 

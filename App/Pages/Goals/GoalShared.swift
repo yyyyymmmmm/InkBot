@@ -18,11 +18,11 @@ struct GoalRing: View {
     var body: some View {
         let line = max(2.5, size * 0.11)
         ZStack {
-            Circle().stroke(Color.hqFill3, lineWidth: line)
+            Circle().stroke(Color.inkBotFill3, lineWidth: line)
             if let fraction, fraction > 0 {
                 Circle()
                     .trim(from: 0, to: max(0.02, fraction))
-                    .stroke(quiet ? Color.hqLabel3 : color.ink, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .stroke(quiet ? Color.inkBotLabel3 : color.ink, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
         }
@@ -52,13 +52,13 @@ struct GoalProgressBar: View {
         GeometryReader { box in
             let width = box.size.width
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.hqFill3).frame(height: dp(6))
+                Capsule().fill(Color.inkBotFill3).frame(height: dp(6))
                 if let fraction, fraction > 0 {
                     Capsule().fill(color.ink).frame(width: max(6, width * fraction), height: dp(6))
                 }
                 if let even {
                     Rectangle()
-                        .fill(Color.hqLabel)
+                        .fill(Color.inkBotLabel)
                         .frame(width: dp(2), height: dp(14))
                         .offset(x: min(max(0, width * even - 1), width - 2))
                 }
@@ -75,15 +75,15 @@ extension GoalPace.Tone {
     var ink: Color {
         switch self {
         case .good: return Color(uiColor: TodoInk.ready)
-        case .behind: return Color.hqOrange
-        case .late: return Color.hqRed
+        case .behind: return Color.inkBotOrange
+        case .late: return Color.inkBotRed
         }
     }
 }
 
 /// Not Yet on a goal's offer, kept on this device until something under it changes (`GoalViews.signature`).
 enum GoalNotYet {
-    private static let key = "HQGoalNotYet"
+    private static let key = "InkBotGoalNotYet"
 
     static var all: [String: String] { UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:] }
 
@@ -97,7 +97,7 @@ enum GoalNotYet {
 /// [goals step 4] The stall question's Keep Going, kept on this device (an add-on before 0.9.66 keeps no `kept_at`; on
 /// 0.9.66 the gateway's `kept_at` says the same for every device). By goal id, when it was tapped.
 enum GoalKeptHere {
-    private static let key = "HQGoalKeptHere"
+    private static let key = "InkBotGoalKeptHere"
 
     static var all: [String: Date] {
         (UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]).mapValues { Date(timeIntervalSince1970: $0) }
@@ -110,7 +110,7 @@ enum GoalKeptHere {
     }
 
     #if DEBUG
-    /// `-HQPagesForgetGoalKeeps` (PagesDebug): a test's device starts with no Keep Going.
+    /// `-InkBotPagesForgetGoalKeeps` (PagesDebug): a test's device starts with no Keep Going.
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
     #endif
 }
@@ -227,13 +227,13 @@ struct GoalTeamFaces: View {
             ForEach(Array(team.prefix(3).enumerated()), id: \.element) { index, bot in
                 HeadImage(raw: look.heads[bot], profile: bot, size: size)
                     .frame(width: size, height: size)
-                    .background(Circle().fill(Color.hqGroupedCard).padding(-dp(2)))
+                    .background(Circle().fill(Color.inkBotGroupedCard).padding(-dp(2)))
                     .overlay(alignment: .bottomTrailing) {
                         if index == 0 && waits {
                             Circle()
-                                .fill(Color.hqOrange)
+                                .fill(Color.inkBotOrange)
                                 .frame(width: size * 0.4, height: size * 0.4)
-                                .background(Circle().fill(Color.hqGroupedCard).padding(-dp(2)))
+                                .background(Circle().fill(Color.inkBotGroupedCard).padding(-dp(2)))
                                 .offset(x: dp(2), y: 2)
                                 .accessibilityIdentifier("goal.card.waits")
                         }

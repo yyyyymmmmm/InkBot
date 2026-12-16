@@ -79,17 +79,17 @@ struct QuickActionTiles: View {
             Group {
                 if layout == .stacked {
                     HStack(spacing: dp(12)) {
-                        Image(systemName: action.symbol).font(Font.hq(.title3)).frame(minWidth: dp(28))
-                        Text(action.label).font(Font.hq(.caption, weight: .medium))
+                        Image(systemName: action.symbol).font(Font.inkBot(.title3)).frame(minWidth: dp(28))
+                        Text(action.label).font(Font.inkBot(.caption, weight: .medium))
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
                 } else {
                     VStack(spacing: dp(4)) {
-                        Image(systemName: action.symbol).font(Font.hq(.title3))
+                        Image(systemName: action.symbol).font(Font.inkBot(.title3))
                         // One line; it shrinks a little before the layout reflows at the next size class.
-                        Text(action.label).font(Font.hq(.caption, weight: .medium))
+                        Text(action.label).font(Font.inkBot(.caption, weight: .medium))
                             .lineLimit(1).minimumScaleFactor(layout == .row ? 0.7 : 0.85)
                     }
                     .padding(.horizontal, -dp(6))   // the word may use some of the button's own side padding
@@ -97,7 +97,7 @@ struct QuickActionTiles: View {
             }
             .frame(maxWidth: .infinity, minHeight: QuickActionLayout.minHeight - dp(14))
         }
-        .hqGlassButtonStyle()
+        .inkBotGlassButtonStyle()
         .disabled(action.disabled)
         .opacity(action.disabled ? 0.4 : 1)
         .accessibilityLabel(action.label)

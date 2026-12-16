@@ -712,7 +712,7 @@ struct AskCardsTests {
                 let fill = try #require(host.backgroundColor?.resolvedColor(with: cell.traitCollection))
                 #expect(fill == set.light.ask.fill.uiColor)
                 #expect(host.layer.borderColor == set.light.ask.edge.uiColor.cgColor)
-                #expect(host.layer.borderWidth == HQShape.pixel(cell.traitCollection.displayScale))
+                #expect(host.layer.borderWidth == InkBotShape.pixel(cell.traitCollection.displayScale))
             }
         }
     }

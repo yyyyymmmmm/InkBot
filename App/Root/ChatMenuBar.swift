@@ -9,25 +9,25 @@ import UIKit
 
 @MainActor enum ChatMenuBar {
     static let identifier = UIMenu.Identifier("com.hermeshq.menu.chat")
-    static let chatRow = #selector(AppDelegate.hqChatRow(_:))
-    static let attach = #selector(AppDelegate.hqAttachFiles(_:))
-    static let memo = #selector(AppDelegate.hqRecordMemo(_:))
-    static let talk = #selector(AppDelegate.hqTalk(_:))
+    static let chatRow = #selector(AppDelegate.inkBotChatRow(_:))
+    static let attach = #selector(AppDelegate.inkBotAttachFiles(_:))
+    static let memo = #selector(AppDelegate.inkBotRecordMemo(_:))
+    static let talk = #selector(AppDelegate.inkBotTalk(_:))
     /// [mac] The voice menu's Dictate with Hermes, with words in the field too: the Mac's message box has no Dictate
     /// button while typing (the iPhone's glass bar turns its mic into one), and the voice menu opens only while it's empty.
-    static let dictate = #selector(AppDelegate.hqDictate(_:))
-    static let muteTalk = #selector(AppDelegate.hqMuteTalk(_:))
-    static let endTalk = #selector(AppDelegate.hqEndTalk(_:))
+    static let dictate = #selector(AppDelegate.inkBotDictate(_:))
+    static let muteTalk = #selector(AppDelegate.inkBotMuteTalk(_:))
+    static let endTalk = #selector(AppDelegate.inkBotEndTalk(_:))
     // [mac] Stress test 2026-10-28 #79: the ⋯'s Read Replies Aloud, with its tick, where a Mac shows a switch's state.
-    static let readReplies = #selector(AppDelegate.hqReadReplies(_:))
+    static let readReplies = #selector(AppDelegate.inkBotReadReplies(_:))
     // [mac] Stress test 2026-10-31: the ⋯'s Prompts, Usage & Limits and Model Prices (tester wishlist 2026-10-24).
-    static let tool = #selector(AppDelegate.hqChatTool(_:))
+    static let tool = #selector(AppDelegate.inkBotChatTool(_:))
     /// [Mac model selector] Owner 2026-11-17: Choose Model… opens the model selector, the caret in its search field,
     /// from anywhere in a chat. ⇧⌘M stays Mute Talk (owner's answer); ⌥⌘M is Window › Minimize All in this app's own
     /// menu, so the key is ⌃⌘M.
-    static let chooseModel = #selector(AppDelegate.hqChooseModel(_:))
+    static let chooseModel = #selector(AppDelegate.inkBotChooseModel(_:))
     /// [preview-tab] Chat › In-App Browser (⌥⌘B): toggles the collaborative browser pane beside the chat.
-    static let inAppBrowser = #selector(AppDelegate.hqInAppBrowser(_:))
+    static let inAppBrowser = #selector(AppDelegate.inkBotInAppBrowser(_:))
     static let actions: Set<Selector> = [chatRow, attach, memo, dictate, talk, muteTalk, endTalk, readReplies, tool, chooseModel, inAppBrowser]
 
     private static func item(_ title: String, _ action: Selector, _ input: String? = nil, _ flags: UIKeyModifierFlags = [],
@@ -174,11 +174,11 @@ import UIKit
     /// Never dictate into a composer behind a search field, another editor or a sheet.
     static var startFocusedDictation: (() -> Void)? {
         if let task = kanbanTask, canDictate(task),
-           task.view.window?.hqFirstResponder is KanbanCommentTextView {
+           task.view.window?.inkBotFirstResponder is KanbanCommentTextView {
             return { task.model.dictateComment() }
         }
         guard let chat, canDictate(chat) else { return nil }
-        let first = chat.view.window?.hqFirstResponder
+        let first = chat.view.window?.inkBotFirstResponder
         if let prompts = chat.promptsUI, prompts.coversComposer {
             guard let field = focusedAnswer(in: first), field.isDescendant(of: chat.view) else { return nil }
             return { field.onDictate?() }
@@ -203,7 +203,7 @@ extension AppDelegate {
         switch command.action {
         case ChatMenuBar.chatRow:
             #if targetEnvironment(macCatalyst)
-            // [mac] Mac polish #128: ⌘I shows and hides the inspector beside the chat (`hqChatRow`), and says which,
+            // [mac] Mac polish #128: ⌘I shows and hides the inspector beside the chat (`inkBotChatRow`), and says which,
             // with a chat on show or not; one pane, with no room for an inspector, it is Chat Info's sheet.
             if command.propertyList as? String == ChatMenuItemID.info.rawValue {
                 let inspector = chat.flatMap { MacInspector.beside($0) }
@@ -270,7 +270,7 @@ extension AppDelegate {
         return true
     }
 
-    @objc func hqChatRow(_ sender: Any?) {
+    @objc func inkBotChatRow(_ sender: Any?) {
         guard let id = ((sender as? UICommand)?.propertyList as? String).flatMap(ChatMenuItemID.init(rawValue:)) else { return }
         #if targetEnvironment(macCatalyst)
         // [mac-layout] ⌘I shows and hides the inspector beside the chat, as Linear's and Keynote's do (also while the
@@ -288,19 +288,19 @@ extension AppDelegate {
         menus.perform(id)
     }
 
-    @objc func hqAttachFiles(_ sender: Any?) {
+    @objc func inkBotAttachFiles(_ sender: Any?) {
         guard let attachments = ChatMenuBar.chat?.attachments else { return }
         AppLog.note("keys", "attach files")
         attachments.presentFiles()
     }
 
-    @objc func hqRecordMemo(_ sender: Any?) {
+    @objc func inkBotRecordMemo(_ sender: Any?) {
         guard let chat = ChatMenuBar.chat, ChatMenuBar.canMemo(chat) else { return }
         AppLog.note("keys", "record memo")
         chat.beginMemo(handsFree: true)
     }
 
-    @objc func hqDictate(_ sender: Any?) {
+    @objc func inkBotDictate(_ sender: Any?) {
         if let controller = ChatMenuBar.dictationToStop {
             controller.done() // Insert for editing, never Send. Escape still takes the existing cancel path.
             return
@@ -308,25 +308,25 @@ extension AppDelegate {
         ChatMenuBar.startFocusedDictation?()
     }
 
-    @objc func hqTalk(_ sender: Any?) {
+    @objc func inkBotTalk(_ sender: Any?) {
         guard let chat = ChatMenuBar.chat, ChatMenuBar.canTalk(chat) else { return }
         AppLog.note("keys", "talk")
         chat.beginTalk()
     }
 
-    @objc func hqMuteTalk(_ sender: Any?) {
+    @objc func inkBotMuteTalk(_ sender: Any?) {
         guard TalkController.shared.isLive else { return }
         AppLog.note("keys", "talk mute")
         TalkController.shared.toggleMute()
     }
 
-    @objc func hqEndTalk(_ sender: Any?) {
+    @objc func inkBotEndTalk(_ sender: Any?) {
         guard TalkController.shared.isLive else { return }
         AppLog.note("keys", "talk end")
         TalkController.shared.end()
     }
 
-    @objc func hqChatTool(_ sender: Any?) {
+    @objc func inkBotChatTool(_ sender: Any?) {
         guard let row = ((sender as? UICommand)?.propertyList as? String).flatMap(ChatMenus.ToolRow.init(rawValue:)),
               let menus = ChatMenuBar.chat?.menus, menus.canOpen(row) else { return }
         AppLog.note("keys", "chat menu: \(row.rawValue)")
@@ -334,20 +334,20 @@ extension AppDelegate {
     }
 
     /// [Mac model selector] Chat › Choose Model… (⌃⌘M): the model selector, the caret in its search field.
-    @objc func hqChooseModel(_ sender: Any?) {
+    @objc func inkBotChooseModel(_ sender: Any?) {
         guard let menus = ChatMenuBar.chat?.menus, menus.canChooseModel else { return }
         AppLog.note("keys", "chat menu: choose model")
         menus.presentModelPanel()
     }
 
     /// [preview-tab] Chat › In-App Browser (⌥⌘B): toggles the collaborative browser beside the chat.
-    @objc func hqInAppBrowser(_ sender: Any?) {
+    @objc func inkBotInAppBrowser(_ sender: Any?) {
         guard let toggle = ChatMenuBar.chat?.onToggleInAppBrowser else { return }
         AppLog.note("keys", "chat menu: in-app browser")
         toggle()
     }
 
-    @objc func hqReadReplies(_ sender: Any?) {
+    @objc func inkBotReadReplies(_ sender: Any?) {
         guard let voice = ChatMenuBar.chat?.voice, voice.talkReadsAloud else { return }
         AppLog.note("keys", "read replies aloud")
         TalkController.readsRepliesAloud.toggle()

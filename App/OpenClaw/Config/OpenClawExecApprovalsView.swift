@@ -796,8 +796,8 @@ private struct ApprovalsEmptyLine: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel2)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
@@ -833,9 +833,9 @@ private struct ApprovalsColumnName: View {
     var body: some View {
         let look = OCLook.on
         Text(look ? text.uppercased() : text)
-            .font(Font.hq(.caption2, weight: .semibold))
+            .font(Font.inkBot(.caption2, weight: .semibold))
             .tracking(look ? 0.8 : 0)
-            .foregroundStyle(Color.hqLabel2)
+            .foregroundStyle(Color.inkBotLabel2)
             .lineLimit(1)
     }
 }
@@ -882,8 +882,8 @@ private struct ApprovalsPendingTab: View {
             ForEach(model.pendingItems) { item in ApprovalsPendingCard(model: model, item: item) }
         }
         Text("New requests show up here as they arrive.")
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .frame(maxWidth: .infinity)
     }
 }
@@ -922,9 +922,9 @@ private struct ApprovalsPendingCard: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             HStack(alignment: .center, spacing: dp(8)) {
                 Text(OCLook.on ? eyebrow.uppercased() : eyebrow)
-                    .font(Font.hq(.caption2, weight: .semibold))
+                    .font(Font.inkBot(.caption2, weight: .semibold))
                     .tracking(OCLook.on ? 0.9 : 0)
-                    .foregroundStyle(Color.hqOrange)
+                    .foregroundStyle(Color.inkBotOrange)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 TimelineView(.periodic(from: .now, by: 1)) { moment in
@@ -939,8 +939,8 @@ private struct ApprovalsPendingCard: View {
             if !requester.isEmpty { OCHint(requester) }
             if let scope = item.scopeSummary {
                 Text(scope)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if offersDays {
@@ -965,7 +965,7 @@ private struct ApprovalsPendingCard: View {
         .padding(.vertical, dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
         .ocCardBack()
-        .overlay { shape.strokeBorder(Color.hqOrange.opacity(0.32), lineWidth: HQShape.hairline).allowsHitTesting(false) }
+        .overlay { shape.strokeBorder(Color.inkBotOrange.opacity(0.32), lineWidth: InkBotShape.hairline).allowsHitTesting(false) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("openclaw.approvals.pending.\(item.id)")
     }
@@ -1133,7 +1133,7 @@ private struct ApprovalsSecuritySection: View {
             HStack(spacing: dp(12)) {
                 Text(model.policyPath)
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
@@ -1159,8 +1159,8 @@ private struct ApprovalsPolicyRow: View {
         if wide {
             VStack(alignment: .leading, spacing: dp(8)) {
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
-                    Text(note).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
+                    Text(note).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 OCSeg(title, options: options, selection: $selection)
@@ -1196,7 +1196,7 @@ private struct ApprovalsAllowlistSection: View {
                     ApprovalsMenu(label: String(localized: "Agent"), options: agents, selection: $model.selectedPolicyAgentId)
                         .accessibilityIdentifier("openclaw.approvals.agent")
                 } else {
-                    Text(model.selectedPolicyAgentId).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                    Text(model.selectedPolicyAgentId).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                 }
             }
         }
@@ -1231,16 +1231,16 @@ private struct ApprovalsAllowlistSection: View {
     @ViewBuilder private func ruleRow(_ rule: OpenClawExecApprovalsModel.AllowlistPattern) -> some View {
         HStack(alignment: .center, spacing: dp(10)) {
             if wide {
-                Text(rule.pattern).font(OCLook.mono).foregroundStyle(Color.hqLabel)
+                Text(rule.pattern).font(OCLook.mono).foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1).truncationMode(.middle).textSelection(.enabled).approvalsCell(nil)
-                Text(rule.argPattern ?? "any").font(OCLook.mono).foregroundStyle(Color.hqLabel2)
+                Text(rule.argPattern ?? "any").font(OCLook.mono).foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1).truncationMode(.middle).approvalsCell(110)
             } else {
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(rule.pattern).font(OCLook.mono).foregroundStyle(Color.hqLabel)
+                    Text(rule.pattern).font(OCLook.mono).foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                     if let arg = rule.argPattern {
-                        Text("Args: \(arg)").font(Font.hqSystem(.caption2, design: .monospaced)).foregroundStyle(Color.hqLabel2)
+                        Text("Args: \(arg)").font(Font.inkBotSystem(.caption2, design: .monospaced)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1249,7 +1249,7 @@ private struct ApprovalsAllowlistSection: View {
                 Button {
                     Task { await model.removeAllowlistPattern(rule) }
                 } label: {
-                    Image(systemName: "trash").font(Font.hq(.subheadline)).foregroundStyle(Color.hqRed)
+                    Image(systemName: "trash").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotRed)
                         .frame(width: dp(30), height: dp(30)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1399,10 +1399,10 @@ private struct ApprovalsGrantsCard: View {
 
     private func commandCell(_ grant: Grant, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: dp(1)) {
-            Text(grant.command).font(OCLook.mono).foregroundStyle(Color.hqLabel)
+            Text(grant.command).font(OCLook.mono).foregroundStyle(Color.inkBotLabel)
                 .lineLimit(lines).truncationMode(.middle).textSelection(.enabled)
             if let cwd = grant.cwd {
-                Text(cwd).font(Font.hqSystem(.caption2, design: .monospaced)).foregroundStyle(Color.hqLabel3)
+                Text(cwd).font(Font.inkBotSystem(.caption2, design: .monospaced)).foregroundStyle(Color.inkBotLabel3)
                     .lineLimit(1).truncationMode(.middle)
             }
         }
@@ -1428,12 +1428,12 @@ private struct ApprovalsGrantsCard: View {
                     if index > 0 { OCDivider().padding(.leading, dp(16)) }
                     let now = state(grant, nowMs: nowMs)
                     HStack(alignment: .center, spacing: dp(10)) {
-                        Text(grant.automation ?? String(localized: "Standing grant")).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                        Text(grant.automation ?? String(localized: "Standing grant")).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                             .lineLimit(2).approvalsCell(nil)
                         commandCell(grant, lines: 1).approvalsCell(nil)
-                        Text(grant.agentId.isEmpty ? "—" : grant.agentId).font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2).lineLimit(1).approvalsCell(90)
-                        Text(grant.useCount.formatted()).font(OCLook.mono).foregroundStyle(Color.hqLabel).approvalsCell(56)
+                        Text(grant.agentId.isEmpty ? "—" : grant.agentId).font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2).lineLimit(1).approvalsCell(90)
+                        Text(grant.useCount.formatted()).font(OCLook.mono).foregroundStyle(Color.inkBotLabel).approvalsCell(56)
                         OCChip(now.text, tone: now.tone).approvalsCell(130)
                         revoke(grant, nowMs: nowMs).frame(width: dp(96), alignment: .trailing)
                     }
@@ -1455,8 +1455,8 @@ private struct ApprovalsGrantsCard: View {
                     let now = state(grant, nowMs: nowMs)
                     VStack(alignment: .leading, spacing: dp(4)) {
                         HStack(alignment: .center, spacing: dp(8)) {
-                            Text(grant.automation ?? String(localized: "Standing grant")).font(Font.hq(.subheadline, weight: .semibold))
-                                .foregroundStyle(Color.hqLabel).lineLimit(2)
+                            Text(grant.automation ?? String(localized: "Standing grant")).font(Font.inkBot(.subheadline, weight: .semibold))
+                                .foregroundStyle(Color.inkBotLabel).lineLimit(2)
                             Spacer(minLength: 0)
                             OCChip(now.text, tone: now.tone)
                         }
@@ -1464,7 +1464,7 @@ private struct ApprovalsGrantsCard: View {
                         HStack(alignment: .center, spacing: dp(8)) {
                             Text([grant.agentId.isEmpty ? nil : grant.agentId, "used \(grant.useCount)x"]
                                 .compactMap { $0 }.joined(separator: " · "))
-                                .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                             Spacer(minLength: 0)
                             revoke(grant, nowMs: nowMs)
                         }
@@ -1582,18 +1582,18 @@ private struct ApprovalsHistoryCard: View {
     private func tableRow(_ entry: Entry) -> some View {
         let verdict = decision(entry)
         return HStack(alignment: .center, spacing: dp(10)) {
-            Text(resolved(entry)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(1).approvalsCell(88)
-            Text(OpenClawExecApprovalsModel.kindWord(entry.kind)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+            Text(resolved(entry)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(1).approvalsCell(88)
+            Text(OpenClawExecApprovalsModel.kindWord(entry.kind)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1).approvalsCell(96)
-            Text(entry.commandOrTitle).font(OCLook.mono).foregroundStyle(Color.hqLabel)
+            Text(entry.commandOrTitle).font(OCLook.mono).foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1).truncationMode(.tail).textSelection(.enabled).help(entry.detail ?? entry.commandOrTitle)
                 .approvalsCell(nil)
             OCChip(verdict.text, tone: verdict.tone).approvalsCell(116)
-            Text(reason(entry) ?? "—").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(1).approvalsCell(130)
-            Text(source(entry) ?? "—").font(Font.hq(.footnote))
-                .foregroundStyle(source(entry) == nil ? Color.hqLabel2 : Color.hqLabel).lineLimit(1).truncationMode(.middle)
+            Text(reason(entry) ?? "—").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(1).approvalsCell(130)
+            Text(source(entry) ?? "—").font(Font.inkBot(.footnote))
+                .foregroundStyle(source(entry) == nil ? Color.inkBotLabel2 : Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
                 .approvalsCell(nil)
-            Text(entry.resolverLabel ?? "—").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+            Text(entry.resolverLabel ?? "—").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                 .approvalsCell(84)
         }
         .approvalsTableRow()
@@ -1622,15 +1622,15 @@ private struct ApprovalsHistoryCard: View {
                 OCChip(OpenClawExecApprovalsModel.kindWord(entry.kind))
                 OCChip(verdict.text, tone: verdict.tone)
                 Spacer(minLength: 0)
-                Text(resolved(entry)).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                Text(resolved(entry)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
-            Text(entry.commandOrTitle).font(OCLook.mono).foregroundStyle(Color.hqLabel)
+            Text(entry.commandOrTitle).font(OCLook.mono).foregroundStyle(Color.inkBotLabel)
                 .lineLimit(2).truncationMode(.tail).textSelection(.enabled)
             if let detail = entry.detail, !detail.isEmpty {
-                Text(detail).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(2)
+                Text(detail).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
             }
             if !meta.isEmpty {   // a row that names no reason, source or resolver keeps to its command and time
-                Text(meta).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(meta).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

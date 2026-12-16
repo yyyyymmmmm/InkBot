@@ -38,7 +38,7 @@ struct OfflineView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
     }
 
     private var header: some View {
@@ -46,15 +46,15 @@ struct OfflineView: View {
             InkBotConnectionMark(side: dp(86))
                 .padding(.bottom, dp(6))
             Text(model.screen.title)
-                .font(Font.hq(.title2, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("offline.title")
             Text(model.screen.recovery)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: dp(360))
@@ -66,14 +66,14 @@ struct OfflineView: View {
     private func cardView(_ card: OfflineCopy.Card) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             Text(card.name)
-                .font(Font.hq(.headline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.headline))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("offline.card.name")
             if !card.detail.isEmpty {
                 Text(card.detail)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("offline.card.detail")
             }
@@ -83,7 +83,7 @@ struct OfflineView: View {
         .padding(.vertical, dp(14))
         .padding(.horizontal, dp(16))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: HQPalette.groupedCard), in: RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous))
+        .background(Color(uiColor: InkBotPalette.groupedCard), in: RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("offline.card")
     }
@@ -91,23 +91,23 @@ struct OfflineView: View {
     private var buttons: some View {
         VStack(spacing: dp(12)) {
             Button(action: onTryAgain) { buttonLabel(OfflineCopy.tryAgain) }
-                .hqGlassProminentButtonStyle()
-                .tint(Color.hqTint)
+                .inkBotGlassProminentButtonStyle()
+                .tint(Color.inkBotTint)
                 .disabled(!model.tryAgainEnabled)
                 .accessibilityIdentifier("offline.try-again")
             if model.showsDifferentGateway {
                 Button(action: onDifferentGateway) { buttonLabel(OfflineCopy.differentGateway) }
-                    .hqGlassButtonStyle()
+                    .inkBotGlassButtonStyle()
                     .accessibilityIdentifier("offline.different-gateway")
             }
             if model.showsSignInAgain {
                 Button(action: onSignInAgain) { buttonLabel(OfflineCopy.signInAgain) }
-                    .hqGlassButtonStyle()
+                    .inkBotGlassButtonStyle()
                     .accessibilityIdentifier("offline.sign-in-again")
             }
             ForEach(model.otherGateways) { other in
                 Button { onSwitch(other.id) } label: { buttonLabel(OfflineCopy.switchTo(other.title)) }
-                    .hqGlassButtonStyle()
+                    .inkBotGlassButtonStyle()
                     .accessibilityIdentifier("offline.switch")
             }
         }
@@ -116,7 +116,7 @@ struct OfflineView: View {
 
     private func buttonLabel(_ title: String) -> some View {
         Text(title)
-            .font(Font.hq(.headline))
+            .font(Font.inkBot(.headline))
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: buttonHeight)
     }
@@ -129,9 +129,9 @@ struct OfflineView: View {
             HStack(spacing: dp(8)) {
                 if model.connecting, model.problem == nil { ProgressView().controlSize(.small) }
                 Text(words)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }

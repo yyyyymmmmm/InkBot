@@ -160,7 +160,7 @@ public static class FlightDetailDialog
                         Text = seg.Layover,
                         FontSize = 12,
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = ThemeBrushes.Get("HQOrangeBrush"),
+                        Foreground = ThemeBrushes.Get("InkBotOrangeBrush"),
                         TextWrapping = TextWrapping.Wrap,
                     });
                 }
@@ -185,7 +185,7 @@ public static class FlightDetailDialog
                 {
                     Glyph = glyph,
                     FontSize = 13,
-                    Foreground = ThemeBrushes.Get("HQTintTextBrush"),
+                    Foreground = ThemeBrushes.Get("InkBotTintTextBrush"),
                     VerticalAlignment = VerticalAlignment.Top,
                     Margin = new Thickness(0, 2, 0, 0),
                 });
@@ -256,15 +256,15 @@ public static class FlightDetailDialog
             {
                 notes.Children.Add(TravelUi.SectionHeading("WHY IT FITS"));
                 foreach (var line in flight.Why)
-                    notes.Children.Add(TravelUi.BulletRow(line, "\uE73E", "HQGreenBrush"));
+                    notes.Children.Add(TravelUi.BulletRow(line, "\uE73E", "InkBotGreenBrush"));
             }
             if (flight.Caution.Count > 0)
             {
-                var heading = TravelUi.SectionHeading("THINGS TO NOTE", "HQOrangeBrush");
+                var heading = TravelUi.SectionHeading("THINGS TO NOTE", "InkBotOrangeBrush");
                 if (flight.Why.Count > 0) heading.Margin = new Thickness(0, 6, 0, 0);
                 notes.Children.Add(heading);
                 foreach (var line in flight.Caution)
-                    notes.Children.Add(TravelUi.BulletRow(line, "\uE7BA", "HQOrangeBrush"));
+                    notes.Children.Add(TravelUi.BulletRow(line, "\uE7BA", "InkBotOrangeBrush"));
             }
             body.Children.Add(TravelUi.SectionCard(notes));
         }

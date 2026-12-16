@@ -744,7 +744,7 @@ struct OpenClawVoiceSettingsView: View {
     private var triggerBox: some View {
         TextEditor(text: $model.wakeTriggersText)
             .font(OCLook.mono)
-            .foregroundStyle(Color.hqLabel)
+            .foregroundStyle(Color.inkBotLabel)
             .scrollContentBackground(.hidden)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -816,7 +816,7 @@ struct OpenClawVoiceSettingsView: View {
         return OCRow(String(localized: "Status"), subtitle: line, trailing: {
             HStack(spacing: dp(6)) {
                 OCDot(tone)
-                Text(word).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(word).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
         })
         .accessibilityElement(children: .combine)
@@ -907,7 +907,7 @@ struct OpenClawVoiceSettingsView: View {
                  stacked: !wide) {
             HStack(spacing: dp(10)) {
                 if let voice = model.liveSessionVoice {
-                    Text(voice).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text(voice).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 }
                 if model.canApplyLiveVoice {
                     Button("Apply voice to active Talk session") {
@@ -960,8 +960,8 @@ struct OpenClawVoiceSettingsView: View {
     private func talkGroupHead(_ group: VoiceTalkGroup, isOpen: Binding<Bool>) -> some View {
         Button {
             if wide {
-                if HQMotion.reduced { isOpen.wrappedValue.toggle() }
-                else { withAnimation(.easeOut(duration: HQMotion.fade)) { isOpen.wrappedValue.toggle() } }
+                if InkBotMotion.reduced { isOpen.wrappedValue.toggle() }
+                else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { isOpen.wrappedValue.toggle() } }
             } else {
                 let page = MorePageController(title: group.title, identifier: group.identifier, VoiceTalkGroupPage(model: model, group: group))
                 model.push(page)
@@ -969,8 +969,8 @@ struct OpenClawVoiceSettingsView: View {
         } label: {
             OCRow(group.title, subtitle: wide ? group.wideNote : group.note, trailing: {
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .rotationEffect(.degrees(wide && isOpen.wrappedValue ? 90 : 0))
                     .accessibilityHidden(true)
             })
@@ -1312,15 +1312,15 @@ private struct VoiceSaveMark: View {
                 ProgressView().controlSize(.small)
                 Text("Saving…")
             }
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
         case .saved:
             HStack(spacing: dp(6)) {
-                Image(systemName: "checkmark").foregroundStyle(Color.hqGreen).accessibilityHidden(true)
+                Image(systemName: "checkmark").foregroundStyle(Color.inkBotGreen).accessibilityHidden(true)
                 Text("Saved")
             }
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
         case .idle, .failed:
             EmptyView()
         }
@@ -1333,8 +1333,8 @@ private struct VoiceRedLine: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqRed)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotRed)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -1346,7 +1346,7 @@ private struct VoiceCardLine: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             .foregroundStyle(tone.color)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1367,9 +1367,9 @@ private struct VoiceRow<Control: View>: View {
         if stacked || typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: dp(8)) {
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                        Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

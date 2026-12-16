@@ -10,12 +10,12 @@
 import UIKit
 
 @MainActor enum MacFilesTable {
-    static var rowHeight: CGFloat { HQFont.scaled(30).rounded() }
-    static var trailHeight: CGFloat { HQFont.scaled(34).rounded() }
-    static var columnsHeight: CGFloat { HQFont.scaled(24).rounded() }
+    static var rowHeight: CGFloat { InkBotFont.scaled(30).rounded() }
+    static var trailHeight: CGFloat { InkBotFont.scaled(34).rounded() }
+    static var columnsHeight: CGFloat { InkBotFont.scaled(24).rounded() }
     static let margin: CGFloat = MacIdiom.pt(16)
     /// The glyph's room before a name.
-    static var glyph: CGFloat { HQFont.scaled(26).rounded() }
+    static var glyph: CGFloat { InkBotFont.scaled(26).rounded() }
     /// The trailing columns. Files: Kind. Changes: Status, Lines. Each widens with the table, between two limits.
     enum Column {
         case kind, status, lines
@@ -28,7 +28,7 @@ import UIKit
             // least now holds two four-figure counts ("+1000 −1000") at the standard text size.
             case .lines: (0.15, 104, 160)
             }
-            let width = min(HQFont.scaled(most), max(HQFont.scaled(least), table * share))
+            let width = min(InkBotFont.scaled(most), max(InkBotFont.scaled(least), table * share))
             // [Mac UI check 2026-11-13] In a narrow list (a file open beside it) Kind kept its least width and squeezed
             // Name to a few letters: the kind gives way first (a long one is cut at its end), never past a third.
             // [macpass r4 tools] A third (82 pt at 900 wide with a file open) cut "QuickTime Movie" to "QuickTime…": the
@@ -43,10 +43,10 @@ import UIKit
         }
     }
 
-    static var text: UIFont { HQFont.preferred(.subheadline) }
+    static var text: UIFont { InkBotFont.preferred(.subheadline) }
     /// [type] A row's name: callout, every Mac list's row title (Sessions, Jobs, Tasks, Artifacts); its columns `text`.
-    static var name: UIFont { HQFont.preferred(.callout) }
-    static var detail: UIFont { HQFont.preferred(.footnote) }
+    static var name: UIFont { InkBotFont.preferred(.callout) }
+    static var detail: UIFont { InkBotFont.preferred(.footnote) }
 
     /// The room the widest of `kinds` needs in the Kind column (its words in `text`).
     static func kindNeed(_ kinds: [String]) -> CGFloat {
@@ -56,7 +56,7 @@ import UIKit
 
     /// Every other row's faint band in the skin's own ink hue, inset and rounded as the selection's box is.
     nonisolated static let stripe = UIColor { @Sendable traits in
-        HQPalette.label.resolvedColor(with: traits).withAlphaComponent(HQAlpha.steps[1])
+        InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(InkBotAlpha.steps[1])
     }
 
     /// Where the trailing columns start in a row `width` wide: each column's leading x, left to right.
@@ -202,7 +202,7 @@ final class MacFilesHeaderView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = HQPalette.page
+        backgroundColor = InkBotPalette.page
         scroll.showsHorizontalScrollIndicator = false
         scroll.showsVerticalScrollIndicator = false
         scroll.alwaysBounceHorizontal = false
@@ -212,14 +212,14 @@ final class MacFilesHeaderView: UIView {
         trail.spacing = 0
         scroll.addSubview(trail)
         countLabel.font = MacFilesTable.detail
-        countLabel.textColor = HQPalette.label2
+        countLabel.textColor = InkBotPalette.label2
         countLabel.textAlignment = .right
         countLabel.adjustsFontForContentSizeCategory = true
         countLabel.accessibilityIdentifier = "workspace.count"
-        line.backgroundColor = HQPalette.separator
+        line.backgroundColor = InkBotPalette.separator
         for label in [nameTitle] + columnTitles {
             label.font = MacFilesTable.detail.pagesWeight(.medium)
-            label.textColor = HQPalette.label2
+            label.textColor = InkBotPalette.label2
             label.adjustsFontForContentSizeCategory = true
         }
         nameTitle.text = String(localized: "Name")
@@ -247,8 +247,8 @@ final class MacFilesHeaderView: UIView {
             let last = index == crumbs.count - 1
             if index > 0 {
                 let arrow = UIImageView(image: UIImage(systemName: "chevron.right",
-                                                       withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.caption2), scale: .small)))
-                arrow.tintColor = HQPalette.label3
+                                                       withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.caption2), scale: .small)))
+                arrow.tintColor = InkBotPalette.label3
                 arrow.setContentHuggingPriority(.required, for: .horizontal)
                 trail.addArrangedSubview(arrow)
             }
@@ -256,15 +256,15 @@ final class MacFilesHeaderView: UIView {
             config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(6), bottom: dp(4), trailing: dp(6))
             config.attributedTitle = AttributedString(crumb.name, attributes: AttributeContainer([
                 .font: last ? MacFilesTable.text.pagesWeight(.semibold) : MacFilesTable.text,
-                .foregroundColor: last ? HQPalette.label : HQPalette.label2]))
+                .foregroundColor: last ? InkBotPalette.label : InkBotPalette.label2]))
             if index == 0 {
                 config.image = UIImage(systemName: "folder")
                 config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(font: MacFilesTable.text, scale: .medium)
                 config.imagePadding = MacFilesTable.glyph - 20
-                config.baseForegroundColor = HQPalette.tint
+                config.baseForegroundColor = InkBotPalette.tint
             }
             config.titleLineBreakMode = .byTruncatingMiddle
-            let button = UIButton(configuration: config).hqPad()
+            let button = UIButton(configuration: config).inkBotPad()
             button.isUserInteractionEnabled = !last && crumb.path != nil
             button.accessibilityIdentifier = "workspace.crumb.\(index)"
             button.accessibilityLabel = crumb.name
@@ -314,7 +314,7 @@ final class MacFilesHeaderView: UIView {
         let followEnd = revealTrailEnd || abs(previousX - previousEnd) < 1
         scroll.contentOffset.x = followEnd ? (rightToLeft ? 0 : maxX) : min(maxX, max(0, previousX))
         if scroll.bounds.width > 0 { revealTrailEnd = false }
-        let pixel = HQShape.pixel(traitCollection.displayScale)
+        let pixel = InkBotShape.pixel(traitCollection.displayScale)
         line.frame = CGRect(x: 0, y: bounds.height - pixel, width: bounds.width, height: pixel)
         guard showsColumns else { return }
         let height = bounds.height - top
@@ -335,7 +335,7 @@ final class MacFilesHeaderView: UIView {
     static func lead(title: String, popUp: UIView?) -> UIBarButtonItem {
         let label = UILabel()
         label.font = MacType.pageTitle
-        label.textColor = HQPalette.label
+        label.textColor = InkBotPalette.label
         label.adjustsFontForContentSizeCategory = true
         label.text = title
         label.accessibilityTraits = .header
@@ -368,9 +368,9 @@ final class MacFilesHeaderView: UIView {
         config.titleLineBreakMode = .byTruncatingMiddle
         config.image = UIImage(systemName: "chevron.up.chevron.down",
                                withConfiguration: MacGlyph.accessory(weight: .semibold))
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.showsMenuAsPrimaryAction = true
-        button.tintColor = HQPalette.label2
+        button.tintColor = InkBotPalette.label2
         button.accessibilityIdentifier = identifier
         button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         button.heightAnchor.constraint(equalToConstant: MacForm.controlHeight).isActive = true
@@ -380,7 +380,7 @@ final class MacFilesHeaderView: UIView {
 
     static func setTitle(_ title: String, on button: UIButton) {
         button.configuration?.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-            .font: HQFont.preferred(.subheadline), .foregroundColor: HQPalette.label]))
+            .font: InkBotFont.preferred(.subheadline), .foregroundColor: InkBotPalette.label]))
     }
 }
 

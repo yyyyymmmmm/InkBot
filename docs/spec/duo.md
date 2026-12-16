@@ -31,13 +31,13 @@ iPhone Duo?"
    width. In the phone root an unfolded Duo was regular width, which puts iOS's tab bar at the top.
 2. **Telling a Duo.** `PaneLayout.foldable(screen:)`: the screen's narrow side is wider than 450 pt. The widest iPhone
    that does not fold is 440 pt (Pro Max). Even folded, the Duo is 466 pt. The check reads the window scene's screen
-   when the scene connects (`AppRoot.foldable`), before any root is made. `-HQDebugFoldable YES` forces it on a flat
+   when the scene connects (`AppRoot.foldable`), before any root is made. `-InkBotDebugFoldable YES` forces it on a flat
    iPhone simulator.
    **Fixed 2026-11-07:** the size alone missed a Duo launched folded. Built with an SDK older than 27.1 the app stays
    out of the 80 pt sensor column, so the folded screen reads 386×678, under 450, and the app kept the phone root: one
    pane even open and sideways (a tester's Duo, beside Hermes Agent's list-and-chat). Now also by model
    (`PaneLayout.foldableModels`: iPhone19,4, the Duo simulator's), and a phone whose screen is ever seen open
-   (`AppRoot.noteScreen`) remembers it (`HQFoldableSeenOpen`) for the next launch. The root is not swapped under a
+   (`AppRoot.noteScreen`) remembers it (`InkBotFoldableSeenOpen`) for the next launch. The root is not swapped under a
    running app. Open sideways in that build the window is 871×669: a 375 pt list and the chat.
 3. **Sheets.** `ThemeChrome.onBottomEdge`: on an unfolded Duo (regular width), a sheet follows the iPad's rule: a form
    sheet is a card, not the phone's bottom sheet. Folded, it is the phone's.
@@ -52,7 +52,7 @@ iPhone Duo?"
 
 Checked on Xcode 27.2's Duo simulator, driven through Device Hub (2026-11-03): open upright, open sideways (two panes,
 the chat moves to the right pane live), fold from sideways (one pane, chat back on the list's stack), unfold again.
-`-HQDebugDuoWatch YES` logs the window, the chat's frame and its safe area every 2 s. Once, the first fold from
+`-InkBotDebugDuoWatch YES` logs the window, the chat's frame and its safe area every 2 s. Once, the first fold from
 sideways drew the chat about 100 pt to the right; two repeats were right and it was not seen again. The simulator
 sometimes sleeps after Closed (black screenshots); Home wakes it.
 
@@ -63,7 +63,7 @@ sometimes sleeps after Closed (black screenshots); Home wakes it.
 edge to edge on the Duo: folded the window is 466×678 with the status column inside it (right safe area 84 pt), not
 the 386 pt window beside a black strip. `simctl io <udid> screenshot --display=1` (outer) or `--display=3` (inner)
 photographs a Duo simulator; nothing on the command line folds or turns it (`screenConfig power` only blanks a screen).
-DEBUG `-HQDebugDuoUpright YES -HQDebugPaneWidth 669 -HQDebugPaneHeight 951` on an iPad simulator stands in for the open
+DEBUG `-InkBotDebugDuoUpright YES -InkBotDebugPaneWidth 669 -InkBotDebugPaneHeight 951` on an iPad simulator stands in for the open
 Duo upright, column included.
 
 ## Not done (was: needs Xcode 27.1)

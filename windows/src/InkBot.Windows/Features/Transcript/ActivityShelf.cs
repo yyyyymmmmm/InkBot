@@ -43,8 +43,8 @@ public sealed class ActivityShelf
         _backgroundPanel.ProcessesChanged += () => Refresh(force: true);
         _card.Padding = new Thickness(12, 8, 12, 8);
         _card.CornerRadius = new CornerRadius(10);
-        _card.Background = Res<Brush>("HQPromptCardBrush");
-        _card.BorderBrush = Res<Brush>("HQPromptEdgeBrush");
+        _card.Background = Res<Brush>("InkBotPromptCardBrush");
+        _card.BorderBrush = Res<Brush>("InkBotPromptEdgeBrush");
         _card.BorderThickness = new Thickness(1);
         _card.Visibility = Visibility.Collapsed;
         _card.Loaded += (_, _) => { _backgroundPanel.SetAttached(true); _ = RefreshTeammateWaitsAsync(); };

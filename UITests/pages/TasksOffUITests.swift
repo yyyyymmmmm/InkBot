@@ -15,7 +15,7 @@ extension PagesTests {
         case "desktop-dark": ["-hqn.appearance", "dark", "-hqn.theme.desktopLook", "<true/>"]
         default: ["-hqn.appearance", "light"]
         }
-        app = launchSignedIn(arguments + ["-HQPagesTab", "4"])
+        app = launchSignedIn(arguments + ["-InkBotPagesTab", "4"])
         let row = app.cells["more-row-tasks"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "Tasks is in More")
 
@@ -35,7 +35,7 @@ extension PagesTests {
         XCTAssertTrue(waitUntil(5) { !app.cells["more-row-tasks"].exists }, "Tasks left More")
         shot("tasks-off-more" + name)
         app.terminate()
-        app = launchSignedIn(arguments + ["-HQPagesTab", "4"])
+        app = launchSignedIn(arguments + ["-InkBotPagesTab", "4"])
         XCTAssertTrue(app.cells["more-row-settings"].waitForExistence(timeout: 20))
         sleep(2)
         XCTAssertFalse(app.cells["more-row-tasks"].exists, "still gone after a relaunch")

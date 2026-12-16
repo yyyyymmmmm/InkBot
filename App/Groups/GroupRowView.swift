@@ -35,8 +35,8 @@ struct GroupAvatar: View {
                     .clipShape(Circle())
             } else if faces.isEmpty {
                 Image(systemName: "person.2.fill")
-                    .font(Font.hqSystem(size: size * 0.4))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBotSystem(size: size * 0.4))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .frame(width: size, height: size)
             } else {
                 let shown = Array(faces.prefix(3))
@@ -76,15 +76,15 @@ struct GroupRowView: View {
                         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                             Text(room.name)
                                 // [mac-polish-1209] Mac: regular at rest, medium while unread, so the list isn't all bold; the iPhone keeps semibold.
-                                .font(Font.hq(desk ? DesktopRows.titleStyle : Density.compact ? .callout : .body,
+                                .font(Font.inkBot(desk ? DesktopRows.titleStyle : Density.compact ? .callout : .body,
                                               weight: DeviceWord.isMac ? (room.unread ? .medium : .regular) : .semibold))
-                                .foregroundStyle(Color.hqLabel)
+                                .foregroundStyle(Color.inkBotLabel)
                                 .lineLimit(large ? nil : 1)
                             // Hidden, as a hidden bot's row says (audit 05-10).
                             if room.hidden {
                                 Image(systemName: "eye.slash")
-                                    .font(desk ? Font.hq(.caption2) : Font.hqSystem(size: min(glyph, 26)))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(desk ? Font.inkBot(.caption2) : Font.inkBotSystem(size: min(glyph, 26)))
+                                    .foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                         Spacer(minLength: 0)
@@ -119,25 +119,25 @@ struct GroupRowView: View {
 
     private var timeText: some View {
         Text(time)
-            .font(Font.hq(desk ? .caption2 : .caption))
+            .font(Font.inkBot(desk ? .caption2 : .caption))
             .monospacedDigit()
-            .foregroundStyle(room.unread ? Color.hqTintText : Color.hqLabel2)
+            .foregroundStyle(room.unread ? Color.inkBotTintText : Color.inkBotLabel2)
             .lineLimit(1)
             .fixedSize()
     }
 
     private var lineColor: Color {
         switch room.tone {
-        case .tint: Color.hqTint
-        case .orange: Color.hqOrange
-        case .secondary: Color.hqLabel2
+        case .tint: Color.inkBotTint
+        case .orange: Color.inkBotOrange
+        case .secondary: Color.inkBotLabel2
         }
     }
 
     private var bottomLine: some View {
         HStack(alignment: .top, spacing: dp(6)) {
             Text(room.line)
-                .font(Font.hq(desk ? DesktopRows.previewStyle : Density.compact ? .footnote : .subheadline))
+                .font(Font.inkBot(desk ? DesktopRows.previewStyle : Density.compact ? .footnote : .subheadline))
                 .foregroundStyle(lineColor)
                 .lineLimit(large ? 3 : desk ? DesktopRows.previewLines : Density.compact ? 1 : 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,21 +149,21 @@ struct GroupRowView: View {
     @ViewBuilder private func marks(topPadded: Bool) -> some View {
         if room.muted {
             Image(systemName: "bell.slash.fill")
-                .font(Font.hqSystem(size: min(glyph, 26) * 0.9))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(size: min(glyph, 26) * 0.9))
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.top, topPadded ? max(0, (previewLine - min(glyph, 26)) / 2) : 0)
                 .accessibilityHidden(true)
         }
         if room.pinned {
             Image(systemName: "pin.fill")
-                .font(Font.hqSystem(size: min(glyph, 26) * 0.9))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(size: min(glyph, 26) * 0.9))
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.top, topPadded ? max(0, (previewLine - min(glyph, 26)) / 2) : 0)
         }
         if room.unread {
             let dot = desk ? 8 : Density.ios(16, 10)   // [ui-sizing] a bot row's dot, Compact's too
             Circle()
-                .fill(room.muted ? Color.hqLabel3 : Color.hqTint)
+                .fill(room.muted ? Color.inkBotLabel3 : Color.inkBotTint)
                 .frame(width: dot, height: dot)
                 .padding(.top, !topPadded ? 0 : desk ? 5 : max(0, (previewLine - dot) / 2))
         }
@@ -177,23 +177,23 @@ struct GroupTileView: View {
 
     var body: some View {
         VStack(spacing: Theme.isDesktop ? dp(8) : PinnedTileView.gap) {
-            GroupAvatar(image: room.image, faces: room.faces, size: Theme.isDesktop ? HQFont.scaled(48) : PinnedTileView.face)   // [desktoplook2]
+            GroupAvatar(image: room.image, faces: room.faces, size: Theme.isDesktop ? InkBotFont.scaled(48) : PinnedTileView.face)   // [desktoplook2]
                 .modifier(TileHalo(press: press))
             HStack(alignment: .top, spacing: dp(4)) {
                 Text(room.name)
-                    .font(Font.hq(.footnote, weight: .medium))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 if room.muted {
                     Image(systemName: "bell.slash.fill")
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.top, dp(2))
                         .accessibilityHidden(true)
                 }
                 if room.unread {
-                    Circle().fill(room.muted ? Color.hqLabel3 : Color.hqTint).frame(width: dp(10), height: dp(10)).padding(.top, dp(4))
+                    Circle().fill(room.muted ? Color.inkBotLabel3 : Color.inkBotTint).frame(width: dp(10), height: dp(10)).padding(.top, dp(4))
                 }
             }
         }
@@ -211,8 +211,8 @@ struct GroupTileView: View {
 struct GroupSectionHintView: View {
     var body: some View {
         Text(GroupList.dropHint)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ListGutter.side)

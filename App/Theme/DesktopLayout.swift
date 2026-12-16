@@ -52,9 +52,9 @@ extension View {
 
 nonisolated enum DesktopRows {
     /// Bots and Sessions rows, one height (phone-ui-desktop.css:272-275), × UI Scale.
-    static var height: CGFloat { HQFont.scaled(roomy ? 74 : 60) }
+    static var height: CGFloat { InkBotFont.scaled(roomy ? 74 : 60) }
     /// The face: a 32 pt square (the desktop sidebar's).
-    static var face: CGFloat { HQFont.scaled(roomy ? 42 : 32) }
+    static var face: CGFloat { InkBotFont.scaled(roomy ? 42 : 32) }
     /// Face to text.
     static var gap: CGFloat { roomy ? 12 : 10 }
     /// [desktop-density] Density › Standard in the look (Compact is the look as it was).
@@ -73,12 +73,12 @@ nonisolated enum DesktopRows {
         return NSDirectionalEdgeInsets(top: dp(2), leading: side, bottom: dp(2), trailing: side)
     }()
     /// [desktop-radius] The Hermes Look's card/box corner radius (4 pt by default).
-    static var radius: CGFloat { HQShape.desktopRadius(.card) }
+    static var radius: CGFloat { InkBotShape.desktopRadius(.card) }
     /// A button, a segmented control, a search field: the box corner.
     static var controlRadius: CGFloat { radius }
     /// A grouped page's card: a list section's outline with the rows clipped to it (`DesktopListOutliner`,
     /// `MacSelection`), and a settings group's box: the card step.
-    static var groupRadius: CGFloat { HQShape.desktopRadius(.group) }
+    static var groupRadius: CGFloat { InkBotShape.desktopRadius(.group) }
     /// The desktop's label (SESSIONS, WORK · 2): 11 pt semibold capitals tracked 0.08 em (phone-ui-desktop.css:74-75).
     static let labelSize: CGFloat = 11
     static let labelTracking: CGFloat = 0.08
@@ -92,13 +92,13 @@ nonisolated enum DesktopRows {
     static func rowBackground(_ state: UICellConfigurationState, filled: Bool = false) -> UIBackgroundConfiguration {
         var background = UIBackgroundConfiguration.clear()
         if state.isHighlighted || state.isSelected {
-            background.backgroundColor = HQPalette.cellPressed
+            background.backgroundColor = InkBotPalette.cellPressed
             if !(DeviceWord.isMac && filled) {
                 background.backgroundInsets = DesktopRows.pressInset
                 background.cornerRadius = DesktopRows.radius
             }
         } else if filled {
-            background.backgroundColor = HQPalette.card
+            background.backgroundColor = InkBotPalette.card
         }
         return background
     }
@@ -122,7 +122,7 @@ nonisolated enum DesktopRows {
         stroke.path = UIBezierPath(roundedRect: view.bounds.insetBy(dx: inset + 0.5, dy: 0.5), cornerRadius: DesktopRows.radius).cgPath
         stroke.fillColor = nil
         stroke.strokeColor = ChatPalette.strokeSecondary.resolvedColor(with: view.traitCollection).cgColor
-        stroke.lineWidth = HQShape.hairline
+        stroke.lineWidth = InkBotShape.hairline
         stroke.zPosition = 1000
         view.layer.addSublayer(stroke)
     }
@@ -146,13 +146,13 @@ nonisolated enum DesktopRows {
 
     /// The label font (UIKit).
     static func labelFont() -> UIFont {
-        HQFont.system(ofSize: HQFont.legibleLiteral(labelSize() * HQFont.dynamicRatio(nil)), weight: .semibold)
+        InkBotFont.system(ofSize: InkBotFont.legibleLiteral(labelSize() * InkBotFont.dynamicRatio(nil)), weight: .semibold)
     }
 
     /// Attributes of the desktop's label (UIKit), for bar titles and headers. `color` nil: label 2.
     static func labelAttributes(color: UIColor? = nil, size: CGFloat = DesktopRows.labelSize) -> [NSAttributedString.Key: Any] {
-        let font = HQFont.system(ofSize: HQFont.legibleLiteral(labelSize(size) * HQFont.dynamicRatio(nil)), weight: .semibold)
-        return [.font: font, .foregroundColor: color ?? HQPalette.label2, .kern: font.pointSize * DesktopRows.labelTracking]
+        let font = InkBotFont.system(ofSize: InkBotFont.legibleLiteral(labelSize(size) * InkBotFont.dynamicRatio(nil)), weight: .semibold)
+        return [.font: font, .foregroundColor: color ?? InkBotPalette.label2, .kern: font.pointSize * DesktopRows.labelTracking]
     }
 }
 
@@ -171,23 +171,23 @@ nonisolated enum DesktopRows {
 
 extension View {
     /// The desktop's label: capitals, tracked, semibold, secondary colour. Look off: the view as it is.
-    @ViewBuilder func hqDesktopLabel(_ on: Bool = Theme.isDesktop, size: CGFloat = DesktopRows.labelSize,
+    @ViewBuilder func inkBotDesktopLabel(_ on: Bool = Theme.isDesktop, size: CGFloat = DesktopRows.labelSize,
                                      color: Color? = nil) -> some View {
         if on {
             self.textCase(.uppercase)
-                .font(Font.hqSystem(size: HQFont.legibleLiteral(size * HQFont.dynamicRatio(nil)), weight: .semibold))
-                .tracking(HQFont.legibleLiteral(size * HQFont.dynamicRatio(nil)) * DesktopRows.labelTracking)
-                .foregroundStyle(color ?? .hqLabel2)
+                .font(Font.inkBotSystem(size: InkBotFont.legibleLiteral(size * InkBotFont.dynamicRatio(nil)), weight: .semibold))
+                .tracking(InkBotFont.legibleLiteral(size * InkBotFont.dynamicRatio(nil)) * DesktopRows.labelTracking)
+                .foregroundStyle(color ?? .inkBotLabel2)
         } else {
             self
         }
     }
 
     /// A 4 pt outlined box on the page (the desktop's settings fields and roster sections). Look off: unchanged.
-    @ViewBuilder func hqDesktopBox(_ on: Bool = Theme.isDesktop, fill: Color = .hqPage) -> some View {
+    @ViewBuilder func inkBotDesktopBox(_ on: Bool = Theme.isDesktop, fill: Color = .inkBotPage) -> some View {
         if on {
             self.background(fill, in: RoundedRectangle(cornerRadius: DesktopRows.radius))
-                .overlay(RoundedRectangle(cornerRadius: DesktopRows.radius).strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+                .overlay(RoundedRectangle(cornerRadius: DesktopRows.radius).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
         } else {
             self
         }
@@ -195,46 +195,46 @@ extension View {
 }
 
 extension View {
-    /// `.buttonStyle(.glass)` with the look off; the desktop's outlined button with it on (`hqButton`).
-    func hqGlassButtonStyle() -> some View { hqButton(.secondary, glass: true) }
+    /// `.buttonStyle(.glass)` with the look off; the desktop's outlined button with it on (`inkBotButton`).
+    func inkBotGlassButtonStyle() -> some View { inkBotButton(.secondary, glass: true) }
 
     /// `.buttonStyle(.bordered)` with the look off; the desktop's outlined button with it on; the Mac's push button in
-    /// both looks ([mac] stress test 2026-10-28 #55, round 6) (`hqButton`).
-    func hqBorderedButtonStyle() -> some View { hqButton(.secondary) }
+    /// both looks ([mac] stress test 2026-10-28 #55, round 6) (`inkBotButton`).
+    func inkBotBorderedButtonStyle() -> some View { inkBotButton(.secondary) }
 
     /// A small action at a row's trailing edge (Get, Connect, Approve, Add): a small capsule like the App Store's, not a
     /// full-height button (owner 2026-10-16: rows read too big), inside a 44 pt touch target. The look keeps its own
-    /// outlined button; the Mac its push button (`HQButtonStyle`, regular).
-    func hqRowActionButtonStyle(prominent: Bool = false) -> some View {
-        buttonStyle(HQButtonStyle(prominent ? .primary : .secondary))
+    /// outlined button; the Mac its push button (`InkBotButtonStyle`, regular).
+    func inkBotRowActionButtonStyle(prominent: Bool = false) -> some View {
+        buttonStyle(InkBotButtonStyle(prominent ? .primary : .secondary))
     }
 
     /// A row that draws nothing behind it (a note standing on the page): in the look its section gets no outline.
-    @ViewBuilder func hqDesktopBareRow() -> some View {
+    @ViewBuilder func inkBotDesktopBareRow() -> some View {
         if Theme.isDesktop { self.background(DesktopBareRowMarker()) } else { self }
     }
 
     /// `.buttonStyle(.borderedProminent)` with the look off; the desktop's accent button with it on; the Mac's default
-    /// push button in both looks (`hqButton`).
-    func hqProminentButtonStyle() -> some View { hqButton(.primary) }
+    /// push button in both looks (`inkBotButton`).
+    func inkBotProminentButtonStyle() -> some View { inkBotButton(.primary) }
 
     /// `.buttonStyle(.glassProminent)` with the look off; the desktop's accent button with it on; the Mac's default push
     /// button ([mac] stress test 2026-10-28 #55, round 6).
-    @ViewBuilder func hqGlassProminentButtonStyle() -> some View {
-        if DeviceWord.isMac { hqButton(.primary) } else { hqButton(.primary, glass: true) }
+    @ViewBuilder func inkBotGlassProminentButtonStyle() -> some View {
+        if DeviceWord.isMac { inkBotButton(.primary) } else { inkBotButton(.primary, glass: true) }
     }
 
     /// [paper-ink] A prominent button's words in an ink skin (Paper): the accent's own ink, since iOS writes them white
     /// and Paper's accent is ivory in dark (2026-11-16 audit: New Chat's Start Chat vanished). Elsewhere unchanged.
-    @ViewBuilder func hqInkLabel() -> some View {
-        if Theme.inkIcons != nil { self.foregroundStyle(Color.hqOnTint) } else { self }
+    @ViewBuilder func inkBotInkLabel() -> some View {
+        if Theme.inkIcons != nil { self.foregroundStyle(Color.inkBotOnTint) } else { self }
     }
 
     /// [mac] Stress test 2026-10-28 #55 (round 6): an empty state's or a failure's action (New Task…, Try Again, Show
     /// All). Elsewhere the prominent button it was; on the Mac the plain push button, since it isn't the page's one
     /// default action (Kanban's io New Task… was a white-on-grey capsule that read as switched off).
-    @ViewBuilder func hqEmptyActionButtonStyle(glass: Bool = false) -> some View {
-        if DeviceWord.isMac { hqButton(.secondary) } else { hqButton(.primary, glass: glass) }
+    @ViewBuilder func inkBotEmptyActionButtonStyle(glass: Bool = false) -> some View {
+        if DeviceWord.isMac { inkBotButton(.secondary) } else { inkBotButton(.primary, glass: glass) }
     }
 }
 
@@ -246,7 +246,7 @@ struct DesktopSegmentStrip<Value: Hashable>: View {
     @Binding var selection: Value
     /// Each segment at least as wide as its whole label (for `ViewThatFits`, which then falls back to rows).
     var wholeLabels = false
-    /// A tick when a tap changes the segment, as iOS-look segments (`HQSegmentsControl`) give. False where the
+    /// A tick when a tap changes the segment, as iOS-look segments (`InkBotSegmentsControl`) give. False where the
     /// caller plays its own (Artifacts' filter), so one pick never taps twice.
     var ticks = true
     /// Optional explicit outer radius so strips nested inside rounded Mac cards keep concentric corners.
@@ -258,16 +258,16 @@ struct DesktopSegmentStrip<Value: Hashable>: View {
         let stripRadius = min(cornerRadius ?? DesktopRows.controlRadius, 16)
         HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                // [mac-polish-1209] The Mac's track draws no outlines, so no dividers either (as HQSegmentedControl's).
-                if index > 0, !DeviceWord.isMac { HQHairline(axis: .vertical, color: .hqStroke) }
+                // [mac-polish-1209] The Mac's track draws no outlines, so no dividers either (as InkBotSegmentedControl's).
+                if index > 0, !DeviceWord.isMac { InkBotHairline(axis: .vertical, color: .inkBotStroke) }
                 let first = index == 0, last = index == options.count - 1, radius = stripRadius
                 Button {
                     if ticks, selection != option.value { Haptics.play(.selection) }
                     selection = option.value
                 } label: {
                     Text(option.title)
-                        .font(Font.hq(.footnote, weight: selection == option.value ? .semibold : .regular))   // [mac-polish-1209] chosen semibold on the Mac too, as the UIKit strip
-                        .foregroundStyle(selection == option.value ? Self.chosenInk : Color.hqLabel2)
+                        .font(Font.inkBot(.footnote, weight: selection == option.value ? .semibold : .regular))   // [mac-polish-1209] chosen semibold on the Mac too, as the UIKit strip
+                        .foregroundStyle(selection == option.value ? Self.chosenInk : Color.inkBotLabel2)
                         .lineLimit(1)
                         .minimumScaleFactor(wholeLabels ? 1 : (DeviceWord.isMac ? 0.72 : 1))
                         .fixedSize(horizontal: wholeLabels, vertical: false)
@@ -276,7 +276,7 @@ struct DesktopSegmentStrip<Value: Hashable>: View {
                         .padding(.horizontal, wholeLabels ? 10 : (DeviceWord.isMac ? dp(3) : 0))
                         .frame(maxWidth: .infinity, minHeight: dp(32))
                         // The fill's own corners (the strip isn't clipped: a clip would cut the taller hit area below).
-                        // [mac-polish-1209] Mac: the chosen cell is a real thumb (HQSegmentedControl's colours) with a
+                        // [mac-polish-1209] Mac: the chosen cell is a real thumb (InkBotSegmentedControl's colours) with a
                         // hairline in light; the press tint read about 1.05:1 against the rest in dark.
                         .background(selection == option.value ? Self.chosenFill : Color.clear,
                                     in: UnevenRoundedRectangle(topLeadingRadius: first ? radius : 0, bottomLeadingRadius: first ? radius : 0,
@@ -284,7 +284,7 @@ struct DesktopSegmentStrip<Value: Hashable>: View {
                                                                style: .continuous))
                         .overlay { if DeviceWord.isMac, selection == option.value { Self.thumbEdge(first: first, last: last, radius: radius) } }   // [mac-polish-1209] the light thumb's edge
                         // [mac] Feel list B: a segment that isn't the chosen one lights under the pointer.
-                        .hqPointerFill(UnevenRoundedRectangle(topLeadingRadius: first ? radius : 0, bottomLeadingRadius: first ? radius : 0,
+                        .inkBotPointerFill(UnevenRoundedRectangle(topLeadingRadius: first ? radius : 0, bottomLeadingRadius: first ? radius : 0,
                                                               bottomTrailingRadius: last ? radius : 0, topTrailingRadius: last ? radius : 0,
                                                               style: .continuous),
                                        on: selection != option.value)
@@ -299,41 +299,41 @@ struct DesktopSegmentStrip<Value: Hashable>: View {
             }
         }
         .background { if DeviceWord.isMac { RoundedRectangle(cornerRadius: stripRadius, style: .continuous).fill(Self.track) } }
-        .overlay { if !DeviceWord.isMac { RoundedRectangle(cornerRadius: stripRadius, style: .continuous).strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline) } }
+        .overlay { if !DeviceWord.isMac { RoundedRectangle(cornerRadius: stripRadius, style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline) } }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// [mac-polish-1209] The Mac's soft track and thumb, the same colours as `HQSegmentStyle`'s Desktop images.
-    private static var track: Color { Color(uiColor: HQSegmentStyle.desktopTrack) }
+    /// [mac-polish-1209] The Mac's soft track and thumb, the same colours as `InkBotSegmentStyle`'s Desktop images.
+    private static var track: Color { Color(uiColor: InkBotSegmentStyle.desktopTrack) }
     private static func thumbEdge(first: Bool, last: Bool, radius: CGFloat) -> some View {
         UnevenRoundedRectangle(topLeadingRadius: first ? radius : 0, bottomLeadingRadius: first ? radius : 0,
                                bottomTrailingRadius: last ? radius : 0, topTrailingRadius: last ? radius : 0, style: .continuous)
-            .strokeBorder(Color(uiColor: HQSegmentStyle.desktopThumbEdge), lineWidth: HQShape.hairline)
+            .strokeBorder(Color(uiColor: InkBotSegmentStyle.desktopThumbEdge), lineWidth: InkBotShape.hairline)
     }
-    private static var chosenInk: Color { .hqLabel }
+    private static var chosenInk: Color { .inkBotLabel }
     private static var chosenFill: Color {
-        DeviceWord.isMac ? Color(uiColor: HQSegmentStyle.desktopThumb) : Color(uiColor: HQPalette.cellPressed)
+        DeviceWord.isMac ? Color(uiColor: InkBotSegmentStyle.desktopThumb) : Color(uiColor: InkBotPalette.cellPressed)
     }
 }
 
 /// A SwiftUI section header (scripts/desktoplook2-headers.py wraps every one): its content unchanged with the look
 /// off; the desktop's label with it on.
-struct HQSectionLabel<Content: View>: View {
+struct InkBotSectionLabel<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         #if targetEnvironment(macCatalyst)
         // [mac] Stress test 2026-10-28 #52: in the iOS look a header was the same 15 pt grey as the footer above it,
         // 8 pt away, so a page read as one grey paragraph. On the Mac it is the header token, with room above it.
         if Theme.isDesktop {
-            content.hqDesktopLabel()
+            content.inkBotDesktopLabel()
         } else {
-            content.font(MacType.sectionHeaderFont).foregroundStyle(Color.hqLabel2).padding(.top, MacInset.headerGap)
+            content.font(MacType.sectionHeaderFont).foregroundStyle(Color.inkBotLabel2).padding(.top, MacInset.headerGap)
         }
         #else
-        // [ui-sizing] iOS's own header at the UI Scale in use, not the page's scaled body (`HQListText`).
+        // [ui-sizing] iOS's own header at the UI Scale in use, not the page's scaled body (`InkBotListText`).
         // [theme-audit] Always render section headers in the active skin's contrast-checked secondary ink.
         let _ = Theme.touch()
-        content.hqDesktopLabel().font(HQListText.header).foregroundStyle(Color.hqLabel2)
+        content.inkBotDesktopLabel().font(InkBotListText.header).foregroundStyle(Color.inkBotLabel2)
         #endif
     }
 }
@@ -342,37 +342,37 @@ struct HQSectionLabel<Content: View>: View {
 
 extension UIButton.Configuration {
     /// `.glass()` with the look off; the desktop's outlined button with it on; Paper's grey capsule. Icon-only glass
-    /// circles (photo arrows, Talk) keep it on the Mac too (`hq(.icon, glass: true)`).
-    @MainActor static func hqGlass() -> UIButton.Configuration { hq(.icon, glass: true) }
+    /// circles (photo arrows, Talk) keep it on the Mac too (`inkBot(.icon, glass: true)`).
+    @MainActor static func inkBotGlass() -> UIButton.Configuration { inkBot(.icon, glass: true) }
 
     /// [mac] Stress test 2026-10-28 #50, #55 (round 6): a worded button (Copy Chat Info, Try Again, Show All): the Mac's
-    /// push button in both looks; elsewhere `hqGlass`.
-    @MainActor static func hqPush() -> UIButton.Configuration {
-        DeviceWord.isMac ? hq(.secondary) : hqGlass()
+    /// push button in both looks; elsewhere `inkBotGlass`.
+    @MainActor static func inkBotPush() -> UIButton.Configuration {
+        DeviceWord.isMac ? inkBot(.secondary) : inkBotGlass()
     }
 
     /// [mac] Stress test 2026-10-28 #55 (round 6): the Mac's plain push button; elsewhere `other`, as a capsule when
     /// `capsule`.
-    @MainActor static func hqMacPush(or other: UIButton.Configuration, capsule: Bool = false) -> UIButton.Configuration {
-        if DeviceWord.isMac { return hq(.secondary) }
+    @MainActor static func inkBotMacPush(or other: UIButton.Configuration, capsule: Bool = false) -> UIButton.Configuration {
+        if DeviceWord.isMac { return inkBot(.secondary) }
         var config = other
         if capsule { config.cornerStyle = .capsule }
         return config
     }
 
-    /// The accent button (`hq(.primary)`); [paper-ink] its words in the accent's own ink in an ink skin.
-    @MainActor static func hqBorderedProminent() -> UIButton.Configuration { hq(.primary) }
-    @MainActor static func hqFilled() -> UIButton.Configuration { hq(.primary) }
+    /// The accent button (`inkBot(.primary)`); [paper-ink] its words in the accent's own ink in an ink skin.
+    @MainActor static func inkBotBorderedProminent() -> UIButton.Configuration { inkBot(.primary) }
+    @MainActor static func inkBotFilled() -> UIButton.Configuration { inkBot(.primary) }
 
-    /// `.prominentGlass()` with the look off; the desktop's accent button with it on (`hq(.primary, glass: true)`).
-    @MainActor static func hqProminentGlass() -> UIButton.Configuration { hq(.primary, glass: true) }
+    /// `.prominentGlass()` with the look off; the desktop's accent button with it on (`inkBot(.primary, glass: true)`).
+    @MainActor static func inkBotProminentGlass() -> UIButton.Configuration { inkBot(.primary, glass: true) }
 }
 
 extension View {
     /// [paper-solid] Paper's stand-in for a glass panel: its raised card inside a hairline, in the panel's own shape.
-    func hqPaperPanel<S: Shape>(in shape: S) -> some View {
+    func inkBotPaperPanel<S: Shape>(in shape: S) -> some View {
         self.background(Color(uiColor: ChatPalette.promptCard), in: shape)
-            .overlay(shape.stroke(Color.hqStroke, lineWidth: HQShape.line(0.5)))
+            .overlay(shape.stroke(Color.inkBotStroke, lineWidth: InkBotShape.line(0.5)))
     }
 }
 
@@ -381,12 +381,12 @@ extension View {
 
 extension View {
     /// `.glassEffect(.regular, in: shape)` with the look off; the editor surface with a 1 pt outline, 4 pt corners, on.
-    @ViewBuilder func hqGlassEffect<S: Shape>(in shape: S) -> some View {
+    @ViewBuilder func inkBotGlassEffect<S: Shape>(in shape: S) -> some View {
         if Theme.isDesktop {
             self.background(Color(uiColor: ChatPalette.editor), in: RoundedRectangle(cornerRadius: DesktopRows.radius))
-                .overlay(RoundedRectangle(cornerRadius: DesktopRows.radius).strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+                .overlay(RoundedRectangle(cornerRadius: DesktopRows.radius).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
         } else if Theme.solidChrome {
-            self.hqPaperPanel(in: shape)   // [paper-solid]
+            self.inkBotPaperPanel(in: shape)   // [paper-solid]
         } else {
             self.glassEffect(.regular, in: shape)
         }
@@ -396,11 +396,11 @@ extension View {
 extension View {
     /// [desktop-composer] The composer's glass (Theme's Text Box preview), tinted `tint` when given: Liquid Glass in
     /// both looks unless Text Box › Desktop is picked, as the chat's own bar (`ComposerView.holdsOwnGlass`).
-    @ViewBuilder func hqComposerGlass<S: Shape>(tint: Color? = nil, in shape: S) -> some View {
+    @ViewBuilder func inkBotComposerGlass<S: Shape>(tint: Color? = nil, in shape: S) -> some View {
         if Theme.boxComposer {
             self.background(Color(uiColor: ChatPalette.editor), in: shape)
         } else if Theme.solidChrome {
-            self.hqPaperPanel(in: shape)   // [paper-solid]
+            self.inkBotPaperPanel(in: shape)   // [paper-solid]
         } else if let tint {
             self.glassEffect(.regular.tint(tint), in: shape)
         } else {
@@ -412,7 +412,7 @@ extension View {
 extension View {
     /// [glass-bubbles] A chat bubble on the Theme page: Liquid Glass tinted `glass` (`GlassBubbles`), or filled `solid`
     /// when that is nil (the switch off, Reduce Transparency, the Desktop Look).
-    @ViewBuilder func hqChatBubble<S: Shape>(_ glass: Color?, solid: Color, in shape: S) -> some View {
+    @ViewBuilder func inkBotChatBubble<S: Shape>(_ glass: Color?, solid: Color, in shape: S) -> some View {
         if let glass, !Theme.isDesktop, !Theme.solidChrome {
             self.glassEffect(.regular.tint(glass), in: shape)
         } else {
@@ -429,14 +429,14 @@ extension View {
     /// `still`: glass that does not answer a touch itself ([pill-reorder]: a pill that is held and dragged draws its own
     /// lift; the glass's own answer to a long press made the pill fold up and come back when it was let go).
     /// `glassTint`: optional subtle glass tint when unselected (used by segmented Liquid Glass tracks).
-    func hqPickGlass<S: InsettableShape>(_ selected: Bool, in shape: S, prominent: Bool = false, still: Bool = false,
+    func inkBotPickGlass<S: InsettableShape>(_ selected: Bool, in shape: S, prominent: Bool = false, still: Bool = false,
                                          glassTint: Color? = nil) -> some View {
         modifier(PickGlass(selected: selected, shape: shape, prominent: prominent, still: still, glassTint: glassTint))
     }
 
-    /// A row of `hqPickGlass` picks in one glass container: glass can't sample glass, so without it a pick lenses its
+    /// A row of `inkBotPickGlass` picks in one glass container: glass can't sample glass, so without it a pick lenses its
     /// tinted neighbour into a smear along its edge. Spacing 0: the picks never melt into each other.
-    @ViewBuilder func hqPickGlassRow() -> some View {
+    @ViewBuilder func inkBotPickGlassRow() -> some View {
         modifier(PickGlassRow())
     }
 
@@ -445,27 +445,27 @@ extension View {
     /// glass. Owner: "What is this bleed over from Today to Bots?": in one glass container the unchosen chips' glass
     /// took the chosen chip's solid blue into its rim (a blue "(" on Upcoming, an arc along Bots' top once the row
     /// wrapped). Pills that aren't glass can't lens a neighbour.
-    func hqFlatPicks(_ flat: Bool = true) -> some View { environment(\.hqFlatPicks, flat) }
+    func inkBotFlatPicks(_ flat: Bool = true) -> some View { environment(\.inkBotFlatPicks, flat) }
 }
 
 private struct FlatPicksKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
-    /// `hqFlatPicks`.
-    var hqFlatPicks: Bool {
+    /// `inkBotFlatPicks`.
+    var inkBotFlatPicks: Bool {
         get { self[FlatPicksKey.self] }
         set { self[FlatPicksKey.self] = newValue }
     }
 }
 
-/// `hqPickGlassRow`'s container (none in the Desktop Look, or with flat picks).
+/// `inkBotPickGlassRow`'s container (none in the Desktop Look, or with flat picks).
 private struct PickGlassRow: ViewModifier {
-    @Environment(\.hqFlatPicks) private var flat
+    @Environment(\.inkBotFlatPicks) private var flat
     @ViewBuilder func body(content: Content) -> some View {
         if Theme.isDesktop || flat || Theme.flatPills { content } else { GlassEffectContainer(spacing: 0) { content } }
     }
 }
 
-/// `hqPickGlass`'s glass.
+/// `inkBotPickGlass`'s glass.
 private struct PickGlass<S: InsettableShape>: ViewModifier {
     var selected: Bool
     var shape: S
@@ -473,38 +473,38 @@ private struct PickGlass<S: InsettableShape>: ViewModifier {
     var still = false
     var glassTint: Color? = nil
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.hqFlatPicks) private var flat
+    @Environment(\.inkBotFlatPicks) private var flat
 
     @ViewBuilder func body(content: Content) -> some View {
         if Theme.isDesktop {
             content
         } else if flat || Theme.flatPills {
-            // `hqFlatPicks`: the same pill, drawn solid. [paper-pills] A flat-pill skin's accent as it is (no glass lifts
+            // `inkBotFlatPicks`: the same pill, drawn solid. [paper-pills] A flat-pill skin's accent as it is (no glass lifts
             // it in the dark); a picked card (New Job's bots and templates, ink words) keeps the page's card and its ring.
             let paper = Theme.paperPills
-            let ink = prominent && scheme == .dark && paper == nil ? Color.hqTint.mix(with: .black, by: 0.3) : Color.hqTint
+            let ink = prominent && scheme == .dark && paper == nil ? Color.inkBotTint.mix(with: .black, by: 0.3) : Color.inkBotTint
             if paper == .solid || paper == .soft {
                 // [paper-pills] No outlines: an unpicked pill is its words alone; the picked one the solid ink, or a soft
                 // grey pill. A picked card (New Job's bots and templates) keeps a ring, as its words are the ink.
-                let picked: Color = paper == .soft ? Color(uiColor: HQPalette.iconTile) : ink
+                let picked: Color = paper == .soft ? Color(uiColor: InkBotPalette.iconTile) : ink
                 content
                     .background(shape.fill(selected && prominent ? picked : Color.clear))
-                    .overlay(shape.strokeBorder(Color.hqTint, lineWidth: selected && !prominent ? 2 : 0))
+                    .overlay(shape.strokeBorder(Color.inkBotTint, lineWidth: selected && !prominent ? 2 : 0))
             } else {
-                let fill: Color = selected ? (prominent ? ink : paper != nil ? Color(uiColor: HQPalette.card) : Color.hqTint.opacity(0.18))
-                    : Color(uiColor: HQPalette.card)
+                let fill: Color = selected ? (prominent ? ink : paper != nil ? Color(uiColor: InkBotPalette.card) : Color.inkBotTint.opacity(0.18))
+                    : Color(uiColor: InkBotPalette.card)
                 content
                     .background(shape.fill(fill))
-                    .overlay(shape.strokeBorder(selected ? (prominent ? Color.clear : Color.hqTint) : Color.hqStroke,
+                    .overlay(shape.strokeBorder(selected ? (prominent ? Color.clear : Color.inkBotTint) : Color.inkBotStroke,
                                                 lineWidth: selected ? (prominent ? 0 : 2) : 1))
             }
         } else {
             // In the dark the glass lifts the tint, and white words on a chosen chip read 3.3:1; a third darker, 7.5:1.
             // [paper-glass] Not in an ink skin: Paper's dark accent is ivory under dark words, and darkened it went a muddy grey.
-            let ink = prominent && scheme == .dark && Theme.inkIcons == nil ? Color.hqTint.mix(with: .black, by: 0.3) : Color.hqTint
-            let tint: Color? = selected ? (prominent ? ink : Color.hqTint.opacity(0.18)) : glassTint
+            let ink = prominent && scheme == .dark && Theme.inkIcons == nil ? Color.inkBotTint.mix(with: .black, by: 0.3) : Color.inkBotTint
+            let tint: Color? = selected ? (prominent ? ink : Color.inkBotTint.opacity(0.18)) : glassTint
             // The ring rides on the content, under the glass's own layer: an overlay after it vanished in a container.
-            content.overlay(shape.strokeBorder(Color.hqTint, lineWidth: selected && !prominent ? 2 : 0))
+            content.overlay(shape.strokeBorder(Color.inkBotTint, lineWidth: selected && !prominent ? 2 : 0))
                 .glassEffect(Glass.regular.tint(tint).interactive(!still), in: shape)
         }
     }

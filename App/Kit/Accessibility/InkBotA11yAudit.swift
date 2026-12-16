@@ -1,4 +1,4 @@
-// [a11y] DEBUG only: the in-app accessibility walker (spec 3x-a11y §2.5). `-HQA11yAudit YES` adds a one-point
+// [a11y] DEBUG only: the in-app accessibility walker (spec 3x-a11y §2.5). `-InkBotA11yAudit YES` adds a one-point
 // element "debug.a11y" to the key window; reading its value walks what is on screen and returns JSON:
 // {"findings":[{"code":…,"what":…,"where":…}],"elements":N,"actions":{"<identifier or label>":["Pin",…]},"settings":{…}}.
 // It sees what XCUITest's own audit cannot: fonts that ignore the text size, allow-lists, custom action names.
@@ -6,11 +6,11 @@
 #if DEBUG
 import UIKit
 
-@MainActor enum HQA11yAudit {
+@MainActor enum InkBotA11yAudit {
     struct Finding: Codable, Equatable { var code: String; var what: String; var `where`: String }
     struct Report: Codable { var findings: [Finding]; var elements: Int; var actions: [String: [String]]; var settings: [String: String] = [:]; var hints: [String: String] = [:] }
 
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: "HQA11yAudit") }
+    static var enabled: Bool { UserDefaults.standard.bool(forKey: "InkBotA11yAudit") }
     private static weak var probe: Probe?
     /// Milliseconds from the last tap on "Jump to Latest" until the chat was at the end; nil while it is moving.
     static var jumpSettleMs: Double?
@@ -27,7 +27,7 @@ import UIKit
             return p
         }()
         if made.window !== window { window.addSubview(made) }
-        HQAnnounceProbe.update()
+        InkBotAnnounceProbe.update()
     }
 
     private static var keyWindow: UIWindow? {
@@ -37,7 +37,7 @@ import UIKit
     final class Probe: UILabel {
         override var accessibilityValue: String? {
             get {
-                let report = HQA11yAudit.run()
+                let report = InkBotA11yAudit.run()
                 return (try? JSONEncoder().encode(report)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
             }
             set {}
@@ -51,7 +51,7 @@ import UIKit
     static func run() -> Report {
         var report = Report(findings: [], elements: 0, actions: [:])
         guard let scene = keyWindow?.windowScene else { return report }
-        let now = HQAccessibility.current
+        let now = InkBotAccessibility.current
         let size = now.contentSize
         func flag(_ on: Bool) -> String { on ? "1" : "0" }
         report.settings = ["size": size.rawValue, "reduceMotion": flag(now.reduceMotion), "reduceTransparency": flag(now.reduceTransparency),
@@ -97,7 +97,7 @@ import UIKit
             report.settings["textPointSize"] = String(format: "%.1f", font.pointSize)
             report.settings["textWidth"] = String(format: "%.0f", last.debugNaturalWidth)
         }
-        report.settings["systemBoldsFonts"] = HQAccessibility.systemBoldsFonts ? "1" : "0"
+        report.settings["systemBoldsFonts"] = InkBotAccessibility.systemBoldsFonts ? "1" : "0"
     }
 
     // MARK: Accessibility tree

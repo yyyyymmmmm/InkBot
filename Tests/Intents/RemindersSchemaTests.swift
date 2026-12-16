@@ -90,13 +90,13 @@ import Testing
     #if !targetEnvironment(macCatalyst)
     @Test func calendarRecurrenceMapsToTheListsRepeat() {
         guard #available(iOS 27.0, *) else { return }
-        #expect(CreateHQReminderIntent.repeatRule(nil) == nil)
-        #expect(CreateHQReminderIntent.repeatRule(.daily(calendar: chicago)) == "daily")
-        #expect(CreateHQReminderIntent.repeatRule(.weekly(calendar: chicago, weekdays: [.every(.monday), .every(.tuesday),
+        #expect(CreateInkBotReminderIntent.repeatRule(nil) == nil)
+        #expect(CreateInkBotReminderIntent.repeatRule(.daily(calendar: chicago)) == "daily")
+        #expect(CreateInkBotReminderIntent.repeatRule(.weekly(calendar: chicago, weekdays: [.every(.monday), .every(.tuesday),
             .every(.wednesday), .every(.thursday), .every(.friday)])) == "weekdays")
-        #expect(CreateHQReminderIntent.repeatRule(.monthly(calendar: chicago)) == "monthly")
-        #expect(CreateHQReminderIntent.repeatRule(.weekly(calendar: chicago, interval: 2)) == nil)
-        #expect(CreateHQReminderIntent.repeatRule(.daily(calendar: chicago, end: .afterOccurrences(3))) == nil,
+        #expect(CreateInkBotReminderIntent.repeatRule(.monthly(calendar: chicago)) == "monthly")
+        #expect(CreateInkBotReminderIntent.repeatRule(.weekly(calendar: chicago, interval: 2)) == nil)
+        #expect(CreateInkBotReminderIntent.repeatRule(.daily(calendar: chicago, end: .afterOccurrences(3))) == nil,
                 "a repeat that ends: the list can't keep the end")
     }
 
@@ -104,14 +104,14 @@ import Testing
         guard #available(iOS 27.0, *) else { return }
         let json = #"{"id":"t1","rev":3,"title":"Sign it","notes":"before Wednesday","who":"me","status":"done","due":"2026-11-25","priority":1,"tags":["legal"],"created_at":"2026-11-23T13:00:00Z","done_at":"2026-11-24T15:00:00Z"}"#
         let task = try JSONDecoder().decode(TodoTask.self, from: Data(json.utf8))
-        let reminder = HQReminder(task)
+        let reminder = InkBotReminder(task)
         #expect(reminder.id == "t1" && reminder.title == "Sign it")
         #expect(reminder.note.map { String($0.characters) } == "before Wednesday")
         #expect(reminder.isCompleted && reminder.isFlagged == true)
         #expect(reminder.tags == ["legal"])
         #expect(reminder.dueDate?.day == 25)
         #expect(reminder.creationDate != nil && reminder.completionDate != nil)
-        #expect(reminder.list.id == HQReminderList.tasks.id)
+        #expect(reminder.list.id == InkBotReminderList.tasks.id)
     }
     #endif
 }

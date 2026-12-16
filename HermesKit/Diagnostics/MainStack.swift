@@ -55,7 +55,7 @@ nonisolated enum MainStack {
         let strip: UInt = 0x0000_000F_FFFF_FFFF   // system libraries sign their saved return addresses (arm64e)
         // A function that calls nothing (objc_msgSend, swift_retain, a small helper in a busy loop) keeps no frame
         // record: its caller is only in the link register. Without it the app's own looping function goes missing
-        // (the Mac's -HQHangTest, Oct 29). When the function did save a record, the link register is that record's
+        // (the Mac's -InkBotHangTest, Oct 29). When the function did save a record, the link register is that record's
         // return address and is dropped below; otherwise it may repeat the function the thread is in.
         let link = UInt(state.__lr) & strip
         #elseif arch(x86_64)

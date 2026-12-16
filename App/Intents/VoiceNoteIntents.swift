@@ -125,7 +125,7 @@ nonisolated enum VoiceNoteError: Error, LocalizedError, CustomLocalizedStringRes
 }
 
 /// The App Shortcuts: listed in the Shortcuts app, Spotlight and Settings › Action Button without any setup.
-nonisolated struct HQAppShortcuts: AppShortcutsProvider {
+nonisolated struct InkBotAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: RecordVoiceNoteIntent(),
                     // "Voice memo", the chat's word; the older "voice note" phrases still work for people who learned them.

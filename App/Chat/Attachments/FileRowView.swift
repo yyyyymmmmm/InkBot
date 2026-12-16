@@ -269,7 +269,7 @@ private final class PaperAttachmentThumb: UIView {
             line.isUserInteractionEnabled = false
             addSubview(line)
         }
-        badge.font = HQFont.face(ofSize: 7, weight: .bold)
+        badge.font = InkBotFont.face(ofSize: 7, weight: .bold)
         badge.textAlignment = .left
         badge.lineBreakMode = .byClipping
         badge.isUserInteractionEnabled = false

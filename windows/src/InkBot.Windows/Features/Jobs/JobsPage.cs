@@ -328,8 +328,8 @@ public sealed partial class JobsPage : Page
     private static Border SoftSectionCard(UIElement child) => new()
     {
         Child = child,
-        Background = JobsUi.Brush("HQListSoftCardBrush"),
-        BorderBrush = JobsUi.Brush("HQListSoftCardStrokeBrush"),
+        Background = JobsUi.Brush("InkBotListSoftCardBrush"),
+        BorderBrush = JobsUi.Brush("InkBotListSoftCardStrokeBrush"),
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(ThemeService.State.ShapeRadius(Hermes.Core.Settings.ShapeRole.Card, 12)),
         Padding = new Thickness(6, 2, 6, 8),

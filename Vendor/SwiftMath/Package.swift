@@ -5,7 +5,7 @@
 // Kept in the repo so a build needs no network. Of upstream's twelve math fonts (7 MB) only Latin Modern Math is
 // kept (0.7 MB; GUST Font License, mathFonts.bundle/GUST-FONT-LICENSE.txt): the app draws every formula in it.
 // To update: copy upstream's Sources/SwiftMath over Sources/SwiftMath, delete the other fonts again and keep
-// HQMathLine.swift (ours: the one public way in the app uses).
+// InkBotMathLine.swift (ours: the one public way in the app uses).
 import PackageDescription
 
 let package = Package(

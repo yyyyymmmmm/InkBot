@@ -25,13 +25,13 @@ import UIKit
         (window?.rootViewController as? MainTabController) ?? (window?.rootViewController as? RootSplitController)?.tabs
     }
 
-    /// [duo] This iPhone unfolds (`PaneLayout.foldable`), set when the scene connects. -HQDebugFoldable YES pretends so
+    /// [duo] This iPhone unfolds (`PaneLayout.foldable`), set when the scene connects. -InkBotDebugFoldable YES pretends so
     /// on a flat iPhone simulator: the two-pane root in its one-pane layout, as on the Duo's outer screen.
     static var foldable = false
 
     /// [duo] Set once a phone's screen has been seen open (`noteScreen`): a foldable this app does not know by model,
     /// launched folded, gets the two-pane root from its next launch.
-    static let seenOpenKey = "HQFoldableSeenOpen"
+    static let seenOpenKey = "InkBotFoldableSeenOpen"
 
     /// [duo] An iPhone with the phone root whose screen turns out to be an open foldable's. The root is not swapped
     /// under a running app (the tab controller is the window's root, and its sheets would go); the next launch takes
@@ -56,7 +56,7 @@ import UIKit
     /// [duo] An iPhone that unfolds gets the iPad's: one pane on the outer screen and on the inner one held upright
     /// (626 pt), two held sideways (890 pt). Folding and unfolding resize the same window, as Stage Manager does.
     static func make(_ tabs: MainTabController, window: UIWindow?) -> UIViewController {
-        guard UIDevice.current.userInterfaceIdiom.hqPadLike || foldable else { return tabs }
+        guard UIDevice.current.userInterfaceIdiom.inkBotPadLike || foldable else { return tabs }
         return RootSplitController(tabs: tabs, size: window?.bounds.size ?? .zero)
     }
 }
@@ -161,7 +161,7 @@ extension UIViewController {
     /// `backAction` draws Back even on a page with nothing under it: one that stands alone in the right pane (it took
     /// the place of what was there) gives the pane back instead of popping nothing. (A tester, 2026-11-16: "Back does
     /// nothing" on a plugin's page opened from its Marketplace listing on the Mac.)
-    func hqBackOut(animated: Bool = true) {
+    func inkBotBackOut(animated: Bool = true) {
         guard let navigation = navigationController, navigation.topViewController === self else { return }
         if navigation.viewControllers.first === self {
             MainTabController.current?.leave(self, animated: animated)
@@ -211,14 +211,14 @@ extension MainTabController {
     var chatOnShow: ChatViewController? { paneChatOnShow?.chat }
 
     /// The chat on show, the list stack it was opened from and that stack's tab ([taborder] what it is, not its place).
-    var paneChatOnShow: (chat: ChatViewController, navigation: UINavigationController, tab: HQTab?)? {
+    var paneChatOnShow: (chat: ChatViewController, navigation: UINavigationController, tab: InkBotTab?)? {
         if let split, split.isDouble {
             guard let chat = split.detail.topViewController as? ChatViewController else { return nil }
             let stacks = placedTabs   // [mac-sidebar] every place: the Mac's tab controller holds five at a time
             let origin = split.origin.flatMap { origin in stacks.firstIndex { $0 === origin } }
-                ?? stacks.firstIndex { $0.tabBarItem.tag == HQTab.bots.rawValue } ?? 0
+                ?? stacks.firstIndex { $0.tabBarItem.tag == InkBotTab.bots.rawValue } ?? 0
             guard let navigation = stacks.indices.contains(origin) ? stacks[origin] as? UINavigationController : nil else { return nil }
-            return (chat, navigation, HQTab(rawValue: navigation.tabBarItem.tag))
+            return (chat, navigation, InkBotTab(rawValue: navigation.tabBarItem.tag))
         }
         guard let navigation = selectedViewController as? UINavigationController,
               let chat = navigation.topViewController as? ChatViewController else { return nil }

@@ -97,13 +97,13 @@ nonisolated enum MemoBubbleLayout {
 
     static func fonts(_ style: ChatStyle) -> (words: UIFont, state: UIFont, more: UIFont, length: UIFont, speed: UIFont) {
         let traits = UITraitCollection(preferredContentSizeCategory: style.category)
-        let sub = HQFont.preferred(.subheadline, compatibleWith: traits)
-        let foot = HQFont.preferred(.footnote, compatibleWith: traits)
-        let cap = HQFont.preferred(.caption1, compatibleWith: traits)
-        let more = HQFont.face(ofSize: foot.pointSize, weight: .semibold)
+        let sub = InkBotFont.preferred(.subheadline, compatibleWith: traits)
+        let foot = InkBotFont.preferred(.footnote, compatibleWith: traits)
+        let cap = InkBotFont.preferred(.caption1, compatibleWith: traits)
+        let more = InkBotFont.face(ofSize: foot.pointSize, weight: .semibold)
         // The card grows with the text under its waveform, which stops growing at 18 / 16 pt.
-        let length = HQFont.monoDigitFace(ofSize: min(18, foot.pointSize), weight: .medium)
-        let speed = HQFont.monoDigitFace(ofSize: min(16, cap.pointSize), weight: .semibold)
+        let length = InkBotFont.monoDigitFace(ofSize: min(18, foot.pointSize), weight: .medium)
+        let speed = InkBotFont.monoDigitFace(ofSize: min(16, cap.pointSize), weight: .semibold)
         return (sub, foot, more, length, speed)
     }
 
@@ -207,7 +207,7 @@ nonisolated enum MemoBubbleLayout {
         y += visibleH
 
         // The bubble's time in its bottom-trailing corner, on the last laid-out line (spec 06 §2.3).
-        let timeText = HQShape.showsTime(mine: b.mine) ? b.time.map(ChatRowBuilder.clock) : nil   // [desktoplook]
+        let timeText = InkBotShape.showsTime(mine: b.mine) ? b.time.map(ChatRowBuilder.clock) : nil   // [desktoplook]
         let timeSize = timeText.map { CGSize(width: ceil(($0 as NSString).size(withAttributes: [.font: style.time]).width),
                                              height: style.timeLineHeight) } ?? .zero
         // Clear of a round corner (Theme › Bubble Corners).
@@ -370,9 +370,9 @@ final class MemoBubbleView: UIView {
     private let speedCapsule = UIView()
     private let speedLabel = UILabel()
     private let failLabel = UILabel()
-    private let retryButton = UIButton(type: .system).hqPad()
+    private let retryButton = UIButton(type: .system).inkBotPad()
     private let wordsView = TextDrawView()
-    private let moreButton = UIButton(type: .system).hqPad()
+    private let moreButton = UIButton(type: .system).inkBotPad()
     private var link: CADisplayLink?
     /// The waveform's scrub. Only it is gated (horizontal drags only); the table's own pan is never touched, so a
     /// vertical drag that starts on a memo scrolls the chat.
@@ -545,7 +545,7 @@ final class MemoBubbleView: UIView {
             failLabel.frame = fail
             failLabel.font = g.stateFont
             retryButton.frame = retry
-            retryButton.titleLabel?.font = HQFont.face(ofSize: g.stateFont.pointSize, weight: .semibold)
+            retryButton.titleLabel?.font = InkBotFont.face(ofSize: g.stateFont.pointSize, weight: .semibold)
         } else {
             failLabel.isHidden = true
             retryButton.isHidden = true
@@ -559,7 +559,7 @@ final class MemoBubbleView: UIView {
             var config = UIButton.Configuration.plain()
             config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(10), bottom: 0, trailing: dp(10))
             config.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-                .font: HQFont.face(ofSize: g.stateFont.pointSize, weight: .semibold), .foregroundColor: ChatPalette.meText,
+                .font: InkBotFont.face(ofSize: g.stateFont.pointSize, weight: .semibold), .foregroundColor: ChatPalette.meText,
             ]))
             moreButton.configuration = config
             moreButton.accessibilityLabel = title == String(localized: "More") ? String(localized: "Show the whole transcript") : String(localized: "Show less of the transcript")
@@ -658,7 +658,7 @@ final class MemoBubbleView: UIView {
         if wave.progress.map({ abs($0 - progress) > 0.0005 }) ?? true || progress == 0 || progress == 1 {
             wave.progress = progress
         }
-        if HQAccessibility.voiceOver {
+        if InkBotAccessibility.voiceOver {
             let nextSpoken = "\(MemoPolicy.length(current)) of \(total > 0 ? MemoPolicy.total(total) : "unknown length")"
             if wave.accessibilityValue != nextSpoken { wave.accessibilityValue = nextSpoken }
         }
@@ -666,8 +666,8 @@ final class MemoBubbleView: UIView {
 
     private func startLink() {
         guard link == nil, AppVisibility.shared.isVisible else { return }
-        let proxy = HQDisplayLinkProxy(owner: self) { view, _ in view.tick() }
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:))) // motion-ok: the playback time readout, not decoration
+        let proxy = InkBotDisplayLinkProxy(owner: self) { view, _ in view.tick() }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:))) // motion-ok: the playback time readout, not decoration
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
         link.add(to: .main, forMode: .common)
         self.link = link

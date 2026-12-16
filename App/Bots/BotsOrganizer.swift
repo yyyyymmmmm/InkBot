@@ -247,7 +247,7 @@ import UIKit
                     done(true)
                 }
                 action.image = UIImage(systemName: BotExtrasRules.readSymbol(unread: read, filled: true))
-                action.backgroundColor = HQPalette.tint
+                action.backgroundColor = InkBotPalette.tint
                 action.accessibilityLabel = read ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
                 return action
             case .pin, .unpin:
@@ -284,7 +284,7 @@ import UIKit
             RowMoreMenu.afterSwipe { self?.openInfo(bot) }
         }
         info.image = UIImage(systemName: "info.circle.fill")
-        info.backgroundColor = HQPalette.tint
+        info.backgroundColor = InkBotPalette.tint
         let actions = UISwipeActionsConfiguration(actions: [mute, info])
         actions.performsFirstActionWithFullSwipe = true
         return actions
@@ -335,7 +335,7 @@ import UIKit
         host.showTiles(after)
         Haptics.play(.selection)
         editing.placeTiles(before: before, after: after)
-        HQAnnounce.say("\(bot.name), \(from + delta + 1) of \(after.count)")
+        InkBotAnnounce.say("\(bot.name), \(from + delta + 1) of \(after.count)")
     }
 
     // MARK: - Manual order [manualorder]
@@ -368,7 +368,7 @@ import UIKit
         Haptics.play(.selection)
         placeRows(after, in: block.id)
         host.setNeedsReload()   // the neighbours' Move Up / Move Down follow (Filter is always there: [filters-only])
-        HQAnnounce.say("\(bot.name), \(from + delta + 1) of \(after.count)")
+        InkBotAnnounce.say("\(bot.name), \(from + delta + 1) of \(after.count)")
     }
 
     /// [pinned-rows] Pinned Bots › Rows: the pins' rows are in the pins' own order (the tiles' order, `PinOrder`), so
@@ -645,7 +645,7 @@ extension BotsOrganizer: UICollectionViewDragDelegate, UICollectionViewDropDeleg
         let parameters = UIDragPreviewParameters()
         if host?.tileBot(at: indexPath) != nil {
             parameters.visiblePath = UIBezierPath(roundedRect: cell.bounds, cornerRadius: dp(22))
-            parameters.backgroundColor = HQPalette.lifted
+            parameters.backgroundColor = InkBotPalette.lifted
         } else {
             parameters.visiblePath = UIBezierPath(roundedRect: cell.bounds.insetBy(dx: dp(6), dy: dp(2)), cornerRadius: dp(14))
         }
@@ -801,8 +801,8 @@ struct BotSectionHintView: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ListGutter.side)

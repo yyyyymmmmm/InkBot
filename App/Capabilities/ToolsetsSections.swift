@@ -16,23 +16,23 @@ struct ToolsetsSections: View {
             if !model.isConnected {
                 Section {
                     NoticeRow(text: String(localized: "Waiting for your gateway. Showing the last list."),
-                              symbol: "wifi.slash", tint: .hqLabel2)
+                              symbol: "wifi.slash", tint: .inkBotLabel2)
                         .accessibilityIdentifier("tools.offline")
                 }
             }
             if toolsets.isEmpty {
                 Section {
-                    HQEmptyStateView(symbol: "wrench.and.screwdriver", title: String(localized: "No Tools"),
+                    InkBotEmptyStateView(symbol: "wrench.and.screwdriver", title: String(localized: "No Tools"),
                                      text: String(localized: "This gateway has no tools to turn on or off."), placement: .row) {
                         if model.isConnected {
-                            HQAsyncButton(String(localized: "Refresh"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) {
+                            InkBotAsyncButton(String(localized: "Refresh"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) {
                                 await model.refresh()
                             }
                         }
                     }
                     .listRowBackground(Color.clear)
-                    .hqMacEmptyPlacement()
-                    .hqMacListedEmptyState(above: 160)
+                    .inkBotMacEmptyPlacement()
+                    .inkBotMacListedEmptyState(above: 160)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("tools.empty")
                 }
@@ -51,7 +51,7 @@ struct ToolsetsSections: View {
                     }
                 } footer: {
                     if !showAllSwitch && model.isConnected && model.refreshFailed != .tools {
-                        HQSectionFooter {
+                        InkBotSectionFooter {
                             Text(model.readOnly ? String(localized: "This gateway is read-only.") : String(localized: "Changes apply to new chats."))
                         }
                     }
@@ -60,28 +60,28 @@ struct ToolsetsSections: View {
         } else if model.toolsTooOld {
             Section {
                 Text("This gateway’s Hermes is too old to list tools here. Update Hermes on \(HostWord.updateTarget).")
-                    .foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12))
+                    .foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12))
                 HermesUpdateButton()
             }
         } else if let error = model.toolsError {
             LoadErrorSection(title: String(localized: "Couldn’t Load Tools"), reason: error) { Task { await model.reloadTools() } }
         } else if !model.isConnected {
-            Section { HQDelayedProgressView(label: String(localized: "Waiting for your gateway…"), labelFont: Font.hq(.body)) }
+            Section { InkBotDelayedProgressView(label: String(localized: "Waiting for your gateway…"), labelFont: Font.inkBot(.body)) }
         } else {
             Section {
                 ForEach(0..<4, id: \.self) { _ in
-                    let side = HQFont.scaled(Theme.isDesktop ? 34 : 42)
+                    let side = InkBotFont.scaled(Theme.isDesktop ? 34 : 42)
                     HStack(spacing: dp(12)) {
-                        HQSkeletonBar(width: side, height: side, radius: side * 0.24)
+                        InkBotSkeletonBar(width: side, height: side, radius: side * 0.24)
                         VStack(alignment: .leading, spacing: dp(8)) {
-                            HQSkeletonBar(width: dp(94), height: dp(15))
-                            HQSkeletonBar(height: dp(12))
+                            InkBotSkeletonBar(width: dp(94), height: dp(15))
+                            InkBotSkeletonBar(height: dp(12))
                         }
                         let toggleHeight = dp(26)
-                        HQSkeletonBar(width: dp(44), height: toggleHeight, radius: toggleHeight / 2)
+                        InkBotSkeletonBar(width: dp(44), height: toggleHeight, radius: toggleHeight / 2)
                     }
                     .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
-                    .hqSkeletonShine()
+                    .inkBotSkeletonShine()
                     .connectedRowInsets()
                 }
             }
@@ -92,11 +92,11 @@ struct ToolsetsSections: View {
         Section {
             Toggle(isOn: Binding(get: { model.allToolsOn }, set: { model.setAllTools($0) })) {
                 VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                    Text("All Tools").font(Font.hq(.callout, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                    Text("Changes apply to new chats.").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text("All Tools").font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                    Text("Changes apply to new chats.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
-            .tint(Color.hqTintFill)
+            .tint(Color.inkBotTintFill)
             .disabled(!model.toolToggling.isEmpty)
             .accessibilityHint("Turn every tool on or off")
             .accessibilityIdentifier("toolset-switch-all")
@@ -108,7 +108,7 @@ struct ToolsetsSections: View {
         let setup = model.toolFilter == .setup
         let title = setup ? String(localized: "No Tools Need Setup") : String(localized: "No Tools Enabled")
         return Section {
-            HQEmptyStateView(symbol: searching ? "magnifyingglass" : setup ? "checkmark.circle" : "switch.2",
+            InkBotEmptyStateView(symbol: searching ? "magnifyingglass" : setup ? "checkmark.circle" : "switch.2",
                              title: searching ? String(localized: "No Results for “\(model.query)”") : title,
                              text: searching ? String(localized: "Try a tool name or what it does.") : nil, placement: .row) {
                 Button(searching ? String(localized: "Clear Search") : String(localized: "Show All Tools")) {
@@ -121,12 +121,12 @@ struct ToolsetsSections: View {
                         model.toolFilter = .all
                     }
                 }
-                .hqBorderedButtonStyle()
+                .inkBotBorderedButtonStyle()
                 .accessibilityIdentifier("tools.reset-selection")
             }
             .listRowBackground(Color.clear)
-            .hqMacEmptyPlacement()
-            .hqMacListedEmptyState(above: 160)
+            .inkBotMacEmptyPlacement()
+            .inkBotMacListedEmptyState(above: 160)
         }
     }
 }
@@ -153,7 +153,7 @@ struct ToolsetRow: View {
                             VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) { title; status }
                         }
                         if !toolset.directoryPurpose.isEmpty {
-                            Text(toolset.directoryPurpose).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(toolset.directoryPurpose).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(wide ? nil : Density.compact ? 1 : 2)
                         }
                     }
@@ -164,19 +164,19 @@ struct ToolsetRow: View {
                 .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("toolset-row-\(toolset.name)")
             if !readOnly {
                 let control = Toggle("Enabled", isOn: Binding(get: { toolset.enabled }, set: { toggle($0) }))
-                    .tint(Color.hqTintFill)
+                    .tint(Color.inkBotTintFill)
                     .disabled(busy)
                     .accessibilityLabel(toolset.directoryTitle)
                     .accessibilityIdentifier("toolset-switch-\(toolset.name)")
                 if wide {
                     control.padding(.bottom, dp(12))
                 } else {
-                    control.labelsHidden().hqMacRowSwitch()
+                    control.labelsHidden().inkBotMacRowSwitch()
                 }
             }
         }
@@ -185,8 +185,8 @@ struct ToolsetRow: View {
 
     private var title: some View {
         Text(toolset.directoryTitle)
-            .font(Font.hq(.callout, weight: SkillRowMetrics.titleWeight))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight))
+            .foregroundStyle(Color.inkBotLabel)
     }
 
     @ViewBuilder private var status: some View {
@@ -196,10 +196,10 @@ struct ToolsetRow: View {
         } else if !toolset.configured {
             let setup = String(localized: "Needs Setup")
             Text(readOnly ? "\(state) · \(setup)" : setup)
-                .font(Font.hq(.caption, weight: .medium)).foregroundStyle(Color.hqOrange)
+                .font(Font.inkBot(.caption, weight: .medium)).foregroundStyle(Color.inkBotOrange)
         } else {
             Text(readOnly ? state : meta)
-                .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
         }
     }
 }
@@ -439,7 +439,7 @@ final class ToolsetPageModel {
 
     func flash(_ text: String) {
         notice = text
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
         Task {
             try? await Task.sleep(for: .seconds(4))
             if notice == text { notice = nil }
@@ -447,12 +447,12 @@ final class ToolsetPageModel {
     }
 }
 
-final class ToolsetPageController: UIHostingController<HQScaledRoot<ToolsetPageView>> {
+final class ToolsetPageController: UIHostingController<InkBotScaledRoot<ToolsetPageView>> {
     let page: ToolsetPageModel
 
     init(model: CapabilitiesModel, toolset: Toolset, router: SettingsRouter) {
         page = ToolsetPageModel(parent: model, toolset: toolset)
-        super.init(rootView: HQScaledRoot(ToolsetPageView(page: page, router: router)))
+        super.init(rootView: InkBotScaledRoot(ToolsetPageView(page: page, router: router)))
         title = toolset.directoryTitle
         navigationItem.largeTitleDisplayMode = .never
         page.presenter = self
@@ -483,14 +483,14 @@ struct ToolsetPageView: View {
                 }
                 tools(toolset)
             } else {
-                Section { Text("This tool isn’t on \(page.bot) any more.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+                Section { Text("This tool isn’t on \(page.bot) any more.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("toolset-page")
-        .hqMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
+        .inkBotMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
         .onChange(of: page.parent.isConnected) { _, connected in
             if connected, page.toolset != nil { Task { await page.load() } }
         }
@@ -516,27 +516,27 @@ struct ToolsetPageView: View {
         }
         Section {
             if page.parent.isConnected && page.parent.refreshFailed == .tools {
-                HQResponsiveRow {
-                    Text(page.readOnlyReason).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                InkBotResponsiveRow {
+                    Text(page.readOnlyReason).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 } trailing: {
-                    HQAsyncButton(String(localized: "Try Again"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) {
+                    InkBotAsyncButton(String(localized: "Try Again"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) {
                         await page.parent.reloadTools()
                     }
                 }
             } else if page.readOnly {
                 Label(page.readOnlyReason, systemImage: page.parent.isConnected ? "lock" : "wifi.slash")
-                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             } else {
                 Toggle("Enable for \(page.bot)", isOn: Binding(get: { toolset.enabled }, set: { page.parent.setToolset(toolset, enabled: $0) }))
-                    .tint(Color.hqTintFill)
+                    .tint(Color.inkBotTintFill)
                     .disabled(busy)
                     .accessibilityIdentifier("toolset-page-switch")
             }
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 if !toolset.configured && page.parent.isConnected {
                     Label("Needs Setup", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(Color.hqOrange)
+                        .foregroundStyle(Color.inkBotOrange)
                         .accessibilityIdentifier("toolset-needs-keys")
                 } else if !page.readOnly {
                     Text("Changes apply to new chats.")
@@ -554,17 +554,17 @@ struct ToolsetPageView: View {
             Section {
                 ForEach(page.showAll ? sorted : Array(sorted.prefix(30)), id: \.self) { tool in
                     HStack {
-                        Text(tool).font(Font.hqMono(.caption)).foregroundStyle(Color.hqLabel)
+                        Text(tool).font(Font.inkBotMono(.caption)).foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 12)
                         if let count = page.parent.toolUsage?[tool], count > 0 {
-                            Text("×\(Toolset.compact(count))").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                            Text("×\(Toolset.compact(count))").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                 }
                 if sorted.count > 30, !page.showAll {
                     Button("Show All \(sorted.count)") { page.showAll = true }
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text(sorted.count == 1 ? String(localized: "1 tool") : String(localized: "\(sorted.count) tools"))
             } }
         }
@@ -594,34 +594,34 @@ struct SecretEntrySheet: View {
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .accessibilityIdentifier("secret.field")
                         Button("Paste") { if let text = UIPasteboard.general.string { value = text.trimmingCharacters(in: .whitespacesAndNewlines) } }
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("secret.paste")
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(name)
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text(isSet ? "A value is stored on \(HostWord.phrase). Saving replaces it." : "Stored on \(HostWord.phrase) for this bot.")
-                        .foregroundStyle(Color(uiColor: HQPalette.glassInk2))   // [glass-audit] strong ink on the glass
+                        .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))   // [glass-audit] strong ink on the glass
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
                 if let blockedReason {
-                    Section { Text(blockedReason).foregroundStyle(Color.hqLabel2) }
-                        .hqSheetRows()
+                    Section { Text(blockedReason).foregroundStyle(Color.inkBotLabel2) }
+                        .inkBotSheetRows()
                 } else if isSet, let remove {
                     Section {
                         Button("Remove", role: .destructive) { dismiss(); remove() }.accessibilityIdentifier("secret.remove")
                     }
-                    .hqSheetRows()
+                    .inkBotSheetRows()
                 }
             }
-            .hqGroupedPage()   // [desktoplook] the page follows the skin
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // [ui-sizing 2026-11-09] Between Cancel and Save a key's name ("Brave Search API Key") was cut to
                 // "Brave Search API…" on a 375 pt phone: the title shrinks to fit before it is cut.
                 ToolbarItem(placement: .principal) {
-                    Text(title).font(Font.hq(.headline)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(title).font(Font.inkBot(.headline)).lineLimit(1).minimumScaleFactor(0.7)
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -640,7 +640,7 @@ struct SecretEntrySheet: View {
                 }
             }
         }
-        .hqGlassSheetPage()   // [glass-audit] half height on Liquid Glass, as every other key and prompt sheet
+        .inkBotGlassSheetPage()   // [glass-audit] half height on Liquid Glass, as every other key and prompt sheet
         .presentationDetents([.medium, .large])
     }
 }

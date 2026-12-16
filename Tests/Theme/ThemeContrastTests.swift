@@ -295,17 +295,17 @@ import UIKit
         window.makeKeyAndVisible()
         window.updateTraitsIfNeeded()
         nav.view.layoutIfNeeded()
-        nav.navigationBar.hqPinOwnStyle()
+        nav.navigationBar.inkBotPinOwnStyle()
         #expect(nav.navigationBar.overrideUserInterfaceStyle == .dark)
 
         window.overrideUserInterfaceStyle = .light
         window.updateTraitsIfNeeded()
-        UINavigationBar.hqSyncPinnedStyles(in: window)
+        UINavigationBar.inkBotSyncPinnedStyles(in: window)
         #expect(nav.navigationBar.overrideUserInterfaceStyle == .light)
 
         window.overrideUserInterfaceStyle = .dark
         window.updateTraitsIfNeeded()
-        UINavigationBar.hqSyncPinnedStyles(in: window)
+        UINavigationBar.inkBotSyncPinnedStyles(in: window)
         #expect(nav.navigationBar.overrideUserInterfaceStyle == .dark)
     }
     #endif

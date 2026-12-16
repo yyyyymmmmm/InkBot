@@ -95,7 +95,7 @@ public sealed class BrowserViewerPage : Grid, IBrowserViewerHost, IDisposable
     public BrowserViewerPage()
     {
         AutomationProperties.SetAutomationId(this, "browser.page");
-        Background = ThemeService.BrushFor("HQPageBrush");
+        Background = ThemeService.BrushFor("InkBotPageBrush");
 
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: header
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: address bar
@@ -174,7 +174,7 @@ public sealed class BrowserViewerPage : Grid, IBrowserViewerHost, IDisposable
         Children.Add(_content);
 
         // Empty / setup panel
-        _emptyPanel.Background = ThemeService.BrushFor("HQPageBrush");
+        _emptyPanel.Background = ThemeService.BrushFor("InkBotPageBrush");
         _emptyIcon.Foreground = Kit.Secondary;
         _emptyBody.Foreground = Kit.Secondary;
         _emptyProblem.Foreground = Kit.Critical;

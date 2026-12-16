@@ -112,17 +112,17 @@ struct DiagnosticsView: View {
                                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shareFrame = $0 }
                             Spacer(minLength: 0)
                         }
-                        .hqMacBordered()   // [mac] Stress test 2026-10-28 #55 (round 6): the Mac push button
+                        .inkBotMacBordered()   // [mac] Stress test 2026-10-28 #55 (round 6): the Mac push button
                     }
                     .padding(.bottom, dp(6))
                     .modifier(MacPageNote())
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(LogSharing.summary())
                 } }
             } else {
                 Section {
                     introText
-                        .hqRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
+                        .inkBotRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
                 }
                 // UX study 2026-10-21 #114: the buttons the intro asks for sit right under it, not after every section.
                 Section {
@@ -136,7 +136,7 @@ struct DiagnosticsView: View {
                         Label("Share Logs", systemImage: "square.and.arrow.up")
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shareFrame = $0 }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(LogSharing.summary())
                 } }
             }
@@ -148,7 +148,7 @@ struct DiagnosticsView: View {
                         if list.rows.isEmpty { emptyRow(list.empty) }
                         ForEach(Array(list.rows.enumerated()), id: \.offset) { _, row in stackedRow(top: row.value, bottom: row.label) }
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(section.title)
                 } }
             }
@@ -159,7 +159,7 @@ struct DiagnosticsView: View {
                     subheader(String(localized: "Before the last launch"))
                     ForEach(Array(snapshot.earlier.enumerated()), id: \.offset) { _, group in errorRow(group) }
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Recent errors")   // as the page's other headers ("Stability, this build") and the copied report
             } }
             if !snapshot.reports.isEmpty {
@@ -167,19 +167,19 @@ struct DiagnosticsView: View {
                     ForEach(Array(snapshot.reports.enumerated()), id: \.offset) { _, report in
                         VStack(alignment: .leading, spacing: dp(4)) {
                             Text("\(report.kind) · \(DiagnosticsReport.dateTime(report.at))")
-                                .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                             Text(report.text.components(separatedBy: "\n").dropFirst().joined(separator: "\n"))
-                                .font(Font.hqMono(.caption)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBotMono(.caption)).foregroundStyle(Color.inkBotLabel2)
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .hqRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
+                        .inkBotRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Reports from \(DeviceWord.system)")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .refreshable { await collect() }
         .task { await collect() }
@@ -191,8 +191,8 @@ struct DiagnosticsView: View {
 
     private var introText: some View {
         Text(Self.intro)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("diagnostics.intro")
     }
@@ -200,7 +200,7 @@ struct DiagnosticsView: View {
     private func copyDiagnostics() {
         UIPasteboard.general.string = snapshot.withStored().text
         Haptics.play(.success)
-        HQToast.copied()   // [toast] the one "Copied"
+        InkBotToast.copied()   // [toast] the one "Copied"
     }
 
     /// The in-memory sections at once; the file-backed ones a moment later, read off the main thread.
@@ -217,48 +217,48 @@ struct DiagnosticsView: View {
         let label = DeviceWord.isMac ? DiagnosticsReport.titleCase(row.label) : row.label
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline) {
-                Text(label).foregroundStyle(Color.hqLabel)
+                Text(label).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 12)
-                Text(row.value).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.trailing)
+                Text(row.value).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.trailing)
             }
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(label).foregroundStyle(Color.hqLabel)
-                Text(row.value).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                Text(label).foregroundStyle(Color.inkBotLabel)
+                Text(row.value).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
-            .hqRowPadding(4)   // [ui-sizing] as the one-line rows beside it (was 8)
+            .inkBotRowPadding(4)   // [ui-sizing] as the one-line rows beside it (was 8)
         }
         .accessibilityElement(children: .combine)
     }
 
     private func stackedRow(top: String, bottom: String) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(top).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-            Text(bottom).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+            Text(top).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+            Text(bottom).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
         }
-        .hqRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
+        .inkBotRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
         .accessibilityElement(children: .combine)
     }
 
     private func subheader(_ title: String) -> some View {
-        Text(title).font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+        Text(title).font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
             .accessibilityAddTraits(.isHeader)
     }
 
     private func emptyRow(_ text: String) -> some View {
-        Text(text).foregroundStyle(Color.hqLabel2)
+        Text(text).foregroundStyle(Color.inkBotLabel2)
     }
 
     private func errorRow(_ group: DiagnosticsReport.ErrorGroup) -> some View {
         let meta = DiagnosticsReport.errorMeta(group)
         return VStack(alignment: .leading, spacing: dp(4)) {
             Text(group.message)
-                .font(Font.hqMono(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBotMono(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            if !meta.isEmpty { Text(meta).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2) }
+            if !meta.isEmpty { Text(meta).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2) }
         }
-        .hqRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
+        .inkBotRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
     }
 }
 
@@ -271,7 +271,7 @@ private struct MacPageNote: ViewModifier {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: MacInset.side, bottom: 0, trailing: MacInset.side))
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
         } else {
             content
         }

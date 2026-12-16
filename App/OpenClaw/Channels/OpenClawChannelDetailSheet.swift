@@ -137,12 +137,12 @@ struct OpenClawChannelDetailSheet: View {
             OpenClawChannelTile(id: channel.id, systemImage: channel.systemImage, size: 54)
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(channel.label)
-                    .font(Font.hq(.title3, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitle)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,8 +179,8 @@ struct OpenClawChannelDetailSheet: View {
                 }
                 if let err = channel.lastError, !err.isEmpty {
                     Text(err)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotRed)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .padding(.horizontal, dp(16))
@@ -249,8 +249,8 @@ struct OpenClawChannelDetailSheet: View {
     private var noAccountsRow: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text("No individual channel accounts reported.")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if channel.configured && model.isAdmin {
                 OCFlowLayout(spacing: dp(8)) {
@@ -302,25 +302,25 @@ struct OpenClawChannelDetailSheet: View {
         return VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(acct.name)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OpenClawChannelStateWord(word: state.word, tone: state.tone)
             }
             Text("account \(acct.accountId)\(acct.healthState.map { " · \($0)" } ?? "")")
-                .font(Font.hqSystem(.caption, design: .monospaced))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(.caption, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel2)
                 .textSelection(.enabled)
             ForEach(accountFacts(acct), id: \.self) { line in
                 Text(line)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let err = acct.lastError {
                 Text(err)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqOrange)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotOrange)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
@@ -373,13 +373,13 @@ struct OpenClawChannelDetailSheet: View {
                     ForEach(channelIssues) { issue in
                         VStack(alignment: .leading, spacing: dp(4)) {
                             Text("\(issue.kind)\(issue.accountId.map { " (account \($0))" } ?? ""): \(issue.message)")
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqOrange)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotOrange)
                                 .fixedSize(horizontal: false, vertical: true)
                             if let fix = issue.fix, !fix.isEmpty {
                                 Text("Fix: \(fix)")
-                                    .font(Font.hq(.caption))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.caption))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -475,8 +475,8 @@ struct OpenClawChannelDetailSheet: View {
         if model.isAdmin {
             OCSection(String(localized: "Channel configuration")) {
                 Text("channels.\(channel.id)")
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
             } content: {
                 if let help = schemaHelpText, !help.isEmpty {
@@ -487,8 +487,8 @@ struct OpenClawChannelDetailSheet: View {
                         HStack(spacing: dp(10)) {
                             ProgressView().controlSize(.small)
                             Text("Loading…")
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                 } else if configLoadFailed {
@@ -497,8 +497,8 @@ struct OpenClawChannelDetailSheet: View {
                     }
                 } else {
                     TextEditor(text: $configDraft)
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .scrollContentBackground(.hidden)

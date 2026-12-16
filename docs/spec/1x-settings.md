@@ -420,7 +420,7 @@ with **Cancel** (leading). Cancel → nothing changes. Success → the account i
    (`MainTabController.installTabs(fresh: true)`): new Bots and Sessions screens (an open chat belonged to the old
    gateway; search and collapsed sections reset; both lists paint from the new gateway's caches) and anything else
    built for the old account in `installTabs` (the pages stream's `PagesTabs` holds the old client), then
-   `.hqGatewayDidSwitch`. A Settings sheet stays open and its Gateway page moves the checkmark. (Web lands on the page
+   `.inkBotGatewayDidSwitch`. A Settings sheet stays open and its Gateway page moves the checkmark. (Web lands on the page
    the switch was made from: chat → its list, `MEM/gateway-switcher.md` build 111; the web reloads the page.)
 5. Haptic `selection` (`S/gateway-accounts.tsx:96`). Failure → `notification.error`, footer "Couldn’t switch to
    <title>. Try again." on the Gateway page, or from the title menu an alert "Couldn’t Switch to <title>" with reason

@@ -84,7 +84,7 @@ struct OpenClawChatBackgroundRow: View {
     private let title = BackdropWords.title(.chats)
 
     private var picker: some View {
-        HQSegmentedPicker(title, options: [(BackdropLines.name(false), false), (BackdropLines.name(true), true)],
+        InkBotSegmentedPicker(title, options: [(BackdropLines.name(false), false), (BackdropLines.name(true), true)],
                           selection: Binding(get: { Backdrop.chats.lookLines }, set: { Backdrop.chats.setLookLines($0) }),
                           wholeLabels: true, segmentIdentifier: { $0 ? "theme.backgroundLines" : "theme.backgroundPlain" })
             .labelsHidden()
@@ -101,7 +101,7 @@ struct OpenClawChatBackgroundRow: View {
                 SettingsRowLabel(title: title, systemImage: "map")
                 picker
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
         }
         .accessibilityElement(children: .contain)
     }
@@ -123,7 +123,7 @@ struct BackgroundPage: View {
             List {
                 Section {
                     OpenClawChatBackgroundRow()
-                } footer: { HQSectionFooter { Text(BackdropLines.note) } }
+                } footer: { InkBotSectionFooter { Text(BackdropLines.note) } }
             }
             .inkBotSettingsList()
         } else {
@@ -131,7 +131,7 @@ struct BackgroundPage: View {
         }
     }
 
-    @State private var columnInset = HQSpace.s20
+    @State private var columnInset = InkBotSpace.s20
 
     @ViewBuilder private var pictureSettings: some View {
         let _ = (backdrop.revision, Backdrop.app.revision)
@@ -142,7 +142,7 @@ struct BackgroundPage: View {
             VStack(spacing: dp(10)) {
                 BackdropPreview(place: place, dim: dim)
                     .clipShape(RoundedRectangle(cornerRadius: dp(16), style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+                    .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
                     .accessibilityIdentifier("theme.backgroundPreview")
 
                 if backdrop.drawn != nil {
@@ -165,11 +165,11 @@ struct BackgroundPage: View {
                         BackdropColorPicker.present(for: place, initial: current)
                     }
                     .padding(dp(12))
-                    .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: dp(16), style: .continuous))
+                    .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: dp(16), style: .continuous))
                     if Theme.isDesktop {
                         Text(BackdropWords.desktopNote)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .padding(.horizontal, dp(4))
                     }
                 }
@@ -177,14 +177,14 @@ struct BackgroundPage: View {
                 .padding(.bottom, dp(20))
             }
         }
-        .background(Color(uiColor: HQPalette.groupedPage).ignoresSafeArea())
+        .background(Color(uiColor: InkBotPalette.groupedPage).ignoresSafeArea())
         .settingsColumnInset($columnInset)
-        .hqMacForm(settings: true)
+        .inkBotMacForm(settings: true)
         .onAppear {
             guard !syncedInitialGroup else { return }
             syncedInitialGroup = true
             #if DEBUG
-            if let name = UserDefaults.standard.string(forKey: "HQDebugBackgroundGroup"),
+            if let name = UserDefaults.standard.string(forKey: "InkBotDebugBackgroundGroup"),
                let group = BackdropPreset.Group.allCases.first(where: { "\($0)" == name }) {
                 selectedGroup = group
                 return
@@ -204,8 +204,8 @@ struct BackgroundPage: View {
             // Compact Wash slider + Blur pill in one row.
             HStack(spacing: dp(10)) {
                 Text("Wash")
-                    .font(Font.hq(.subheadline, weight: .medium))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel)
                 Slider(value: Binding(get: { draftDim ?? Double(backdrop.dim) }, set: { value in
                     if Int(value.rounded()) / 10 != dim / 10 { Haptics.play(.selection) }
                     draftDim = value
@@ -216,15 +216,15 @@ struct BackgroundPage: View {
                     dragging = editing
                     if !editing { finishDim() }
                 }
-                .tint(Color.hqTintFill)
+                .tint(Color.inkBotTintFill)
                 .accessibilityLabel("Wash")
                 .accessibilityValue("\(dim) percent")
                 .accessibilityIdentifier("theme.backgroundDim")
 
                 Text("\(dim)%")
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minWidth: dp(34), alignment: .trailing)
                     .accessibilityHidden(true)
 
@@ -234,11 +234,11 @@ struct BackgroundPage: View {
                         backdrop.setBlur(!backdrop.blur)
                     } label: {
                         Text("Blur")
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(backdrop.blur ? Color.hqOnTintFill : Color.hqLabel)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(backdrop.blur ? Color.inkBotOnTintFill : Color.inkBotLabel)
                             .padding(.horizontal, dp(12))
                             .padding(.vertical, dp(6))
-                            .background(backdrop.blur ? Color.hqTintFill : Color.hqFill3, in: Capsule())
+                            .background(backdrop.blur ? Color.inkBotTintFill : Color.inkBotFill3, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Blur")
@@ -253,15 +253,15 @@ struct BackgroundPage: View {
                 VStack(alignment: .leading, spacing: dp(6)) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Cards")
-                            .font(Font.hq(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .medium))
+                            .foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 8)
                         Text(choice.caption)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityIdentifier("theme.backgroundCardStyleLine")
                     }
-                    HQSegmentedPicker(String(localized: "Cards"), options: CardChoice.allCases.map { ($0.title, $0) },
+                    InkBotSegmentedPicker(String(localized: "Cards"), options: CardChoice.allCases.map { ($0.title, $0) },
                                       selection: Binding(get: { choice }, set: { next in
                                           guard next != choice else { return }
                                           Haptics.play(.selection)
@@ -286,7 +286,7 @@ struct BackgroundPage: View {
         }
         .padding(.horizontal, dp(14))
         .padding(.vertical, dp(12))
-        .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: dp(14), style: .continuous))
+        .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: dp(14), style: .continuous))
     }
 
     private var categoryChips: some View {
@@ -300,11 +300,11 @@ struct BackgroundPage: View {
                         selectedGroup = group
                     } label: {
                         Text(group.shortTitle)
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(on ? Color.hqOnTintFill : Color.hqLabel2)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(on ? Color.inkBotOnTintFill : Color.inkBotLabel2)
                             .padding(.horizontal, dp(12))
                             .padding(.vertical, dp(6))
-                            .background(on ? Color.hqTintFill : Color(uiColor: HQPalette.card), in: Capsule())
+                            .background(on ? Color.inkBotTintFill : Color(uiColor: InkBotPalette.card), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(group.title)
@@ -329,7 +329,7 @@ struct BackgroundPage: View {
         case .photo: break   // a photo is chosen through its menu
         case .color(let hex): backdrop.setColor(hex)
         }
-        HQAnnounce.say(String(localized: "\(BackdropWords.title(place)): \(BackdropWords.name(source))."))
+        InkBotAnnounce.say(String(localized: "\(BackdropWords.title(place)): \(BackdropWords.name(source))."))
     }
 
     private func finishDim() {
@@ -401,8 +401,8 @@ private struct BackdropGrid: View {
             Button { pick(nil) } label: {
                 BackdropTile(name: String(localized: "None"), selected: backdrop.chosen == nil) {
                     ZStack {
-                        Color.hqPage
-                        Image(systemName: "circle.slash").font(Font.hq(.title3)).foregroundStyle(Color.hqLabel2)
+                        Color.inkBotPage
+                        Image(systemName: "circle.slash").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
@@ -416,7 +416,7 @@ private struct BackdropGrid: View {
                         BackdropTilePicture(source: .preset(preset), folder: nil, traits: traits)
                         if preset == .solidTint {
                             Image(systemName: "paintpalette.fill")
-                                .font(Font.hq(.title3))
+                                .font(Font.inkBot(.title3))
                                 .foregroundStyle(scheme == .dark ? Color.white.opacity(0.68) : Color.black.opacity(0.4))
                         }
                     }
@@ -452,7 +452,7 @@ private struct BackdropGrid: View {
                                 .frame(width: dp(28), height: dp(28))
                                 .overlay {
                                     Image(systemName: "plus")
-                                        .font(Font.hq(.callout, weight: .semibold))
+                                        .font(Font.inkBot(.callout, weight: .semibold))
                                         .foregroundStyle(Color.white)
                                 }
                         }
@@ -475,8 +475,8 @@ private struct BackdropGrid: View {
                         if let photo {
                             BackdropTilePicture(source: photo, folder: backdrop.folder, traits: traits)
                         } else {
-                            Color.hqPage
-                            Image(systemName: "photo.badge.plus").font(Font.hq(.title3)).foregroundStyle(Color.hqTintText)
+                            Color.inkBotPage
+                            Image(systemName: "photo.badge.plus").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotTintText)
                         }
                         if busy { ProgressView().accessibilityLabel("Reading the picture") }
                     }
@@ -510,7 +510,7 @@ private struct BackdropTile<Face: View>: View {
     var name: String
     var selected: Bool
     @ViewBuilder var face: Face
-    private static var radius: CGFloat { HQShape.radius(10, .card) }
+    private static var radius: CGFloat { InkBotShape.radius(10, .card) }
 
     var body: some View {
         VStack(spacing: dp(6)) {
@@ -518,22 +518,22 @@ private struct BackdropTile<Face: View>: View {
                 .aspectRatio(9 / 16, contentMode: .fit)
                 .overlay { face }
                 .clipShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color.hqStroke, lineWidth: HQShape.line(0.5)))
+                .overlay(RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.line(0.5)))
                 .padding(dp(4))
                 .overlay(RoundedRectangle(cornerRadius: Self.radius + 3, style: .continuous)
-                    .strokeBorder(selected ? Color.hqSelectionRing : Color.clear, lineWidth: dp(2)))
+                    .strokeBorder(selected ? Color.inkBotSelectionRing : Color.clear, lineWidth: dp(2)))
                 .overlay(alignment: .bottomTrailing) {
                     if selected {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(Font.hq(.body))
+                            .font(Font.inkBot(.body))
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.hqOnTintFill, Color.hqSelectionRing)
+                            .foregroundStyle(Color.inkBotOnTintFill, Color.inkBotSelectionRing)
                             .padding(dp(8))
                     }
                 }
             Text(name)
-                .font(Font.hq(.caption))
-                .foregroundStyle(selected ? Color.hqLabel : Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(selected ? Color.inkBotLabel : Color.inkBotLabel2)
                 .lineLimit(1)
                 .minimumScaleFactor(DeviceWord.isMac ? 1 : 0.8)
         }
@@ -559,7 +559,7 @@ private struct BackdropTilePicture: View {
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .clipped()
         } else {
-            Color.hqFill3
+            Color.inkBotFill3
         }
     }
 }
@@ -657,8 +657,8 @@ private struct BackdropPreview: View {
                 VStack(spacing: dp(10)) {
                     // On its frosted pill, as a chat on a background draws a day (`ChatBaseCell.placeBacking`).
                     Text("Today")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel)
                         .padding(.horizontal, dp(8))
                         .padding(.vertical, dp(4))
                         .background(.thinMaterial, in: .capsule)
@@ -674,14 +674,14 @@ private struct BackdropPreview: View {
         .frame(maxWidth: .infinity, minHeight: dp(196))
         .background {
             ZStack {
-                Color.hqPage
+                Color.inkBotPage
                 if let image {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                         .clipped()
-                    if !backdrop.drawsLines { Color.hqPage.opacity(Double(dim) / 100) }
+                    if !backdrop.drawsLines { Color.inkBotPage.opacity(Double(dim) / 100) }
                 }
             }
         }
@@ -709,11 +709,11 @@ private struct AppRowsPreview: View {
                     HeadImage(head: Head.defaultHead(profile: row.profile), size: dp(36))
                     VStack(alignment: .leading, spacing: dp(2)) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(row.name).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                            Text(row.name).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                             Spacer(minLength: 8)
-                            Text(row.time).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            Text(row.time).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         }
-                        Text(row.line).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                        Text(row.line).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                     }
                 }
                 .padding(.horizontal, dp(14))

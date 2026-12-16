@@ -31,7 +31,7 @@ private func alpha(_ color: UIColor, glass: Bool, dark: Bool) -> CGFloat {
     @Test func aGlassPageHasTheSystemsGlassOffTheLookAndAnOpaquePageInIt() {
         guard #available(iOS 26.1, *) else { return }
         let sheet = pageSheet()
-        ThemeTable.$testSet.withValue(set(look: false)) { sheet.hqGlassPage() }
+        ThemeTable.$testSet.withValue(set(look: false)) { sheet.inkBotGlassPage() }
         #expect(sheet.backgroundEffect == nil)
         ThemeTable.$testSet.withValue(set(look: true)) { SheetGlass.apply(sheet, desktop: true) }
         #expect(sheet.backgroundEffect is UIColorEffect)
@@ -48,7 +48,7 @@ private func alpha(_ color: UIColor, glass: Bool, dark: Bool) -> CGFloat {
         #expect(plain.backgroundEffect == nil)
 
         let opaque = pageSheet()  // Webhooks: opaque at every height, in both looks
-        opaque.hqOpaqueGroupedPage()
+        opaque.inkBotOpaqueGroupedPage()
         let own = opaque.backgroundEffect
         SheetGlass.apply(opaque, desktop: true)
         #expect(opaque.backgroundEffect === own)
@@ -61,23 +61,23 @@ private func alpha(_ color: UIColor, glass: Bool, dark: Bool) -> CGFloat {
     // pane and a code block a shade; off it both are solid as they always were.
     @Test func thePageIsClearOnlyOnGlassAndTheCardIsFrostedOnlyOnGlass() {
         for dark in [false, true] {
-            #expect(alpha(HQPalette.sheetPage, glass: true, dark: dark) == 0)
-            #expect(alpha(HQPalette.sheetPage, glass: false, dark: dark) == 1)
-            #expect(alpha(HQPalette.sheetCard, glass: true, dark: dark) < 0.6)
-            #expect(alpha(HQPalette.sheetCard, glass: true, dark: dark) > 0)
-            #expect(alpha(HQPalette.sheetCard, glass: false, dark: dark) == 1)
-            #expect(alpha(HQPalette.solidSheetCard, glass: true, dark: dark) == 1)
-            #expect(alpha(HQPalette.glassPane, glass: false, dark: dark) < 0.6, "the model panel's cards are always on glass")
-            #expect(alpha(HQPalette.sheetCode, glass: true, dark: dark) < 0.5)
+            #expect(alpha(InkBotPalette.sheetPage, glass: true, dark: dark) == 0)
+            #expect(alpha(InkBotPalette.sheetPage, glass: false, dark: dark) == 1)
+            #expect(alpha(InkBotPalette.sheetCard, glass: true, dark: dark) < 0.6)
+            #expect(alpha(InkBotPalette.sheetCard, glass: true, dark: dark) > 0)
+            #expect(alpha(InkBotPalette.sheetCard, glass: false, dark: dark) == 1)
+            #expect(alpha(InkBotPalette.solidSheetCard, glass: true, dark: dark) == 1)
+            #expect(alpha(InkBotPalette.glassPane, glass: false, dark: dark) < 0.6, "the model panel's cards are always on glass")
+            #expect(alpha(InkBotPalette.sheetCode, glass: true, dark: dark) < 0.5)
         }
     }
 
     // glass-design rule 5 (owner 2026-11-01): a solid card on the glass has a thin edge; off the glass it has none.
     @Test func theCardsEdgeShowsOnlyOnGlass() {
         for dark in [false, true] {
-            #expect(alpha(HQPalette.glassEdge, glass: true, dark: dark) > 0)
-            #expect(alpha(HQPalette.glassEdge, glass: false, dark: dark) == 0)
-            #expect(alpha(HQPalette.cardEdge, glass: false, dark: dark) > 0, "the model panel's cards are always on glass")
+            #expect(alpha(InkBotPalette.glassEdge, glass: true, dark: dark) > 0)
+            #expect(alpha(InkBotPalette.glassEdge, glass: false, dark: dark) == 0)
+            #expect(alpha(InkBotPalette.cardEdge, glass: false, dark: dark) > 0, "the model panel's cards are always on glass")
         }
     }
 
@@ -89,7 +89,7 @@ private func alpha(_ color: UIColor, glass: Bool, dark: Bool) -> CGFloat {
         window.isHidden = false
         window.layoutIfNeeded()
         ThemeTable.$testSet.withValue(set(look: false)) {
-            card.hqGlassEdge()
+            card.inkBotGlassEdge()
             #expect(card.layer.borderWidth == 1)
             window.traitOverrides[GlassSheetTrait.self] = false
             window.layoutIfNeeded()

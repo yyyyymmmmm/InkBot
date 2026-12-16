@@ -16,7 +16,7 @@ namespace Hermes.Core.Kanban;
 /// One calculation for the page (KanbanPage.SizeColumns) and its tests. The lengths are the page's own layout units.
 /// UI Scale on Windows is a ScaleTransform over the whole window's content (ThemeService.ApplyScale): the page is laid
 /// out at the window's width divided by the scale and drawn scaled, so 212 here is 212 × the scale on the screen, the
-/// Mac's `HQFont.scaled(212)`, without scaling it twice. The Mac's side and gap don't follow UI Scale; on Windows they
+/// Mac's `InkBotFont.scaled(212)`, without scaling it twice. The Mac's side and gap don't follow UI Scale; on Windows they
 /// do, with the page bar's, so the column still stands under the title. Windows' own text scaling (TextScaleFactor)
 /// sizes text only, as Dynamic Type doesn't move the Mac's board either.
 /// Right to left: the positions here are from the leading edge. WinUI's FlowDirection mirrors the panel and its scroll

@@ -258,7 +258,7 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
   # [share] Test-only host for the Share UI tests: presents the system share sheet. Never embedded, never archived.
-  HQShareProbe:
+  InkBotShareProbe:
     type: application
     platform: iOS
     sources: [TestSupport/ShareProbe]
@@ -313,7 +313,7 @@ schemes:
       targets:
         InkBot: all
         InkBotShare: [test]          # [share]
-        HQShareProbe: [test]           # [share]
+        InkBotShareProbe: [test]           # [share]
         InkBotUITests: [test]
     test:
       targets: [InkBotUITests]

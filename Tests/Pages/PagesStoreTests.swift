@@ -51,7 +51,7 @@ import UIKit
     }
 
     @Test func successfulEmptyLoadDisarmsTheIndicator() async throws {
-        let delay = HQDelayedShow(after: RosterStateCopy.indicatorAfter)
+        let delay = InkBotDelayedShow(after: RosterStateCopy.indicatorAfter)
         delay.update(waiting: true)
         try await Task.sleep(for: .milliseconds(50))
         delay.update(waiting: false)

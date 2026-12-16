@@ -108,7 +108,7 @@ final class MessagingUITests: IntegrationsCase {
             return super.launchSignedIn(arguments, fresh: fresh)
         }
         let application = XCUIApplication()
-        application.launchArguments = ["-HQPagesHUDSeconds", "6", "-HQDebugResetAccounts", "YES",
+        application.launchArguments = ["-InkBotPagesHUDSeconds", "6", "-InkBotDebugResetAccounts", "YES",
                                        "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         if let size = ProcessInfo.processInfo.environment["HQN_TEXT_SIZE"], !size.isEmpty {
             application.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
@@ -442,7 +442,7 @@ final class MessagingUITests: IntegrationsCase {
     }
 
     @MainActor func testReadOnlyGatewayShowsNoWriteControl() throws {
-        launchSignedIn(["-HQPagesReadOnly", "YES"])
+        launchSignedIn(["-InkBotPagesReadOnly", "YES"])
         openMore("messaging")
         openPlatform("chirp")
         XCTAssertFalse(app.switches["messaging.platform.on"].exists)

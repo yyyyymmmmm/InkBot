@@ -223,7 +223,7 @@ extension SessionsTests {
     }
 
     @MainActor func testProjectDirectoryShowsOnlyAnActiveBotFilter() throws {
-        let app = launch(projectPages: true, extra: ["-HQDebugSessionsGroupBy", "project"])
+        let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project"])
         let scope = app.buttons["pages.scope"]
         let website = header(app, "Website")
         XCTAssertTrue(website.waitForExistence(timeout: 15))
@@ -241,7 +241,7 @@ extension SessionsTests {
     }
 
     @MainActor func testProjectDirectoryPlusStartsChat() throws {
-        let app = launch(projectPages: true, extra: ["-HQDebugSessionsGroupBy", "project"])
+        let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project"])
         let plus = app.buttons["sessions.project.quickNew.Website"]
         XCTAssertTrue(plus.waitForExistence(timeout: 15))
         plus.tap()
@@ -250,7 +250,7 @@ extension SessionsTests {
     }
 
     @MainActor func testProjectSearchOpensFolderAndReturnsToResults() throws {
-        let app = launch(projectPages: true, extra: ["-HQDebugSessionsGroupBy", "project"])
+        let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project"])
         XCTAssertTrue(app.buttons["sessions.projects.create"].waitForExistence(timeout: 15))
         openSessionSearch(app)
         let field = app.searchFields.firstMatch
@@ -515,7 +515,7 @@ extension SessionsTests {
     /// [switch-thumb] Owner 2026-11-19: in the Desktop Look the switch's lit side was a capsule inside the track's
     /// 4 pt-corner box. Both views captured for the eye; the switch still flips.
     @MainActor func test40g_SwitchThumbInDesktopLook() throws {
-        let app = launch(projectPages: true, extra: ["-HQDebugDesktopLook", "YES"])
+        let app = launch(projectPages: true, extra: ["-InkBotDebugDesktopLook", "YES"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         let toProjects = app.buttons["sessions.pills.projects"], toBots = app.buttons["sessions.pills.bots"]
         XCTAssertTrue(toProjects.waitForExistence(timeout: 15))
@@ -527,10 +527,10 @@ extension SessionsTests {
         XCTAssertTrue(waitUntil(6) { toBots.isSelected })
     }
     /// [press-corners] Owner 2026-11-19: in the Desktop Look on the iPhone a pressed row's box was cut by iOS's large
-    /// card ends (More › Settings). Each outlined section's first and last row drawn pressed (`-HQDebugDesktopPress`),
+    /// card ends (More › Settings). Each outlined section's first and last row drawn pressed (`-InkBotDebugDesktopPress`),
     /// on More (the app's list) and Settings (SwiftUI's), for the eye.
     @MainActor func test40h_PressedRowsInDesktopLook() throws {
-        let app = launch(extra: ["-HQDebugDesktopLook", "YES", "-HQDebugDesktopPress", "YES"])
+        let app = launch(extra: ["-InkBotDebugDesktopLook", "YES", "-InkBotDebugDesktopPress", "YES"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         app.tabButton(id: "tab-more", label: "More").tap()
         let settings = app.cells["more-row-settings"]

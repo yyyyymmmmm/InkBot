@@ -9,12 +9,12 @@
 import Foundation
 
 /// Which App Group and Keychain item this build uses. Both targets' Info.plist carry the same two keys, filled from the
-/// same build settings (`HQAppGroup`, `HQKeychainService`).
+/// same build settings (`InkBotAppGroup`, `InkBotKeychainService`).
 nonisolated enum ShareIdentity {
     /// `group.com.charlesmcdowell.dispatch` in the InkBot record; nil in the native identity (it has no App Group).
-    static let appGroup: String? = value("HQAppGroup")
+    static let appGroup: String? = value("InkBotAppGroup")
     /// The app's sign-in item: service `ai.hermes.ios.gateway` in the InkBot record, account `primary`.
-    static let keychainService: String = value("HQKeychainService") ?? "ai.hermes.ios.gateway"
+    static let keychainService: String = value("InkBotKeychainService") ?? "ai.hermes.ios.gateway"
     static let keychainAccount = "primary"
 
     /// Storage names stay as build 240 wrote them (spec D10): nobody sees them, and a roster, a remembered bot or a

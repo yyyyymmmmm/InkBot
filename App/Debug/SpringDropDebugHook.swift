@@ -3,9 +3,9 @@
 // carrying a real file in for the system's and walks the list's own `SessionFileDrop` with it: the row under it, the
 // light, the hold's timer and blink, the open, and (let go) the hand-off into the opened chat's tray.
 //
-// - `-HQDebugSpringDrop "<abs path>"`        the file the drag carries
-// - `-HQDebugSpringDropBot <id>`             the bot's row it goes over (default `default`)
-// - `-HQDebugSpringDropMode hold|drop`       rest on the row until it opens (default), or let go on it at once
+// - `-InkBotDebugSpringDrop "<abs path>"`        the file the drag carries
+// - `-InkBotDebugSpringDropBot <id>`             the bot's row it goes over (default `default`)
+// - `-InkBotDebugSpringDropMode hold|drop`       rest on the row until it opens (default), or let go on it at once
 
 #if DEBUG
 import UIKit
@@ -15,9 +15,9 @@ import UniformTypeIdentifiers
     private static let defaults = UserDefaults.standard
 
     static func start(_ root: MainTabController) {
-        guard let path = defaults.string(forKey: "HQDebugSpringDrop"), !path.isEmpty else { return }
-        let bot = defaults.string(forKey: "HQDebugSpringDropBot") ?? "default"
-        let mode = defaults.string(forKey: "HQDebugSpringDropMode") ?? "hold"
+        guard let path = defaults.string(forKey: "InkBotDebugSpringDrop"), !path.isEmpty else { return }
+        let bot = defaults.string(forKey: "InkBotDebugSpringDropBot") ?? "default"
+        let mode = defaults.string(forKey: "InkBotDebugSpringDropMode") ?? "hold"
         let file = URL(fileURLWithPath: path)
         let provider = NSItemProvider(contentsOf: file) ?? NSItemProvider()
         provider.suggestedName = file.lastPathComponent

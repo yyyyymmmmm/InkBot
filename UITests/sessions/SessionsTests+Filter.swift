@@ -560,7 +560,7 @@ extension SessionsTests {
 
     /// The same under Desktop Look, and at the largest text size, where the subtitle must not be cut short.
     @MainActor func test26c_ShowNamesEachCheckDesktopLookAndLargestText() throws {
-        showNamesEachCheck(launch(extra: ["-HQDebugDesktopLook", "YES"]), "show-desktop")
+        showNamesEachCheck(launch(extra: ["-InkBotDebugDesktopLook", "YES"]), "show-desktop")
         showNamesEachCheck(launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]), "show-ax")
     }
 

@@ -38,7 +38,7 @@ public static class MermaidDialog
             Height = naturalH,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Background = ThemeBrushes.Get("HQCodeFillBrush"),
+            Background = ThemeBrushes.Get("InkBotCodeFillBrush"),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(8),
         };

@@ -127,10 +127,10 @@ import UIKit
                     let state = UICellConfigurationState(traitCollection: traits)
                     cell.configurationUpdateHandler?(cell, state)
                     let bg = cell.backgroundConfiguration
-                    #expect(bg?.backgroundColor === HQPalette.sheetCard,
-                            "detached \(type(of: cell)) dark=\(dark) glass=\(glass) should use HQPalette.sheetCard")
+                    #expect(bg?.backgroundColor === InkBotPalette.sheetCard,
+                            "detached \(type(of: cell)) dark=\(dark) glass=\(glass) should use InkBotPalette.sheetCard")
                     let resolved = bg?.resolvedBackgroundColor(for: cell.tintColor).resolvedColor(with: traits)
-                    let expected = HQPalette.sheetCard.resolvedColor(with: traits)
+                    let expected = InkBotPalette.sheetCard.resolvedColor(with: traits)
                     #expect(resolved == expected)
                 }
             }
@@ -229,8 +229,8 @@ import UIKit
             let img = renderer.image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
             let marginPx = samplePixel(in: img, at: CGPoint(x: 4, y: window.bounds.height * 0.5))
             for cell in sheet.tableView.visibleCells {
-                #expect(cell.backgroundConfiguration?.backgroundColor === HQPalette.sheetCard,
-                        "\(step): \(cell.accessibilityIdentifier ?? "") should keep HQPalette.sheetCard")
+                #expect(cell.backgroundConfiguration?.backgroundColor === InkBotPalette.sheetCard,
+                        "\(step): \(cell.accessibilityIdentifier ?? "") should keep InkBotPalette.sheetCard")
                 let rectInWin = cell.convert(cell.bounds, to: window)
                 guard rectInWin.midY > 200 && rectInWin.midY < window.bounds.height - 20 else { continue }
                 let cellPx = samplePixel(in: img, at: CGPoint(x: rectInWin.minX + 180, y: rectInWin.minY + 6))

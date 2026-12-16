@@ -63,7 +63,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
     /// [live-update-pill] Tappable glass pill shown when the bot rewrites this open page from chat/background;
     /// tapping loads the new file while preserving the current scroll position (`keptScroll`).
     private let updatePill = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
-    private let updateButton = UIButton(type: .system).hqPad()
+    private let updateButton = UIButton(type: .system).inkBotPad()
     private(set) var pendingUpdateURL: URL?
     private var checkingUpdate = false
     private var lastIntent = Date.distantPast
@@ -140,9 +140,9 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
 
     /// View › Make Text Bigger / Smaller / Actual Size (⌘+ ⌘− ⌘0) zoom the page in front, as they size the Terminal's
     /// text while it is in front, not the app's.
-    @objc func hqTextBigger(_ sender: Any?) { PageZoom.change(by: 1) }
-    @objc func hqTextSmaller(_ sender: Any?) { PageZoom.change(by: -1) }
-    @objc func hqTextNormal(_ sender: Any?) { PageZoom.change(by: 0) }
+    @objc func inkBotTextBigger(_ sender: Any?) { PageZoom.change(by: 1) }
+    @objc func inkBotTextSmaller(_ sender: Any?) { PageZoom.change(by: -1) }
+    @objc func inkBotTextNormal(_ sender: Any?) { PageZoom.change(by: 0) }
 
     override func validate(_ command: UICommand) {
         super.validate(command)
@@ -166,7 +166,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
     override var canBecomeFirstResponder: Bool { true }
 
     /// ⌘W (the menu's Close Chat) closes the page, as Done does.
-    @objc func hqCloseChat(_ sender: Any?) { dismiss(animated: true) }
+    @objc func inkBotCloseChat(_ sender: Any?) { dismiss(animated: true) }
 
     /// Not while something is up over the page: the app's own ladder closes that first.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
@@ -309,7 +309,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         }
         statusBar.isHidden = status.text == nil   // a read that failed before the sheet loaded has said so already
         status.translatesAutoresizingMaskIntoConstraints = false
-        status.font = HQFont.preferred(.footnote)
+        status.font = InkBotFont.preferred(.footnote)
         status.adjustsFontForContentSizeCategory = true
         // [glass-audit] the label's own ink, as BrowserPill: the glass flips it light or dark for the page behind.
         status.numberOfLines = 2
@@ -322,11 +322,11 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         pillConfig.image = UIImage(systemName: "arrow.clockwise")
         pillConfig.imagePadding = 6
         pillConfig.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .footnote)
-        pillConfig.baseForegroundColor = HQPalette.label
+        pillConfig.baseForegroundColor = InkBotPalette.label
         pillConfig.contentInsets = NSDirectionalEdgeInsets(top: dp(8), leading: dp(14), bottom: dp(8), trailing: dp(14))
         pillConfig.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
             var out = attrs
-            out.font = HQFont.style(.footnote, weight: .semibold)
+            out.font = InkBotFont.style(.footnote, weight: .semibold)
             return out
         }
         updateButton.configuration = pillConfig
@@ -388,7 +388,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         // Preview | Source in the bar, as a Mac window's choice is (`ArtifactTextViewController`); the Desktop Look
         // keeps it under ⋯ (the system's control draws neither half chosen there).
         if !Theme.isDesktop {
-            let modes = HQSegmentedControl(items: [String(localized: "Preview"), String(localized: "Source")])
+            let modes = InkBotSegmentedControl(items: [String(localized: "Preview"), String(localized: "Source")])
             modes.selectedSegmentIndex = 0
             modes.addAction(UIAction { [weak self, weak modes] _ in
                 guard let self, let modes else { return }
@@ -396,7 +396,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
             }, for: .valueChanged)
             modes.accessibilityIdentifier = "page.mode"
             modes.translatesAutoresizingMaskIntoConstraints = false
-            modes.widthAnchor.constraint(lessThanOrEqualToConstant: (220 * HQFont.scale).rounded()).isActive = true
+            modes.widthAnchor.constraint(lessThanOrEqualToConstant: (220 * InkBotFont.scale).rounded()).isActive = true
             modeControl = modes
             let item = UIBarButtonItem(customView: modes)
             item.hidesSharedBackground = true   // its own capsule: the bar's glass drew a second ring around it
@@ -409,8 +409,8 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
             NotificationCenter.default.addObserver(self, selector: #selector(turnEnded(_:)), name: PageSnapshots.turnEnded, object: nil)
         }
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "HQDebugTour") == "htmlstatus" { show("Sent to Hermes — waiting for a reply…") }
-        if UserDefaults.standard.string(forKey: "HQDebugTour") == "htmlupdate" { noteExternalUpdateAvailable(url: file) }
+        if UserDefaults.standard.string(forKey: "InkBotDebugTour") == "htmlstatus" { show("Sent to Hermes — waiting for a reply…") }
+        if UserDefaults.standard.string(forKey: "InkBotDebugTour") == "htmlupdate" { noteExternalUpdateAvailable(url: file) }
         #endif
         // A spinner only when drawing takes a moment: a page from this Mac's copy draws before it would show.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
@@ -470,7 +470,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         // Wait for the first theme before rendering the document.
         guard handedThemeKey != nil, let file, let webView else { return }
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugPageSkeleton") { return }   // the wait, held for a picture
+        if UserDefaults.standard.bool(forKey: "InkBotDebugPageSkeleton") { return }   // the wait, held for a picture
         #endif
         pageLoad?.cancel()
         let restoreScroll = painted
@@ -525,18 +525,18 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         pendingUpdateURL = url
         guard updatePill.isHidden else { return }
         updatePill.isHidden = false
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             updatePill.alpha = 1
             updatePill.transform = .identity
         } else {
             updatePill.alpha = 0
             updatePill.transform = CGAffineTransform(translationX: 0, y: -8)
-            UIView.animate(withDuration: HQMotion.quick) {
+            UIView.animate(withDuration: InkBotMotion.quick) {
                 self.updatePill.alpha = 1
                 self.updatePill.transform = .identity
             }
         }
-        HQAnnounce.say(String(localized: "New Updates Available"))
+        InkBotAnnounce.say(String(localized: "New Updates Available"))
     }
 
     /// Whether the live-update pill is currently visible (tests).
@@ -551,7 +551,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
             file = nextURL
             load()
             show(String(localized: "Updated"), for: 2)
-            HQAnnounce.say(String(localized: "Page updated"))
+            InkBotAnnounce.say(String(localized: "Page updated"))
         } else {
             readAgain(note: String(localized: "Updated"))
         }
@@ -659,7 +659,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         interaction?.presentFindNavigator(showingReplace: false)
     }
 
-    @objc func hqFind(_ sender: Any?) { find() }
+    @objc func inkBotFind(_ sender: Any?) { find() }
 
     /// [page-refine] A page opened from a chat is named by its own title, with the file under it: "followups.html"
     /// is the bot's working name, "Replies per 100 follow-ups" is what the page is.
@@ -705,7 +705,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         text.isEditable = false
         text.alwaysBounceVertical = true
         text.backgroundColor = .clear   // the sheet's own colour (the page's) shows through
-        text.textColor = HQPalette.label
+        text.textColor = InkBotPalette.label
         text.overrideUserInterfaceStyle = pageInk
         text.isFindInteractionEnabled = true
         text.textContainerInset = UIEdgeInsets(top: dp(14), left: dp(14), bottom: dp(24), right: dp(14))
@@ -773,7 +773,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         #else
         let size: CGFloat = 13
         #endif
-        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: HQFont.mono(ofSize: size, weight: .regular))
+        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.mono(ofSize: size, weight: .regular))
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byWordWrapping
         sourceLoadTask = Task { [weak self, weak text] in
@@ -781,7 +781,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
             guard !Task.isCancelled, let self, let text, self.file == file else { return }
             let code = loaded.text
             text.attributedText = NSAttributedString(string: code,
-                                                     attributes: [.font: font, .foregroundColor: HQPalette.label, .paragraphStyle: paragraph])
+                                                     attributes: [.font: font, .foregroundColor: InkBotPalette.label, .paragraphStyle: paragraph])
             if loaded.truncated { self.show(String(localized: "Showing the start of this file"), for: 4) }
             // Coloured as code is in a reply, off the main thread (a big page takes a moment).
             let tokens = await Task.detached(priority: .userInitiated) { SyntaxHighlighter.tokens(code, language: "html") }.value
@@ -858,8 +858,8 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
     private func lift(_ by: CGFloat) {
         let move = by > 0 ? CGAffineTransform(translationX: 0, y: -by) : .identity
         guard webLift.transform != move else { return }
-        guard by == 0, !HQMotion.reduced else { webLift.transform = move; return }   // up at once: the box points at it
-        UIView.animate(withDuration: HQMotion.pane) { self.webLift.transform = move }   // motion-ok: the page settling back
+        guard by == 0, !InkBotMotion.reduced else { webLift.transform = move; return }   // up at once: the box points at it
+        UIView.animate(withDuration: InkBotMotion.pane) { self.webLift.transform = move }   // motion-ok: the page settling back
     }
 
     private func send(_ note: String, about target: PageComment.Target) {
@@ -882,10 +882,10 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
     var debugWebTitle: String? { webView?.title }
     private var toured = false
 
-    /// `-HQDebugPageShow source | comment | find`: the opened page shows its Source, or Comment with the box on its
+    /// `-InkBotDebugPageShow source | comment | find`: the opened page shows its Source, or Comment with the box on its
     /// first heading or chart, or the find bar, for a picture (a simulator has no finger to tap them).
     private func debugTour() {
-        guard !toured, let what = UserDefaults.standard.string(forKey: "HQDebugPageShow") else { return }
+        guard !toured, let what = UserDefaults.standard.string(forKey: "InkBotDebugPageShow") else { return }
         toured = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             guard let self else { return }
@@ -895,14 +895,14 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
             case "comment", "comment-on":
                 self.setCommenting(true)
                 guard what == "comment" else { return }
-                let pick = UserDefaults.standard.string(forKey: "HQDebugPagePick") ?? "h1,h2,svg"
+                let pick = UserDefaults.standard.string(forKey: "InkBotDebugPagePick") ?? "h1,h2,svg"
                 self.webView?.evaluateJavaScript("""
                     (function(){var e=document.querySelector('\(pick)');if(!e)return;var r=e.getBoundingClientRect();
                     e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}))})()
                     """)
                 #if targetEnvironment(macCatalyst)
                 // The Mac hosts the comment's box in a window of its own, which the page window's picture doesn't reach.
-                if let name = UserDefaults.standard.string(forKey: "HQDebugFileWindow") {
+                if let name = UserDefaults.standard.string(forKey: "InkBotDebugFileWindow") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                         guard let window = (self?.presentedViewController as? PageCommentBox)?.viewIfLoaded?.window else { return }
                         MacShots.shoot(window, to: URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "\(name)-box.png"))
@@ -1040,7 +1040,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
             if finishLoad && !self.painted {
                 self.painted = true
                 self.skeleton.vanish()
-                UIView.animate(withDuration: HQMotion.quick) {   // motion-ok: a fade and a colour, nothing moves
+                UIView.animate(withDuration: InkBotMotion.quick) {   // motion-ok: a fade and a colour, nothing moves
                     webView.alpha = 1
                     if let colour { self.view.backgroundColor = colour }
                 }

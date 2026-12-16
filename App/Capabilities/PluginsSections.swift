@@ -34,24 +34,24 @@ struct PluginIcon: View {
             }
         case "local-vision":
             Image(systemName: "viewfinder")
-                .font(Font.hqSystem(size: size * 0.63, weight: .medium))
+                .font(Font.inkBotSystem(size: size * 0.63, weight: .medium))
                 .overlay {
                     Image(systemName: "eye.fill")
-                        .font(Font.hqSystem(size: size * 0.3, weight: .medium))
+                        .font(Font.inkBotSystem(size: size * 0.3, weight: .medium))
                 }
         case "web-clipper":
             Image(systemName: "doc.fill")
-                .font(Font.hqSystem(size: size * 0.55, weight: .medium))
+                .font(Font.inkBotSystem(size: size * 0.55, weight: .medium))
                 .rotationEffect(.degrees(-9))
                 .overlay {
                     Image(systemName: "scissors")
-                        .font(Font.hqSystem(size: size * 0.27, weight: .bold))
+                        .font(Font.inkBotSystem(size: size * 0.27, weight: .bold))
                         .foregroundStyle(Color(red: 0.02, green: 0.47, blue: 0.51))
                         .offset(y: side * 0.04)
                 }
         default:
             Image(systemName: glyph)
-                .font(Font.hqSystem(size: size * 0.5, weight: .semibold))
+                .font(Font.inkBotSystem(size: size * 0.5, weight: .semibold))
         }
     }
 
@@ -79,7 +79,7 @@ struct PluginIcon: View {
     }
 
     var body: some View {
-        let side = HQFont.scaled(size)
+        let side = InkBotFont.scaled(size)
         if let brand, let logo = UIImage(named: "PluginLogos/\(brand)") {
             let backed = brand == "cognee" || brand == "hermes-browser-extension"
             Image(uiImage: logo).renderingMode(.original).resizable().scaledToFit()
@@ -168,7 +168,7 @@ struct PluginsSections: View {
         }
         if let notice = model.pluginNotice {
             Section {
-                NoticeRow(text: notice, symbol: "info.circle.fill", tint: Color.hqTint,
+                NoticeRow(text: notice, symbol: "info.circle.fill", tint: Color.inkBotTint,
                           action: noticeActionTitle, run: noticeAction, close: { model.pluginNotice = nil; model.pluginNoticeAction = nil })
                     .accessibilityIdentifier("plugins.notice")
             }
@@ -183,10 +183,10 @@ struct PluginsSections: View {
             updateAllSection
             if !searching && plugins.isEmpty {
                 Section {
-                    HQEmptyStateView(symbol: "puzzlepiece.extension", title: String(localized: "No plugins installed"),
+                    InkBotEmptyStateView(symbol: "puzzlepiece.extension", title: String(localized: "No plugins installed"),
                                      text: String(localized: "Browse extensions for memory, tools and more."), placement: .row) {
                         Button("Discover Plugins") { model.showInstalledPlugins = false }
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("plugins.discover")
                     }
                     .listRowBackground(Color.clear)
@@ -210,11 +210,11 @@ struct PluginsSections: View {
                     if !DeviceWord.isMac {
                         ConnectorGroupHeader(title: searching ? String(localized: "Installed") : String(localized: "My Plugins"), count: shown.count)
                             .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: dp(10), trailing: dp(4)))
-                    } else if searching { HQSectionLabel { Text("Installed") } }
+                    } else if searching { InkBotSectionLabel { Text("Installed") } }
                 } footer: {
-                    if !model.isConnected { HQSectionFooter { Text("Waiting for your gateway…") } }
+                    if !model.isConnected { InkBotSectionFooter { Text("Waiting for your gateway…") } }
                     else if !searching, !model.readOnly {
-                        HQSectionFooter { Text("Plugin changes take effect after your gateway restarts.") }
+                        InkBotSectionFooter { Text("Plugin changes take effect after your gateway restarts.") }
                     }
                 }
             }
@@ -224,13 +224,13 @@ struct PluginsSections: View {
                         Button { model.showInstalledPlugins = false } label: {
                             HStack(spacing: dp(12)) {
                                 Label("Discover Plugins", systemImage: "square.grid.2x2")
-                                    .foregroundStyle(Color.hqTint)
+                                    .foregroundStyle(Color.inkBotTint)
                                 Spacer()
                                 SettingsChevron()
                             }
                             .frame(minHeight: dp(34)).contentShape(Rectangle())
                         }
-                        .buttonStyle(HQPressStyle.dims(0.7))
+                        .buttonStyle(InkBotPressStyle.dims(0.7))
                         .accessibilityIdentifier("plugins.discover")
                     }
                     if !model.readOnly {
@@ -245,15 +245,15 @@ struct PluginsSections: View {
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("plugins.install")
                         .disabled(!model.isConnected)
-                        .hqMacPushButton(leading: true)
-                        .hqMacSettingsControl()
+                        .inkBotMacPushButton(leading: true)
+                        .inkBotMacSettingsControl()
                     }
                 }
             }
         } else if model.pluginsUnavailable {
             Section {
                 Text("This gateway’s Hermes is too old to manage plugins here. Update Hermes on \(HostWord.updateTarget).")
-                    .foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12))
+                    .foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12))
                     .accessibilityIdentifier("plugins.too-old")
                 HermesUpdateButton()
             }
@@ -264,19 +264,19 @@ struct PluginsSections: View {
                     ForEach(rows, id: \.name) { plugin in
                         HStack(spacing: dp(12)) {
                             PluginIcon(name: plugin.name)
-                            Text(DisplayName.title(plugin.name)).foregroundStyle(Color.hqLabel)
+                            Text(DisplayName.title(plugin.name)).foregroundStyle(Color.inkBotLabel)
                             Spacer()
-                            Text(plugin.version).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            Text(plugin.version).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("plugins.preview-\(plugin.name)")
                     }
-                } header: { HQSectionLabel { Text("Cached") } }
+                } header: { InkBotSectionLabel { Text("Cached") } }
             }
             if let error = model.pluginsError {
                 LoadErrorSection(title: String(localized: "Couldn’t Load Plugins"), reason: error) { Task { await model.reloadPlugins() } }
             } else if !model.isConnected {
-                Section { Text("Waiting for your gateway…").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+                Section { Text("Waiting for your gateway…").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             } else if rows.isEmpty {
                 Section { ForEach(0..<3, id: \.self) { _ in SkeletonLine() } }
             }
@@ -297,16 +297,16 @@ struct PluginsSections: View {
                 } label: {
                     HStack(spacing: dp(12)) {
                         Image(systemName: "arrow.down.circle.fill")
-                            .font(Font.hq(.title, weight: .medium))
-                            .foregroundStyle(Color.hqTint)
-                            .frame(width: HQFont.scaled(42), height: HQFont.scaled(42))
-                            .background(Color.hqTint.opacity(0.10), in: RoundedRectangle(cornerRadius: dp(12)))
+                            .font(Font.inkBot(.title, weight: .medium))
+                            .foregroundStyle(Color.inkBotTint)
+                            .frame(width: InkBotFont.scaled(42), height: InkBotFont.scaled(42))
+                            .background(Color.inkBotTint.opacity(0.10), in: RoundedRectangle(cornerRadius: dp(12)))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: dp(4)) {
                             Text(busy ? update.rowLabel : (reminder.count == 1 ? String(localized: "Update Plugin") : String(localized: "Update Plugins")))
-                                .font(Font.hq(.callout, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                             if let text = busy ? update.rowStatus : reminder.footer {
-                                Text(text).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                Text(text).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -319,9 +319,9 @@ struct PluginsSections: View {
                     .frame(minHeight: dp(76))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.dims(0.7))
-                .hqMacFormRowHeight()
-                .hqMacRowHover()
+                .buttonStyle(InkBotPressStyle.dims(0.7))
+                .inkBotMacFormRowHeight()
+                .inkBotMacRowHover()
                 .accessibilityIdentifier("plugins.update-all")
                 .connectedRowInsets()
             }
@@ -361,9 +361,9 @@ private struct PluginBoardPreference: View {
         let on = model.kanbanShown
         return Toggle(isOn: Binding(get: { on }, set: { model.setKanbanShown($0) })) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text("Show in InkBot").foregroundStyle(Color.hqLabel)
+                Text("Show in InkBot").foregroundStyle(Color.inkBotLabel)
                 Text(on ? String(localized: "A task board your bots work from. It’s the Kanban tab.") : String(localized: "A task board your bots work from. Turn it on to add a Kanban tab."))
-                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityLabel(String(localized: "Show Kanban in InkBot"))
@@ -395,22 +395,22 @@ struct PluginRow: View {
                     PluginIcon(name: plugin.catalogName ?? plugin.name, symbol: page?.symbol, size: DeviceWord.isMac ? 34 : 42)
                     VStack(alignment: .leading, spacing: dp(4)) {
                         Text(plugin.title)
-                            .font(Font.hq(.callout, weight: SkillRowMetrics.titleWeight))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight))
+                            .foregroundStyle(Color.inkBotLabel)
                         if !plugin.cardSummary.isEmpty {
-                            Text(plugin.cardSummary).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(plugin.cardSummary).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : Density.compact ? 1 : 2)
                         }
                         let issues = plugin.servers.compactMap(\.words) + warnings
                         if !issues.isEmpty {
                             Label("Needs Attention", systemImage: "exclamationmark.triangle.fill")
-                                .labelStyle(.titleAndIcon).font(Font.hq(.caption, weight: .medium)).foregroundStyle(Color.hqOrange)
+                                .labelStyle(.titleAndIcon).font(Font.inkBot(.caption, weight: .medium)).foregroundStyle(Color.inkBotOrange)
                         } else if updateAvailable ?? plugin.updateAvailable {
-                            Text("Update Available").font(Font.hq(.caption)).foregroundStyle(Color.hqTint)
+                            Text("Update Available").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotTint)
                         }
                         if readOnly || plugin.key == nil {
                             Text(plugin.enabled ? String(localized: "Enabled") : String(localized: "Disabled"))
-                                .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -421,7 +421,7 @@ struct PluginRow: View {
                 .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.dims(0.72))
+            .buttonStyle(InkBotPressStyle.dims(0.72))
             .accessibilityIdentifier("plugin-row-\(plugin.name)")
             .contextMenu {
                 if let page {
@@ -432,8 +432,8 @@ struct PluginRow: View {
                 HStack(spacing: dp(10)) {
                     if let page {
                         Button("Open") { openPage(page) }
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .hqRowActionButtonStyle()
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .inkBotRowActionButtonStyle()
                             .accessibilityLabel(String(localized: "Open \(page.label)"))
                             .accessibilityIdentifier("plugin-open-\(plugin.name)")
                         if stacked { Spacer() }
@@ -442,7 +442,7 @@ struct PluginRow: View {
                         if busy { ProgressView().controlSize(.small).accessibilityLabel("Saving…") }
                         Toggle("", isOn: Binding(get: { plugin.enabled }, set: { toggle($0) }))
                             .labelsHidden()
-                            .hqMacRowSwitch()
+                            .inkBotMacRowSwitch()
                             .disabled(busy || !online)
                             .accessibilityLabel(plugin.title)
                             .accessibilityIdentifier("plugin-switch-\(key)")
@@ -593,7 +593,7 @@ final class PluginPageModel {
 
     func flash(_ text: String) {
         notice = text
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
         Task {
             try? await Task.sleep(for: .seconds(5))
             if notice == text { notice = nil }
@@ -603,7 +603,7 @@ final class PluginPageModel {
     /// Version label shown in the plugin page's Update button, never exposing a raw Git commit SHA.
     nonisolated static func updateButtonVersionLabel(for plugin: PluginInfo) -> String {
         if let target = plugin.newVersion, !AddOnChanges.isCommitSHA(target) { return target }
-        if AddOnChanges.isHQPlugin(plugin.name),
+        if AddOnChanges.isInkBotPlugin(plugin.name),
            let known = AddOnChanges.defaultTargetVersion(for: plugin.name),
            !AddOnChanges.versionAtLeast(plugin.version, known) { return known }
         return String(localized: "the Latest Version")
@@ -649,23 +649,23 @@ final class PluginPageModel {
     }
 }
 
-final class PluginPageController: UIHostingController<HQScaledRoot<PluginPageView>> {
+final class PluginPageController: UIHostingController<InkBotScaledRoot<PluginPageView>> {
     let page: PluginPageModel
 
     init(model: CapabilitiesModel, plugin: PluginInfo, router: SettingsRouter) {
         page = PluginPageModel(parent: model, plugin: plugin)
-        super.init(rootView: HQScaledRoot(PluginPageView(page: page)))
+        super.init(rootView: InkBotScaledRoot(PluginPageView(page: page)))
         title = DeviceWord.isMac ? plugin.title : nil
         navigationItem.largeTitleDisplayMode = .never
         page.presenter = self
         page.router = router
-        page.pop = { [weak self] in self?.hqBackOut() }
+        page.pop = { [weak self] in self?.inkBotBackOut() }
         // Leaving with unsaved settings asks first (§9.5).
         navigationItem.backAction = UIAction { [weak self] _ in
             guard let self else { return }
-            guard self.page.canEdit, self.page.dirty else { self.hqBackOut(); return }
+            guard self.page.canEdit, self.page.dirty else { self.inkBotBackOut(); return }
             let alert = UIAlertController(title: String(localized: "Discard Changes?"), message: nil, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: String(localized: "Discard"), style: .destructive) { _ in self.hqBackOut() })
+            alert.addAction(UIAlertAction(title: String(localized: "Discard"), style: .destructive) { _ in self.inkBotBackOut() })
             alert.addAction(UIAlertAction(title: String(localized: "Keep Editing"), style: .cancel))
             self.present(alert, animated: true)
         }
@@ -685,17 +685,17 @@ struct PluginPageView: View {
                         HStack(spacing: dp(14)) {
                             PluginIcon(name: plugin.catalogName ?? plugin.name, symbol: page.parent.dashboardPage(for: plugin)?.symbol, size: 60)
                             VStack(alignment: .leading, spacing: dp(4)) {
-                                Text(plugin.title).font(Font.hq(.title3, weight: .hqBold)).foregroundStyle(Color.hqLabel)
+                                Text(plugin.title).font(Font.inkBot(.title3, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel)
                                 let meta = [plugin.sourceWords, plugin.version].compactMap { $0 }.filter { !$0.isEmpty }
-                                Text(meta.joined(separator: " · ")).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                Text(meta.joined(separator: " · ")).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                         if !plugin.cardSummary.isEmpty {
-                            Text(plugin.cardSummary).foregroundStyle(Color.hqDetail).font(Font.hq(.subheadline)).fixedSize(horizontal: false, vertical: true)
+                            Text(plugin.cardSummary).foregroundStyle(Color.inkBotDetail).font(Font.inkBot(.subheadline)).fixedSize(horizontal: false, vertical: true)
                         }
                         if plugin.key == nil {
                             Text("Update Hermes on \(HostWord.updateTarget) to turn this plugin on or off here.")
-                                .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     .padding(.vertical, dp(4))
@@ -704,7 +704,7 @@ struct PluginPageView: View {
                             .disabled(page.parent.pluginBusy.contains(plugin.name))
                             .accessibilityIdentifier("plugin-page-switch-\(key)")
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     if plugin.hasDesktopHalf, !plugin.isKanban { Text("Part of this plugin shows only in Hermes on a computer.") }
                 } }
                 if plugin.isKanban && !DeviceWord.isMac { Section { PluginBoardPreference(model: page.parent) } }
@@ -712,23 +712,23 @@ struct PluginPageView: View {
                 if !issues.isEmpty {
                     Section {
                         ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
-                            Text(McpEntryMask.phone.text(issue)).foregroundStyle(Color.hqDetail).font(Font.hq(.subheadline))
+                            Text(McpEntryMask.phone.text(issue)).foregroundStyle(Color.inkBotDetail).font(Font.inkBot(.subheadline))
                         }
-                        HQAsyncButton(String(localized: "Try Again"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) {
+                        InkBotAsyncButton(String(localized: "Try Again"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) {
                             await page.parent.reloadPlugins()
                         }
                         .disabled(!page.parent.isConnected)
-                    } header: { HQSectionLabel { Text("Needs Attention") } }
+                    } header: { InkBotSectionLabel { Text("Needs Attention") } }
                 }
                 if let shown = page.parent.dashboardPage(for: plugin), let router = page.router {
                     Section {
                         Button { PluginPagesSection.open(shown, model: page.parent, router: router) } label: {
-                            Text("Open \(shown.label)").font(Font.hq(.body, weight: .semibold))
+                            Text("Open \(shown.label)").font(Font.inkBot(.body, weight: .semibold))
                                 .frame(maxWidth: .infinity, minHeight: dp(34))
                         }
-                        .hqGlassProminentButtonStyle()
+                        .inkBotGlassProminentButtonStyle()
                         .accessibilityIdentifier("plugin.open-page")
-                    } footer: { HQSectionFooter {
+                    } footer: { InkBotSectionFooter {
                         Text("\(plugin.title) adds a page. It opens here, as it does in the Hermes dashboard.")
                     } }
                     .listRowBackground(Color.clear)
@@ -756,11 +756,11 @@ struct PluginPageView: View {
                 }
                 if !plugin.schema.isEmpty { settings(plugin) }
             } else {
-                Section { Text("This plugin isn’t on \(page.bot) any more.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+                Section { Text("This plugin isn’t on \(page.bot) any more.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("plugin-page")
@@ -773,16 +773,16 @@ struct PluginPageView: View {
                 fieldRow(field, editable: editable)
             }
             if let error = page.fieldError {
-                Text(error).font(Font.hq(.subheadline)).foregroundStyle(Color.hqRed).accessibilityIdentifier("plugin.settings.error")
+                Text(error).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("plugin.settings.error")
             }
             if editable {
                 Button(page.saving ? String(localized: "Saving…") : String(localized: "Save Settings")) { page.saveSettings() }
                     .disabled(page.saving || !page.dirty)
                     .accessibilityIdentifier("plugin.settings.save")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Settings")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if plugin.key == nil { Text("Update Hermes on \(HostWord.updateTarget) to change these here.") }
         } }
     }
@@ -806,7 +806,7 @@ struct PluginPageView: View {
             case "secret":
                 label(field)
                 if field.env == nil {
-                    Text("Set this one on \(HostWord.phrase).").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                    Text("Set this one on \(HostWord.phrase).").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                 } else {
                     SecureField(field.hasValue ? "•••••••• (set)" : "", text: Binding(get: { page.secrets[field.key] ?? "" }, set: { page.secrets[field.key] = $0 }))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -816,7 +816,7 @@ struct PluginPageView: View {
             case "json":
                 label(field)
                 TextEditor(text: Binding(get: { page.texts[field.key] ?? "" }, set: { page.texts[field.key] = $0 }))
-                    .font(Font.hqMono(.footnote)).frame(minHeight: dp(80), maxHeight: dp(220))
+                    .font(Font.inkBotMono(.footnote)).frame(minHeight: dp(80), maxHeight: dp(220))
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .disabled(!editable).accessibilityIdentifier(id)
             case "string", "number":
@@ -828,19 +828,19 @@ struct PluginPageView: View {
                     .modifier(NumberPadDoneIf(on: field.type == "number"))   // [diagnostics] the decimal pad has no Return
             default:
                 label(field)
-                Text(McpEntryMask.phone.text(PluginPageModel.text(field))).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(McpEntryMask.phone.text(PluginPageModel.text(field))).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
             let caption = [field.description,
                            field.type == "secret" && field.env != nil
                                ? "Saved as a secret on the computer running Hermes. Leave blank to keep the current value." : ""]   // the env name: the field's hint (UX study #180)
                 .filter { !$0.isEmpty }.joined(separator: " ")
-            if !caption.isEmpty { Text(caption).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true) }
+            if !caption.isEmpty { Text(caption).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.vertical, dp(4))
     }
 
     private func label(_ field: PluginField) -> some View {
-        Text("\(Text(field.label).foregroundStyle(Color.hqLabel))\(Text(field.required ? "" : String(localized: " (optional)")).foregroundStyle(Color.hqLabel2))")
+        Text("\(Text(field.label).foregroundStyle(Color.inkBotLabel))\(Text(field.required ? "" : String(localized: " (optional)")).foregroundStyle(Color.inkBotLabel2))")
     }
 }
 
@@ -1012,10 +1012,10 @@ final class PluginInstallState {
     }
 }
 
-final class PluginInstallController: UIHostingController<HQScaledRoot<PluginInstallView>> {
+final class PluginInstallController: UIHostingController<InkBotScaledRoot<PluginInstallView>> {
     init(model: CapabilitiesModel, router: SettingsRouter) {
         let state = PluginInstallState(model: model)
-        super.init(rootView: HQScaledRoot(PluginInstallView(state: state)))
+        super.init(rootView: InkBotScaledRoot(PluginInstallView(state: state)))
         title = String(localized: "Install Plugin")
         navigationItem.largeTitleDisplayMode = .never
         state.presenter = self
@@ -1035,22 +1035,22 @@ struct PluginInstallView: View {
         Form {
             Section {
                 Text("Install only from sources you trust. A plugin is code that runs on \(HostWord.phrase).")
-                    .foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
             }
             Section {
                 TextField("https://github.com/owner/repo", text: $state.repo)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityIdentifier("plugins.install.repo")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Repository")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if state.check == .invalid {
-                    Text("That doesn’t look like a repository address.").foregroundStyle(Color.hqRed).accessibilityIdentifier("plugins.install.invalid")
+                    Text("That doesn’t look like a repository address.").foregroundStyle(Color.inkBotRed).accessibilityIdentifier("plugins.install.invalid")
                 } else if state.check == .insecure {
-                    Text("This URL uses an insecure or local scheme. Prefer https:// or git@ for production installs.").foregroundStyle(Color.hqOrange)
+                    Text("This URL uses an insecure or local scheme. Prefer https:// or git@ for production installs.").foregroundStyle(Color.inkBotOrange)
                         .accessibilityIdentifier("plugins.install.insecure")
                 } else if let already = state.already {
-                    Text(already).foregroundStyle(Color.hqRed).accessibilityIdentifier("plugins.install.already")
+                    Text(already).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("plugins.install.already")
                 } else {
                     Text("owner/repo and owner/repo/folder work too.")
                 }
@@ -1059,16 +1059,16 @@ struct PluginInstallView: View {
                 Toggle("Turn On After Installing", isOn: $state.enable).accessibilityIdentifier("plugins.install.enable")
                 Toggle("Replace If Already Installed", isOn: $state.force).accessibilityIdentifier("plugins.install.force")
                 TextField("Full 40-character commit SHA", text: $state.ref)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().font(Font.hqMono(.body))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().font(Font.inkBotMono(.body))
                     .accessibilityLabel(String(localized: "Pin to Commit (Optional)"))
                     .accessibilityIdentifier("plugins.install.ref")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Options")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if PluginRepo.refValid(state.ref) {
                     Text("Pin to Commit (Optional): everyone installing this SHA gets the same code; the plugin then refuses updates until re-pinned. Leave empty for the latest commit.")
                 } else {
-                    Text("Must be a full 40-character commit SHA (branches and tags are not accepted).").foregroundStyle(Color.hqRed)
+                    Text("Must be a full 40-character commit SHA (branches and tags are not accepted).").foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("plugins.install.ref-invalid")
                 }
             } }
@@ -1091,11 +1091,11 @@ struct PluginInstallView: View {
                 }
                 .disabled(!state.canInstall)
                 .accessibilityIdentifier("plugins.install.go")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("Installs for \(state.model.botName). Plugin changes take effect after your gateway restarts.")
             } }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .scrollDismissesKeyboard(.interactively)
     }
 }

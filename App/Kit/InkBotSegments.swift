@@ -1,8 +1,8 @@
-// [segments] Owner 2026-12-05 (Grok Bot design study, step 2): one segmented control. `HQSegmentedPicker` is the
+// [segments] Owner 2026-12-05 (Grok Bot design study, step 2): one segmented control. `InkBotSegmentedPicker` is the
 // standard in SwiftUI (lint holds the segmented picker style to it): iOS 26's segments with the look off, the desktop's
-// outlined strip (`DesktopSegmentStrip`) with it on. `HQSegmentedTabs` lays pages' tabs out on it (whole labels,
-// rows of two, a pull-down). In UIKit the twin is `HQSegmentedControl`, and every `UISegmentedControl` is drawn by
-// one styler, `HQSegmentStyle` (the Desktop Look's strip, a skin's track and thumb, the UI Scale's titles).
+// outlined strip (`DesktopSegmentStrip`) with it on. `InkBotSegmentedTabs` lays pages' tabs out on it (whole labels,
+// rows of two, a pull-down). In UIKit the twin is `InkBotSegmentedControl`, and every `UISegmentedControl` is drawn by
+// one styler, `InkBotSegmentStyle` (the Desktop Look's strip, a skin's track and thumb, the UI Scale's titles).
 // `TerminalTabStrip` and the Mac inspector's strips are tab bars, not segments.
 
 import ObjectiveC
@@ -11,8 +11,8 @@ import UIKit
 
 /// A segmented choice: iOS 26's segmented Picker with the look off; the desktop's outlined strip with it on (SwiftUI's
 /// segmented Picker draws its own glass pill whatever images UIKit is given). With `keepsLabelsWhole`, or at a UI Scale,
-/// UIKit's segments (`HQSegmentedControl`), whose labels are never cut and whose titles follow the scale.
-struct HQSegmentedPicker<Value: Hashable>: View {
+/// UIKit's segments (`InkBotSegmentedControl`), whose labels are never cut and whose titles follow the scale.
+struct InkBotSegmentedPicker<Value: Hashable>: View {
     var label: String
     var options: [(title: String, value: Value)]
     @Binding var selection: Value
@@ -53,14 +53,14 @@ struct HQSegmentedPicker<Value: Hashable>: View {
                                 ticks: ticks, segmentIdentifier: segmentIdentifier)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(label)
-        } else if keepsLabelsWhole || HQFont.scale != 1 {
+        } else if keepsLabelsWhole || InkBotFont.scale != 1 {
             // [ui-sizing 2026-11-09] At a UI Scale, UIKit's segments, whose titles follow it: iOS 26's SwiftUI segmented
             // Picker keeps its 13 pt titles whatever font it is given (Chat Bubbles' Style, Marketplace).
-            HQSegmentsControl(titles: options.map(\.title),
+            InkBotSegmentsControl(titles: options.map(\.title),
                               selected: Binding(get: { options.firstIndex { $0.value == selection } ?? UISegmentedControl.noSegment },
                                                 set: { if options.indices.contains($0) { selection = options[$0].value } }),
                               fitsWhole: keepsLabelsWhole, ticks: ticks)
-                .frame(height: HQFont.scaled(32))   // [ui-sizing] × UI Scale, as its titles
+                .frame(height: InkBotFont.scaled(32))   // [ui-sizing] × UI Scale, as its titles
                 .accessibilityLabel(label)
         } else {
             Picker(label, selection: ticking) {
@@ -75,7 +75,7 @@ struct HQSegmentedPicker<Value: Hashable>: View {
 /// as one control; a pull-down at accessibility sizes. Bot Info's five tabs and Theme's three ([cap-pages] Capabilities'
 /// four are pages of their own since 2026-11-03).
 /// [page-tabs] An odd number of tabs that doesn't fit one row is the pull-down too: rows of two would leave one alone.
-struct HQSegmentedTabs<Tab: Hashable>: View {
+struct InkBotSegmentedTabs<Tab: Hashable>: View {
     var tabs: [Tab]
     var title: (Tab) -> String
     @Binding var selection: Tab
@@ -91,7 +91,7 @@ struct HQSegmentedTabs<Tab: Hashable>: View {
                 VStack(spacing: dp(8)) {
                     ForEach(Array(stride(from: 0, to: tabs.count, by: 2)), id: \.self) { start in
                         let pair = Array(tabs[start..<min(start + 2, tabs.count)])
-                        HQSegmentedPicker(identifier, options: pair.enumerated().map { (title($0.element), $0.offset) },
+                        InkBotSegmentedPicker(identifier, options: pair.enumerated().map { (title($0.element), $0.offset) },
                                           selection: Binding(get: { pair.firstIndex(of: selection) ?? UISegmentedControl.noSegment },
                                                              set: { if pair.indices.contains($0) { selection = pair[$0] } }),
                                           keepsLabelsWhole: true)
@@ -109,7 +109,7 @@ struct HQSegmentedTabs<Tab: Hashable>: View {
     }
 
     private var oneRow: some View {
-        HQSegmentedPicker(identifier, options: tabs.map { (title($0), $0) }, selection: $selection, keepsLabelsWhole: true)
+        InkBotSegmentedPicker(identifier, options: tabs.map { (title($0), $0) }, selection: $selection, keepsLabelsWhole: true)
             .accessibilityIdentifier(identifier)
     }
 
@@ -122,8 +122,8 @@ struct HQSegmentedTabs<Tab: Hashable>: View {
             }
         } label: {
             HStack {
-                Text(title(selection)).font(Font.hq(.body, weight: .semibold))
-                Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote))
+                Text(title(selection)).font(Font.inkBot(.body, weight: .semibold))
+                Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote))
             }
             // [page-tabs] The whole row opens it, not only its words (a tap beside them did nothing).
             .frame(maxWidth: .infinity, minHeight: dp(44), alignment: .leading)
@@ -133,15 +133,15 @@ struct HQSegmentedTabs<Tab: Hashable>: View {
     }
 }
 
-/// The app's UIKit segmented control (`HQSegmentStyle` draws it in each look and skin), whose labels are never cut: equal segments while every label fits one, else each segment as
+/// The app's UIKit segmented control (`InkBotSegmentStyle` draws it in each look and skin), whose labels are never cut: equal segments while every label fits one, else each segment as
 /// wide as its label (`apportionsSegmentWidthsByContent`, `MEM/segmented-labels-whole.md`).
-final class HQSegmentedControl: UISegmentedControl {
+final class InkBotSegmentedControl: UISegmentedControl {
     /// [page-tabs] The font the titles are drawn in: the control's own 13 pt (the chosen one semibold, the widest), which
     /// doesn't grow with the text size, unless one is set (the Mac's). Measured in Body was a guess that ran 15–40 % wide:
     /// Bot Info's five tabs, 304 pt in a 370 pt row, read as not fitting.
     var drawnFont: UIFont {
         (titleTextAttributes(for: .selected)?[.font] as? UIFont) ?? (titleTextAttributes(for: .normal)?[.font] as? UIFont)
-            ?? HQFont.segmentedDefault
+            ?? InkBotFont.segmentedDefault
     }
 
     /// False: the page sets `apportionsSegmentWidthsByContent` itself (Artifacts' filter: equal segments on the Mac).
@@ -158,17 +158,17 @@ final class HQSegmentedControl: UISegmentedControl {
     }
 }
 
-/// [desktoplook] The UIKit segments in SwiftUI. In the Desktop Look `HQSegmentedPicker` draws the strip instead: the
+/// [desktoplook] The UIKit segments in SwiftUI. In the Desktop Look `InkBotSegmentedPicker` draws the strip instead: the
 /// control draws its own glass pill over any images UIKit is given, which on the look showed the chosen tab as a dark
 /// smudge (owner, 2026-10-14: "it's currently black instead of, like, showing that it's selected").
-private struct HQSegmentsControl: UIViewRepresentable {
+private struct InkBotSegmentsControl: UIViewRepresentable {
     var titles: [String]
     @Binding var selected: Int
     var fitsWhole = false
     var ticks = true
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
-        let font = (uiView as? HQSegmentedControl)?.drawnFont ?? HQFont.segmentedDefault
+        let font = (uiView as? InkBotSegmentedControl)?.drawnFont ?? InkBotFont.segmentedDefault
         // Each whole label and the control's own room around it (about 19 pt a segment on iOS 26; 24 kept to spare).
         let needed = titles.reduce(CGFloat(0)) { $0 + ($1 as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 24 }
         let height = proposal.height ?? 32
@@ -177,7 +177,7 @@ private struct HQSegmentsControl: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UISegmentedControl {
-        let control = HQSegmentedControl(items: titles)
+        let control = InkBotSegmentedControl(items: titles)
         control.apportionsSegmentWidthsByContent = true
         control.addAction(UIAction { [weak control] _ in
             guard let control else { return }
@@ -185,7 +185,7 @@ private struct HQSegmentsControl: UIViewRepresentable {
             context.coordinator.selected.wrappedValue = control.selectedSegmentIndex
         }, for: .valueChanged)
         control.setContentHuggingPriority(.required, for: .vertical)
-        HQSegmentStyle.macTitles(control)   // [ui-sizing] its titles at the UI Scale (iOS's 13 pt at 100 %)
+        InkBotSegmentStyle.macTitles(control)   // [ui-sizing] its titles at the UI Scale (iOS's 13 pt at 100 %)
         return control
     }
 
@@ -204,9 +204,9 @@ private struct HQSegmentsControl: UIViewRepresentable {
             }
         }
         if control.selectedSegmentIndex != selected { control.selectedSegmentIndex = selected }
-        // [ui-sizing] A UI Scale change redraws the strip (`HQSegmentedPicker` reads the theme): the titles follow it.
+        // [ui-sizing] A UI Scale change redraws the strip (`InkBotSegmentedPicker` reads the theme): the titles follow it.
         let before = control.titleTextAttributes(for: .normal)?[.font] as? UIFont
-        HQSegmentStyle.macTitles(control)
+        InkBotSegmentStyle.macTitles(control)
         if (control.titleTextAttributes(for: .normal)?[.font] as? UIFont) !== before { control.setNeedsLayout(); control.invalidateIntrinsicContentSize() }
     }
 
@@ -219,11 +219,11 @@ private struct HQSegmentsControl: UIViewRepresentable {
     }
 }
 
-/// The one styler of every `UISegmentedControl` (the UIKit twin of `HQSegmentedPicker`). In the Desktop Look: the desktop's outlined strip (phone-ui-desktop.css, segmented): a 1 pt 4 pt-cornered
+/// The one styler of every `UISegmentedControl` (the UIKit twin of `InkBotSegmentedPicker`). In the Desktop Look: the desktop's outlined strip (phone-ui-desktop.css, segmented): a 1 pt 4 pt-cornered
 /// outline, 1 pt dividers, the chosen segment on the active-row fill. Public `UISegmentedControl` image API; the
 /// appearance proxy covers controls made later, the window walk the ones on screen. Nothing in the app sets these
 /// images itself, so the look going off clears them.
-@MainActor enum HQSegmentStyle {
+@MainActor enum InkBotSegmentStyle {
     static func setAppearance(_ desktop: Bool) {
         let proxy = UISegmentedControl.appearance()
         images(desktop).forEach { proxy.setBackgroundImage($0.image, for: $0.state, barMetrics: .default) }
@@ -251,11 +251,11 @@ private struct HQSegmentsControl: UIViewRepresentable {
             // [mac-polish-1209] The Desktop Look's chosen title semibold: its old one-weight titles left the choice to a
             // thumb nobody could see (about 1.05:1 in dark). The iOS look keeps the system's thumb and one weight.
             let weight: UIFont.Weight = Theme.isDesktop && state == .selected ? .semibold : .regular
-            attributes[.font] = HQFont.system(ofSize: size, weight: weight)
+            attributes[.font] = InkBotFont.system(ofSize: size, weight: weight)
             if Theme.isDesktop {
                 let current = attributes[.foregroundColor] as? UIColor
                 if current == nil || ownInk(current) {
-                    attributes[.foregroundColor] = state == .selected ? chosenInk : HQPalette.label2
+                    attributes[.foregroundColor] = state == .selected ? chosenInk : InkBotPalette.label2
                 }
             } else if ownInk(attributes[.foregroundColor] as? UIColor) {
                 attributes[.foregroundColor] = nil
@@ -266,17 +266,17 @@ private struct HQSegmentsControl: UIViewRepresentable {
         // [ui-sizing 2026-11-09] The iPhone and iPad too, now that UI Scale reaches the iOS look: at 150 % the segments
         // (Edit Bot's Head / Upload, Chat Bubbles' Style, Tasks' To Do / Ideas…) stayed 13 pt under 25 pt rows. At 100 %
         // in the iOS look iOS's own titles stay. A control that set a font of its own (Artifacts' filter) keeps it.
-        let scaled = Theme.isDesktop || HQFont.scale != 1
+        let scaled = Theme.isDesktop || InkBotFont.scale != 1
         for state in [UIControl.State.normal, .selected] {
             var attributes = control.titleTextAttributes(for: state) ?? [:]
             let own = (attributes[.font] as? UIFont).map { !ScaledTitles.marked($0) } ?? false
             if !own {
-                attributes[.font] = scaled ? ScaledTitles.mark(HQFont.system(ofSize: 13, weight: state == .selected ? .semibold : .medium)) : nil
+                attributes[.font] = scaled ? ScaledTitles.mark(InkBotFont.system(ofSize: 13, weight: state == .selected ? .semibold : .medium)) : nil
             }
             if Theme.isDesktop {
                 let current = attributes[.foregroundColor] as? UIColor
                 if current == nil || ownInk(current) {
-                    attributes[.foregroundColor] = state == .selected ? chosenInk : HQPalette.label2
+                    attributes[.foregroundColor] = state == .selected ? chosenInk : InkBotPalette.label2
                 }
             } else if ownInk(attributes[.foregroundColor] as? UIColor) {
                 attributes[.foregroundColor] = nil
@@ -286,10 +286,10 @@ private struct HQSegmentsControl: UIViewRepresentable {
         #endif
     }
 
-    private static var chosenInk: UIColor { HQPalette.label }
+    private static var chosenInk: UIColor { InkBotPalette.label }
     /// A title colour `macTitles` set itself (a page's own colour is left alone).
     private static func ownInk(_ colour: UIColor?) -> Bool {
-        colour === HQPalette.label || colour === HQPalette.label2 || colour === HQPalette.onTintFill
+        colour === InkBotPalette.label || colour === InkBotPalette.label2 || colour === InkBotPalette.onTintFill
     }
 
     /// [ui-sizing] The fonts `macTitles` set, told apart from a font a page gave its control.
@@ -312,26 +312,26 @@ private struct HQSegmentsControl: UIViewRepresentable {
                 (box(fill: desktopThumb, stroke: desktopThumbEdge), .selected),
                 (box(fill: desktopTrackPressed, stroke: nil), .highlighted)]
         #else
-        return [(box(fill: .clear), .normal), (box(fill: HQPalette.cellPressed), .selected),
-                (box(fill: HQPalette.cellPressed), .highlighted)]
+        return [(box(fill: .clear), .normal), (box(fill: InkBotPalette.cellPressed), .selected),
+                (box(fill: InkBotPalette.cellPressed), .highlighted)]
         #endif
     }
 
     /// [mac-polish-1209] The Desktop Look's segment track: the ink at 6 % in dark, 15 % in light (over a white card about
     /// 217 grey, so the white thumb stands about 1.4:1 off it, as AppKit's light segments). Also for `DesktopSegmentStrip`.
     static let desktopTrack = UIColor { @Sendable traits in
-        HQPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.06 : 0.15)
+        InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.06 : 0.15)
     }
     /// A pressed segment that isn't the chosen one: a step deeper than the track.
     static let desktopTrackPressed = UIColor { @Sendable traits in
-        HQPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.11 : 0.22)
+        InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.11 : 0.22)
     }
     /// The chosen segment: the ink at 24 % in dark (about 1.7:1 off the track on the dark card), the card itself in light
     /// (white on the grey track).
     static let desktopThumb = UIColor { @Sendable traits in
         traits.userInterfaceStyle == .dark
-            ? HQPalette.label.resolvedColor(with: traits).withAlphaComponent(0.24)
-            : HQPalette.card.resolvedColor(with: traits)
+            ? InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(0.24)
+            : InkBotPalette.card.resolvedColor(with: traits)
     }
     /// The light thumb's one hairline, so white on light grey keeps a crisp edge; none in dark, where the fill shows it.
     static let desktopThumbEdge = UIColor { @Sendable traits in
@@ -355,7 +355,7 @@ private struct HQSegmentsControl: UIViewRepresentable {
                 let path = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset), cornerRadius: radius)
                 fill.resolvedColor(with: traits).setFill(); path.fill()
                 if let drawn {
-                    drawn.setStroke(); path.lineWidth = HQShape.hairline; path.stroke()
+                    drawn.setStroke(); path.lineWidth = InkBotShape.hairline; path.stroke()
                 }
             }.resizableImage(withCapInsets: UIEdgeInsets(top: cap, left: cap, bottom: cap, right: cap), resizingMode: .stretch)
         }
@@ -388,18 +388,18 @@ private struct HQSegmentsControl: UIViewRepresentable {
     /// again when the theme changes under it.
     private static let skinWatchedKey = malloc(1)!
     private static let trackFill = UIColor { @Sendable traits in
-        let card = HQPalette.card.resolvedColor(with: traits)
+        let card = InkBotPalette.card.resolvedColor(with: traits)
         guard traits.userInterfaceStyle != .dark else { return card }
         // In light mode, step the track softly toward the skin's ink so the `card`-coloured selected thumb visibly lifts off it.
-        let ink = HQPalette.label.resolvedColor(with: traits)
+        let ink = InkBotPalette.label.resolvedColor(with: traits)
         var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0)), (ir, ig, ib, ia) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
         card.getRed(&r, green: &g, blue: &b, alpha: &a); ink.getRed(&ir, green: &ig, blue: &ib, alpha: &ia)
         return UIColor(red: r + (ir - r) * 0.08, green: g + (ig - g) * 0.08, blue: b + (ib - b) * 0.08, alpha: 1)
     }
     private static let chosenFill = UIColor { @Sendable traits in
-        let card = HQPalette.card.resolvedColor(with: traits)
+        let card = InkBotPalette.card.resolvedColor(with: traits)
         guard traits.userInterfaceStyle == .dark else { return card }
-        let ink = HQPalette.label.resolvedColor(with: traits)
+        let ink = InkBotPalette.label.resolvedColor(with: traits)
         var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0)), (ir, ig, ib, ia) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
         card.getRed(&r, green: &g, blue: &b, alpha: &a); ink.getRed(&ir, green: &ig, blue: &ib, alpha: &ia)
         return UIColor(red: r + (ir - r) * 0.2, green: g + (ig - g) * 0.2, blue: b + (ib - b) * 0.2, alpha: 1)
@@ -417,7 +417,7 @@ private struct HQSegmentsControl: UIViewRepresentable {
         if control.selectedSegmentTintColor != chosen { control.selectedSegmentTintColor = chosen }
         for state in [UIControl.State.normal, .selected] {
             var attributes = control.titleTextAttributes(for: state) ?? [:]
-            let ink: UIColor? = skinned ? (state == .selected ? HQPalette.label : HQPalette.label2) : nil
+            let ink: UIColor? = skinned ? (state == .selected ? InkBotPalette.label : InkBotPalette.label2) : nil
             guard (attributes[.foregroundColor] as? UIColor) != ink else { continue }
             attributes[.foregroundColor] = ink
             control.setTitleTextAttributes(attributes, for: state)

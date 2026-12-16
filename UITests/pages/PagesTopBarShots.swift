@@ -8,10 +8,10 @@ import XCTest
 extension PagesTests {
     @MainActor func testTop1_EveryTabAtRestAndScrolled() throws {
         let looks: [(name: String, arguments: [String])] = [
-            ("ios-light", ["-HQDebugDesktopLook", "NO", "-HQDebugAppearance", "light"]),
-            ("ios-dark", ["-HQDebugDesktopLook", "NO", "-HQDebugAppearance", "dark"]),
-            ("desktop-light", ["-HQDebugDesktopLook", "YES", "-HQDebugAppearance", "light"]),
-            ("desktop-dark", ["-HQDebugDesktopLook", "YES", "-HQDebugAppearance", "dark"]),
+            ("ios-light", ["-InkBotDebugDesktopLook", "NO", "-InkBotDebugAppearance", "light"]),
+            ("ios-dark", ["-InkBotDebugDesktopLook", "NO", "-InkBotDebugAppearance", "dark"]),
+            ("desktop-light", ["-InkBotDebugDesktopLook", "YES", "-InkBotDebugAppearance", "light"]),
+            ("desktop-dark", ["-InkBotDebugDesktopLook", "YES", "-InkBotDebugAppearance", "dark"]),
         ]
         // HQN_TOPBAR_LOOKS / HQN_TOPBAR_TABS: a comma list narrows a run (e.g. "ios-light" and "Sessions").
         let environment = ProcessInfo.processInfo.environment
@@ -92,7 +92,7 @@ extension PagesTests {
     /// picker at rest. Opened from More (above) the page has no soft edge, so this needs the page as a tab.
     @MainActor func testTop2_ArtifactsAsTab() throws {
         for look in ["light", "dark"] {
-            app = launchSignedIn(["-HQDebugDesktopLook", "NO", "-HQDebugAppearance", look,
+            app = launchSignedIn(["-InkBotDebugDesktopLook", "NO", "-InkBotDebugAppearance", look,
                                   "-hqn.tabOrder", "(bots, sessions, jobs, page.artifacts)"])
             guard openTab("Artifacts") else { shot("topbar-ios-\(look)-artifacts-tab-no-tab"); app.terminate(); continue }
             topShots("ios-\(look)", "artifacts-tab", list: app.collectionViews["artifacts.list"])
@@ -110,8 +110,8 @@ extension PagesTests {
             for look in looks {
                 // "desktop-light": the Desktop Look (its tabs have no edge; its chats do).
                 let desktop = look.hasPrefix("desktop-")
-                app = launchSignedIn(["-HQDebugDesktopLook", desktop ? "YES" : "NO",
-                                      "-HQDebugAppearance", desktop ? String(look.dropFirst(8)) : look]
+                app = launchSignedIn(["-InkBotDebugDesktopLook", desktop ? "YES" : "NO",
+                                      "-InkBotDebugAppearance", desktop ? String(look.dropFirst(8)) : look]
                                      + (edge == "default" ? [] : ["-hqn.theme.topEdge", edge]))
                 _ = openTab("Bots")
                 XCTAssertTrue(app.collectionViews["bots.list"].waitForExistence(timeout: 15), "signed in")
@@ -139,7 +139,7 @@ extension PagesTests {
             }
         }
         // The switch itself, on Appearance ([appearance-groups] it was on Theme), flipped while the page is open.
-        app = launchSignedIn(["-HQDebugDesktopLook", "NO", "-HQDebugAppearance", "dark", "-HQDebugOpenTheme", "YES", "-HQDebugOpenAppearance", "YES"])
+        app = launchSignedIn(["-InkBotDebugDesktopLook", "NO", "-InkBotDebugAppearance", "dark", "-InkBotDebugOpenTheme", "YES", "-InkBotDebugOpenAppearance", "YES"])
         let row = app.descendants(matching: .any)["theme.topEdge"]
         for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
         Thread.sleep(forTimeInterval: 1)
@@ -158,8 +158,8 @@ extension PagesTests {
             ?? ["marketplace", "capabilities", "profiles", "usage", "star-map", "import-sessions"]
         for look in looks {
             let desktop = look.hasPrefix("desktop-")
-            app = launchSignedIn(["-HQDebugDesktopLook", desktop ? "YES" : "NO",
-                                  "-HQDebugAppearance", desktop ? String(look.dropFirst(8)) : look])
+            app = launchSignedIn(["-InkBotDebugDesktopLook", desktop ? "YES" : "NO",
+                                  "-InkBotDebugAppearance", desktop ? String(look.dropFirst(8)) : look])
             _ = openTab("Bots")
             XCTAssertTrue(app.collectionViews["bots.list"].waitForExistence(timeout: 15), "signed in")
             for id in rows {

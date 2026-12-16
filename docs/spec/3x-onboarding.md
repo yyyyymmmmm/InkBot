@@ -78,13 +78,13 @@ nonisolated enum OnboardingGate {
   existing install is marked on its first launch of this build) and never cleared by Sign Out.
   **DECISION D1:** this flag stands in for the web's "gateway last signed out of" prefill. Native does not prefill the
   address after Sign Out (not an open parity row), but a phone that has been signed in before must still open on the
-  form, as the web does, not on the welcome. `-HQDebugResetAccounts YES` clears the flag.
-* `startAtForm`: `false` in Release. In DEBUG it is `!UserDefaults.standard.bool(forKey: "HQDebugWelcome")`.
+  form, as the web does, not on the welcome. `-InkBotDebugResetAccounts YES` clears the flag.
+* `startAtForm`: `false` in Release. In DEBUG it is `!UserDefaults.standard.bool(forKey: "InkBotDebugWelcome")`.
   **DECISION D2:** about twenty UI test suites on the train (and those of ten parallel streams) launch a clean
   simulator with plain `app.launch()` and wait for `sign-in-address`. In DEBUG builds only, a clean first run therefore
-  starts as a returning one (`[welcome, connect]`, the welcome one Back away) unless `-HQDebugWelcome YES` is passed.
+  starts as a returning one (`[welcome, connect]`, the welcome one Back away) unless `-InkBotDebugWelcome YES` is passed.
   Release builds (everything that reaches TestFlight) have no such switch. The onboarding suite passes
-  `-HQDebugWelcome YES`; the gate's Release rule is pinned by a unit test; the stress tester also checks one clean
+  `-InkBotDebugWelcome YES`; the gate's Release rule is pinned by a unit test; the stress tester also checks one clean
   launch of a Release-configuration simulator build with no arguments (§10 item 1).
 
 ### 3.3 Files
@@ -109,7 +109,7 @@ nonisolated enum OnboardingGate {
 | `HermesKit/Net/SignInService.swift` (edit) | R13: `label:` on both sign-ins; R16: `discardUnreadableSignIn()` |
 | `App/AppDelegate.swift` (edit, kept small) | Root wiring: flow instead of the bare form; Update screen; R16 hook |
 | `App/Gateways/AddGatewayFlow.swift` (edit) | Sheet wiring: flow in sheet mode; Update screen pushed in the sheet |
-| `App/Debug/DebugHooks.swift` (edit) | `-HQDebugWelcome`, `-HQDebugCorruptSignIn`, `-HQDebugGuideOut`, `-HQDebugGuideFail` (§9.3) |
+| `App/Debug/DebugHooks.swift` (edit) | `-InkBotDebugWelcome`, `-InkBotDebugCorruptSignIn`, `-InkBotDebugGuideOut`, `-InkBotDebugGuideFail` (§9.3) |
 | `scripts/fixtures/onboarding-gateway.py`, `scripts/e2e-onboarding.sh` | §8 |
 | `Tests/Onboarding/*.swift`, `UITests/onboarding/OnboardingEndToEndTests.swift` | §9 |
 
@@ -127,10 +127,10 @@ Both `project.yml` and `project-original.yml` pick sources up by folder; a new f
   run?") is content: `.title.bold()`, wraps, first in VoiceOver order with the header trait. **DECISION D4:** this is
   how "pushed pages use the small title on the bar row" maps to headings that are whole sentences; a sentence in the bar
   would truncate. The form in sheet mode keeps its existing bar title ("Add Gateway" / "Sign In").
-* **Glass.** Primary buttons `.buttonStyle(.glassProminent).tint(Color.hqTint)`, secondary `.buttonStyle(.glass)`,
+* **Glass.** Primary buttons `.buttonStyle(.glassProminent).tint(Color.inkBotTint)`, secondary `.buttonStyle(.glass)`,
   both `.controlSize(.large)`, as on the form. "Tinted" buttons inside cards (Copy, Send…, Get Tailscale, Copy All
   Steps) are `.buttonStyle(.glass)` at regular size. Cards are plain filled shapes
-  (`HQPalette.groupedCard`, 14 pt continuous corners), not glass. Nothing is drawn with blur plus tint
+  (`InkBotPalette.groupedCard`, 14 pt continuous corners), not glass. Nothing is drawn with blur plus tint
   (`MEM:liquid-glass.md:26`: "It isn't Liquid Glass. So much of this is wrong.").
 * **Padding.** Every card or row whose text can wrap has 14 pt top and bottom and 16 pt sides
   (`MEM:row-padding-feedback.md:16`: "Any cell whose text can wrap gets explicit vertical padding: about 12–14pt top
@@ -149,10 +149,10 @@ Both `project.yml` and `project-original.yml` pick sources up by folder; a new f
 * **Page scaffold** `GuidePage(heading:content:)`: scroll view, heading, content, an error line at the bottom
   (`role="alert"` on the web, `W:src/connection-guide.ts:96`): red `.callout` text with
   `exclamationmark.circle.fill`, hidden while empty, announced to VoiceOver when it appears.
-* **Numbered steps** `GuideSteps`: a filled 28 pt circle with the number (`Color.hqTint`, white bold digit) and the
+* **Numbered steps** `GuideSteps`: a filled 28 pt circle with the number (`Color.inkBotTint`, white bold digit) and the
   step's text beside it, 18 pt between steps (`W:src/connection.css:116-118`). VoiceOver reads "1. Open Terminal…".
 * **Key caps.** The web's `<kbd>` (`W:src/connection-guide.ts:98`). **DECISION D5:** drawn inline as semibold text on a
-  `HQPalette.searchFill` background through `AttributedString` (`backgroundColor`), with a hair space each side; no
+  `InkBotPalette.searchFill` background through `AttributedString` (`backgroundColor`), with a hair space each side; no
   border. VoiceOver reads the names: `⌘ Space` → "Command Space", `⌘ V` → "Command V", `⌘ N` → "Command N",
   `Control C` → "Control C", `Return`, `Enter`.
 * **Note card** `GuideNote`: a filled card with one paragraph (`.ios-setup-note`).
@@ -212,7 +212,7 @@ Identifiers: `onboarding.welcome`, `onboarding.welcome.start`, `onboarding.welco
 right." and "Get Started → `hermes` screen: Copy Message / Send… (share sheet into Telegram/Discord), then I Have the
 Address → form."
 
-**Fixture.** None needed to see it: a clean simulator with `-HQDebugResetAccounts YES -HQDebugWelcome YES`.
+**Fixture.** None needed to see it: a clean simulator with `-InkBotDebugResetAccounts YES -InkBotDebugWelcome YES`.
 
 **Acceptance.**
 1. A clean first run (no saved sign-in, never signed in) shows the welcome with every string above; a Release build
@@ -294,7 +294,7 @@ the link is tapped again.
 Identifiers: `onboarding.where`, `onboarding.where.mac`, `.linux`, `.windows`, `.address`, `.install-link`.
 
 **Acceptance.** Each row lands on its screen; the link opens the docs in the in-app Safari sheet (UI test asserts the
-Safari sheet's Done button, or with `-HQDebugGuideOut` the recorded URL); with `-HQDebugGuideFail open` the error line
+Safari sheet's Done button, or with `-InkBotDebugGuideOut` the recorded URL); with `-InkBotDebugGuideFail open` the error line
 shows the exact sentence. Rows keep 14 pt vertical padding at every text size (screenshot at the largest size looked at).
 
 ### 5.4 R4 (L78) — "Let Hermes set it up"
@@ -346,7 +346,7 @@ me files from this computer, and put any file path you mention in backticks." `M
 prompt and `SETUP_COMMANDS` in sync (test checks order)."
 
 **Acceptance.**
-1. Copy Message puts exactly the message on the pasteboard (UI test reads `copy.txt` written by `-HQDebugGuideOut`;
+1. Copy Message puts exactly the message on the pasteboard (UI test reads `copy.txt` written by `-InkBotDebugGuideOut`;
    unit test with a fake clipboard) and shows the Copied line; VoiceOver hears it.
 2. Send… opens the system share sheet with the message as its one text item (UI test: the sheet appears and offers
    Copy; `share.txt` equals the message).
@@ -531,7 +531,7 @@ Hermes so it does the setup"; "manual steps stay below as 'Or do it yourself'". 
 fourth `.env` line exists: "Hermes rejects any Host header that isn't its bound host unless
 `HERMES_DASHBOARD_PUBLIC_URL` declares it".
 
-**Acceptance.** Get Tailscale asks iOS to open the App Store link (recorded with `-HQDebugGuideOut`; on a simulator
+**Acceptance.** Get Tailscale asks iOS to open the App Store link (recorded with `-InkBotDebugGuideOut`; on a simulator
 without the App Store the system may show Safari, which is not checked); Copy Message for Hermes copies the prompt
 exactly; I’d rather do it myself shows the manual page; Next: Sign In shows the form.
 
@@ -633,11 +633,11 @@ Rules, as the web's:
   iOS both always exist, so the buttons are always shown.
 
 On iOS a pasteboard write practically always succeeds; the Couldn’t copy lines are reached through the injected
-`GuideClipboard` (unit tests) and `-HQDebugGuideFail copy` (UI tests).
+`GuideClipboard` (unit tests) and `-InkBotDebugGuideFail copy` (UI tests).
 
 **Acceptance.** Unit tests of `GuideFeedback` for all five kinds × {copied, failed}, share failure, clear-on-tap, and
 card isolation. UI tests: one Copied line seen and screenshotted, one Couldn’t copy line and the sharing line with
-`-HQDebugGuideFail copy,share`. VoiceOver: the line is posted as an announcement (unit test on the announcer seam).
+`-InkBotDebugGuideFail copy,share`. VoiceOver: the line is posted as an announcement (unit test on the announcer seam).
 
 ### 5.11 R11 (L85) — Lazy load and 400 ms prefetch
 
@@ -658,7 +658,7 @@ native binary has no such split). The behaviour the mechanism buys is kept and c
 2. UI test: from the tap on Get Started to the heading `Let Hermes set it up.` existing is under 1 s on a loaded
    simulator; the measured value is written to the report.
 3. Launch: first frame time of a clean first run with and without the onboarding code is compared once
-   (`-HQLaunchTime`); the difference is written to the report.
+   (`-InkBotLaunchTime`); the difference is written to the report.
 
 The row's outcome is recorded as "web-shell-only mechanism; behaviour seen working" with those three numbers.
 
@@ -970,7 +970,7 @@ address and username filled in (`DifferentGatewayFlow`); a successful sign-in sa
 vault's `editable()` replaces an item it cannot decode) and the app shows. Cancel on the sheet returns to the offline
 screen, still retrying. See D27 for why the sheet is kept. Acceptance on the train:
 
-1. Signed in, then relaunched with `-HQDebugCorruptSignIn YES` → the offline screen: `offline.title` is
+1. Signed in, then relaunched with `-InkBotDebugCorruptSignIn YES` → the offline screen: `offline.title` is
    `Can’t Read Your Saved Sign-In`, `offline.recovery` is the web's sentence with the device word, Try Again and
    Sign In Again both there.
 2. Try Again → the same screen, still unreadable, no crash, no loop; the status line counts down and retries on its
@@ -985,12 +985,12 @@ screen, still retrying. See D27 for why the sheet is kept. Acceptance on the tra
 
 **Owner.** No note names this screen. The copy is the web's.
 
-**Fixture.** No gateway is needed to reach the screen. DEBUG hook `-HQDebugCorruptSignIn YES`
+**Fixture.** No gateway is needed to reach the screen. DEBUG hook `-InkBotDebugCorruptSignIn YES`
 (`#if DEBUG && targetEnvironment(simulator)`): before the first restore, the app's Keychain item is overwritten with
 bytes that are not a saved-accounts record. To sign in afterwards: `onboarding-gateway.py` on 9990.
 
 **Acceptance.**
-1. Signed in, then relaunched with `-HQDebugCorruptSignIn YES` → the launch problem with the unreadable title and
+1. Signed in, then relaunched with `-InkBotDebugCorruptSignIn YES` → the launch problem with the unreadable title and
    text, Try Again and Sign In Again.
 2. Try Again → the same screen (still unreadable), no crash, no loop.
 3. Sign In Again → the alert with the exact title, message and buttons. Cancel → nothing changed (a relaunch without
@@ -1135,7 +1135,7 @@ fixture when `HQN_ONBOARDING_NOUS=1`), passes `TEST_RUNNER_HQN_ONBOARDING_A/_B`,
 
 ### 9.2 UI (`UITests/onboarding/OnboardingEndToEndTests.swift`)
 
-Launch arguments for every test: `-HQDebugResetAccounts YES -HQDebugWelcome YES` unless stated.
+Launch arguments for every test: `-InkBotDebugResetAccounts YES -InkBotDebugWelcome YES` unless stated.
 
 | Test | Covers |
 |---|---|
@@ -1146,7 +1146,7 @@ Launch arguments for every test: `-HQDebugResetAccounts YES -HQDebugWelcome YES`
 | `testO05_MacGuide` | R5, R7 |
 | `testO06_LinuxGuide` | R6, R7 |
 | `testO07_WindowsAndManual` | R8, R9 |
-| `testO08_FailureLines` | R10 with `-HQDebugGuideFail copy,share,open` |
+| `testO08_FailureLines` | R10 with `-InkBotDebugGuideFail copy,share,open` |
 | `testO09_HelpLinkFromForm` | R12, root and Add Gateway sheet |
 | `testO10_NameAtSignIn` | R13 checks 1, 2, 4, 6 |
 | `testO11_OutdatedScreen` | R14, R15 checks 1–4, 7 |
@@ -1155,11 +1155,11 @@ Launch arguments for every test: `-HQDebugResetAccounts YES -HQDebugWelcome YES`
 | `testO14_UnreadableSignIn` | R16 checks 1–4, 6 |
 | `testO15_ConnectLinkDuringGuide` | R5: the QR link moves to the form |
 | `testO16_LargestTypeWalk` | every screen at the largest accessibility size, light and dark, screenshots |
-| `testO17_ReturningStartsOnForm` | R1 check 3 and D2 (no `-HQDebugWelcome`: the form shows, Back shows the welcome) |
+| `testO17_ReturningStartsOnForm` | R1 check 3 and D2 (no `-InkBotDebugWelcome`: the form shows, Back shows the welcome) |
 | `testO18_GuideOpensAtOnce` | R11 check 2 |
 | **After the merge:** `testO14_UnreadableSignIn` rewritten | R16 on the offline screen (§5.16 acceptance 1–4, 6), by the `offline.*` identifiers |
-| `testO19_DifferentGatewaySheet` (new) | I1: from the offline screen (`-HQDebugRestoreFailure keychain-unavailable`), Sign In to a Different Hermes → the help link opens the guide inside the sheet with the sheet's Cancel; an outdated fixture ends on the locked Update screen in the sheet; Continue Anyway → the app; one authed status read |
-| `testO20_EntersThroughLaunch` (new) | §5.14/§5.15 after the merge: with `-HQDebugResetCaches YES` semantics (nothing saved to show) a typed sign-in shows the launch screen, then the app; with the fixture's lists held back 3 s the launch caption shows and no second form or welcome flashes; the same from Continue Anyway |
+| `testO19_DifferentGatewaySheet` (new) | I1: from the offline screen (`-InkBotDebugRestoreFailure keychain-unavailable`), Sign In to a Different Hermes → the help link opens the guide inside the sheet with the sheet's Cancel; an outdated fixture ends on the locked Update screen in the sheet; Continue Anyway → the app; one authed status read |
+| `testO20_EntersThroughLaunch` (new) | §5.14/§5.15 after the merge: with `-InkBotDebugResetCaches YES` semantics (nothing saved to show) a typed sign-in shows the launch screen, then the app; with the fixture's lists held back 3 s the launch caption shows and no second form or welcome flashes; the same from Continue Anyway |
 | `testO21_PadWalk` (new, iPad simulator, optional pass `HQN_ONBOARDING_PAD=<udid>`) | welcome, chooser, Mac step 1, form and Update screen on an iPad: the word "iPad" in every device sentence, the share sheet opens anchored, content capped at 440 pt and centred |
 
 Screenshots go to `TEST_RUNNER_HQN_SHOTS` as `onboarding-<nn>-<name>-{light,dark}.png`; a row is "done" only after its
@@ -1173,10 +1173,10 @@ inside 9990–9994) to prove the form is still reached by plain `app.launch()`.
 
 | Argument | Effect |
 |---|---|
-| `-HQDebugWelcome YES` | a clean first run starts on the welcome (D2) |
-| `-HQDebugCorruptSignIn YES` | simulator only: the saved sign-in is made unreadable before the first restore (R16) |
-| `-HQDebugGuideOut <folder>` | writes what Copy put on the pasteboard (`copy.txt`), what Send handed the share sheet (`share.txt`) and the last link asked to open (`open.txt`) |
-| `-HQDebugGuideFail copy,share,open` | the named guide actions report failure (R10's and the links' error lines) |
+| `-InkBotDebugWelcome YES` | a clean first run starts on the welcome (D2) |
+| `-InkBotDebugCorruptSignIn YES` | simulator only: the saved sign-in is made unreadable before the first restore (R16) |
+| `-InkBotDebugGuideOut <folder>` | writes what Copy put on the pasteboard (`copy.txt`), what Send handed the share sheet (`share.txt`) and the last link asked to open (`open.txt`) |
+| `-InkBotDebugGuideFail copy,share,open` | the named guide actions report failure (R10's and the links' error lines) |
 
 ## 10. STRESS PLAN
 
@@ -1271,7 +1271,7 @@ them and shuts its simulator down at the end.
     no point the welcome, a second form, or a blank window. Same four from Continue Anyway on the Update screen.
 35. Kill the app on the launch screen that follows a typed sign-in (before the first list): the next launch is
     signed in (the account was saved before the wait began).
-36. Storage check failing after a typed sign-in (`-HQDebugStorageFailure YES`): the launch screen's "couldn't start"
+36. Storage check failing after a typed sign-in (`-InkBotDebugStorageFailure YES`): the launch screen's "couldn't start"
     words show, not the Update screen and not the app; from the Update screen's Continue Anyway the same.
 37. Offline screen → Sign In to a Different Hermes → sheet → help link → walk the whole guide and back 20 times,
     then sign in: one sheet, Cancel always the sheet's, the offline screen's retry countdown keeps running underneath
@@ -1288,9 +1288,9 @@ them and shuts its simulator down at the end.
 41. iPad: every screen in both orientations, in a 320-point-wide Stage Manager window and in Slide Over; the share
     sheet and the Safari sheet from each; rotate with the troubleshooting list open and with the keyboard up on the
     form; the Update screen inside the Add Gateway sheet (a form sheet on iPad, not full height).
-42. Increase Contrast and Bold Text through `HQAccessibility` overrides the a11y stream's UI tests use
-    (`-HQA11yContrast`, `-HQA11yBoldText`, `-HQA11yReduceMotion`, `-HQA11yReduceTransparency`; see `App/Kit/Accessibility/`): step numbers, key caps, glass buttons and the status lines stay legible; the themed colours
-    (`HQPalette`, Desktop Look skins) apply to the welcome and guide as they do to the form.
+42. Increase Contrast and Bold Text through `InkBotAccessibility` overrides the a11y stream's UI tests use
+    (`-InkBotA11yContrast`, `-InkBotA11yBoldText`, `-InkBotA11yReduceMotion`, `-InkBotA11yReduceTransparency`; see `App/Kit/Accessibility/`): step numbers, key caps, glass buttons and the status lines stay legible; the themed colours
+    (`InkBotPalette`, Desktop Look skins) apply to the welcome and guide as they do to the form.
 43. The whole train's sign-in users after the merge: `scripts/e2e.sh`, `e2e-settings.sh`, `e2e-offline.sh`,
     `e2e-a11y.sh` and `e2e-ipad.sh` each run once on the tester's simulator and ports; any test that fails only with
     this stream merged is this stream's bug until shown otherwise.
@@ -1300,7 +1300,7 @@ them and shuts its simulator down at the end.
 | # | Decision | Why |
 |---|---|---|
 | D1 | A `signedInBefore` flag stands in for the web's "gateway last signed out of" when choosing welcome or form | native does not prefill after Sign Out; a returning phone must still open on the form |
-| D2 | DEBUG builds start a clean run on the form (welcome one Back away) unless `-HQDebugWelcome YES` | keeps every existing and parallel UI suite working; Release is unaffected and separately checked |
+| D2 | DEBUG builds start a clean run on the form (welcome one Back away) unless `-InkBotDebugWelcome YES` | keeps every existing and parallel UI suite working; Release is unaffected and separately checked |
 | D3 | System Back control instead of the web's "‹ Back" text | native bar |
 | D4 | Eyebrow → small bar title; heading stays in the content | whole-sentence headings would truncate in the bar |
 | D5 | Key caps as inline tinted text, read by VoiceOver as words | SwiftUI text cannot border a run |
@@ -1427,7 +1427,7 @@ The `offline` stream replaces `LaunchViewController.showProblem` with a full off
   `SignInScreen.make` has no guide to open), so the sentence points at nothing. Using `OnboardingFlow` in sheet mode
   there (I1) puts the link under the form as everywhere else. Never a sentence that names a control that is not on
   screen.
-* **DECISION D30: `-HQDebugCorruptSignIn` stays** beside the train's `-HQDebugRestoreFailure keychain-unreadable`.
+* **DECISION D30: `-InkBotDebugCorruptSignIn` stays** beside the train's `-InkBotDebugRestoreFailure keychain-unreadable`.
   The train's hook fakes the read's answer; this one really damages the item, which is the only way to see the sheet's
   sign-in save over it and the next launch come up clean (§5.16 acceptance 4 and 6).
 * **DECISION D31: rows are not reset to "todo".** This stream was built and reviewed before the revision; its rows
@@ -1454,7 +1454,7 @@ in O11, O12 and O19.
 
 **I3. Remove this stream's unreadable-sign-in copy** (D27): `App/SignIn/UnreadableSignIn.swift`,
 `OnboardingCopy.Unreadable`, `UnreadableSignInTests`' alert-side cases, the `[onboarding]` paragraph about
-`LaunchViewController` in `App/Debug/DebugHooks.swift`; keep the `-HQDebugCorruptSignIn` hook (D30). Rewrite
+`LaunchViewController` in `App/Debug/DebugHooks.swift`; keep the `-InkBotDebugCorruptSignIn` hook (D30). Rewrite
 `testO14_UnreadableSignIn` against the offline screen (§5.16 acceptance on the train).
 
 **I4. Device word.** `OnboardingCopy.device` becomes `DeviceWord.name` (delete the `sysctlbyname` reader);
@@ -1467,8 +1467,8 @@ helper as the form does (`NAT:App/SignIn/SignInView.swift:282-284`):
 
 | Line | Now |
 |---|---|
-| `App/Onboarding/ManualSetupView.swift:27`, `OnboardingKit.swift:167`, `:319`, `UpdateHermesView.swift:155` (status lines, the Update screen's phase) | `.animation(HQMotion.swiftUI(.smooth(duration: 0.2), fades: true), value: …)`: a 0.2 s cross-fade under Reduce Motion |
-| `App/Onboarding/OnboardingKit.swift:277` (the troubleshooting and "Show the message" disclosures) | `HQMotion.withAnimation(.smooth(duration: 0.25)) { open.toggle() }`: opens at once under Reduce Motion (it resizes) |
+| `App/Onboarding/ManualSetupView.swift:27`, `OnboardingKit.swift:167`, `:319`, `UpdateHermesView.swift:155` (status lines, the Update screen's phase) | `.animation(InkBotMotion.swiftUI(.smooth(duration: 0.2), fades: true), value: …)`: a 0.2 s cross-fade under Reduce Motion |
+| `App/Onboarding/OnboardingKit.swift:277` (the troubleshooting and "Show the message" disclosures) | `InkBotMotion.withAnimation(.smooth(duration: 0.25)) { open.toggle() }`: opens at once under Reduce Motion (it resizes) |
 
 The scan passes. Nobody has watched these with Reduce Motion on; the builder does (stress 40), and checks that the
 disclosure's chevron and content do not slide.
@@ -1477,7 +1477,7 @@ disclosure's chevron and content do not slide.
 on seven files (`SignInView`, `ManualSetupView`, `QuickSetupViews`, `OnboardingKit`, `WelcomeView`,
 `UpdateHermesView`, `WindowsViews`: 30 raw text-style calls). The train's own tool was run as its header says to
 after a merge (`python3 scripts/desktoplook-migrate.py`; it rewrote exactly those seven: `.font(.body)` →
-`.font(Font.hq(.body))` and so on). With the Desktop Look off each returns the font it replaced
+`.font(Font.inkBot(.body))` and so on). With the Desktop Look off each returns the font it replaced
 (`App/Theme/ThemeFonts.swift`), so the standard look is unchanged; with a skin on, the welcome, guide and Update
 screen now take its typeface like the rest of the app. The scan passes. To look at: one screenshot of the welcome
 and of Mac step 2 with a Desktop Look skin on (the launch arguments in `App/Debug/ThemeDebugHooks.swift`), and the largest-type
@@ -1501,8 +1501,8 @@ launch hand-over, the offline screen for the unreadable item and its sheet, the 
 ### 14.4 Stand-ins for the new checks
 
 * The offline screen and its sheet need no gateway to appear:
-  `xcrun simctl launch <SIM> <bundle id> -HQDebugRestoreFailure keychain-unavailable` (or `keychain-unreadable`,
-  or `-HQDebugCorruptSignIn YES` after a real sign-in). To sign in from the sheet:
+  `xcrun simctl launch <SIM> <bundle id> -InkBotDebugRestoreFailure keychain-unavailable` (or `keychain-unreadable`,
+  or `-InkBotDebugCorruptSignIn YES` after a real sign-in). To sign in from the sheet:
   `python3 scripts/fixtures/onboarding-gateway.py --port 9990 --credentials build/fixtures/onboarding-a.json`
   and, for the outdated path,
   `python3 scripts/fixtures/onboarding-gateway.py --port 9991 --label Beta --credentials build/fixtures/onboarding-b.json --release-date 2026.9.10`.
@@ -1586,7 +1586,7 @@ a footnote. The chooser behind Set It Up Myself had five long rows, two of them 
   Hermes gives up the address in it (`SignInAddress.pasted`).
 
 The web's build 240 has none of this. The parity tests still pin every other screen to the web's words; "where" is
-checked one way only (what it says is the web's; what it no longer says moved, as above). `-HQDebugGuideStep <step>`
+checked one way only (what it says is the web's; what it no longer says moved, as above). `-InkBotDebugGuideStep <step>`
 opens a first run on a guide screen for screenshots. Proof: `SimpleStartCopyTests`, `OnboardingFlowTests`
 (`helpLinkGoesToTheQuestionOrBackToTheMessage`), UI tests O01, O03, O09, O27.
 

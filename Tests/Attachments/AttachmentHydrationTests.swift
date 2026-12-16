@@ -5,7 +5,7 @@ import Testing
 
 // Acceptance checks 5–7 of docs/spec/1x-attachments.md §15.1: every history shape the attachments fixture seeds
 // (§14.2 rows 1–16) folds to the expected words and attachments; the display key matches the local bubble, the
-// in-flight prompt and the stored row; the HQT2 cache round-trips attachments and generated images.
+// in-flight prompt and the stored row; the InkBotT2 cache round-trips attachments and generated images.
 
 private func tinyPNG(_ w: Int, _ h: Int) -> Data {
     let format = UIGraphicsImageRendererFormat()
@@ -185,7 +185,7 @@ struct AttachmentHydrationTests {
         meta[localMessage.id] = local
         let entry = TranscriptEntry(messages: page.messages + [localMessage], meta: meta, savedAt: Date())
         let data = entry.encoded()
-        #expect(Array(data.prefix(4)) == Array("HQT7".utf8))
+        #expect(Array(data.prefix(4)) == Array("InkBotT7".utf8))
         #expect(!String(decoding: data, as: UTF8.self).contains("data:image"))
         let back = try TranscriptEntry.decode(data)
         #expect(back.meta["stored-row-105-user"]?.attachments == page.meta["stored-row-105-user"]?.attachments)
@@ -196,8 +196,8 @@ struct AttachmentHydrationTests {
         #expect(restored.first?.pixelWidth == 3024)
         let fox = try #require(page.messages.first { m in m.parts.contains { if case .tool(let c) = $0 { return c.id == "gen-fox" } else { return false } } })
         #expect(back.meta[fox.id]?.tools["gen-fox"]?.generatedImage?.source == "/fixture/media/fox.png")
-        // An HQT1/HQT2 file reads as a miss (a throw the cache turns into a fresh read), never a crash.
-        for magic in ["HQT1", "HQT2"] {
+        // An InkBotT1/InkBotT2 file reads as a miss (a throw the cache turns into a fresh read), never a crash.
+        for magic in ["InkBotT1", "InkBotT2"] {
             var old = data
             old.replaceSubrange(0..<4, with: Array(magic.utf8))
             #expect(throws: (any Error).self) { try TranscriptEntry.decode(old) }

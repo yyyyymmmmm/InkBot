@@ -19,9 +19,9 @@ enum TodoPriorityLook {
 
     static func color(_ priority: Int) -> Color? {
         switch priority {
-        case 1: return Color.hqRed
+        case 1: return Color.inkBotRed
         case 2: return Color(uiColor: amber)
-        case 3: return Color.hqTint
+        case 3: return Color.inkBotTint
         default: return nil
         }
     }
@@ -91,9 +91,9 @@ extension TodoSheetModel {
     func chooseFile() {
         guard let controller, !attaching else { return }
         #if DEBUG
-        // UI tests (`-HQPagesSeedFile brief.pdf`): the Files picker runs in another process, so Choose File hands over
+        // UI tests (`-InkBotPagesSeedFile brief.pdf`): the Files picker runs in another process, so Choose File hands over
         // a file made here instead (as Kanban's).
-        if let name = UserDefaults.standard.string(forKey: "HQPagesSeedFile"), !name.isEmpty {
+        if let name = UserDefaults.standard.string(forKey: "InkBotPagesSeedFile"), !name.isEmpty {
             let url = FileManager.default.temporaryDirectory.appending(path: "seed-" + UUID().uuidString)
             try? Data("A seeded file for the task.\n".utf8).write(to: url)
             attach(copy: url, name: name)
@@ -121,7 +121,7 @@ extension TodoSheetModel {
             guard let data else { PagesHaptics.error(); self.show(String(localized: "Couldn’t read that file.")); return }
             if await self.store.attachFile(self.taskID, name: name, data: data) {
                 PagesHaptics.success()
-                HQAnnounce.say(String(localized: "Added \(name)"))
+                InkBotAnnounce.say(String(localized: "Added \(name)"))
             } else {
                 PagesHaptics.error()
             }

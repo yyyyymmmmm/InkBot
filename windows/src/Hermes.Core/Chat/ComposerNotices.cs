@@ -27,7 +27,7 @@ public static class ComposerNotices
     public const string CopyTitle = "Copy";
     /// The ✕'s accessibility label.
     public const string CloseName = "Close";
-    /// `HQAnnounce.say` when the locked chat's New Chat opened nothing.
+    /// `InkBotAnnounce.say` when the locked chat's New Chat opened nothing.
     public const string NewChatFailed = "Couldn’t open a new chat.";
 
     /// `ChatNoticeCard.Content.title(_:)`: the problem card's primary button.

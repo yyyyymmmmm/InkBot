@@ -1267,8 +1267,8 @@ struct OCSkillsMark: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hqSystem(.caption2, design: .monospaced))
-            .foregroundStyle(tone == .neutral ? Color.hqLabel2 : tone.color)
+            .font(Font.inkBotSystem(.caption2, design: .monospaced))
+            .foregroundStyle(tone == .neutral ? Color.inkBotLabel2 : tone.color)
             .padding(.horizontal, dp(6))
             .padding(.vertical, dp(1))
             .background(tone == .neutral ? OCColor.inset : tone.color.opacity(0.12),
@@ -1283,7 +1283,7 @@ struct OCSkillsLoading: View {
     var body: some View {
         HStack(spacing: dp(10)) {
             ProgressView()
-            Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, dp(24))
@@ -1301,7 +1301,7 @@ struct OCSkillsWarnLine: View {
             Image(systemName: systemImage).accessibilityHidden(true)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
-        .font(Font.hq(.footnote))
+        .font(Font.inkBot(.footnote))
         .foregroundStyle(tone.color)
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(10))
@@ -1329,7 +1329,7 @@ struct OCSkillsEditor: View {
     var body: some View {
         TextEditor(text: $text)
             .font(OCLook.mono)
-            .foregroundStyle(Color.hqLabel)
+            .foregroundStyle(Color.inkBotLabel)
             .scrollContentBackground(.hidden)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -1365,12 +1365,12 @@ struct OCHubFilterChip: View {
                     Text(count.formatted()).monospacedDigit().foregroundStyle(countInk(look))
                 }
             }
-            .font(Font.hq(.caption, weight: chosen ? .semibold : .regular))
+            .font(Font.inkBot(.caption, weight: chosen ? .semibold : .regular))
             .foregroundStyle(ink(look))
             .padding(.horizontal, dp(10))
             .frame(minHeight: dp(DeviceWord.isMac ? 24 : 30))
             .background(fill(look), in: shape)
-            .overlay { if look { shape.stroke(chosen ? OCColor.accent : OCColor.edge, lineWidth: HQShape.hairline) } }
+            .overlay { if look { shape.stroke(chosen ? OCColor.accent : OCColor.edge, lineWidth: InkBotShape.hairline) } }
             // The chip keeps its drawn height; a finger gets the full 44 points.
             .frame(minHeight: DeviceWord.isMac ? nil : dp(44))
             .contentShape(Rectangle())
@@ -1381,14 +1381,14 @@ struct OCHubFilterChip: View {
     }
 
     private func ink(_ look: Bool) -> Color {
-        if look { return chosen ? Color.hqLabel : Color.hqLabel2 }
-        return chosen ? OCColor.accentText : Color.hqLabel
+        if look { return chosen ? Color.inkBotLabel : Color.inkBotLabel2 }
+        return chosen ? OCColor.accentText : Color.inkBotLabel
     }
 
     private func countInk(_ look: Bool) -> Color {
-        let quieter = HQAlpha.secondary
-        if chosen { return look ? Color.hqLabel2 : OCColor.accentText.opacity(quieter) }
-        return look ? Color.hqLabel3 : Color.hqLabel2
+        let quieter = InkBotAlpha.secondary
+        if chosen { return look ? Color.inkBotLabel2 : OCColor.accentText.opacity(quieter) }
+        return look ? Color.inkBotLabel3 : Color.inkBotLabel2
     }
 
     private func fill(_ look: Bool) -> Color {
@@ -1600,7 +1600,7 @@ struct OpenClawSkillsView: View {
                 .ocButton(.ghost)
                 .accessibilityIdentifier("openclaw.skills.return")
                 Text(model.tab == .library ? String(localized: "Skill Library") : String(localized: "Tools"))
-                    .font(Font.hq(.headline))
+                    .font(Font.inkBot(.headline))
                     .accessibilityAddTraits(.isHeader)
             }
             if model.tab == .library {
@@ -1763,23 +1763,23 @@ private struct OCSkillsInstalledCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(skill.displayTitle)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2)
                     Text(skill.purpose.isEmpty ? skill.sourceTitle : skill.purpose)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                     HStack(spacing: dp(6)) {
                         OCDot(skill.isReady ? .ok : (skill.enabled ? .warn : .neutral))
                         Text((skill.enabled && !skill.eligible ? skill.missingWord : nil) ?? skill.stateWord)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.forward").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+                Image(systemName: "chevron.forward").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
             }
             .padding(dp(14))
             .contentShape(Rectangle())
@@ -1874,29 +1874,29 @@ private struct OCSkillsHubCard: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: dp(4)) {
                         Text(item.displayName)
-                            .font(Font.hq(.body, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.body, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(2)
                         Text(source)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.forward")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                 }
                 if !item.summary.isEmpty {
                     Text(item.summary)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(3)
                 }
                 if item.trustState == "not-scanned-by-clawhub" {
                     Label("Not scanned by ClawHub — review carefully before installing.", systemImage: "exclamationmark.shield")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqOrange)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotOrange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -2025,10 +2025,10 @@ private struct OCSkillsLibraryCard: View {
                 SkillIcon(name: entry.slug, category: nil, size: 34).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(1)) {
                     Text(entry.slug)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
-                    Text(source).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    Text(source).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if canPin {
@@ -2042,8 +2042,8 @@ private struct OCSkillsLibraryCard: View {
             }
             if !entry.description.isEmpty {
                 Text(entry.description)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
@@ -2158,7 +2158,7 @@ private struct OCSkillsToolsSection: View {
     private func toggle(_ key: String) {
         var next = open
         if next.contains(key) { next.remove(key) } else { next.insert(key) }
-        if HQMotion.reduced { open = next } else { withAnimation(.easeOut(duration: HQMotion.fade)) { open = next } }
+        if InkBotMotion.reduced { open = next } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { open = next } }
     }
 
     @ViewBuilder private var top: some View {
@@ -2223,8 +2223,8 @@ private struct OCSkillsToolCard: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                 Text(tool.label)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if tool.deniedBySession { OCSkillsMark(text: "DENIED", tone: .bad) }
@@ -2232,18 +2232,18 @@ private struct OCSkillsToolCard: View {
                 if tool.optional { OCSkillsMark(text: String(localized: "opt")) }
                 if tool.hasDetails {
                     Image(systemName: isOpen ? "chevron.up" : "chevron.down")
-                        .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                        .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
                 }
             }
             if !tool.description.isEmpty {
                 Text(tool.description)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(isOpen || !tool.hasDetails ? nil : 2)
                     .multilineTextAlignment(.leading)
             }
             if !tool.summary.isEmpty {
-                Text(tool.summary).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(tool.summary).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.leading)
             }
             if isOpen && tool.hasDetails { more }
@@ -2257,15 +2257,15 @@ private struct OCSkillsToolCard: View {
     @ViewBuilder private var more: some View {
         if let full = tool.fullDescription, full != tool.description {
             Text(full)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
         ForEach(tool.parameters) { param in
             Text("• \(param.name)\(param.required ? "*" : "")\(param.type.map { " (\($0))" } ?? "")\(param.description.map { ": \($0)" } ?? "")")
-                .font(Font.hqSystem(.caption2, design: .monospaced))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }

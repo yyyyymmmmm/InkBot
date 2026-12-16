@@ -66,7 +66,7 @@ class ScreenTestCase: XCTestCase {
         var args = arguments + ["-dispatch.notifications.asked", "YES"]
         var env = ["HQN_UI_SCREEN": "1"]
         if reset {
-            args += ["-HQDebugResetAccounts", "YES"]
+            args += ["-InkBotDebugResetAccounts", "YES"]
             env["HQN_SIGNIN_URL"] = account.url
             env["HQN_SIGNIN_USERNAME"] = account.username
             env["HQN_SIGNIN_PASSWORD"] = account.password
@@ -890,7 +890,7 @@ final class ScreenEndToEndTests: ScreenTestCase {
         takeOver()
         pause(0.5)
         app.terminate()
-        launch(reset: false, arguments: ["-HQScreenHoldAge", "90000"])
+        launch(reset: false, arguments: ["-InkBotScreenHoldAge", "90000"])
         openScreen()
         waitLive()
         pause(1)
@@ -1625,7 +1625,7 @@ final class ScreenEndToEndTests: ScreenTestCase {
         XCTAssertFalse(((command.value as? String) ?? "").isEmpty, "the command is shown")
         shot("screen-missing")
         app.buttons["screen.copy"].tap()
-        // The app's one "Copied" toast (HQToast.copied).
+        // The app's one "Copied" toast (InkBotToast.copied).
         XCTAssertTrue(el("toast.copied").waitForExistence(timeout: 4), "Copied shows")
         // Check Again asks the gateway once more; with the packages still missing the page stays.
         let asked = int(ledger()["status_calls"])
@@ -1638,11 +1638,11 @@ final class ScreenEndToEndTests: ScreenTestCase {
         XCTAssertEqual(int(ledger()["forbidden_calls"]), 0, "the app never installs anything itself")
     }
 
-    /// A Hermes Cloud agent (the fixture passes for one with -HQDebugCloudHost): Nous picks its image, so a missing screen
+    /// A Hermes Cloud agent (the fixture passes for one with -InkBotDebugCloudHost): Nous picks its image, so a missing screen
     /// offers the agent's size instead of an install command, and an old release says Nous updates it.
     @MainActor func test19b_cloudAgentScreenNotIncluded() throws {
         ctl(["mode": "not-installed"])
-        launch(arguments: ["-HQDebugCloudHost", "YES"])
+        launch(arguments: ["-InkBotDebugCloudHost", "YES"])
         openScreen()
         XCTAssertTrue(el("screen.cloud-missing.title").waitForExistence(timeout: 10))
         XCTAssertEqual(text("screen.cloud-missing.title"), "Screen Isn’t Included")

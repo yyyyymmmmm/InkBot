@@ -1,6 +1,6 @@
 // What the transcript shows while it has no rows (spec 06 §4.2, spec 03 §4.7):
 // - loading: a skeleton at the bottom of the transcript — one trailing 56 %-wide, 48 pt bubble and three leading 16 pt
-//   lines in the one placeholder (`HQSkeleton`: its fill and its light; never a spinner on white);
+//   lines in the one placeholder (`InkBotSkeleton`: its fill and its light; never a spinner on white);
 // - failed: the reason and Retry (the composer stays);
 // - empty: bot identity, starter suggestions, Bot Info and optional inline chat naming.
 
@@ -61,15 +61,15 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
     var topClearance: CGFloat = 0 { didSet { if topClearance != oldValue { setNeedsLayout() } } }
     private let roleLabel = UILabel()
     private var starterList: ChatStartersView?
-    private let infoButton = UIButton(configuration: .tinted()).hqPad()
-    private let nameButton = UIButton(configuration: .plain()).hqPad()
+    private let infoButton = UIButton(configuration: .tinted()).inkBotPad()
+    private let nameButton = UIButton(configuration: .plain()).inkBotPad()
     private let nameEditor = UIView()
     private let nameField = UITextField()
     private let nameSaveButton = UIButton(type: .system)
     private let nameCancelButton = UIButton(type: .system)
     private var isCommittingName = false
 
-    private let skeleton = HQSkeletonView()
+    private let skeleton = InkBotSkeletonView()
     private lazy var bubble = skeleton.addBar()
     private var lines: [UIView] = []
     private let stack = UIStackView()
@@ -81,7 +81,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
     private let startGreeting = UILabel()
     #endif
     private let bodyLabel = UILabel()
-    private let retryButton = UIButton(configuration: .hqPush()).hqPad()
+    private let retryButton = UIButton(configuration: .inkBotPush()).inkBotPad()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -105,18 +105,18 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         addSubview(stack)
         head.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([head.widthAnchor.constraint(equalToConstant: dp(80)), head.heightAnchor.constraint(equalToConstant: dp(80))])
-        titleLabel.font = HQFont.preferred(.title2)
+        titleLabel.font = InkBotFont.preferred(.title2)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = ChatPalette.label
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 0
         titleLabel.accessibilityIdentifier = "chat.intro.title"
-        bodyLabel.font = HQFont.preferred(.subheadline)
+        bodyLabel.font = InkBotFont.preferred(.subheadline)
         bodyLabel.adjustsFontForContentSizeCategory = true
         bodyLabel.textColor = ChatPalette.label2
         bodyLabel.textAlignment = .center
         bodyLabel.numberOfLines = 0
-        var retry = UIButton.Configuration.hqPush()
+        var retry = UIButton.Configuration.inkBotPush()
         retry.title = String(localized: "Try Again")
         retry.image = UIImage(systemName: "arrow.clockwise")
         retry.imagePadding = 6
@@ -124,7 +124,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         retryButton.accessibilityIdentifier = "chat.retry-open"
         retryButton.addAction(UIAction { [weak self] _ in self?.onRetry?() }, for: .touchUpInside)
         // [talk] The role under the name and Bot Info under the text.
-        roleLabel.font = HQFont.preferred(.subheadline)
+        roleLabel.font = InkBotFont.preferred(.subheadline)
         roleLabel.adjustsFontForContentSizeCategory = true
         roleLabel.textColor = ChatPalette.label2
         roleLabel.textAlignment = .center
@@ -142,7 +142,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
             config.contentInsets = NSDirectionalEdgeInsets(top: dp(10), leading: dp(20), bottom: dp(10), trailing: dp(20))
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var outgoing = incoming
-                outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .semibold))
+                outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .semibold))
                 return outgoing
             }
             infoButton.configuration = config
@@ -161,7 +161,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         name.contentInsets = NSDirectionalEdgeInsets(top: dp(10), leading: dp(14), bottom: dp(10), trailing: dp(14))
         name.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
-            outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .medium))
+            outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .medium))
             return outgoing
         }
         nameButton.configuration = name
@@ -184,7 +184,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
 
         nameField.translatesAutoresizingMaskIntoConstraints = false
         nameField.placeholder = String(localized: "Chat Name")
-        nameField.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .regular))
+        nameField.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .regular))
         nameField.adjustsFontForContentSizeCategory = true
         nameField.textColor = ChatPalette.label
         nameField.tintColor = ChatPalette.caret
@@ -315,7 +315,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         guard case .empty(_, _, _, let intro) = mode, intro.name, nameEditor.isHidden else { return }
         nameField.text = ""
         updateNameSaveState()
-        let animate = window != nil && !HQMotion.reduced
+        let animate = window != nil && !InkBotMotion.reduced
         let show = {
             self.nameButton.isHidden = true
             self.nameEditor.isHidden = false
@@ -417,9 +417,9 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         case .failed(let reason):
             head.isHidden = true
             titleLabel.text = String(localized: "Couldn’t Load This Chat")
-            titleLabel.font = HQFont.preferred(.title2)
+            titleLabel.font = InkBotFont.preferred(.title2)
             bodyLabel.text = reason
-            bodyLabel.font = HQFont.preferred(.subheadline)
+            bodyLabel.font = InkBotFont.preferred(.subheadline)
             bodyLabel.numberOfLines = 0
             retryButton.isHidden = false
             roleLabel.isHidden = true
@@ -448,7 +448,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
                 titleLabel.text = name
             }
             // The bot's name in Title 2.
-            titleLabel.font = HQFont.preferred(.title2)
+            titleLabel.font = InkBotFont.preferred(.title2)
             botButton.isHidden = !switches
             botButton.accessibilityLabel = name
             botButton.menu = switches ? UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
@@ -458,9 +458,9 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
             #if targetEnvironment(macCatalyst)
             // Keep the picker in place while the draft is edited and its suggestions are gone.
             if intro.start && (!intro.starters.isEmpty || intro.hasDraft) {
-                startGreeting.font = HQFont.preferred(.largeTitle).pagesWeight(.semibold)
+                startGreeting.font = InkBotFont.preferred(.largeTitle).pagesWeight(.semibold)
                 startGreeting.isHidden = false
-                titleLabel.font = HQFont.preferred(.callout).pagesWeight(.medium)
+                titleLabel.font = InkBotFont.preferred(.callout).pagesWeight(.medium)
             }
             #endif
             // Bot identity and starter suggestions.
@@ -469,12 +469,12 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
             roleLabel.isHidden = lines.role == nil
             bodyLabel.text = lines.about ?? String(localized: "No messages yet. Say hello.")
             bodyLabel.isHidden = lines.about == nil && (intro.start || intro.hasDraft || !intro.starters.isEmpty)
-            bodyLabel.font = HQFont.preferred(lines.about == nil ? .subheadline : .footnote)
+            bodyLabel.font = InkBotFont.preferred(lines.about == nil ? .subheadline : .footnote)
             bodyLabel.numberOfLines = lines.about == nil ? 0 : 4
             stack.setCustomSpacing(lines.role == nil ? 10 : 4, after: titleLabel)
             if !intro.starters.isEmpty, !intro.start {
                 titleLabel.text = String(localized: "Where should we start?")
-                titleLabel.font = HQFont.preferred(.title2).pagesWeight(.semibold)
+                titleLabel.font = InkBotFont.preferred(.title2).pagesWeight(.semibold)
                 roleLabel.text = identityInHeader ? lines.role : [name, lines.role].compactMap { $0 }.joined(separator: " · ")
                 roleLabel.isHidden = identityInHeader && lines.role == nil
                 stack.setCustomSpacing(dp(4), after: titleLabel)

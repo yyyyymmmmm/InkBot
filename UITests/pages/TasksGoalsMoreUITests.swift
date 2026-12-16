@@ -21,7 +21,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalsShelf() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        let arguments = Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"]
+        let arguments = Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"]
         app = launchSignedIn(arguments)
         let name = Self.lookName
         let heading = goalShelfHeading()
@@ -115,7 +115,7 @@ extension PagesTests {
     /// The shelf's cards stack at the accessibility text sizes, two at most, then "All 3 ›".
     @MainActor func testTasks_GoalsShelfLargestText() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + Self.largestText + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + Self.largestText + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         XCTAssertTrue(goalShelfHeading().waitForExistence(timeout: 20))
         openGoalShelf()
         let testers = shelfCard("1,000 public testers"), tenK = shelfCard("Run a 10K")
@@ -133,7 +133,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalMarks() throws {
         try account.control("/__fixture/tasks-mode", ["lists": true, "goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         XCTAssertTrue(goalShelfHeading().waitForExistence(timeout: 20))
         openGoalShelf()
@@ -218,7 +218,7 @@ extension PagesTests {
 
     /// An add-on that keeps no goals (the stand-in gateway's plain mode): no shelf, no heading, no mark.
     @MainActor func testTasks_GoalMarksNeedGoals() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let cleaning = app.cells["task-row-Pick up dry cleaning"].firstMatch
         XCTAssertTrue(cleaning.waitForExistence(timeout: 20))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
@@ -236,7 +236,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalsSearch() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         XCTAssertTrue(goalShelfHeading().waitForExistence(timeout: 20))
         // "launch": the goal whose why says it, then the tasks under its "Launch week" milestone.
@@ -278,7 +278,7 @@ extension PagesTests {
     /// Update is a small sheet over the keyboard, as tall as its content.
     @MainActor func testTasks_GoalUpdateSheet() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers"])
         let update = app.buttons["goal.update"].firstMatch
         XCTAssertTrue(update.waitForExistence(timeout: 20))
         update.tap()
@@ -311,7 +311,7 @@ extension PagesTests {
     /// A card dragged to a new place among the active goals; the order survives a relaunch.
     @MainActor func testTasks_GoalsReorder() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        let arguments = Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesTasksView", "goals"]
+        let arguments = Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesTasksView", "goals"]
         app = launchSignedIn(arguments)
         let testers = app.cells["goal-cell-1,000 public testers"].firstMatch, trip = app.cells["goal-cell-Family trip to the coast"].firstMatch
         XCTAssertTrue(testers.waitForExistence(timeout: 20) && trip.exists)
@@ -339,7 +339,7 @@ extension PagesTests {
     /// Delete Goal… asks first; its tasks stay in Tasks, with no goal row.
     @MainActor func testTasks_GoalDelete() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesTasksView", "goals"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesTasksView", "goals"])
         let card = app.cells["goal-cell-Run a 10K"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         card.press(forDuration: 0.9)
@@ -369,7 +369,7 @@ extension PagesTests {
     /// Let It Go keeps the goal under Let Go; Make Active Again brings it back.
     @MainActor func testTasks_GoalLetGoAndBack() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesTasksView", "goals"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesTasksView", "goals"])
         let card = app.cells["goal-cell-Family trip to the coast"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         card.press(forDuration: 0.9)
@@ -405,7 +405,7 @@ extension PagesTests {
     /// A milestone's menu: Rename…, Set Date…, Move Up, Delete Milestone… (its tasks stay in the goal).
     @MainActor func testTasks_GoalMilestoneMenu() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Run a 10K"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Run a 10K"])
         let fiveMiles = app.descendants(matching: .any)["goal.milestone.Run 5 miles"].firstMatch
         XCTAssertTrue(fiveMiles.waitForExistence(timeout: 20))
         let patches = { self.requests().filter { $0.method == "PATCH" && $0.path.hasSuffix("/goals/g_10k") && $0.body?["milestones"] != nil } }
@@ -472,7 +472,7 @@ extension PagesTests {
     /// The number's menu: Edit Number… (unit, from, to) and Remove Number (asks first).
     @MainActor func testTasks_GoalNumberMenu() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers"])
         let number = app.buttons["goal.number"].firstMatch
         XCTAssertTrue(number.waitForExistence(timeout: 20))
         XCTAssertTrue(number.label.contains("340 of 1,000 testers"), number.label)
@@ -512,7 +512,7 @@ extension PagesTests {
     /// No goals at all: what a goal is, in two lines, with New Goal; no shelf on Today.
     @MainActor func testTasks_GoalsEmpty() throws {
         try account.control("/__fixture/tasks-mode", ["goals": "empty"])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let pill = app.buttons["tasks.view.goals"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 20), "the add-on keeps goals: the pill is there")
         XCTAssertTrue(app.cells["task-row-Pick up dry cleaning"].firstMatch.waitForExistence(timeout: 10))
@@ -533,7 +533,7 @@ extension PagesTests {
     /// overlapping. Also run on the iPad (`testTasks_GoalsOnIPad` names the iPad's shots).
     @MainActor func testTasks_GoalsLargestText() throws {
         try account.control("/__fixture/tasks-mode", ["goals": true])
-        app = launchSignedIn(Self.look + Self.largestText + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesTasksView", "goals"])
+        app = launchSignedIn(Self.look + Self.largestText + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesTasksView", "goals"])
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "-ipad" : ""
         let testers = app.cells["goal-cell-1,000 public testers"].firstMatch
         XCTAssertTrue(testers.waitForExistence(timeout: 20))
@@ -575,7 +575,7 @@ extension PagesTests {
     @MainActor func testTasks_GoalsOnIPad() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Runs on the iPad simulator.") }
         try account.control("/__fixture/tasks-mode", ["lists": true, "goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let window = app.windows.firstMatch.frame
         XCTAssertTrue(goalShelfHeading().waitForExistence(timeout: 20))
         openGoalShelf()

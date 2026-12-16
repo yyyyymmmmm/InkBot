@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace InkBot.Services;
 
-/// [WIN-CHAT-HERE-PROOF] The walk for File › New Chat Here (Ctrl+Alt+N, the Mac's ⌥⌘N: KeyCommands.swift `hqNewChatHere`,
+/// [WIN-CHAT-HERE-PROOF] The walk for File › New Chat Here (Ctrl+Alt+N, the Mac's ⌥⌘N: KeyCommands.swift `inkBotNewChatHere`,
 /// SessionsOrganizer.swift `newChat(like:)`) on the sessions stand-in (ci/fixtures/sessions-gateway.py). It goes through
 /// the shell's own command (ShellPage.NewChatHere, the method Ctrl+Alt+N's accelerator calls), never through injected
 /// keys, so it proves the route from the open chat to the gateway, not the key itself (ChatKeysTests and the shortcuts

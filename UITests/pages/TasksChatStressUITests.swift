@@ -106,7 +106,7 @@ extension PagesTests {
         let reply = stressReply("six")
         try finishTurn(matching: ask, asked: ask, reply: reply)
         app = XCUIApplication()
-        app.launchArguments = ["-HQPagesHUDSeconds", "6"] + Self.look
+        app.launchArguments = ["-InkBotPagesHUDSeconds", "6"] + Self.look
         openContractChatLink()
         _ = app.wait(for: .runningForeground, timeout: 15)
         assertLandsOnReply(reply, asked: ask, name: "stress-6-cold", timeout: 30)
@@ -116,7 +116,7 @@ extension PagesTests {
 
     /// A task's alert tapped while New Task holds typed words: it asks before the sheet goes (it closed it silently).
     @MainActor func testTasksStress_7_TaskAlertAsksBeforeUnsavedEdits() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "the Tasks page")
         plus.tap()
@@ -143,7 +143,7 @@ extension PagesTests {
     /// is read (it opened a bare page, no conversation, and stayed one).
     @MainActor func testTasksStress_8_TaskAlertBeforeTheListComes() throws {
         for _ in 0..<3 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/hermes-hq-push/tasks", "delay": 5]) }
-        app = launchSignedIn(Self.look + ["-HQDebugResetAccounts", "YES"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugResetAccounts", "YES"])
         debugAlert("task/t_contract")
         let chat = app.tables["chat.table"].firstMatch
         let opened = waitUntil(30) { chat.exists && self.app.buttons["task.check"].firstMatch.exists }
@@ -156,7 +156,7 @@ extension PagesTests {
     /// A reply's alert, its bot named, for a task chat this phone's list doesn't know yet (made on another device after
     /// the list was read): the task opens (it opened the chat bare in Sessions).
     @MainActor func testTasksStress_9_ReplyAlertForAChatTheListDoesNotKnow() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         XCTAssertTrue(app.cells["task-row-Follow up with Ivy on the contract"].firstMatch.waitForExistence(timeout: 20), "the list is read")
         tab("Bots")
         let moved = "20261119_100000_tcsam02"
@@ -175,8 +175,8 @@ extension PagesTests {
     /// so its reply's alert opens the task (it opened the chat bare: the gateway's `chat: null` hid the link).
     @MainActor func testTasksStress_10_ChatLinkSaveFailed() throws {
         try account.control("/__fixture/fail", ["method": "PATCH", "path": "/api/plugins/hermes-hq-push/tasks/t_passport", "status": 500, "count": 5])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Renew passport",
-                                          "-HQDebugResetTaskChats", "YES"])   // a run before left its unsaved link
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Renew passport",
+                                          "-InkBotDebugResetTaskChats", "YES"])   // a run before left its unsaved link
         let message = app.buttons["task.message"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20), "the task opens with its message box")
         message.tap()
@@ -242,8 +242,8 @@ extension PagesTests {
     }
 
     @MainActor private func openContractAndSend(_ words: String) {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenTask", "Follow up with Ivy on the contract"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenTask", "Follow up with Ivy on the contract"])
         let message = app.buttons["task.message"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20), "the task opens with its message box")
         message.tap()

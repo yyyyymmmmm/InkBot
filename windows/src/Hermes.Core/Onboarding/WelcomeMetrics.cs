@@ -16,7 +16,7 @@ public readonly record struct WelcomeMetrics(double Title, double Body, double D
     public static WelcomeMetrics For(double textScale, bool desktop, int uiPercent = 100)
     {
         var s = double.IsFinite(textScale) && textScale > 0 ? textScale : 1;
-        // Shipping HQFont.preferred: apply the look's Mac base and the retained percentage BEFORE rounding
+        // Shipping InkBotFont.preferred: apply the look's Mac base and the retained percentage BEFORE rounding
         // the role to a half UIKit point. Windows applies its own accessibility text scaling to these fonts.
         var app = uiPercent / 100.0;
         var factor = app * (desktop ? 1.3 : 1.15);

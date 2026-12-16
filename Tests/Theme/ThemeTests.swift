@@ -269,11 +269,11 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             return String(format: "%02X%02X%02X/%.2f", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()), a)
         }
-        #expect(hex(HQPalette.page, light) == "FFFFFF/1.00" && hex(HQPalette.page, dark) == "000000/1.00")
-        #expect(hex(HQPalette.tint, light) == "005AC8/1.00" && hex(ChatPalette.tint, dark) == "70B6FF/1.00")
+        #expect(hex(InkBotPalette.page, light) == "FFFFFF/1.00" && hex(InkBotPalette.page, dark) == "000000/1.00")
+        #expect(hex(InkBotPalette.tint, light) == "005AC8/1.00" && hex(ChatPalette.tint, dark) == "70B6FF/1.00")
         #expect(hex(ChatPalette.meBubble, dark) == "303034/1.00" && hex(ChatPalette.botBubble, light) == "F5F5F7/1.00")
-        #expect(hex(HQPalette.label, light) == "19191C/1.00")
-        #expect(hex(HQPalette.label2, light) == hex(ThemeTable.current.light.label2.uiColor, light))
+        #expect(hex(InkBotPalette.label, light) == "19191C/1.00")
+        #expect(hex(InkBotPalette.label2, light) == hex(ThemeTable.current.light.label2.uiColor, light))
     }
 
     @MainActor @Test func fontsAndShapesAreTheSystemsWithTheLookOff() {
@@ -289,17 +289,17 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for size in sizes {
             let traits = UITraitCollection(preferredContentSizeCategory: size)
             for style in styles {
-                #expect(HQFont.preferred(style, compatibleWith: traits) == UIFont.preferredFont(forTextStyle: style, compatibleWith: traits))
+                #expect(InkBotFont.preferred(style, compatibleWith: traits) == UIFont.preferredFont(forTextStyle: style, compatibleWith: traits))
             }
         }
-        #expect(HQFont.system(ofSize: 13, weight: .medium) == UIFont.systemFont(ofSize: 13, weight: .medium))
-        #expect(HQFont.system(ofSize: 17) == UIFont.systemFont(ofSize: 17))
-        #expect(HQFont.mono(ofSize: 12) == UIFont.monospacedSystemFont(ofSize: 12, weight: .regular))
-        #expect(HQFont.monoDigit(ofSize: 12, weight: .semibold) == UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold))
-        #expect(HQFont.scaled(36) == 36)
+        #expect(InkBotFont.system(ofSize: 13, weight: .medium) == UIFont.systemFont(ofSize: 13, weight: .medium))
+        #expect(InkBotFont.system(ofSize: 17) == UIFont.systemFont(ofSize: 17))
+        #expect(InkBotFont.mono(ofSize: 12) == UIFont.monospacedSystemFont(ofSize: 12, weight: .regular))
+        #expect(InkBotFont.monoDigit(ofSize: 12, weight: .semibold) == UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold))
+        #expect(InkBotFont.scaled(36) == 36)
         #expect(ChatMetrics.bubbleRadius == 18 && ChatMetrics.codeRadius == 10)
         #expect(ChatMetrics.insetCardRadius == 14 && ChatMetrics.fieldRadius == 18)
-        #expect(HQShape.gutter(16) == 16 && HQShape.radius(14, .card) == 14)
+        #expect(InkBotShape.gutter(16) == 16 && InkBotShape.radius(14, .card) == 14)
         #expect(ThemeTable.layoutTag == "", "layout cache keys are what they always were")
     }
 }
@@ -717,18 +717,18 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let large = UITraitCollection(preferredContentSizeCategory: .large)
         let huge = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
         let on150 = ThemeState(skinID: "featherBlue", desktopLook: true, highContrast: false, uiScalePercent: 150)
-        #expect(abs(HQFont.factor(large, state: on150) - 1.5) < 0.001)
-        #expect(HQFont.factor(huge, state: on150) <= HQFont.ratioCap + 0.001, "never past iOS's own largest text")
-        #expect(HQFont.factor(huge, state: on150) >= HQFont.dynamicRatio(huge) - 0.001, "and never smaller than Dynamic Type alone")
+        #expect(abs(InkBotFont.factor(large, state: on150) - 1.5) < 0.001)
+        #expect(InkBotFont.factor(huge, state: on150) <= InkBotFont.ratioCap + 0.001, "never past iOS's own largest text")
+        #expect(InkBotFont.factor(huge, state: on150) >= InkBotFont.dynamicRatio(huge) - 0.001, "and never smaller than Dynamic Type alone")
         // [density] The iOS look takes UI Scale over iOS's own text size, capped at iOS's largest the same way.
         let off = ThemeState(skinID: "featherBlue", desktopLook: false, highContrast: false, uiScalePercent: 150)
-        #expect(abs(HQFont.iosFactor(large, state: off) - 1.5) < 0.001)
-        #expect(HQFont.dynamicRatio(huge) * HQFont.iosFactor(huge, state: off) <= HQFont.ratioCap + 0.001, "never past iOS's own largest text")
-        #expect(HQFont.iosFactor(huge, state: off) >= 1, "and never under it")
+        #expect(abs(InkBotFont.iosFactor(large, state: off) - 1.5) < 0.001)
+        #expect(InkBotFont.dynamicRatio(huge) * InkBotFont.iosFactor(huge, state: off) <= InkBotFont.ratioCap + 0.001, "never past iOS's own largest text")
+        #expect(InkBotFont.iosFactor(huge, state: off) >= 1, "and never under it")
         let small = ThemeState(skinID: "featherBlue", desktopLook: false, highContrast: false, uiScalePercent: 90)
-        #expect(abs(HQFont.iosFactor(huge, state: small) - 0.9) < 0.001, "smaller is never capped")
-        #expect(HQFont.desktopSpec(.body).size == 15 && HQFont.desktopSpec(.headline).weight == .semibold)
-        #expect(HQFont.desktopSpec(.footnote).size == 12.5 && HQFont.desktopSpec(.largeTitle).size == 22)
+        #expect(abs(InkBotFont.iosFactor(huge, state: small) - 0.9) < 0.001, "smaller is never capped")
+        #expect(InkBotFont.desktopSpec(.body).size == 15 && InkBotFont.desktopSpec(.headline).weight == .semibold)
+        #expect(InkBotFont.desktopSpec(.footnote).size == 12.5 && InkBotFont.desktopSpec(.largeTitle).size == 22)
     }
 }
 
@@ -753,7 +753,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
             guard file.pathExtension == "swift", !file.path.contains("/App/Theme/"),
-                  !file.path.hasSuffix("/App/Kit/Accessibility/HQFont.swift") else { continue }   // the factory's accessibility half
+                  !file.path.hasSuffix("/App/Kit/Accessibility/InkBotFont.swift") else { continue }   // the factory's accessibility half
             let text = try String(contentsOf: file, encoding: .utf8)
             let range = NSRange(text.startIndex..., in: text)
             if patterns.contains(where: { $0.firstMatch(in: text, range: range) != nil }) { offenders.append(file.lastPathComponent) }
@@ -762,7 +762,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 
     /// [glass] Owner 2026-10-30, more Liquid Glass: SwiftUI glass and glass button configurations go through the
-    /// helpers in App/Theme/DesktopLayout.swift (`hqGlassEffect`, `hqGlassButtonStyle`, `UIButton.Configuration.hqGlass`),
+    /// helpers in App/Theme/DesktopLayout.swift (`inkBotGlassEffect`, `inkBotGlassButtonStyle`, `UIButton.Configuration.inkBotGlass`),
     /// because nothing flattens them in the Desktop Look afterwards (UIKit glass panels are flattened by ThemeChrome).
     /// The photo viewer's "Showing a Preview" caption stayed glass in the look this way. A line that needs the raw
     /// call for something other than drawing says why with "glass-ok".
@@ -784,13 +784,13 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 }
             }
         }
-        #expect(offenders.isEmpty, "use the hqGlass helpers: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "use the inkBotGlass helpers: \(offenders.joined(separator: ", "))")
     }
 
     /// [desktop-segments] Owner 2026-11-05 (Marketplace): SwiftUI's segmented Picker draws iOS 26's glass pill over the
-    /// Desktop Look's strip images, so a page's segmented choice goes through `HQSegmentedPicker` (or shows
+    /// Desktop Look's strip images, so a page's segmented choice goes through `InkBotSegmentedPicker` (or shows
     /// `DesktopSegmentStrip` itself in the look). A raw one that is never on screen in the look says so with "segments-ok".
-    /// [segments] 2026-12-05: a UIKit one is `HQSegmentedControl`, not a raw `UISegmentedControl`.
+    /// [segments] 2026-12-05: a UIKit one is `InkBotSegmentedControl`, not a raw `UISegmentedControl`.
     @Test func segmentedPickersGoThroughTheLooksStrip() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("App")
@@ -805,48 +805,48 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 offenders.append("\(file.lastPathComponent):\(number + 1)")
             }
         }
-        #expect(offenders.isEmpty, "use HQSegmentedPicker: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "use InkBotSegmentedPicker: \(offenders.joined(separator: ", "))")
     }
 
-    /// Spec 06 §8 rule 0 (owner 2026-10-30, "use Liquid Glass when possible"): a sheet's page is `HQPalette.sheetPage`
+    /// Spec 06 §8 rule 0 (owner 2026-10-30, "use Liquid Glass when possible"): a sheet's page is `InkBotPalette.sheetPage`
     /// (clear on half-height glass, the grouped page everywhere else). In a file that presents a sheet, painting the
-    /// solid grouped page or calling `hqOpaqueGroupedPage()` says why on that line with "solid-ok:".
+    /// solid grouped page or calling `inkBotOpaqueGroupedPage()` says why on that line with "solid-ok:".
     @Test func sheetsAreGlassUnlessALineSaysWhyNot() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("App")
         guard FileManager.default.fileExists(atPath: app.path) else { return }   // the sources are not on this machine
-        let presents = try NSRegularExpression(pattern: #"ChatSheet\.wrap\(|MenusSheet\.wrap\(|hqGlassPage\(\)"#)
-        let solid = try NSRegularExpression(pattern: #"hqOpaqueGroupedPage\(\)|(?:ackgroundColor|\.background\()\s*=?\s*(?:HQPalette\.groupedPage|Color\.hqGroupedPage)\b"#)
+        let presents = try NSRegularExpression(pattern: #"ChatSheet\.wrap\(|MenusSheet\.wrap\(|inkBotGlassPage\(\)"#)
+        let solid = try NSRegularExpression(pattern: #"inkBotOpaqueGroupedPage\(\)|(?:ackgroundColor|\.background\()\s*=?\s*(?:InkBotPalette\.groupedPage|Color\.inkBotGroupedPage)\b"#)
         var offenders: [String] = []
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
             guard file.pathExtension == "swift", !file.path.contains("/App/Theme/"), !file.path.contains("/App/Debug/"),
-                  !file.path.hasSuffix("/App/Kit/SheetStyle.swift"), !file.path.hasSuffix("/App/Root/HQPalette.swift") else { continue }
+                  !file.path.hasSuffix("/App/Kit/SheetStyle.swift"), !file.path.hasSuffix("/App/Root/InkBotPalette.swift") else { continue }
             let text = try String(contentsOf: file, encoding: .utf8)
             let sheets = presents.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
             for (index, line) in text.components(separatedBy: "\n").enumerated() where !line.contains("solid-ok:") {
                 let code = line.components(separatedBy: "//")[0]
-                if code.contains("hqOpaqueGroupedPage()")
+                if code.contains("inkBotOpaqueGroupedPage()")
                     || (sheets && solid.firstMatch(in: code, range: NSRange(code.startIndex..., in: code)) != nil) {
                     offenders.append("\(file.lastPathComponent):\(index + 1)")
                 }
             }
         }
-        #expect(offenders.isEmpty, "paint HQPalette.sheetPage, or say why with solid-ok: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "paint InkBotPalette.sheetPage, or say why with solid-ok: \(offenders.joined(separator: ", "))")
     }
 
     /// [glass-audit] 2026-11-01: the test above only reads files that open a sheet through `ChatSheet.wrap`,
-    /// `MenusSheet.wrap` or `hqGlassPage()`, so a half-height sheet opened any other way (Account, a toolset's API key,
+    /// `MenusSheet.wrap` or `inkBotGlassPage()`, so a half-height sheet opened any other way (Account, a toolset's API key,
     /// a Star Map star) was never looked at: iOS gave it the system's glass with see-through rows. A file that asks for a
     /// half-height detent (UIKit `.medium()` / `.custom(identifier:`, SwiftUI `presentationDetents` with `.medium`,
-    /// `.fraction` or `.height`) puts its sheet on the app's glass (`hqGlassPage()`, `hqGlassTrait()`,
-    /// `hqGlassSheetPage()`, or one of the wraps), or says why not with "solid-ok:".
+    /// `.fraction` or `.height`) puts its sheet on the app's glass (`inkBotGlassPage()`, `inkBotGlassTrait()`,
+    /// `inkBotGlassSheetPage()`, or one of the wraps), or says why not with "solid-ok:".
     @Test func halfHeightSheetsAreOnTheAppsGlass() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("App")
         guard FileManager.default.fileExists(atPath: app.path) else { return }   // the sources are not on this machine
         let half = try NSRegularExpression(pattern: #"\.medium\(\)|\.custom\(identifier|presentationDetents\(\[[^\]]*\.(medium|fraction|height)\b"#)
-        let glass = try NSRegularExpression(pattern: #"hqGlassPage\(|hqGlassTrait\(\)|hqGlassSheetPage\(\)|ChatSheet\.wrap\(|MenusSheet\.wrap\("#)
+        let glass = try NSRegularExpression(pattern: #"inkBotGlassPage\(|inkBotGlassTrait\(\)|inkBotGlassSheetPage\(\)|ChatSheet\.wrap\(|MenusSheet\.wrap\("#)
         var offenders: [String] = []
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
@@ -860,11 +860,11 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 }
             }
         }
-        #expect(offenders.isEmpty, "put the sheet on glass (hqGlassPage / hqGlassSheetPage) or say why with solid-ok: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "put the sheet on glass (inkBotGlassPage / inkBotGlassSheetPage) or say why with solid-ok: \(offenders.joined(separator: ", "))")
     }
 
     /// UX study #159: system ink stays iOS grey under a skin and in the Desktop Look. New text and glyphs take the theme's
-    /// (HQPalette / ChatPalette / Color.hq*); a line that keeps system ink on purpose says why with "system-ink-ok".
+    /// (InkBotPalette / ChatPalette / Color.inkBot*); a line that keeps system ink on purpose says why with "system-ink-ok".
     /// The same patterns as `scripts/desktoplook-migrate.py --colors`.
     @Test func noUnmarkedSystemInkOutsideTheThemeFolder() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -876,7 +876,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
             guard file.pathExtension == "swift", !file.path.contains("/App/Theme/"),
-                  !file.path.hasSuffix("/App/Kit/Accessibility/HQFont.swift") else { continue }
+                  !file.path.hasSuffix("/App/Kit/Accessibility/InkBotFont.swift") else { continue }
             let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
             for (index, line) in lines.enumerated() where !line.contains("system-ink-ok") {
                 let code = line.components(separatedBy: "//")[0]
@@ -952,7 +952,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for id in ["ios"] {
             ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: id))) {
                 for traits in looks {
-                    #expect(hex(HQPalette.groupedPage, traits) == hex(.systemGroupedBackground, traits), "\(id)")
+                    #expect(hex(InkBotPalette.groupedPage, traits) == hex(.systemGroupedBackground, traits), "\(id)")
                 }
             }
         }
@@ -965,7 +965,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             ThemeTable.$testSet.withValue(set) {
                 for traits in looks {
                     let dark = traits.userInterfaceStyle == .dark
-                    let got = hex(HQPalette.groupedPage, traits)
+                    let got = hex(InkBotPalette.groupedPage, traits)
                     #expect(got == hex(set.tokens(dark: dark).grouped.uiColor, traits), "\(skin.id)")
                     #expect(got != hex(.systemGroupedBackground, traits), "\(skin.id) still shows iOS's grouped page")
                 }
@@ -1119,20 +1119,20 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(state.layoutSignature != ThemeState(skinID: "featherBlue", desktopLook: true).layoutSignature)
 
         // Role scaling preserves exact legacy defaults at 4 pt and scales proportionally across 0...20 pt.
-        #expect(HQShape.desktopRadius(.inline, base: 4) == 2)
-        #expect(HQShape.desktopRadius(.control, base: 4) == 3)
-        #expect(HQShape.desktopRadius(.card, base: 4) == 4)
-        #expect(HQShape.desktopRadius(.sheet, base: 4) == 8)
-        #expect(HQShape.desktopRadius(.card, base: 0) == 0 && HQShape.desktopRadius(.sheet, base: 0) == 0)
-        #expect(HQShape.desktopRadius(.inline, base: 12) == 6)
-        #expect(HQShape.desktopRadius(.control, base: 12) == 9)
-        #expect(HQShape.desktopRadius(.card, base: 12) == 12)
-        #expect(HQShape.desktopRadius(.sheet, base: 12) == 16)
+        #expect(InkBotShape.desktopRadius(.inline, base: 4) == 2)
+        #expect(InkBotShape.desktopRadius(.control, base: 4) == 3)
+        #expect(InkBotShape.desktopRadius(.card, base: 4) == 4)
+        #expect(InkBotShape.desktopRadius(.sheet, base: 4) == 8)
+        #expect(InkBotShape.desktopRadius(.card, base: 0) == 0 && InkBotShape.desktopRadius(.sheet, base: 0) == 0)
+        #expect(InkBotShape.desktopRadius(.inline, base: 12) == 6)
+        #expect(InkBotShape.desktopRadius(.control, base: 12) == 9)
+        #expect(InkBotShape.desktopRadius(.card, base: 12) == 12)
+        #expect(InkBotShape.desktopRadius(.sheet, base: 12) == 16)
 
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
             #expect(DesktopRows.radius == 12)
-            #expect(HQShape.radius(14, .card) == 12)
-            #expect(HQShape.radius(8, .card) == 8, "never rounder than the native standard")
+            #expect(InkBotShape.radius(14, .card) == 12)
+            #expect(InkBotShape.radius(8, .card) == 8, "never rounder than the native standard")
             #expect(ChatMetrics.bubbleRadius == 12)
         }
 
@@ -2053,10 +2053,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let expected = ThemeResolver.resolve(picked).dark
         guard !ThemeTable.current.state.desktopLook else { return }
         #expect(close(rgba(ChatPalette.meBubble, green), expected.meBubble, 1.5 / 255))
-        #expect(close(rgba(HQPalette.chosenRow, green), expected.chosenRow, 1.5 / 255))
+        #expect(close(rgba(InkBotPalette.chosenRow, green), expected.chosenRow, 1.5 / 255))
         #expect(!close(rgba(ChatPalette.meBubble, green), rgba(ChatPalette.meBubble, plain), 8.0 / 255) || ThemeTable.current.state.messageColour == .preset(.green))
         #expect(close(rgba(ChatPalette.botBubble, green), rgba(ChatPalette.botBubble, plain)), "the reply's bubble is left alone")
-        #expect(close(rgba(HQPalette.tint, green), rgba(HQPalette.tint, plain)))
+        #expect(close(rgba(InkBotPalette.tint, green), rgba(InkBotPalette.tint, plain)))
     }
 }
 
@@ -2155,19 +2155,19 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         var state = ThemeState.default
         state.plainReplies = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
-            #expect(HQShape.plainReplies)
+            #expect(InkBotShape.plainReplies)
             #expect(TextLayout.sidePad(mine: false) == 0)
             #expect(TextLayout.sidePad(mine: true) == ChatMetrics.bubblePadH, "your own messages keep their bubble")
         }
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
-            #expect(!HQShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
+            #expect(!InkBotShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
         }
         // Desktop Look + High Contrast: Reply Bubbles on boxes replies; off strips the box and its padding.
         var contrast = ThemeState.default
         contrast.desktopLook = true
         contrast.highContrast = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(contrast)) {
-            #expect(!HQShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
+            #expect(!InkBotShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
             let shape = BubbleShapeView(frame: CGRect(x: 0, y: 0, width: 200, height: 60))
             shape.isReply = true
             shape.fill = ChatPalette.botBubble
@@ -2176,7 +2176,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
         contrast.plainReplies = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(contrast)) {
-            #expect(HQShape.plainReplies)
+            #expect(InkBotShape.plainReplies)
             #expect(TextLayout.sidePad(mine: false) == 0)
             #expect(TextLayout.sidePad(mine: true) == ChatMetrics.bubblePadH, "your own messages keep their box")
             let shape = BubbleShapeView(frame: CGRect(x: 0, y: 0, width: 200, height: 60))
@@ -2212,7 +2212,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         hermesBoxed.desktopLook = true
         hermesBoxed.highContrast = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(hermesBoxed)) {
-            #expect(!HQShape.plainReplies, "High Contrast boxes replies in Hermes Look")
+            #expect(!InkBotShape.plainReplies, "High Contrast boxes replies in Hermes Look")
             #expect(TextLayout.maxBubbleWidth(mine: false, width: width, style: normal) == fullColumn,
                     "Hermes Look boxed replies span the full column width")
         }

@@ -4,7 +4,7 @@
 
 import UIKit
 
-enum HQAnnounce {
+enum InkBotAnnounce {
     /// With `coalesce`, the same text inside this window is dropped.
     static let window: TimeInterval = 2
     private static var recent: [String: Date] = [:]
@@ -20,7 +20,7 @@ enum HQAnnounce {
     static func say(_ text: String?, priority: UIAccessibilityPriority = .default, coalesce: Bool = false) -> Bool {
         guard let text, !text.isEmpty else { return false }
         // Read now, not from the cached flag: an announcement posted in the same turn VoiceOver starts must not be lost.
-        guard HQAccessibility.overrides.voiceOver || UIAccessibility.isVoiceOverRunning || alwaysLog else { return false }
+        guard InkBotAccessibility.overrides.voiceOver || UIAccessibility.isVoiceOverRunning || alwaysLog else { return false }
         let time = now()
         recent = recent.filter { time.timeIntervalSince($0.value) < window }
         if coalesce, recent[text] != nil { return false }
@@ -28,7 +28,7 @@ enum HQAnnounce {
         log.append(text)
         if log.count > 20 { log.removeFirst(log.count - 20) }
         #if DEBUG
-        HQAnnounceProbe.update()
+        InkBotAnnounceProbe.update()
         #endif
         let spoken = NSAttributedString(string: text, attributes: [.accessibilitySpeechAnnouncementPriority: priority])
         UIAccessibility.post(notification: .announcement, argument: spoken)
@@ -39,10 +39,10 @@ enum HQAnnounce {
     /// "focus: <words>" so a UI test can tell "spoken once" from "never spoken".
     static func noteFocusSpoke(_ text: String) {
         #if DEBUG
-        guard HQAccessibility.overrides.voiceOver || UIAccessibility.isVoiceOverRunning || alwaysLog else { return }
+        guard InkBotAccessibility.overrides.voiceOver || UIAccessibility.isVoiceOverRunning || alwaysLog else { return }
         log.append("focus: " + text)
         if log.count > 20 { log.removeFirst(log.count - 20) }
-        HQAnnounceProbe.update()
+        InkBotAnnounceProbe.update()
         #endif
     }
 
@@ -54,11 +54,11 @@ enum HQAnnounce {
 
 #if DEBUG
 /// UI tests: a one-point element on the key window whose value is the announcements so far, newest last, joined by
-/// " | " (the pattern `debug.cue-count` uses). Present only with an `-HQA11y…` override or `-HQA11yAudit YES`.
-@MainActor enum HQAnnounceProbe {
+/// " | " (the pattern `debug.cue-count` uses). Present only with an `-InkBotA11y…` override or `-InkBotA11yAudit YES`.
+@MainActor enum InkBotAnnounceProbe {
     private static weak var label: UILabel?
 
-    static var wanted: Bool { HQAccessibility.overrides != .init() || UserDefaults.standard.bool(forKey: "HQA11yAudit") }
+    static var wanted: Bool { InkBotAccessibility.overrides != .init() || UserDefaults.standard.bool(forKey: "InkBotA11yAudit") }
 
     static func update() {
         guard wanted else { return }
@@ -72,7 +72,7 @@ enum HQAnnounce {
             return made
         }()
         if probe.window !== window { window.addSubview(probe) }
-        probe.accessibilityValue = HQAnnounce.log.joined(separator: " | ")
+        probe.accessibilityValue = InkBotAnnounce.log.joined(separator: " | ")
     }
 }
 #endif

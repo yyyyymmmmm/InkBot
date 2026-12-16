@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:InkBot.Controls"
     xmlns:composer="using:InkBot.Features.Composer"
-    NavigationCacheMode="Disabled" Background="{ThemeResource HQPageBrush}">
+    NavigationCacheMode="Disabled" Background="{ThemeResource InkBotPageBrush}">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />

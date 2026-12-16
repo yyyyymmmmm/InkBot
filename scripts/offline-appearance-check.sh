@@ -83,13 +83,13 @@ xcrun simctl install "$SIM" $APP
 xcrun simctl terminate "$SIM" $BUNDLE >/dev/null 2>&1 || true
 # Sign in to the stand-in once (test credentials it wrote for this run; never printed).
 SIMCTL_CHILD_HQN_SIGNIN_URL=$(field url) SIMCTL_CHILD_HQN_SIGNIN_USERNAME=$(field username) SIMCTL_CHILD_HQN_SIGNIN_PASSWORD=$(field password) \
-  xcrun simctl launch "$SIM" $BUNDLE -HQDebugResetAccounts YES >/dev/null
+  xcrun simctl launch "$SIM" $BUNDLE -InkBotDebugResetAccounts YES >/dev/null
 sleep 12
 xcrun simctl terminate "$SIM" $BUNDLE >/dev/null 2>&1 || true
 
 # 1. The launch screen: dark at the first frame, then light and dark again while it is up.
 settle dark
-xcrun simctl launch "$SIM" $BUNDLE -HQDebugResetCaches YES -HQDebugLaunchHold 40 >/dev/null
+xcrun simctl launch "$SIM" $BUNDLE -InkBotDebugResetCaches YES -InkBotDebugLaunchHold 40 >/dev/null
 sleep 2
 check launch-dark-first dark "launch screen, simulator dark before the launch"
 live light launch-live-light "launch screen after switching to light while it is up"
@@ -98,7 +98,7 @@ xcrun simctl terminate "$SIM" $BUNDLE >/dev/null 2>&1 || true
 
 # 2. The offline screen: the same three, with the gateway answering 503.
 control mode '{"mode":"status","status":503}'
-xcrun simctl launch "$SIM" $BUNDLE -HQDebugResetCaches YES >/dev/null
+xcrun simctl launch "$SIM" $BUNDLE -InkBotDebugResetCaches YES >/dev/null
 sleep 9
 check offline-dark-first dark "offline screen, simulator dark before the launch"
 live light offline-live-light "offline screen after switching to light while it is up"
@@ -107,14 +107,14 @@ xcrun simctl terminate "$SIM" $BUNDLE >/dev/null 2>&1 || true
 
 # 3. And from light: a launch in light is light at the first frame.
 settle light
-xcrun simctl launch "$SIM" $BUNDLE -HQDebugResetCaches YES >/dev/null
+xcrun simctl launch "$SIM" $BUNDLE -InkBotDebugResetCaches YES >/dev/null
 sleep 9
 check offline-light-first light "offline screen, simulator light before the launch"
 
 xcrun simctl terminate "$SIM" $BUNDLE >/dev/null 2>&1 || true
 
 # 4. A saved Dark wins over the system: the offline screen stays dark while the system is light, dark, light again.
-xcrun simctl launch "$SIM" $BUNDLE -HQDebugResetCaches YES -hqn.appearance dark >/dev/null
+xcrun simctl launch "$SIM" $BUNDLE -InkBotDebugResetCaches YES -hqn.appearance dark >/dev/null
 sleep 9
 check offline-saved-dark-system-light dark "offline screen with Appearance saved as Dark, system light"
 settle dark
@@ -125,7 +125,7 @@ xcrun simctl terminate "$SIM" $BUNDLE >/dev/null 2>&1 || true
 
 # 5. The sign-in screen (no saved sign-in): light, then dark and light again while it is up.
 control mode '{"mode":"up"}'
-xcrun simctl launch "$SIM" $BUNDLE -HQDebugResetAccounts YES >/dev/null
+xcrun simctl launch "$SIM" $BUNDLE -InkBotDebugResetAccounts YES >/dev/null
 sleep 6
 check sign-in-light-first light "sign-in screen, simulator light before the launch"
 live dark sign-in-live-dark "sign-in screen after switching to dark while it is up"

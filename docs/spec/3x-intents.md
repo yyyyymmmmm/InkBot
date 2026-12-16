@@ -69,7 +69,7 @@ Every place where the web's behaviour does not map onto a native app, or where t
 | I20 | Can a shortcut start Talk with a bot? | Yes (owner 2026-11-20 picked "Talk to a bot"): `TalkToBotIntent` "Talk to Bot", parameter `bot` (`VoiceNoteBot`), `.foreground(.immediate)`; `NewChatRouter.talk` takes the Bots tab's Talk tile road (`TalkWiring.startTalking`, its first-time intro included). Link `<scheme>://talk?bot=<profile or name>`. App Shortcut short title Talk to Bot, `waveform`. | Native addition. |
 | I21 | Can a shortcut add a task or run a job without opening the app? | Yes (owner 2026-11-20 picked "Add a task" and "Run a job"), both `.background` and connecting as the Share extension does (`ShareSender.rest`, the Keychain's sign-in, `AskRoster`'s account). `AddTaskIntent` "Add Task": title, optional bot, who (You and the Bot / The Bot), due (+ whether the time matters), notes; the New Task sheet's body (`TodoWire.newTask`, `ShortcutTaskBody`) to POST `/api/plugins/hermes-hq-push/tasks`; returns the title. `RunJobIntent` "Run Job": a `ShortcutJob` from `JobShortcutCatalog` (key `hq.intents.jobs`, the Jobs list as last read via `JobsStore.onListed`, cleared at sign-out and on another account) and Wait for Result (default on); Run Now's calls (GET the job, POST `/trigger?profile=<owner>`, a paused job paused again), then the newest run's preview or title from `/runs` as its result (the gateway keeps previews only). A refusal is the gateway's own `detail` (`ShortcutGateway.refusal`). | Native addition. |
 | I22 | Can one shortcut open a page of the owner's own actions? | Yes (owner 2026-11-21: "I want everyone to be able to build a custom quick action page so every thing they would need is one click away after triggering the shortcut to open the quick action"; the owner picked its own page, opened by the shortcut, with tiles; Favorites stays as it is). `OpenQuickActionsIntent` "Open Quick Actions" (`HomeWidgetsKit/OpenQuickActionsIntent.swift`, `.foreground(.immediate)`, no parameters) presents the Quick Actions page as a sheet over whatever is on top (`QuickActionsRouter.present`); a cold launch does not restore the last chat under it. App Shortcut "Open quick actions in `<App>`" / "Show quick actions in `<App>`", short title Quick Actions, `square.grid.2x2.fill`. The same page from the link `<scheme>://quick-actions`, the Home Screen menu's first item, Quick Actions (then the memo, one recent chat, Search Chats: four in all), More › Quick Actions, a tab of its own, the Mac Dock menu and ⌘⇧K. Tiles route through the twins of I17–I21 (`NewChatRouter`, `RecordVoiceNoteIntent.queue`, `AskBotIntent.send`, `RunJobIntent.run`, `TasksHub.newTask`); nothing new reaches the gateway. No Control Center control: one was built in the widget extension, but the simulator's control gallery never listed it ("No Results"), so it was left out unverified rather than shipped. Rules: 3x-morepages §25. | Native addition. |
-| I23 | Can Messages' "Add to Reminders" suggestion (and Siri's and Shortcuts' "create a reminder") put a task in Hermes HQ? | Yes (owner 2026-11-23: "How can we integrate to iMessage like this?" — his screenshot showed the chip with Home Assistant's icon; he said build it). `App/Intents/RemindersSchemaIntents.swift`, iOS 27 only, left out of the Mac (Catalyst) build because Apple offers no reminders schemas there: `CreateHQReminderIntent` conforms to `.reminders.createReminder` (title, list, note, flagged, images, tags, urls, due, recurrence; `.background`), `HQReminder` to `.reminders.reminder` (a task, read back through GET `/tasks`), `HQReminderList` to `.reminders.list` (Tasks, the only list). The reminder becomes a task of your own (`who: me`) through `ReminderTaskBody` (`TodoWire.newTask` + priority 1 when flagged, tags), POSTed as Add Task does (I21, `ShortcutGateway`): links go under the note, a due without a time is a day, a due weekday without a date is the next one, and only the repeats Tasks keeps (daily, weekdays, weekly, monthly, yearly, every 1, no end) carry over. Images are dropped. Which app's icon the Messages chip shows is the system's choice: conforming makes Hermes HQ eligible, it can't claim the chip. | Native addition. |
+| I23 | Can Messages' "Add to Reminders" suggestion (and Siri's and Shortcuts' "create a reminder") put a task in Hermes HQ? | Yes (owner 2026-11-23: "How can we integrate to iMessage like this?" — his screenshot showed the chip with Home Assistant's icon; he said build it). `App/Intents/RemindersSchemaIntents.swift`, iOS 27 only, left out of the Mac (Catalyst) build because Apple offers no reminders schemas there: `CreateInkBotReminderIntent` conforms to `.reminders.createReminder` (title, list, note, flagged, images, tags, urls, due, recurrence; `.background`), `InkBotReminder` to `.reminders.reminder` (a task, read back through GET `/tasks`), `InkBotReminderList` to `.reminders.list` (Tasks, the only list). The reminder becomes a task of your own (`who: me`) through `ReminderTaskBody` (`TodoWire.newTask` + priority 1 when flagged, tags), POSTed as Add Task does (I21, `ShortcutGateway`): links go under the note, a due without a time is a day, a due weekday without a date is the next one, and only the repeats Tasks keeps (daily, weekdays, weekly, monthly, yearly, every 1, no end) carry over. Images are dropped. Which app's icon the Messages chip shows is the system's choice: conforming makes Hermes HQ eligible, it can't claim the chip. | Native addition. |
 
 ### 0.2 Rows to sections
 
@@ -169,7 +169,7 @@ HermesKit/Intents/
   LegacyNoteFile.swift          pure: resolves an older-build note's path inside this app's container, or nil
   IntentsText.swift             every sentence in §5–§10, as functions of <App> / <Bot>
 App/Intents/
-  VoiceNoteIntents.swift        VoiceNoteBot, VoiceNoteBotQuery, RecordVoiceNoteIntent, VoiceNoteError, HQAppShortcuts
+  VoiceNoteIntents.swift        VoiceNoteBot, VoiceNoteBotQuery, RecordVoiceNoteIntent, VoiceNoteError, InkBotAppShortcuts
   LegacyIntents.swift           DispatchBotEntity, DispatchBotQuery, DispatchOpenBotIntent, DispatchMemoIntent, DispatchShortcutError
   IntentsRuntime.swift          the single-flight runtime (deliver / launch / open / startMemo / recover), IntentsHost protocol
   LiveIntentsHost.swift         IntentsHost over AppModel, MainTabController, MemoController
@@ -260,7 +260,7 @@ nonisolated struct RecordVoiceNoteIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Record a voice note for \(\.$bot)") }
     @MainActor func perform() async throws -> some IntentResult { … }        // §5.2
 }
-nonisolated struct HQAppShortcuts: AppShortcutsProvider {
+nonisolated struct InkBotAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: RecordVoiceNoteIntent(),
                     phrases: ["Record a voice note in \(.applicationName)",
@@ -359,7 +359,7 @@ epoch and request id never leave the phone.
 2. Build `[VoiceBotRecord]` from `bots` in roster order: `name` = `Bot.name` cut to 160 characters (never empty: an
    empty name falls back to "Hermes" for `default`, else the profile name), `key`, `account`, `id` per §3.2. Cap 512.
 3. `VoiceBotCatalog.store(_:)` encodes and writes **only if the bytes differ** from what is stored. On a change it
-   calls `HQAppShortcuts.updateAppShortcutParameters()`, at most once a second (the last change always gets its
+   calls `InkBotAppShortcuts.updateAppShortcutParameters()`, at most once a second (the last change always gets its
    call), and logs `AppLog.note("intents", "shortcut bots: <n>")`.
 4. Schedule the quick-action catalog (§9.2).
 
@@ -852,19 +852,19 @@ The simulator has no Action Button and Siri there is not dependable, so the hook
 
 | Trigger | Effect |
 |---|---|
-| launch argument `-HQDebugIntent voice-note:<profile>` | as the scene connects (before sign-in restore finishes): build `RecordVoiceNoteIntent`, set `bot` to an entity made with the §3.2 id formula for the last signed-in account and that profile (made, not looked up, so `perform()`'s own lookup is what runs), `try await perform()`; a thrown error is recorded in the state file |
-| `-HQDebugIntent legacy-memo:<profile>` / `open-bot:<profile>` | the same with `DispatchMemoIntent` / `DispatchOpenBotIntent` and the entity id `epoch + ":bot:" + key` |
-| `-HQDebugIntent voice-note-foreign:<profile>` | enqueue a request whose account is `"http://other.invalid\nsomeone"` |
-| `-HQDebugIntent voice-note-request:<profile>` | enqueue a request for the signed-in account and that profile without consulting the catalog (a shortcut whose bot has since gone) |
-| `-HQDebugQuickAction memo` / `open:<0 or 1>` / `search` / `stale` | perform the matching current Home Screen item through `QuickActions.perform` (`stale`: the first item with a wrong epoch) |
-| `-HQDebugVoiceNote seed-pending:<profile>` | write a 4-second synthetic WAV to `Application Support/HermesAttachments/<uuid>/Voice note.wav` and a matching `dispatch.voice.pending` for the signed-in account; `seed-pending-foreign:<profile>` uses another account; `seed-pending-missing:<profile>` writes no file |
-| `-HQDebugContinueChat <stored id>` | `continueConversation(id)` as the scene connects |
+| launch argument `-InkBotDebugIntent voice-note:<profile>` | as the scene connects (before sign-in restore finishes): build `RecordVoiceNoteIntent`, set `bot` to an entity made with the §3.2 id formula for the last signed-in account and that profile (made, not looked up, so `perform()`'s own lookup is what runs), `try await perform()`; a thrown error is recorded in the state file |
+| `-InkBotDebugIntent legacy-memo:<profile>` / `open-bot:<profile>` | the same with `DispatchMemoIntent` / `DispatchOpenBotIntent` and the entity id `epoch + ":bot:" + key` |
+| `-InkBotDebugIntent voice-note-foreign:<profile>` | enqueue a request whose account is `"http://other.invalid\nsomeone"` |
+| `-InkBotDebugIntent voice-note-request:<profile>` | enqueue a request for the signed-in account and that profile without consulting the catalog (a shortcut whose bot has since gone) |
+| `-InkBotDebugQuickAction memo` / `open:<0 or 1>` / `search` / `stale` | perform the matching current Home Screen item through `QuickActions.perform` (`stale`: the first item with a wrong epoch) |
+| `-InkBotDebugVoiceNote seed-pending:<profile>` | write a 4-second synthetic WAV to `Application Support/HermesAttachments/<uuid>/Voice note.wav` and a matching `dispatch.voice.pending` for the signed-in account; `seed-pending-foreign:<profile>` uses another account; `seed-pending-missing:<profile>` writes no file |
+| `-InkBotDebugContinueChat <stored id>` | `continueConversation(id)` as the scene connects |
 | URL only: `local-alert:<profile>` | call the real `NotificationHub.shared.post(kind: "message.complete", session: <that bot's stored chat id>, text: "Synthetic reply")` with the hub's own directory entry (the donation's path, without waiting for a streamed reply) |
-| `-HQDebugResetIntents YES` | clear the six keys of §3.2 and `shortcutItems` before launch |
-| `-HQDebugIntentsOut <folder>` | rewrite `<folder>/intents-state.json` on every change: `{"catalog":[{id,name,key}],"request":{…}\|null,"pendingNote":bool,"epoch":"…","quickActions":[{type,title,symbol}],"parameterRefreshes":n,"donations":[{"conversation","result"}],"events":["perform RecordVoiceNoteIntent ivy","open ivy","memo started ivy","ack <id>","notice <text>", …]}` (the pattern of `-HQDebugTextOut`) |
-| URL `<scheme>://debug-intent/<same words as -HQDebugIntent / -HQDebugQuickAction / -HQDebugContinueChat>` | the same on a **running** app (UI tests use `XCUIApplication.open(_:)`; by hand `xcrun simctl openurl <udid> "hermeshq-native://debug-intent/voice-note:ivy"`). Handled in `SceneDelegate.open(_:)` under `#if DEBUG` only. |
+| `-InkBotDebugResetIntents YES` | clear the six keys of §3.2 and `shortcutItems` before launch |
+| `-InkBotDebugIntentsOut <folder>` | rewrite `<folder>/intents-state.json` on every change: `{"catalog":[{id,name,key}],"request":{…}\|null,"pendingNote":bool,"epoch":"…","quickActions":[{type,title,symbol}],"parameterRefreshes":n,"donations":[{"conversation","result"}],"events":["perform RecordVoiceNoteIntent ivy","open ivy","memo started ivy","ack <id>","notice <text>", …]}` (the pattern of `-InkBotDebugTextOut`) |
+| URL `<scheme>://debug-intent/<same words as -InkBotDebugIntent / -InkBotDebugQuickAction / -InkBotDebugContinueChat>` | the same on a **running** app (UI tests use `XCUIApplication.open(_:)`; by hand `xcrun simctl openurl <udid> "hermeshq-native://debug-intent/voice-note:ivy"`). Handled in `SceneDelegate.open(_:)` under `#if DEBUG` only. |
 
-Recording in the simulator uses the voice stream's fixture recorder: `-HQDebugMemoFixture granted`
+Recording in the simulator uses the voice stream's fixture recorder: `-InkBotDebugMemoFixture granted`
 (`NAT:App/Debug/VoiceDebugHooks.swift`).
 
 ## 13. Acceptance checks (all must pass before a row is "done"; a row is done only when seen working)
@@ -887,7 +887,7 @@ assertion to hide a real bug.
   representation in the metadata (identifiers excepted).
 - A4. Both identities build with no new warning from the intents files other than, if DECISION I2's fallback was needed, the
   one deprecation.
-- A5. Launch cost: `-HQLaunchTime` medians over 5 cold launches, before and after this stream, on the same
+- A5. Launch cost: `-InkBotLaunchTime` medians over 5 cold launches, before and after this stream, on the same
   simulator: the time before app code runs grows by no more than 15 ms. Report both numbers.
 - A6. Unit: `VoiceBotCatalog` decodes a literal JSON value written the way build 240 writes it, and encodes records
   that 240's types would decode (same keys); ids match the §3.2 example byte for byte.
@@ -921,10 +921,10 @@ assertion to hide a real bug.
   left alone, for another bot throws; the composer becoming ready after 3 s still starts; never ready → the 5 s
   sentence; the chat changing during the wait → canceled; every path acknowledges; a second `deliver` during a
   delivery runs once more afterwards and no more.
-- A14. UI, warm (C1, `-HQDebugMemoFixture granted`): signed in on the Sessions tab; open URL `voice-note:ivy` → the
+- A14. UI, warm (C1, `-InkBotDebugMemoFixture granted`): signed in on the Sessions tab; open URL `voice-note:ivy` → the
   Bots tab is selected, Ivy's chat is on top, the locked recorder shows and its time advances; the state file shows
   one `memo started ivy` and `request` null.
-- A15. UI, cold: launch with `-HQDebugIntent voice-note:ivy` → the same end state; the last chat is not reopened
+- A15. UI, cold: launch with `-InkBotDebugIntent voice-note:ivy` → the same end state; the last chat is not reopened
   on top of it; measure launch to locked recorder and report it.
 - A16. UI: from A14, tap Stop then Send → the memo bubble appears in Ivy's chat; `/__fixture/voice-state` shows
   exactly one upload, one `file.attach` and one `prompt.submit`, all with profile `ivy`; Hermes' chat has no new row.
@@ -964,10 +964,10 @@ assertion to hide a real bug.
   account's note it launches; with a note and no request it recovers, but not after a shortcut started a take in
   this run unless `explicitRecovery`.
 - A27. Unit: the alert's three choices end as §8.2 says (request acknowledged or replaced; note kept or deleted).
-- A28. UI: launch with `-HQDebugVoiceNote seed-pending:ivy` and no request → Ivy's chat opens with the draft chip
+- A28. UI: launch with `-InkBotDebugVoiceNote seed-pending:ivy` and no request → Ivy's chat opens with the draft chip
   "Voice Memo 0:04"; Play plays it; `pendingNote` false; the seeded file is gone; nothing was sent
   (`/__fixture/voice-state` prompts empty).
-- A29. UI: `seed-pending:ivy` then `-HQDebugIntent voice-note:default` in the same launch → the alert: title "Saved
+- A29. UI: `seed-pending:ivy` then `-InkBotDebugIntent voice-note:default` in the same launch → the alert: title "Saved
   voice note", message "Your note for Ivy is waiting to be added to its chat.", buttons "Open chat", "Discard and
   record", "Cancel" (screenshot, light and dark).
 - A30. UI: A29 → **Open chat** → Ivy's chat with the chip; no recorder; `request` null.
@@ -993,7 +993,7 @@ assertion to hide a real bug.
   `press(forDuration: 1.3)`) → the menu shows those titles (screenshot); tap "Search Chats" → the app opens on
   Sessions with the search field focused and the keyboard up. This is the real path: rerun on a flake; the hook path
   (A38–A41) is the gate if Springboard cannot be driven, and the report says which ran.
-- A38. UI: `-HQDebugQuickAction open:0` cold, and the URL form warm → that bot's chat or listed chat is on top; the
+- A38. UI: `-InkBotDebugQuickAction open:0` cold, and the URL form warm → that bot's chat or listed chat is on top; the
   last chat is not reopened over it.
 - A39. UI (C1): quick action `memo` → the first bot's chat with the locked recorder.
 - A40. UI: `stale` → `perform` returns false, nothing opens, no alert. Sign out and in again: the epoch in the state
@@ -1016,7 +1016,7 @@ assertion to hide a real bug.
   in Ivy's chat whose synthetic reply streams for a few seconds, go to Hermes' chat before it ends → the same two
   results when it finishes. If the simulator answers the donation with an error code, record the code in the report
   as a failure of this check, not a pass. With notifications not allowed: no alert and no donation.
-- A47. UI: `-HQDebugContinueChat <stored id>` cold and warm → that chat is on top (a bot's own chat from Bots, a
+- A47. UI: `-InkBotDebugContinueChat <stored id>` cold and warm → that chat is on top (a bot's own chat from Bots, a
   listed chat from Sessions); an invalid id → nothing opens.
 - A48. UI: sign out → `INInteraction.deleteAll` ran (existing `NotificationHub.clear`); the state file's
   `donations` is empty after the next sign-in.
@@ -1052,7 +1052,7 @@ must be true. Record numbers, not adjectives.
 **Speed**
 
 - S6. Warm: trigger to locked recorder, 10 runs, median and worst. Target median ≤ 700 ms with the chat cached.
-- S7. Cold: process start to locked recorder with `-HQDebugIntent voice-note:ivy`, 5 runs. Target median ≤ 2.5 s on
+- S7. Cold: process start to locked recorder with `-InkBotDebugIntent voice-note:ivy`, 5 runs. Target median ≤ 2.5 s on
   the simulator. Compare with a plain cold launch to the Bots list.
 - S8. A5 again on the stress simulator (launch cost of linking App Intents).
 - S9. Quick action `open:0` cold: process start to first content of the chat, 5 runs.
@@ -1100,7 +1100,7 @@ must be true. Record numbers, not adjectives.
   reply (1x-voice V13); the stream does not stutter.
 - S26. Background the app between the trigger and the recorder (Home during the push) → nothing records in the
   background; returning within the minute starts it once; returning after it does nothing.
-- S27. `-HQDebugMemoInterruptAfter 2` (a call takes the mic) on a shortcut's take → the 1x-voice "Recording Stopped"
+- S27. `-InkBotDebugMemoInterruptAfter 2` (a call takes the mic) on a shortcut's take → the 1x-voice "Recording Stopped"
   notice and a draft chip in that bot's chat; `request` null; a new trigger records again.
 - S28. Sign out while a request waits (trigger, then sign out inside the minute) → nothing records after signing
   back in.
@@ -1109,7 +1109,7 @@ must be true. Record numbers, not adjectives.
   written, the another-account alert. Never a take in a Beta chat.
 - S30. Rotate through light and dark while the "Saved voice note" alert is up; trigger a second shortcut while it
   is up → one alert at a time, the newest decision wins, no orphaned request.
-- S31. Microphone permission denied (`-HQDebugMemoFixture denied`) → the chat opens and shows the recorder's
+- S31. Microphone permission denied (`-InkBotDebugMemoFixture denied`) → the chat opens and shows the recorder's
   "Microphone Access Is Off" notice; `request` null.
 
 **Relaunch**
@@ -1119,7 +1119,7 @@ must be true. Record numbers, not adjectives.
 - S33. Terminate during the take → after relaunch nothing starts by itself; the request is gone.
 - S34. Relaunch with the catalog stored and the gateway down → the pickers' data (state file `catalog`) is intact
   before any network answer.
-- S35. Cold launch by a quick action and by `-HQDebugContinueChat` with a remembered last chat → the asked-for chat
+- S35. Cold launch by a quick action and by `-InkBotDebugContinueChat` with a remembered last chat → the asked-for chat
   is on top, the remembered one is not pushed over it, Back goes to the list.
 - S36. Install the build over itself (`simctl install` again) → the six keys survive; a `voice-note:ivy` trigger
   still resolves.

@@ -76,9 +76,9 @@ FAILED=()
 for variant in $VARIANTS; do
   # Every variant sets the whole theme: the theme arguments write the stored theme, so nothing may be left over.
   case $variant in
-    oc-dark)      MODE=dark;  LOOK=(-HQDebugSkin ${HQ_OC_SKIN:-oc-claw} -HQDebugDesktopLook YES) ;;
-    native-dark)  MODE=dark;  LOOK=(-HQDebugDesktopLook NO) ;;
-    native-light) MODE=light; LOOK=(-HQDebugDesktopLook NO) ;;
+    oc-dark)      MODE=dark;  LOOK=(-InkBotDebugSkin ${HQ_OC_SKIN:-oc-claw} -InkBotDebugDesktopLook YES) ;;
+    native-dark)  MODE=dark;  LOOK=(-InkBotDebugDesktopLook NO) ;;
+    native-light) MODE=light; LOOK=(-InkBotDebugDesktopLook NO) ;;
     *) echo "unknown variant $variant" >&2; exit 2 ;;
   esac
   xcrun simctl ui $U appearance $MODE
@@ -86,8 +86,8 @@ for variant in $VARIANTS; do
     page=${entry%%@*}; tab=""; [[ $entry == *@* ]] && tab=${entry#*@}
     name=${page//:/-}; [[ -n $tab ]] && name=$page-$(print -r -- "$tab" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//')
     file=$OUT/$name--$variant.png
-    args=(-HQDebugResetTheme YES -HQDebugThemeSide openclaw $LOOK -HQDebugAppearance $MODE -HQDebugOpenClawPage $page)
-    [[ -n $tab ]] && args+=(-HQDebugOpenClawTab "$tab")
+    args=(-InkBotDebugResetTheme YES -InkBotDebugThemeSide openclaw $LOOK -InkBotDebugAppearance $MODE -InkBotDebugOpenClawPage $page)
+    [[ -n $tab ]] && args+=(-InkBotDebugOpenClawTab "$tab")
     xcrun simctl terminate $U $BID >/dev/null 2>&1 || true
     [[ -n $LOG ]] && { sleep 0.3; echo "# $name--$variant" >> "$LOG" }
     if ! xcrun simctl launch $U $BID $args ${=HQ_OC_EXTRA} >/dev/null; then FAILED+=("$name--$variant (no launch)"); continue; fi

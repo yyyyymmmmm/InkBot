@@ -2,21 +2,21 @@
 // top of the Liquid Glass better - like all of the stuff on the pop ups"). One set of pieces every half-height sheet uses,
 // so a new pop-up gets them by using them, not by a fix of its own:
 //
-// 1. Words people read sit on a card (`HQPalette.sheetCard`): a frosted pane on the glass, never a solid grey slab (owner
+// 1. Words people read sit on a card (`InkBotPalette.sheetCard`): a frosted pane on the glass, never a solid grey slab (owner
 //    2026-11-01: "I just don't like the hard colors (grey background) on the Liquid Glass pop up"); a code block on it is
-//    a shade (`HQPalette.sheetCode`). What stays on the glass itself is a title, a one-line
+//    a shade (`InkBotPalette.sheetCode`). What stays on the glass itself is a title, a one-line
 //    section label, or an empty state, in ink that passes 4.5:1 over the worst backdrop: never label 3, and an empty
-//    state's line in the primary label (`HQPalette.glassInk2`; label 2 measured 3.2:1 over the blurred chat).
+//    state's line in the primary label (`InkBotPalette.glassInk2`; label 2 measured 3.2:1 over the blurred chat).
 // 2. No glass on glass: an action on the page (Copy, Try Again, New Prompt, Show Details, a red decline) is
-//    `hqSheetAction`, a card-coloured capsule with the tint's words in semibold, 44 pt tall, the same in UIKit and
+//    `inkBotSheetAction`, a card-coloured capsule with the tint's words in semibold, 44 pt tall, the same in UIKit and
 //    SwiftUI. On anything opaque (a card, the page at full height) the capsule is the tint at 12 % instead, so it
-//    still stands out. The one prominent verb (Done, Save, Send, `hqSheetProminent`) keeps the accent.
-// 3. A search field on the page is a card like the others (`UISearchBar.hqSolidOnGlass`).
+//    still stands out. The one prominent verb (Done, Save, Send, `inkBotSheetProminent`) keeps the accent.
+// 3. A search field on the page is a card like the others (`UISearchBar.inkBotSolidOnGlass`).
 // 4. One empty state for every sheet (`PageStates.sheetState` in UIKit, `SheetEmptyState` in SwiftUI): the same symbol,
 //    title, line and button, measured the same.
-// 5. A card on the glass has a thin edge (`HQPalette.glassEdge`: white 12 % in dark, black 6 % in light; owner
+// 5. A card on the glass has a thin edge (`InkBotPalette.glassEdge`: white 12 % in dark, black 6 % in light; owner
 //    2026-11-01): the dark card measured 1.05:1 against the dark glass. A grouped list gets one edge round each section
-//    (`GlassCardOutliner`), a hand-made card `hqGlassEdge()`, an action's capsule its own. Off the glass, none.
+//    (`GlassCardOutliner`), a hand-made card `inkBotGlassEdge()`, an action's capsule its own. Off the glass, none.
 //
 // Off the glass the pieces keep what each place drew before, except where it is better there too (the same empty state
 // and button at full height and on the iPad). The Desktop Look and the Mac keep their own pieces exactly: the look has
@@ -34,13 +34,13 @@ enum GlassSheetKit {
     /// An action's least height (a touch target), and its words' inset.
     static let actionHeight: CGFloat = MacIdiom.pt(44)
     static let actionInsets = NSDirectionalEdgeInsets(top: dp(12), leading: dp(20), bottom: dp(12), trailing: dp(20))
-    // The empty state's measures moved to `HQEmptyState.Metrics` (one empty state, design study step 2).
+    // The empty state's measures moved to `InkBotEmptyState.Metrics` (one empty state, design study step 2).
 
     /// The pieces of rule 1–4 are drawn: the iOS look off the Mac (the Desktop Look and the Mac keep their own).
     @MainActor static var designed: Bool { !Theme.isDesktop && !DeviceWord.isMac }
 
     /// An action's words: Body semibold (17 pt and bold, so the tint and the red read at 3:1 as large text does).
-    @MainActor static var actionFont: UIFont { HQFont.preferred(.body).pagesWeight(.semibold) }
+    @MainActor static var actionFont: UIFont { InkBotFont.preferred(.body).pagesWeight(.semibold) }
 }
 
 // MARK: - Actions (rule 2)
@@ -50,39 +50,39 @@ extension UIButton.Configuration {
     /// 44 pt tall, never glass on the glass. The Mac keeps its push button; the Desktop Look its outlined button (a red
     /// decline stays a plain red word there, as it was).
     /// `onCard`: the action stands on a solid card (Screen Control's Check Setup), so it is never card-coloured.
-    @MainActor static func hqSheetAction(destructive: Bool = false, onCard: Bool = false) -> UIButton.Configuration {
-        hq(destructive ? .destructive : .secondary, size: .large, onCard: onCard)
+    @MainActor static func inkBotSheetAction(destructive: Bool = false, onCard: Bool = false) -> UIButton.Configuration {
+        inkBot(destructive ? .destructive : .secondary, size: .large, onCard: onCard)
     }
 }
 
 extension UIButton.Configuration {
     /// [glass-design] The one prominent verb among sheet actions (Screen Control's Enable Control with Hermes): the
-    /// accent capsule with its own words, the same size as `hqSheetAction`. The Mac's prominent push button, and the
+    /// accent capsule with its own words, the same size as `inkBotSheetAction`. The Mac's prominent push button, and the
     /// Desktop Look's prominent glass, as before.
-    @MainActor static func hqSheetProminent() -> UIButton.Configuration { hq(.primary, size: .large) }
+    @MainActor static func inkBotSheetProminent() -> UIButton.Configuration { inkBot(.primary, size: .large) }
 }
 
 extension View {
     /// [glass-design] An action on a sheet's page (New Prompt): the button family's large secondary; the Mac's push button and the
-    /// Desktop Look's outlined button, as `hqBorderedButtonStyle` drew them.
-    func hqSheetActionButtonStyle() -> some View { buttonStyle(HQButtonStyle(.secondary, size: .large)) }
+    /// Desktop Look's outlined button, as `inkBotBorderedButtonStyle` drew them.
+    func inkBotSheetActionButtonStyle() -> some View { buttonStyle(InkBotButtonStyle(.secondary, size: .large)) }
 }
 
 // MARK: - Empty states (rules 1 and 4)
 
 extension PageStates {
-    /// [glass-design] A sheet's empty or failed state: symbol, title, a line, and its actions (`hqSheetAction`), in the
-    /// measures `SheetEmptyState` uses. On the glass the line is the primary label (`HQPalette.glassInk2`). The Desktop
+    /// [glass-design] A sheet's empty or failed state: symbol, title, a line, and its actions (`inkBotSheetAction`), in the
+    /// measures `SheetEmptyState` uses. On the glass the line is the primary label (`InkBotPalette.glassInk2`). The Desktop
     /// Look and the Mac get the state they had: `PageStates.empty` with the look's push or outlined buttons.
-    /// [design-study step 2] The one empty state (`HQEmptyState`), on the glass where the sheet is glass.
+    /// [design-study step 2] The one empty state (`InkBotEmptyState`), on the glass where the sheet is glass.
     @MainActor static func sheetState(symbol: String?, title: String, text: String?, desktopTitleFont: UIFont? = nil,
                                       actions: [UIAction] = []) -> UIContentUnavailableConfiguration {
         let glass = GlassSheetKit.designed
-        var config = HQEmptyState.configuration(symbol: symbol, title: title, text: text, glass: glass)
+        var config = InkBotEmptyState.configuration(symbol: symbol, title: title, text: text, glass: glass)
         if !glass, let desktopTitleFont, !DeviceWord.isMac { config.textProperties.font = desktopTitleFont }
         for (index, action) in actions.prefix(2).enumerated() {
             // Off the designed look the second action stays the plain word it was (Show Details).
-            var button = index == 1 && !glass ? HQEmptyState.secondaryButton(action.title) : UIButton.Configuration.hqSheetAction()
+            var button = index == 1 && !glass ? InkBotEmptyState.secondaryButton(action.title) : UIButton.Configuration.inkBotSheetAction()
             button.title = action.title
             if index == 0 {
                 config.button = button
@@ -105,8 +105,8 @@ struct SheetEmptyState<Actions: View>: View {
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
-        HQEmptyStateView(symbol: symbol, title: title, text: text, placement: .inline, actions: actions)
-            .padding(.horizontal, HQEmptyState.Metrics.side)
+        InkBotEmptyStateView(symbol: symbol, title: title, text: text, placement: .inline, actions: actions)
+            .padding(.horizontal, InkBotEmptyState.Metrics.side)
     }
 }
 
@@ -116,7 +116,7 @@ extension UISearchBar {
     /// [glass-design] A sheet's search field: solid like the cards while the sheet sits on glass (iOS drew it see-through,
     /// its placeholder 4.0:1 over the chat), its placeholder in label 2, and its capsule exactly as wide as the cards
     /// under it (iOS draws the field 4 pt outside them at each end); off the glass, the system's field as before.
-    func hqSolidOnGlass() {
+    func inkBotSolidOnGlass() {
         applyGlassField()
         registerForTraitChanges([GlassSheetTrait.self, UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (bar: UISearchBar, _) in
             bar.applyGlassField()
@@ -148,7 +148,7 @@ extension UISearchBar {
             setPositionAdjustment(UIOffset(horizontal: -SearchFieldCapsule.inset, vertical: 0), for: .clear)
             searchTextPositionAdjustment = UIOffset(horizontal: SearchFieldCapsule.inset, vertical: 0)
             if let words = placeholder {
-                field.attributedPlaceholder = NSAttributedString(string: words, attributes: [.foregroundColor: HQPalette.label2])
+                field.attributedPlaceholder = NSAttributedString(string: words, attributes: [.foregroundColor: InkBotPalette.label2])
             }
         } else if let capsule {
             capsule.removeFromSuperview()
@@ -169,9 +169,9 @@ final class SearchFieldCapsule: UIView {
 
     init() {
         super.init(frame: .zero)
-        backgroundColor = HQPalette.sheetCard
+        backgroundColor = InkBotPalette.sheetCard
         layer.cornerCurve = .continuous
-        hqGlassEdge()   // rule 5: the cards' thin edge
+        inkBotGlassEdge()   // rule 5: the cards' thin edge
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -195,10 +195,10 @@ final class SheetGlassCard: UIView {
 
     init(axis: NSLayoutConstraint.Axis = .vertical, spacing: CGFloat = 0) {
         super.init(frame: .zero)
-        backgroundColor = HQPalette.glassCard
+        backgroundColor = InkBotPalette.glassCard
         layer.cornerRadius = GlassSheetKit.cardRadius
         layer.cornerCurve = .continuous
-        hqGlassEdge()   // rule 5: the cards' thin edge
+        inkBotGlassEdge()   // rule 5: the cards' thin edge
         content.axis = axis
         content.spacing = spacing
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -234,7 +234,7 @@ extension UISheetPresentationController {
     /// [glass-design] A sheet that keeps the page and background it has (How Voice Works: the system's glass, its own
     /// colour effect in the Desktop Look) but wants to know when it sits on glass (`GlassSheetTrait`), so its words can
     /// go on a card there.
-    func hqGlassTrait() {
+    func inkBotGlassTrait() {
         SheetGlass.install()
         SheetGlass.markTraitOnly(self)
         SheetGlass.layout(self)
@@ -250,10 +250,10 @@ private enum GlassEdges {
 }
 
 extension UIView {
-    /// [glass-design] A hand-made card's thin edge (`HQPalette.glassEdge`) while its sheet sits on glass, none off it.
+    /// [glass-design] A hand-made card's thin edge (`InkBotPalette.glassEdge`) while its sheet sits on glass, none off it.
     /// `always`: the card stands on glass wherever it shows (the model panel's own glass), so the edge is always drawn
-    /// (`HQPalette.cardEdge`). Follows the appearance and the sheet's height.
-    func hqGlassEdge(always: Bool = false) {
+    /// (`InkBotPalette.cardEdge`). Follows the appearance and the sheet's height.
+    func inkBotGlassEdge(always: Bool = false) {
         objc_setAssociatedObject(self, GlassEdges.alwaysKey, always, .OBJC_ASSOCIATION_RETAIN)
         paintGlassEdge()
         guard objc_getAssociatedObject(self, GlassEdges.key) == nil else { return }
@@ -263,30 +263,30 @@ extension UIView {
 
     private func paintGlassEdge() {
         let always = objc_getAssociatedObject(self, GlassEdges.alwaysKey) as? Bool ?? false
-        let edge = (always ? HQPalette.cardEdge : HQPalette.glassEdge).resolvedColor(with: traitCollection).cgColor
-        layer.borderWidth = edge.alpha > 0 ? HQShape.hairline : 0
+        let edge = (always ? InkBotPalette.cardEdge : InkBotPalette.glassEdge).resolvedColor(with: traitCollection).cgColor
+        layer.borderWidth = edge.alpha > 0 ? InkBotShape.hairline : 0
         layer.borderColor = edge.alpha > 0 ? edge : nil
     }
 }
 
 extension UITableViewCell {
-    /// Set by `hqSolidOnGlass()`: the row draws a card, so its section gets an edge (`GlassCardOutliner`).
-    fileprivate(set) var hqGlassCard: Bool {
+    /// Set by `inkBotSolidOnGlass()`: the row draws a card, so its section gets an edge (`GlassCardOutliner`).
+    fileprivate(set) var inkBotGlassCard: Bool {
         get { objc_getAssociatedObject(self, GlassEdges.cardKey) != nil }
         set { objc_setAssociatedObject(self, GlassEdges.cardKey, newValue ? true : nil, .OBJC_ASSOCIATION_RETAIN) }
     }
 
     /// [glass-design] Marks the row as a card and outlines its section while the sheet sits on glass.
-    func hqEdgeOnGlass() {
-        hqGlassCard = true
+    func inkBotEdgeOnGlass() {
+        inkBotGlassCard = true
         var up = superview
         while let view = up, !(view is UITableView) { up = view.superview }
         if let table = up as? UITableView { GlassCardOutliner.attach(to: table) }
     }
 
     /// Clears the glass-card mark once the sheet leaves glass (e.g. expanded to full height).
-    func hqClearEdgeOnGlass() {
-        if hqGlassCard { hqGlassCard = false }
+    func inkBotClearEdgeOnGlass() {
+        if inkBotGlassCard { inkBotGlassCard = false }
     }
 }
 
@@ -294,7 +294,7 @@ extension UITableViewCell {
 /// edge on every row would also draw a line between the rows). Laid over the list as the Desktop Look's outline is
 /// (App/Theme/DesktopLists.swift), following the rows' frames as it scrolls, with the cards' own corners. A section
 /// whose rows draw no card (an empty state, a button standing on the glass) gets none. UIKit tables attach it from
-/// `hqSolidOnGlass()`, SwiftUI lists from `hqGroupedPage()` on a glass sheet; off the glass it draws nothing.
+/// `inkBotSolidOnGlass()`, SwiftUI lists from `inkBotGroupedPage()` on a glass sheet; off the glass it draws nothing.
 @MainActor final class GlassCardOutliner: NSObject {
     private weak var list: UIScrollView?
     private let stroke = CAShapeLayer()
@@ -309,7 +309,7 @@ extension UITableViewCell {
         super.init()
         stroke.name = "hq.glass.edge"
         stroke.fillColor = nil
-        stroke.lineWidth = HQShape.hairline
+        stroke.lineWidth = InkBotShape.hairline
         stroke.zPosition = 50
         stroke.actions = ["path": NSNull(), "position": NSNull(), "bounds": NSNull(), "strokeColor": NSNull()]
         list.layer.addSublayer(stroke)
@@ -375,7 +375,7 @@ extension UITableViewCell {
         }
         stroke.frame = CGRect(origin: .zero, size: list.contentSize)
         stroke.path = path.cgPath
-        stroke.strokeColor = HQPalette.cardEdge.resolvedColor(with: list.traitCollection).cgColor
+        stroke.strokeColor = InkBotPalette.cardEdge.resolvedColor(with: list.traitCollection).cgColor
     }
 
     /// A card's outline with the cards' own corners. Owner 2026-11-17 (a screenshot of New Chat inside a project, the
@@ -397,7 +397,7 @@ extension UITableViewCell {
         var cardSections = Set<Int>()
         var found: [(box: CGRect, card: Bool)] = []
         if let table = list as? UITableView {
-            for cell in table.visibleCells where cell.hqGlassCard {
+            for cell in table.visibleCells where cell.inkBotGlassCard {
                 guard let path = table.indexPath(for: cell) else { continue }
                 cardSections.insert(path.section)
                 measure(cell)
@@ -428,7 +428,7 @@ extension UITableViewCell {
 
     /// A SwiftUI row draws a card unless it was drawn clear on purpose (`listRowBackground(Color.clear)`, or marked bare).
     private static func drawsCard(_ cell: UICollectionViewCell) -> Bool {
-        if let row = cell as? UICollectionViewListCell, row.hqBareRow { return false }
+        if let row = cell as? UICollectionViewListCell, row.inkBotBareRow { return false }
         guard let background = cell.backgroundConfiguration else { return true }
         // 2026-11-02 (New Job, owner: "pretty big UI issue"): SwiftUI hands `listRowBackground(Color.clear)` over as a
         // custom view that draws nothing, so the Bot, Start From and Schedule strips each got an edge round the whole
@@ -456,7 +456,7 @@ extension UITableViewCell {
     }
 }
 
-/// [glass-design] Put behind a SwiftUI List / Form on a glass sheet (`hqGroupedPage`): finds the list beside it and
+/// [glass-design] Put behind a SwiftUI List / Form on a glass sheet (`inkBotGroupedPage`): finds the list beside it and
 /// attaches `GlassCardOutliner`, as `DesktopListProbe` does for the Desktop Look's outline.
 struct GlassListProbe: UIViewRepresentable {
     func makeUIView(context: Context) -> ProbeView { ProbeView() }
@@ -498,18 +498,18 @@ struct GlassListProbe: UIViewRepresentable {
 // MARK: - SwiftUI sheets (rule 0)
 
 extension View {
-    /// [glass-audit] A SwiftUI `.sheet` on Liquid Glass, as `hqGlassPage()` puts a UIKit one: its sheet's controller is
-    /// found from inside and marked, so the page goes clear at half height, `hqGroupedPage` / `hqSheetRows` /
-    /// `hqGlassCard` turn their cards frosted, and the Desktop Look gets its opaque page. Put it on the sheet's root view.
-    func hqGlassSheetPage() -> some View { background(GlassSheetPageProbe().frame(width: 0, height: 0).accessibilityHidden(true)) }
+    /// [glass-audit] A SwiftUI `.sheet` on Liquid Glass, as `inkBotGlassPage()` puts a UIKit one: its sheet's controller is
+    /// found from inside and marked, so the page goes clear at half height, `inkBotGroupedPage` / `inkBotSheetRows` /
+    /// `inkBotGlassCard` turn their cards frosted, and the Desktop Look gets its opaque page. Put it on the sheet's root view.
+    func inkBotGlassSheetPage() -> some View { background(GlassSheetPageProbe().frame(width: 0, height: 0).accessibilityHidden(true)) }
 
     /// [glass-audit] Lines people read on a sheet (a Star Map star's facts): on the glass a frosted card with the rows'
     /// corners, padding and thin edge (`SheetGlassCard` in SwiftUI); off it nothing, so the words sit where they always did.
-    func hqGlassCard() -> some View { modifier(GlassCardModifier()) }
+    func inkBotGlassCard() -> some View { modifier(GlassCardModifier()) }
 }
 
 private struct GlassCardModifier: ViewModifier {
-    @Environment(\.hqGlassSheet) private var glass
+    @Environment(\.inkBotGlassSheet) private var glass
 
     @ViewBuilder func body(content: Content) -> some View {
         if glass && GlassSheetKit.designed {
@@ -517,9 +517,9 @@ private struct GlassCardModifier: ViewModifier {
                 .padding(.horizontal, GlassSheetKit.cardPadding)
                 .padding(.vertical, GlassSheetKit.cardPadding - 4)
                 .background(RoundedRectangle(cornerRadius: GlassSheetKit.cardRadius, style: .continuous)
-                    .fill(Color(uiColor: HQPalette.sheetCard)))
+                    .fill(Color(uiColor: InkBotPalette.sheetCard)))
                 .overlay(RoundedRectangle(cornerRadius: GlassSheetKit.cardRadius, style: .continuous)
-                    .strokeBorder(Color(uiColor: HQPalette.glassEdge), lineWidth: HQShape.hairline))   // rule 5
+                    .strokeBorder(Color(uiColor: InkBotPalette.glassEdge), lineWidth: InkBotShape.hairline))   // rule 5
         } else {
             content
         }
@@ -534,7 +534,7 @@ private struct GlassSheetPageProbe: UIViewControllerRepresentable {
             while let parent = top.parent { top = parent }
             guard top.presentingViewController != nil, let sheet = top.sheetPresentationController,
                   !SheetGlass.isGlassPage(sheet) else { return }
-            sheet.hqGlassPage()
+            sheet.inkBotGlassPage()
         }
     }
 

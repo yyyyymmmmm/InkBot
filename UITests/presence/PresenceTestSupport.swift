@@ -33,10 +33,10 @@ class PresenceUITestCase: XCTestCase {
 
     // MARK: Launch and getting around
 
-    /// Signs in to the fixture. `-HQDebugNoticeHold` keeps the notice up long enough to read; `-HQDebugPeekHold` the reply peek.
+    /// Signs in to the fixture. `-InkBotDebugNoticeHold` keeps the notice up long enough to read; `-InkBotDebugPeekHold` the reply peek.
     @MainActor func launch(_ arguments: [String] = [], hold: Bool = true) {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"] + (hold ? ["-HQDebugNoticeHold", "YES", "-HQDebugPeekHold", "YES"] : []) + arguments
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"] + (hold ? ["-InkBotDebugNoticeHold", "YES", "-InkBotDebugPeekHold", "YES"] : []) + arguments
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                  "HQN_SIGNIN_PASSWORD": account.password]
         XCUIDevice.shared.appearance = Self.darkRun ? .dark : .light

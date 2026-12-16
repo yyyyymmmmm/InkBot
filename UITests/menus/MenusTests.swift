@@ -853,10 +853,10 @@ final class MenusTests: XCTestCase {
     /// Launches the app (a clean phone when `reset`) and signs in when the form shows.
     @MainActor func launch(_ account: FixtureAccount, reset: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = (reset ? ["-HQDebugResetAccounts", "YES"] : []) + ["-HQDebugHUDSeconds", "6"]
-            + (Self.textOutFolder.map { ["-HQDebugTextOut", $0] } ?? [])
-            + (ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-HQDebugDesktopLook", "YES"] : [])
-            + (ProcessInfo.processInfo.environment["HQN_UI_SKIN"].flatMap { $0.isEmpty ? nil : ["-HQDebugSkin", $0] } ?? [])
+        app.launchArguments = (reset ? ["-InkBotDebugResetAccounts", "YES"] : []) + ["-InkBotDebugHUDSeconds", "6"]
+            + (Self.textOutFolder.map { ["-InkBotDebugTextOut", $0] } ?? [])
+            + (ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-InkBotDebugDesktopLook", "YES"] : [])
+            + (ProcessInfo.processInfo.environment["HQN_UI_SKIN"].flatMap { $0.isEmpty ? nil : ["-InkBotDebugSkin", $0] } ?? [])
         app.launch()
         current = app
         let row = app.cells[Self.botRow]
@@ -1097,7 +1097,7 @@ final class MenusTests: XCTestCase {
         ((try state(account))["modelState"] as? [String: Any])?["default"] as? [String: Any] ?? [:]
     }
 
-    // MARK: Text the app hands over (DEBUG `-HQDebugTextOut`)
+    // MARK: Text the app hands over (DEBUG `-InkBotDebugTextOut`)
 
     /// Next to the shots folder: the app writes what it shared (share.txt) and copied (copy.txt) there.
     static var textOutFolder: String? {

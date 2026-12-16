@@ -462,7 +462,7 @@ final class CommandCenterUITests: MorePagesCase {
     }
 
     @MainActor func testReadOnlyGatewayHidesEveryAction() throws {
-        openCommandCenter(["-HQPagesReadOnly", "YES", "-HQDebugReadOnly", "YES"])
+        openCommandCenter(["-InkBotPagesReadOnly", "YES", "-InkBotDebugReadOnly", "YES"])
         XCTAssertTrue(words("Hermes 0.21.5").waitForExistence(timeout: 15))
         XCTAssertTrue(words("3 Updates Available").waitForExistence(timeout: 15), "the check still reads")
         XCTAssertFalse(app.buttons["command-center.restart"].exists, "no Restart Gateway")

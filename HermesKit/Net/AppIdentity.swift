@@ -1,6 +1,6 @@
 // Which App Store identity this build is (project.yml `HQ_IDENTITY`, docs/parity-240.md "Moving InkBot Native into the same
 // App Store record"): `native` = InkBot Native's own record (com.charlesmcdowell.hermeshq.native), `original` = the InkBot
-// record the web app shipped in (com.charlesmcdowell.dispatch). The build writes the values into Info.plist (HQIdentity…);
+// record the web app shipped in (com.charlesmcdowell.dispatch). The build writes the values into Info.plist (InkBotIdentity…);
 // everything that differs between the two reads them here: the Keychain item of the sign-in, the pending sign-out mark,
 // the URL scheme, the App Group and whether push can work at all (the relay and the hermes-hq-push plugin accept only the
 // original topic).
@@ -33,12 +33,12 @@ nonisolated struct AppIdentity: Sendable, Equatable {
     static let current: AppIdentity = from(Bundle.main.infoDictionary ?? [:], bundleId: Bundle.main.bundleIdentifier)
 
     static func from(_ info: [String: Any], bundleId: String?) -> AppIdentity {
-        let kind = Kind(rawValue: info["HQIdentity"] as? String ?? "") ?? .native
+        let kind = Kind(rawValue: info["InkBotIdentity"] as? String ?? "") ?? .native
         var identity = kind == .original ? Self.original : Self.native
         if let bundleId, !bundleId.isEmpty { identity.bundleId = bundleId }
-        if let service = info["HQKeychainService"] as? String, !service.isEmpty { identity.keychainService = service }
-        if let key = info["HQSignedOutKey"] as? String, !key.isEmpty { identity.signedOutKey = key }
-        if let group = info["HQAppGroup"] as? String { identity.appGroup = group.isEmpty ? nil : group }
+        if let service = info["InkBotKeychainService"] as? String, !service.isEmpty { identity.keychainService = service }
+        if let key = info["InkBotSignedOutKey"] as? String, !key.isEmpty { identity.signedOutKey = key }
+        if let group = info["InkBotAppGroup"] as? String { identity.appGroup = group.isEmpty ? nil : group }
         if let name = info["CFBundleDisplayName"] as? String, !name.isEmpty { identity.displayName = name }
         if let types = info["CFBundleURLTypes"] as? [[String: Any]],
            let scheme = (types.first?["CFBundleURLSchemes"] as? [String])?.first, !scheme.isEmpty { identity.urlScheme = scheme }

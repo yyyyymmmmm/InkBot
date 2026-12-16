@@ -5,7 +5,7 @@ namespace Hermes.Core.Groups;
 /// keyframes are the Mac's `CAKeyframeAnimation(keyPath: "opacity")`: values 0.3, 1, 0.3, 0.3 at 0, 0.25, 0.5, 1 of the
 /// period, ease-in-ease-out into and out of the peak, linear at rest. Under Reduce Motion (Windows: UISettings
 /// AnimationsEnabled off) the dots stand still at 60 % (`dot.alpha = 0.6`): typing dots aren't decoration, so they ask
-/// the motion setting, not power saving (App/Kit/Accessibility/HQMotion.swift).
+/// the motion setting, not power saving (App/Kit/Accessibility/InkBotMotion.swift).
 public static class TypingDots
 {
     public const int Count = 3;

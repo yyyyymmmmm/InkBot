@@ -10,8 +10,8 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
     private var diagram: MermaidDiagram?
     private let header = UIView()
     private let titleLabel = UILabel()
-    private let copyButton = UIButton(type: .system).hqPad()
-    private let expandButton = UIButton(type: .system).hqPad()
+    private let copyButton = UIButton(type: .system).inkBotPad()
+    private let expandButton = UIButton(type: .system).inkBotPad()
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let tapControl = UIControl()
@@ -25,7 +25,7 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
         backgroundColor = .clear
 
         addSubview(header)
-        titleLabel.font = HQFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
+        titleLabel.font = InkBotFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = ChatPalette.label2
         // [mermaid-a11y] The reply's words already say "Flowchart diagram"; Copy and Expand are the card's stops.
@@ -161,7 +161,7 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
               UIImage(data: png) != nil else { return }
         UIPasteboard.general.setData(png, forPasteboardType: "public.png")
         Haptics.play(.success)
-        HQAnnounce.say(String(localized: "Diagram image copied"))
+        InkBotAnnounce.say(String(localized: "Diagram image copied"))
         setCopyGlyph(copied: true)
         copyReset?.cancel()
         copyReset = Task { [weak self] in
@@ -184,7 +184,7 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
             let copySrc = UIAction(title: String(localized: "Copy Mermaid Source"), image: UIImage(systemName: "chevron.left.forwardslash.chevron.right")) { _ in
                 UIPasteboard.general.string = diagram.source
                 Haptics.play(.success)
-                HQAnnounce.say(String(localized: "Mermaid source copied"))
+                InkBotAnnounce.say(String(localized: "Mermaid source copied"))
             }
             return UIMenu(children: [expand, copyImg, copySrc])
         }

@@ -99,7 +99,7 @@ enum CloudDesktopWeb {
         let page = CloudDesktopWebController(url: url, agentName: name)
         let nav = UINavigationController(rootViewController: page)
         nav.modalPresentationStyle = .fullScreen
-        page.navigationItem.leftBarButtonItem = UIBarButtonItem.hqDone(action: UIAction { [weak nav] _ in
+        page.navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotDone(action: UIAction { [weak nav] _ in
             nav?.dismiss(animated: true)
         })
         page.navigationItem.leftBarButtonItem?.accessibilityIdentifier = "cloud-desktop.done"
@@ -201,7 +201,7 @@ final class CloudDesktopWebController: UIViewController, WKNavigationDelegate, W
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.groupedPage
+        view.backgroundColor = InkBotPalette.groupedPage
         navigationItem.largeTitleDisplayMode = .never
         let config = WKWebViewConfiguration()
         config.websiteDataStore = CloudDesktopWeb.store(for: agentHost)
@@ -213,7 +213,7 @@ final class CloudDesktopWebController: UIViewController, WKNavigationDelegate, W
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.keyboardDismissMode = .interactive
         web.isOpaque = false
-        web.backgroundColor = HQPalette.groupedPage
+        web.backgroundColor = InkBotPalette.groupedPage
         web.accessibilityIdentifier = "cloud-desktop.web"
         #if DEBUG
         web.isInspectable = true
@@ -226,16 +226,16 @@ final class CloudDesktopWebController: UIViewController, WKNavigationDelegate, W
         progress.trackTintColor = .clear
         view.addSubview(progress)
 
-        messageTitle.font = DeviceWord.isMac ? MacType.emptyTitle : HQFont.preferred(.headline)
+        messageTitle.font = DeviceWord.isMac ? MacType.emptyTitle : InkBotFont.preferred(.headline)
         messageTitle.textAlignment = .center
         messageTitle.numberOfLines = 0
-        messageBody.font = DeviceWord.isMac ? MacType.emptyBody : HQFont.preferred(.subheadline)
-        messageBody.textColor = HQPalette.label2
+        messageBody.font = DeviceWord.isMac ? MacType.emptyBody : InkBotFont.preferred(.subheadline)
+        messageBody.textColor = InkBotPalette.label2
         messageBody.textAlignment = .center
         messageBody.numberOfLines = 0
-        var again = UIButton.Configuration.hqPush()
+        var again = UIButton.Configuration.inkBotPush()
         again.title = String(localized: "Try Again")
-        let button = UIButton(configuration: again, primaryAction: UIAction { [weak self] _ in self?.load() }).hqPad()
+        let button = UIButton(configuration: again, primaryAction: UIAction { [weak self] _ in self?.load() }).inkBotPad()
         button.accessibilityIdentifier = "cloud-desktop.retry"
         message.axis = .vertical
         message.spacing = dp(10)
@@ -307,7 +307,7 @@ final class CloudDesktopWebController: UIViewController, WKNavigationDelegate, W
 
     private func showProgress(_ value: Double, loading: Bool) {
         progress.setProgress(Float(value), animated: loading)
-        HQMotion.animate(loading ? 0 : 0.25, changes: { self.progress.alpha = loading ? 1 : 0 })
+        InkBotMotion.animate(loading ? 0 : 0.25, changes: { self.progress.alpha = loading ? 1 : 0 })
     }
 
     private func fail(_ body: String) {

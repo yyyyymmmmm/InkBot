@@ -55,7 +55,7 @@ import SwiftUI
 
     func install() {
         guard let screen, let composer else { return }
-        caption.font = HQFont.preferred(.caption1)
+        caption.font = InkBotFont.preferred(.caption1)
         caption.adjustsFontForContentSizeCategory = true
         caption.textColor = ChatPalette.label2
         caption.textAlignment = .center
@@ -152,14 +152,14 @@ import SwiftUI
         host.overrideUserInterfaceStyle = .dark
         host.view.backgroundColor = .black
         orb = host
-        screen.present(host, animated: !HQMotion.reduced) { [weak self] in
+        screen.present(host, animated: !InkBotMotion.reduced) { [weak self] in
             if self?.isLiveHere != true || self?.questionShown == true { self?.closeOrb() }
         }
     }
 
     private func closeOrb() {
         guard let orb, !orb.isBeingPresented, !orb.isBeingDismissed else { return }
-        orb.dismiss(animated: !HQMotion.reduced)
+        orb.dismiss(animated: !InkBotMotion.reduced)
     }
 
     func beginTalk(expanded: Bool = false) {
@@ -250,8 +250,8 @@ import SwiftUI
     /// The pill came or went over this chat: the list keeps its newest message clear of it.
     @objc private func pillChanged() {
         guard isOnScreen, let screen, screen.isViewLoaded else { return }
-        guard !HQMotion.reduced else { return screen.view.setNeedsLayout() }
-        UIView.animate(withDuration: HQMotion.pane) {
+        guard !InkBotMotion.reduced else { return screen.view.setNeedsLayout() }
+        UIView.animate(withDuration: InkBotMotion.pane) {
             screen.view.setNeedsLayout()
             screen.view.layoutIfNeeded()
             if screen.placeJumpButton() { screen.view.layoutIfNeeded() }
@@ -312,7 +312,7 @@ import SwiftUI
         if words != caption.text || caption.isHidden != (words == nil) {
             caption.text = words
             caption.isHidden = words == nil
-            if let words, isOnScreen { HQAnnounce.say(words) }
+            if let words, isOnScreen { InkBotAnnounce.say(words) }
             screen.view.setNeedsLayout()
         }
     }
@@ -325,7 +325,7 @@ import SwiftUI
     func showWords(_ words: LiveWordsText) {
         self.words = words
         guard let dock, let screen, dock.showWords(words), dock.window != nil else { return }
-        HQMotion.animate(HQMotion.fade, changes: { screen.view.layoutIfNeeded() })
+        InkBotMotion.animate(InkBotMotion.fade, changes: { screen.view.layoutIfNeeded() })
     }
 
     private func makeDock() -> TalkBarView {

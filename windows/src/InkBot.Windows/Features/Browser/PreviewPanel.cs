@@ -67,7 +67,7 @@ internal sealed class PreviewPanel
         _ui = ctx.Page.DispatcherQueue;
         _storage = new(client.AccountId, ctx.Session.Profile);
         _model = new(ctx.Session.StoredId, _storage.Read());
-        _root.Background = W.Res<Brush>("HQPageBrush");
+        _root.Background = W.Res<Brush>("InkBotPageBrush");
         AutomationProperties.SetAutomationId(_root, "preview.panel");
         _start = W.State("rectangle.on.rectangle", "New Tab",
             "Open a website or a development server on this PC. Share a tab when you want Hermes to read and control it.",
@@ -274,7 +274,7 @@ internal sealed class PreviewPanel
     {
         if (!Visible || Current is not { Ready: true } page || _root.XamlRoot is not { } root
             || ChatAttachments.Current is not { } chat || MediaContext.Current?.Session != _ctx.Session) return;
-        var path = Path.Combine(Path.GetTempPath(), "HQPreview-" + Guid.NewGuid().ToString("N") + ".png");
+        var path = Path.Combine(Path.GetTempPath(), "InkBotPreview-" + Guid.NewGuid().ToString("N") + ".png");
         string? flattened = null;
         try
         {

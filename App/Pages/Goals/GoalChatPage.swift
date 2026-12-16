@@ -213,7 +213,7 @@ enum GoalChatPage {
 }
 
 /// The goal over its chat: the goal's page, or its bar once rolled up.
-final class GoalLeadHost: UIHostingController<HQScaledRoot<GoalLeadRoot>> {
+final class GoalLeadHost: UIHostingController<InkBotScaledRoot<GoalLeadRoot>> {
     let model: GoalPageModel
     var onKeysChanged: (() -> Void)?
     var onBarHeight: (() -> Void)?
@@ -222,8 +222,8 @@ final class GoalLeadHost: UIHostingController<HQScaledRoot<GoalLeadRoot>> {
 
     init(model: GoalPageModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(GoalLeadRoot(model: model, onBarHeight: { _ in })))
-        rootView = HQScaledRoot(GoalLeadRoot(model: model, onBarHeight: { [weak self] height in
+        super.init(rootView: InkBotScaledRoot(GoalLeadRoot(model: model, onBarHeight: { _ in })))
+        rootView = InkBotScaledRoot(GoalLeadRoot(model: model, onBarHeight: { [weak self] height in
             guard let self, height > 20, abs(height - self.barHeight) > 0.5 else { return }
             self.barHeight = height
             self.onBarHeight?()
@@ -312,25 +312,25 @@ struct GoalBarView: View {
                 GoalRing(fraction: fraction, color: goal.tint, size: 20, quiet: goal.state != .active)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(goal.title.isEmpty ? String(localized: "Untitled Goal") : goal.title)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                     let line = GoalViews.line(goal, tasks: model.tasks, now: Date())
                     if !line.isEmpty {
-                        Text(line).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                        Text(line).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.down")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, dp(16))
             .padding(.vertical, dp(10))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(uiColor: TaskPanel.fill))
-            .overlay(alignment: .bottom) { Rectangle().fill(Color(uiColor: TaskPanel.edge)).frame(height: HQShape.hairline) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color(uiColor: TaskPanel.edge)).frame(height: InkBotShape.hairline) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

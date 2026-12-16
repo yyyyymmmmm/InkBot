@@ -47,8 +47,8 @@ struct OpenClawGatewayStatusTab: View {
             HStack(spacing: dp(6)) {
                 OCDot(model.healthOk ? .ok : .warn)
                 Text(model.healthOk ? "Connected" : (model.loading ? String(localized: "Checking…") : String(localized: "Unavailable")))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
             }
         } content: {
             OCRows {
@@ -64,12 +64,12 @@ struct OpenClawGatewayStatusTab: View {
     private var connectionDetails: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                if HQMotion.reduced { detailsOpen.toggle() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { detailsOpen.toggle() } }
+                if InkBotMotion.reduced { detailsOpen.toggle() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { detailsOpen.toggle() } }
             } label: {
                 OCRow(String(localized: "Connection details"), subtitle: String(localized: "Protocol, sign-in and permissions"), leading: {
                     Image(systemName: "arrowtriangle.right.fill")
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .rotationEffect(.degrees(detailsOpen ? 90 : 0))
                         .accessibilityHidden(true)
                 })
@@ -92,7 +92,7 @@ struct OpenClawGatewayStatusTab: View {
                     }
                     if !handshake.grantedScopes.isEmpty {
                         VStack(alignment: .leading, spacing: dp(6)) {
-                            Text("Granted scopes").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                            Text("Granted scopes").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                             OCChipFlow {
                                 ForEach(handshake.grantedScopes.sorted(), id: \.self) { scope in
                                     OCChip(scope, mono: true)
@@ -206,8 +206,8 @@ struct OpenClawGatewayStatusTab: View {
                     HStack(spacing: dp(6)) {
                         OCDot(.ok)
                         Text("Up \(OpenClawGatewayText.span(seconds: uptime / 1000))")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel)
                     }
                 }
             } content: {
@@ -229,20 +229,20 @@ struct OpenClawGatewayStatusTab: View {
     private func hostIdentity(_ host: OpenClawGatewayControlModel.GatewayHost) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text(host.machineName ?? host.hostname ?? hostName)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             if let line = [host.osLabel, host.arch].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
-                Text(line).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(line).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             }
             if let node = host.nodeVersion {
-                Text("Node \(node)").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text("Node \(node)").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             }
             if let name = host.hostname, name != host.machineName {
-                Text(name).font(Font.hqSystem(.caption2, design: .monospaced)).foregroundStyle(Color.hqLabel2)
+                Text(name).font(Font.inkBotSystem(.caption2, design: .monospaced)).foregroundStyle(Color.inkBotLabel2)
                     .textSelection(.enabled)
             }
             if let address = host.lanAddress {
-                Text(address).font(Font.hqSystem(.caption2, design: .monospaced)).foregroundStyle(Color.hqLabel2)
+                Text(address).font(Font.inkBotSystem(.caption2, design: .monospaced)).foregroundStyle(Color.inkBotLabel2)
                     .textSelection(.enabled)
             }
         }
@@ -283,14 +283,14 @@ struct OpenClawGatewayStatusTab: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             OCLabel(label)
             HStack(alignment: .firstTextBaseline, spacing: dp(2)) {
-                Text(value).font(Font.hq(.headline)).monospacedDigit().foregroundStyle(Color.hqLabel)
-                Text(unit).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                Text(value).font(Font.inkBot(.headline)).monospacedDigit().foregroundStyle(Color.inkBotLabel)
+                Text(unit).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
             }
             if let fraction {
                 OpenClawGatewayBar(fraction: fraction, tone: fraction >= 0.92 ? .bad : (fraction >= 0.75 ? .warn : .ok))
             }
             if let detail {
-                Text(detail).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                Text(detail).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -330,7 +330,7 @@ struct OpenClawGatewayStatusTab: View {
                     if model.usageRefreshing {
                         HStack(spacing: dp(8)) {
                             ProgressView().controlSize(.small)
-                            Text("Refreshing provider quota windows…").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                            Text("Refreshing provider quota windows…").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         }
                         .padding(.horizontal, dp(16))
                         .padding(.vertical, dp(10))
@@ -358,16 +358,16 @@ struct OpenClawGatewayStatusTab: View {
         let used = min(100, max(0, window.usedPercent))
         return VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .firstTextBaseline) {
-                Text(providerTitle(provider)).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text(providerTitle(provider)).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: dp(8))
                 Text(String(format: "%.0f%%", window.usedPercent))
                     .font(OCLook.mono)
-                    .foregroundStyle(window.usedPercent >= 90 ? Color.hqRed : Color.hqLabel)
+                    .foregroundStyle(window.usedPercent >= 90 ? Color.inkBotRed : Color.inkBotLabel)
             }
             OpenClawGatewayBar(fraction: used / 100, tone: used >= 90 ? .bad : (used >= 75 ? .warn : .neutral))
             Text(window.resetAt.map { "\(window.label) · Resets \($0.formatted(date: .abbreviated, time: .shortened))" } ?? window.label)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
         }
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(10))
@@ -410,7 +410,7 @@ private struct OpenClawPingBlock: View {
                 }
                 OCHint(String(format: "Latest ping %.1f ms", stats.latestMs) + " · \(model.latencySamplesMs.count)/\(OpenClawGatewayControlModel.pingSampleLimit) samples")
             } else {
-                Text("Latency").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text("Latency").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 OCHint(String(localized: "Check once or turn on Live to measure every 2 seconds while this page is open."))
             }
             if let error = model.pingError { OCNotice(error, tone: .bad) }
@@ -425,8 +425,8 @@ private struct OpenClawPingBlock: View {
                 .accessibilityIdentifier("openclaw.status.ping")
                 Spacer(minLength: 0)
                 Toggle("Live", isOn: $model.pingMonitorActive)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize()
                     .ocSwitch()
                     .accessibilityLabel("Live latency monitoring")
@@ -439,16 +439,16 @@ private struct OpenClawPingBlock: View {
 
     private func figure(_ label: String, _ value: Double?) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
-            Text(label).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+            Text(label).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: dp(2)) {
                 Text(value.map { String(format: "%.1f", $0) } ?? "—")
-                    .font(Font.hq(.headline))
+                    .font(Font.inkBot(.headline))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 if value != nil {
-                    Text("ms").font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                    Text("ms").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         }

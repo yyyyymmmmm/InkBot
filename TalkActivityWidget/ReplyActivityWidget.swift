@@ -1,6 +1,6 @@
 // [live] What a long turn or a job run from Jobs looks like on the Lock Screen and in the Dynamic Island
 // (docs/spec/3x-presence.md §17, docs/spec/3x-jobs.md §12). The app starts, updates and ends the activity
-// (App/Live/LiveActivityCenter.swift); this only draws `HQLiveAttributes` (LiveKit). A running one's elapsed time is
+// (App/Live/LiveActivityCenter.swift); this only draws `InkBotLiveAttributes` (LiveKit). A running one's elapsed time is
 // a system timer, so it moves on while the app is suspended. Tapping opens the app's own link (the chat, or the job).
 // Vended from the same WidgetBundle as Talk's own activity (TalkActivityWidget.swift) — its own card, its own colours,
 // unrelated to Talk's Mute/End buttons.
@@ -16,7 +16,7 @@ import WidgetKit
 
 struct ReplyActivityWidget: Widget {
     var body: some WidgetConfiguration {
-        ActivityConfiguration(for: HQLiveAttributes.self) { context in
+        ActivityConfiguration(for: InkBotLiveAttributes.self) { context in
             LiveBannerView(attributes: context.attributes, state: context.state, stale: context.isStale)
                 .widgetURL(context.attributes.link.flatMap(URL.init(string:)))
         } dynamicIsland: { context in
@@ -78,7 +78,7 @@ struct ReplyActivityWidget: Widget {
 /// / CarPlay card (`.small`).
 private struct LiveBannerView: View {
     @Environment(\.activityFamily) private var activityFamily
-    let attributes: HQLiveAttributes
+    let attributes: InkBotLiveAttributes
     let state: LiveActivityContent
     let stale: Bool
 
@@ -103,7 +103,7 @@ private struct LiveBannerView: View {
 
 /// Compact 2-line banner for Apple Watch Smart Stack and CarPlay (`.small` activity family).
 struct LiveSmallBannerView: View {
-    let attributes: HQLiveAttributes
+    let attributes: InkBotLiveAttributes
     let state: LiveActivityContent
     let stale: Bool
 
@@ -140,7 +140,7 @@ struct LiveSmallBannerView: View {
 /// Full-width bottom area of the expanded Dynamic Island: side-chat title (if any), step count, running step / job
 /// status (up to 2 lines so nothing is clipped), and the most recent finished step.
 struct LiveExpandedBottomView: View {
-    let attributes: HQLiveAttributes
+    let attributes: InkBotLiveAttributes
     let state: LiveActivityContent
     let card: LiveCard
 
@@ -221,7 +221,7 @@ struct LiveExpandedBottomView: View {
 /// crush the timer or get chopped off, what it is doing now (a turn's running step, or a job's title), and for a turn
 /// the steps before it.
 struct LiveLockScreenView: View {
-    let attributes: HQLiveAttributes
+    let attributes: InkBotLiveAttributes
     let state: LiveActivityContent
     let stale: Bool
 
@@ -312,7 +312,7 @@ struct LiveCard {
     let earlier: [String]
     let showPreviews: Bool
 
-    init(_ attributes: HQLiveAttributes, _ state: LiveActivityContent, stale: Bool,
+    init(_ attributes: InkBotLiveAttributes, _ state: LiveActivityContent, stale: Bool,
          showPreviews: Bool = WidgetVault.showPreviews()) {
         self.showPreviews = showPreviews
         let trail = attributes.subject.kind == .turn ? LiveStepsSeal.trail(state, keys: PushSealKeys.all) : LiveStepTrail()
@@ -469,7 +469,7 @@ enum LiveLook {
     }
 
     /// [live-chats] The card's name: the bot's, and for a side chat's turn its title too ("Otto · Day check").
-    static func title(_ attributes: HQLiveAttributes) -> String {
+    static func title(_ attributes: InkBotLiveAttributes) -> String {
         guard attributes.subject.kind == .turn, let chat = attributes.detail, !chat.isEmpty else { return attributes.botName }
         return attributes.botName + " · " + chat
     }
@@ -478,7 +478,7 @@ enum LiveLook {
     /// test…"), "Writing…" between its steps and the end (the app heard its reply start), "Working…" before any step;
     /// over: "Done · 7 steps", "Failed". When `showPreviews` is false, omits job names and tool-call step text, showing
     /// only generic status and step counts.
-    static func line(_ attributes: HQLiveAttributes, _ state: LiveActivityContent, _ trail: LiveStepTrail,
+    static func line(_ attributes: InkBotLiveAttributes, _ state: LiveActivityContent, _ trail: LiveStepTrail,
                      showPreviews: Bool = true) -> String {
         if !showPreviews {
             if state.isOver && attributes.subject.kind == .turn && trail.steps > 0 {

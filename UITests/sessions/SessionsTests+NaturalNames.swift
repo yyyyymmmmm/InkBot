@@ -25,7 +25,7 @@ extension SessionsTests {
             ["role": "user", "content": message, "id": 1],
             ["role": "assistant", "content": "The labels and inputs are ready for review.", "id": 2],
         ]])
-        let extra = desktop ? ["-HQDebugDesktopLook", "YES"] : []
+        let extra = desktop ? ["-InkBotDebugDesktopLook", "YES"] : []
         let app = launch(fresh: true, extra: extra)
         openChat(app, "s-trip")
         let openingMessage = app.descendants(matching: .any)

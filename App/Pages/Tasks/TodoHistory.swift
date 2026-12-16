@@ -16,32 +16,32 @@ struct TodoHistoryView: View {
             if let watching = TodoWords.watching(task) {
                 Section {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                        Image(systemName: "eye").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "eye").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                             .accessibilityHidden(true)
-                        Text(watching).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                        Text(watching).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("task.history.watch")
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
             Section {
                 if task.log.isEmpty {
-                    Text("Nothing has happened yet.").font(Font.hq(.body)).foregroundStyle(Color.hqLabel2)
+                    Text("Nothing has happened yet.").font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
                 }
                 ForEach(Array(task.log.reversed().enumerated()), id: \.offset) { _, entry in
                     VStack(alignment: .leading, spacing: dp(4)) {
                         HStack(spacing: dp(6)) {
                             if entry.by == "you" {
-                                Image(systemName: "person.crop.circle.fill").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel3)
+                                Image(systemName: "person.crop.circle.fill").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel3)
                             } else {
                                 HeadImage(raw: head(entry.by), profile: entry.by, size: dp(18))
                             }
                             Text(entry.by == "you" ? "You" : botName(entry.by))
-                                .font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                             Spacer(minLength: 8)
-                            Text(TodoWords.ago(entry.at, now: Date())).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(TodoWords.ago(entry.at, now: Date())).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                         .accessibilityElement(children: .combine)
                         TodoRichTextView(text: TodoReadable.logText(entry.text), style: .subheadline, readable: false, open: open)
@@ -49,11 +49,11 @@ struct TodoHistoryView: View {
                     .padding(.vertical, dp(2))
                 }
             } footer: {
-                HQSectionFooter { Text(origin) }
+                InkBotSectionFooter { Text(origin) }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .accessibilityIdentifier("task.history")
     }
 }

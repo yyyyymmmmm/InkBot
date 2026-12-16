@@ -7,7 +7,7 @@ using Hermes.Core.Shell;
 
 namespace Hermes.Core.Tests;
 
-/// New Chat Here (Ctrl+Alt+N, the Mac's ⌥⌘N: App/Root/KeyCommands.swift `hqNewChatHere` → SessionsOrganizer.swift
+/// New Chat Here (Ctrl+Alt+N, the Mac's ⌥⌘N: App/Root/KeyCommands.swift `inkBotNewChatHere` → SessionsOrganizer.swift
 /// `newChat(like:)` at 93f984bb1) against the sessions stand-in (ci/fixtures/sessions-gateway.py), along the shell's own
 /// route (Pages/ShellPage.xaml.cs `NewChatHere`): the open chat's facts (`ChatKeyState`), its live folder (the chat's
 /// resume info, `ChatSession.Cwd`) and its list row, through `NewChatHere.Plan` to `SessionStore.NewChatAsync` (what

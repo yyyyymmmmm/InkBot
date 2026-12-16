@@ -1,5 +1,5 @@
-// Shared SwiftUI primitives for OpenClaw-native screens, keeping native InkBot look & feel (`HQEmptyStateView`,
-// `HQSectionLabel`, `Theme`, `ASWebAuthenticationSession`) across iOS and Mac Catalyst.
+// Shared SwiftUI primitives for OpenClaw-native screens, keeping native InkBot look & feel (`InkBotEmptyStateView`,
+// `InkBotSectionLabel`, `Theme`, `ASWebAuthenticationSession`) across iOS and Mac Catalyst.
 
 import AuthenticationServices
 import SwiftUI
@@ -17,7 +17,7 @@ struct OpenClawScopeGateView: View {
         MoreEmptyState(symbol: symbol, title: title, text: message) {
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .hqEmptyActionButtonStyle()
+                    .inkBotEmptyActionButtonStyle()
                     .buttonBorderShape(.capsule)
             }
         }

@@ -66,7 +66,7 @@ import ActivityKit
         self.owner = owner
         #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
         let link = Self.link(chat.storedSessionId)
-        let attributes = TalkActivityAttributes(name: name, startedAt: Date(), link: link, accent: HQPalette.cardAccent)
+        let attributes = TalkActivityAttributes(name: name, startedAt: Date(), link: link, accent: InkBotPalette.cardAccent)
         let state = TalkActivityAttributes.ContentState(phase: TalkDockView.Phase.starting.rawValue, title: String(localized: "Starting…"), muted: false,
                                                         link: link)
         let previous = activity, left = lingering

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cold-launch cost before app code runs (docs/spec/3x-intents.md A5, S8): terminates the app, starts it with
--HQLaunchTime and reads its `[Launch] preMain <ms>` line: the time from the kernel's start of the process to the first
+-InkBotLaunchTime and reads its `[Launch] preMain <ms>` line: the time from the kernel's start of the process to the first
 line of app code (dyld loading and binding every linked framework, static initialisers, UIApplicationMain's setup).
 
   python3 scripts/fixture-support/launch-time.py <udid> [bundle id] [runs] [extra launch arguments…]
@@ -18,7 +18,7 @@ for run in range(runs + 1):                      # the first run warms the cache
     time.sleep(1.5)
     started = time.time()
     process = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console-pty', '--terminate-running-process', udid, bundle,
-                                '-HQLaunchTime'] + extra, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                                '-InkBotLaunchTime'] + extra, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     stamp, deadline = None, time.time() + 30
     while time.time() < deadline:
         line = process.stdout.readline()

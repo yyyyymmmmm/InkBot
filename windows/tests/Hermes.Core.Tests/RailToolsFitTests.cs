@@ -95,7 +95,7 @@ public class RailToolsFitTests
     {
         var root = RepoRoot();
         if (!Directory.Exists(Path.Combine(root, "App"))) return;
-        var pill = File.ReadAllText(Path.Combine(root, "App", "Kit", "HQToast.swift"));
+        var pill = File.ReadAllText(Path.Combine(root, "App", "Kit", "InkBotToast.swift"));
         foreach (var s in new[] { "let (host, view, paneBar) = target(in: host)",
                      "let messageBar = paneBar ?? chatOnShow(origin: origin, host: host)?.composer",
                      "lowerEdge = view.safeAreaLayoutGuide.bottomAnchor",

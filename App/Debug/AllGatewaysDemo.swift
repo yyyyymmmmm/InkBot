@@ -1,7 +1,7 @@
-// [all-gateways] DEBUG demo harness (`-HQDemoAllGateways`): runs the REAL `AppModel`, `MultiGatewayPool`,
+// [all-gateways] DEBUG demo harness (`-InkBotDemoAllGateways`): runs the REAL `AppModel`, `MultiGatewayPool`,
 // `BotsViewController`, `MacSidebar`, `MacWorkspaceBar`, `GatewayTitleSwitcher`, `MacOpenQuickly`, and
 // `NotificationHub` against 3 in-memory stand-in gateways (Mac Studio, sleeping Cloud, OpenClaw Lab) without
-// touching Keychain or real accounts. Optional `-HQDemoAllGatewaysSnap <dir>` saves live window PNGs and exits.
+// touching Keychain or real accounts. Optional `-InkBotDemoAllGatewaysSnap <dir>` saves live window PNGs and exits.
 
 #if DEBUG
 import Foundation
@@ -202,7 +202,7 @@ import UIKit
             model?.makeChatScreen(chat) ?? ChatViewController(session: chat)
         }
         window.rootViewController = AppRoot.make(tabs, window: window)
-        if let mode = UserDefaults.standard.string(forKey: "HQDebugAppearance") {
+        if let mode = UserDefaults.standard.string(forKey: "InkBotDebugAppearance") {
             window.overrideUserInterfaceStyle = Theme.shared.style(for: mode == "dark" ? .dark : .light)
         }
         window.makeKeyAndVisible()
@@ -226,8 +226,8 @@ import UIKit
             #endif
         }
 
-        let snapDir = argument("-HQDemoAllGatewaysSnap")
-        let postBase = argument("-HQDemoAllGatewaysPost")
+        let snapDir = argument("-InkBotDemoAllGatewaysSnap")
+        let postBase = argument("-InkBotDemoAllGatewaysPost")
         if snapDir != nil || postBase != nil {
             runSnapshotTour(window: window, tabs: tabs, model: model, secondHermesAccount: homeAccount,
                             outputDir: snapDir, postBase: postBase)
@@ -314,7 +314,7 @@ import UIKit
                     try? await Task.sleep(for: .milliseconds(600))
                     await shoot(window, name: "mac-" + name + ".png", dir: dir, postBase: nil)
                 }
-                for (page, name) in [(HQTab.bots, "agents"), (.jobs, "tasks"), (.workspace, "library"), (.sessions, "sessions")] {
+                for (page, name) in [(InkBotTab.bots, "agents"), (.jobs, "tasks"), (.workspace, "library"), (.sessions, "sessions")] {
                     if let tab = tabs.controller(for: page) { tabs.inkBotPick(tab) }
                     try? await Task.sleep(for: .milliseconds(800))
                     await shoot(window, name: "mac-" + name + ".png", dir: dir, postBase: nil)
@@ -546,7 +546,7 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
                             let title = "智能硬件行业调研"
                             title.draw(at: CGPoint(x: 30, y: 38), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 22)])
                             let line = "本轮访谈关注易用性、续航和设备连接体验。"
-                            line.draw(at: CGPoint(x: 30, y: 88), withAttributes: [.font: HQFont.system(ofSize: 15)])
+                            line.draw(at: CGPoint(x: 30, y: 88), withAttributes: [.font: InkBotFont.system(ofSize: 15)])
                         }
                     }
                 }

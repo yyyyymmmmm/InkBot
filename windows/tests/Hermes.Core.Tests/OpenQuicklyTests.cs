@@ -204,7 +204,7 @@ public class OpenQuicklyTests
         Assert.Equal(493, OpenQuickly.PanelWidthIn(1400));
     }
 
-    /// Ctrl+K opens the panel (the Mac's ⌘K, KeyCommands.hqOpenQuickly), not the sidebar's field.
+    /// Ctrl+K opens the panel (the Mac's ⌘K, KeyCommands.inkBotOpenQuickly), not the sidebar's field.
     [Fact]
     public void CtrlKOpensThePanel()
     {

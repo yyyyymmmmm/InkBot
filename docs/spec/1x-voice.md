@@ -941,13 +941,13 @@ The Simulator's microphone is not reliable. The web found "voice memo recording 
 
 | Argument | Effect |
 |---|---|
-| `-HQDebugMemoFixture granted\|undetermined\|denied` | Use `FixtureMemoRecorder` (simulator only). The permission state is simulated; `undetermined` becomes granted 0.3 s after the "prompt". It writes a 16 kHz mono WAV `voice-memo.wav` (`audio/wav`). Levels follow `max(0.04, 0.42 + 0.3·sin(4.1t)·sin(0.9t+1) + 0.12·sin(17t))`. |
-| `-HQDebugMemoStartDelay <s>` | Time before `begin` resolves (default 0.08) |
-| `-HQDebugMemoLimit <s>` | Overrides the limit (fixture only) |
-| `-HQDebugMemoInterruptAfter <s>` + `-HQDebugMemoInterruptReason interrupted\|route-lost\|reset` | Calls `nativeStop(reason)` that long after recording starts |
-| `-HQDebugSendOnRelease NO` | Sets `hq.voice.sendOnRelease = false` for this launch |
-| `-HQDebugResetVoice YES` | Clears speed, tips, drafts, shapes and the cache |
-| `-HQDebugMemoProbe YES` | Exposes the locked recorder's live waveform to UI tests (`memo.live`, value `bars=<n>;distinct=<k>`) |
+| `-InkBotDebugMemoFixture granted\|undetermined\|denied` | Use `FixtureMemoRecorder` (simulator only). The permission state is simulated; `undetermined` becomes granted 0.3 s after the "prompt". It writes a 16 kHz mono WAV `voice-memo.wav` (`audio/wav`). Levels follow `max(0.04, 0.42 + 0.3·sin(4.1t)·sin(0.9t+1) + 0.12·sin(17t))`. |
+| `-InkBotDebugMemoStartDelay <s>` | Time before `begin` resolves (default 0.08) |
+| `-InkBotDebugMemoLimit <s>` | Overrides the limit (fixture only) |
+| `-InkBotDebugMemoInterruptAfter <s>` + `-InkBotDebugMemoInterruptReason interrupted\|route-lost\|reset` | Calls `nativeStop(reason)` that long after recording starts |
+| `-InkBotDebugSendOnRelease NO` | Sets `hq.voice.sendOnRelease = false` for this launch |
+| `-InkBotDebugResetVoice YES` | Clears speed, tips, drafts, shapes and the cache |
+| `-InkBotDebugMemoProbe YES` | Exposes the locked recorder's live waveform to UI tests (`memo.live`, value `bars=<n>;distinct=<k>`) |
 
 Add `NSMicrophoneUsageDescription` to `NAT:App/Info.plist` (it is missing today, and recording would crash):
 "HQ Native uses the microphone to record voice memos you send to your bots."
@@ -1012,7 +1012,7 @@ Add `NSMicrophoneUsageDescription` to `NAT:App/Info.plist` (it is missing today,
 - **A-L3** — With control `stt.default=false`: no transcribe call, and the off wording is stored.
 
 **End-to-end** (XCUITest `UITests/VoiceMemoEndToEndTests.swift`, run by `scripts/e2e-voice.sh` on port 9727, launched
-with `-HQDebugResetAccounts YES -HQDebugMemoFixture granted -HQDebugResetVoice YES`). Use real touches only
+with `-InkBotDebugResetAccounts YES -InkBotDebugMemoFixture granted -InkBotDebugResetVoice YES`). Use real touches only
 (`press(forDuration:)`, `press(forDuration:thenDragTo:)`).
 
 | # | Steps | Pass when |
@@ -1023,19 +1023,19 @@ with `-HQDebugResetAccounts YES -HQDebugMemoFixture granted -HQDebugResetVoice Y
 | E-4 | Hold and drag left 150 pt. | "Release to Cancel" shows. On release: no upload, no prompt, no draft. |
 | E-5 | Hold and drag up 100 pt. | Locked. Release keeps it recording. |
 | E-6 | Locked for 12 s, then trash. | The alert reads "Delete this 0:12 voice memo?". Keep Recording continues; trash → Delete → idle, nothing sent. |
-| E-7 | `-HQDebugMemoFixture undetermined`. Touch the mic. | Nothing records (no red, no upload). The tip "Now Hold to Record" shows. The next hold records. |
-| E-8 | `-HQDebugMemoFixture denied`. Touch the mic. | The card "Microphone Access Is Off" with Open Settings and Close (no Copy Details: nothing to copy). It stays until closed. |
+| E-7 | `-InkBotDebugMemoFixture undetermined`. Touch the mic. | Nothing records (no red, no upload). The tip "Now Hold to Record" shows. The next hold records. |
+| E-8 | `-InkBotDebugMemoFixture denied`. Touch the mic. | The card "Microphone Access Is Off" with Open Settings and Close (no Copy Details: nothing to copy). It stays until closed. |
 | E-9 | Lock a memo in Hermes, go Back, open Ivy, then open Hermes. | Ivy's composer has no chip. Hermes's has "Voice Memo 0:0x". Its Send → one prompt in Hermes's chat only. |
-| E-10 | `-HQDebugMemoInterruptAfter 2` while holding. | The card "Recording Stopped — A call or Siri took the microphone. Your 0:02 memo is waiting in the message field." The chip appears and nothing is sent. |
+| E-10 | `-InkBotDebugMemoInterruptAfter 2` while holding. | The card "Recording Stopped — A call or Siri took the microphone. Your 0:02 memo is waiting in the message field." The chip appears and nothing is sent. |
 | E-11 | Control `stt.default=false`. Send a memo. | The bubble reads "No transcript: speech-to-text is off on your gateway." Transcribes = 0. |
 | E-12 | Control `transcribeFail {status:500}`. Send. | The memo is still sent with `(unavailable)`. The bubble reads "No transcript". The card reads "No Transcript for This Voice Memo". |
 | E-13 | Control `filesStatus 500`. Send. Then `submitRefuse 1`, Send on the chip. Then Send again. | First: no prompt, an error card, the chip back. Second: the submit is refused (error card, chip back) after one upload and one paid transcription. Third: one prompt, and in all 1 upload, 1 attach, 1 transcription. |
 | E-14 | Plan a slow reply, send text, then hold-send a memo while it streams. | The queue card shows "Voice Memo 0:02". After the reply ends it sends with `queued:true`. |
 | E-15 | Seeded history (3 memos). Play the first. Tap 1×. Relaunch. | It plays and the bars fill. The speed goes 1.5× → 2× → 1×, and 1.5× is still set after the relaunch. Starting memo 2 pauses memo 1. The missing memo shows "Couldn’t load audio · Retry". |
-| E-16 | `-HQDebugMemoLimit 12`. Hold through 12 s; then a second take, locked through 12 s. | The held take sends at the limit. The locked take goes to review. The timer is orange from 0:02. |
+| E-16 | `-InkBotDebugMemoLimit 12`. Hold through 12 s; then a second take, locked through 12 s. | The held take sends at the limit. The locked take goes to review. The timer is orange from 0:02. |
 | E-17 | During a 4 s upload delay, tap Back to Bots. | The prompt still lands in that chat (ledger), not another. |
 | E-18 | Seed 10 memos. Drag 260 pt down starting on a memo's waveform. | The chat scrolls with the finger (the bubble moves > 120 pt); nothing plays. |
-| E-19 | `-HQDebugMemoProbe YES`. Tap-lock a take, wait 0:20 and 1:16. | The live waveform still has varied bars at 1:16 (`memo.live` value), not a flat or solid block. |
+| E-19 | `-InkBotDebugMemoProbe YES`. Tap-lock a take, wait 0:20 and 1:16. | The live waveform still has varied bars at 1:16 (`memo.live` value), not a flat or solid block. |
 | E-20 | Plan a slow reply, send text, hold-send a memo (queued), go Back, wait, reopen. | The memo goes out off screen once the reply ends (uploaded, a second prompt). Reopened: no chip, no "Memo Saved as a Draft". |
 
 **Performance and launch:**
@@ -1044,7 +1044,7 @@ with `-HQDebugResetAccounts YES -HQDebugMemoFixture granted -HQDebugResetVoice Y
   simulator fixture (delay 0.08; this proves the fixture path only). No main-thread work over 4 ms during a hold
   (Instruments or signposts). On a device, read the os_signpost intervals "memo start" (touch-down → recording) and
   "memo send" (release → optimistic bubble), subsystem `com.charlesmcdowell.hermeshq.native`, category `memo`.
-- **A-P2** — Launch. `-HQLaunchTime` `didFinishLaunching` grows by **≤ 15 ms** against main on the integration sim
+- **A-P2** — Launch. `-InkBotLaunchTime` `didFinishLaunching` grows by **≤ 15 ms** against main on the integration sim
   after linking AVFAudio. If it grows more, move the voice code into an embedded framework that is `dlopen`ed on the
   first mic touch or the first memo bubble shown. That is public API and the same idea as the AuthenticationServices
   fix (`NAT:docs/ARCHITECTURE.md`, verification round 2).

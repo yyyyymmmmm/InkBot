@@ -62,8 +62,8 @@ extension SessionsTests {
         if !app.buttons["settings.gateway-card"].exists { row.tap() }
         XCTAssertTrue(app.buttons["settings.gateway-card"].waitForExistence(timeout: 8), "Settings opens")
         // [appearance-groups] A row of Appearance's Bots & Sessions group (it was on the Theme page).
-        XCTAssertTrue(app.hqOpenAppearance(), "Appearance opens")
-        let toggle = app.hqAppearance(app.switches["theme.workingRing"])
+        XCTAssertTrue(app.inkBotOpenAppearance(), "Appearance opens")
+        let toggle = app.inkBotAppearance(app.switches["theme.workingRing"])
         XCTAssertTrue(toggle.isHittable, "Working Ring is on Appearance")
         if (toggle.value as? String == "1") != on {
             toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()

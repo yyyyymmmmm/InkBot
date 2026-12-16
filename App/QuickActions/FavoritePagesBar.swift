@@ -38,8 +38,8 @@ struct FavoritePagesBand: View {
 
     fileprivate static func mark(_ symbol: String) -> some View {
         Image(systemName: symbol)
-            .font(Font.hq(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.trailing, -dp(8))
     }
 
@@ -56,14 +56,14 @@ struct FavoritePagesBand: View {
             } face: {
                 if let symbol = page.symbol, !symbol.isEmpty {
                     Image(systemName: QuickTileLook.symbol(symbol))
-                        .font(Font.hq(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
-                        .foregroundStyle(picked && !quiet ? Theme.pickedPillInk : Color.hqLabel2)
+                        .font(Font.inkBot(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
+                        .foregroundStyle(picked && !quiet ? Theme.pickedPillInk : Color.inkBotLabel2)
                 }
             }
             .fixedSize(horizontal: true, vertical: false)
             .overlay {
                 if quiet {
-                    Capsule().strokeBorder(Color.hqLabel2, lineWidth: dp(1.5))
+                    Capsule().strokeBorder(Color.inkBotLabel2, lineWidth: dp(1.5))
                         .frame(height: SessionPill<EmptyView>.height)
                         .allowsHitTesting(false)
                 }
@@ -148,8 +148,8 @@ struct FavoritePagesBand: View {
                 .padding(.top, DesktopRows.underBar)
                 .padding(.bottom, Theme.isDesktop ? dp(2) : dp(4))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .hqPickGlassRow()
-                .hqFlatPicks()
+                .inkBotPickGlassRow()
+                .inkBotFlatPicks()
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Pages")
                 .accessibilityIdentifier("favorites.pages")
@@ -160,16 +160,16 @@ struct FavoritePagesBand: View {
                         .padding(.horizontal, Theme.isDesktop ? DesktopRows.gutter : 16)
                         .padding(.top, DesktopRows.underBar)
                         .padding(.bottom, Theme.isDesktop ? dp(2) : dp(4))
-                        .hqPickGlassRow()
+                        .inkBotPickGlassRow()
                 }
                 .scrollIndicators(.never)
-                .hqScrollEdgeFade(width: dp(20), preservesGlass: true)
+                .inkBotScrollEdgeFade(width: dp(20), preservesGlass: true)
                 .onAppear { proxy.scrollTo(model.current) }
                 .onChange(of: model.current) { _, current in
                     if reduceMotion {
                         proxy.scrollTo(current)
                     } else {
-                        withAnimation(.easeInOut(duration: HQMotion.pane)) { proxy.scrollTo(current) }
+                        withAnimation(.easeInOut(duration: InkBotMotion.pane)) { proxy.scrollTo(current) }
                     }
                 }
             }
@@ -185,7 +185,7 @@ private struct FavoriteMorePill: View {
         let height = SessionPill<EmptyView>.height
         HStack(spacing: dp(6)) {
             FavoritePagesBand.mark("ellipsis")
-            Text("").font(Font.hq(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
+            Text("").font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
         }
         .padding(.leading, dp(10))
         .padding(.trailing, dp(12))
@@ -193,9 +193,9 @@ private struct FavoriteMorePill: View {
         .frame(minHeight: height)
         .background {
             if Theme.isDesktop {
-                RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(Color.hqFill3)
+                RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(Color.inkBotFill3)
             } else {
-                Capsule().fill(Color.hqFill3)
+                Capsule().fill(Color.inkBotFill3)
             }
         }
     }

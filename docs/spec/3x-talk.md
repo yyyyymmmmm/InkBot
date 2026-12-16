@@ -1817,7 +1817,7 @@ to "…let go to play it back before you send…", a held memo stops into review
 
 **L411 · Audio composer chip preview plays in the preview sheet.**
 Web `W:src/phone-audio-preview.tsx`. Native §11. Wire: none for a local file.
-Accept: `E22` an audio file in the tray (seeded with `-HQDebugTrayAudio`) → tap → the sheet with its name, Loading…
+Accept: `E22` an audio file in the tray (seeded with `-InkBotDebugTrayAudio`) → tap → the sheet with its name, Loading…
 then the player; Play shows the pause glyph and the time moves; Done stops it; a corrupt file shows "Couldn’t load
 this recording."; an image tile still opens the media viewer.
 
@@ -1948,7 +1948,7 @@ paths in `App/` or `HermesKit/`.
 Section 19 rows (settings list):
 
 **L760 · Read Replies Aloud — default: Off.** Web `W:src/voice-settings.tsx`, `V:store/voice-prefs.ts`. Native T6,
-§7.4, §9.2. Accept: `E16a` after `-HQDebugResetVoice YES` the switch is off in all three places; on, then relaunch:
+§7.4, §9.2. Accept: `E16a` after `-InkBotDebugResetVoice YES` the switch is off in all three places; on, then relaunch:
 still on; unit default test.
 
 **L761** with L410 above. **L762** with L543 above. **L773** with L542 above.
@@ -2005,7 +2005,7 @@ Every test signs in once with the fixture's invented credentials, uses launch ar
 screenshot at each named state, and reads the fixture's ledger over `http://127.0.0.1:<port>/__fixture/voice-state`.
 A test never loosens an assertion to pass under load; a flaky run is rerun and both results are reported.
 
-`scripts/talk-shots.sh <UDID>` (modelled on `scripts/voice-shots.sh`) takes every state of `-HQDebugTalkShot` in
+`scripts/talk-shots.sh <UDID>` (modelled on `scripts/voice-shots.sh`) takes every state of `-InkBotDebugTalkShot` in
 light, dark and AX3 into `.build/shots/talk/` for a person (or an agent) to look at.
 
 `scripts/check-talk-guards.sh`: greps `App/` and `HermesKit/` for the never-called paths of §3.8 and for the word
@@ -2015,18 +2015,18 @@ light, dark and AX3 into `.build/shots/talk/` for a person (or an agent) to look
 
 | Argument | Effect |
 |---|---|
-| `-HQDebugTalkFixture granted\|undetermined\|denied` | use `FixtureTalkCapture` with that permission (Simulator only) |
-| `-HQDebugTalkScript "say:2;quiet;barge:1.5;hold;meterfail"` | what the fixture capture "hears", one step per take or per armed barge-in: `say:<s>` speech then quiet; `quiet` no speech; `barge:<s>` speech while the bot works or speaks; `hold` speech that only Send Now or the 60 s cap ends; `meterfail`; `fail` the engine does not start |
-| `-HQDebugTalkSpeaker silent\|fixture\|audible` | `silent`: the real speaker with the mixer's volume at 0. It is the **default for every DEBUG build running in the Simulator**, so no test and no agent makes a sound on this shared Mac. `fixture`: no audio objects at all, timing taken from the stream's byte count. `audible`: real sound, for a person at the Mac only |
-| `-HQDebugPhoneVoice fails` | the iPhone's voice (§7.7) fails too, so a failing computer voice ends the reading as in §7.6 (E15d, E19d) |
-| `-HQDebugTalkClock <factor>` | divides the 30 s, 120 s, 12 s and 60 s windows (20 makes the silence pause 6 s) |
-| `-HQDebugTalkInterruptAfter <s>`, `-HQDebugTalkInterruptReason interrupted\|route-lost\|reset\|config` | raises that system event after the conversation starts |
-| `-HQDebugTalkIntroSeen YES\|NO`, `-HQDebugReadRepliesAloud YES\|NO` | preset the two keys for this launch |
-| `-HQDebugResetVoice YES` (exists) | also forgets `hq.voice.introSeen`, `hq.voice.readRepliesAloud`, `hq.voice.tip.talk` |
-| `-HQDebugTalkProbe YES` | an element `talk.debug` whose value is JSON: status, muted, conversations, keep-awake holds, session owner, speech state, AVKit loaded, take files on disk, the order of the last events |
-| `-HQDebugTrayAudio YES` | puts one small audio file in the composer tray of the chat that opens |
-| `-HQDebugMemoryWarningAfter <s>` | posts a memory warning |
-| `-HQDebugTalkShot <state>` | opens the debug bot's chat and shows one state for screenshots: `starting, listening, still, muted, reconnecting, transcribing, thinking, speaking, lost, paused-silence, paused-interrupted, paused-background, paused-route, stopped, stopped-denied, problem, problem-raw, pill, pill-problem, pill-paused, pill-stopped, intro, info, dictating, dictation-transcribing, reading, ended, diagnostics, preview` |
+| `-InkBotDebugTalkFixture granted\|undetermined\|denied` | use `FixtureTalkCapture` with that permission (Simulator only) |
+| `-InkBotDebugTalkScript "say:2;quiet;barge:1.5;hold;meterfail"` | what the fixture capture "hears", one step per take or per armed barge-in: `say:<s>` speech then quiet; `quiet` no speech; `barge:<s>` speech while the bot works or speaks; `hold` speech that only Send Now or the 60 s cap ends; `meterfail`; `fail` the engine does not start |
+| `-InkBotDebugTalkSpeaker silent\|fixture\|audible` | `silent`: the real speaker with the mixer's volume at 0. It is the **default for every DEBUG build running in the Simulator**, so no test and no agent makes a sound on this shared Mac. `fixture`: no audio objects at all, timing taken from the stream's byte count. `audible`: real sound, for a person at the Mac only |
+| `-InkBotDebugPhoneVoice fails` | the iPhone's voice (§7.7) fails too, so a failing computer voice ends the reading as in §7.6 (E15d, E19d) |
+| `-InkBotDebugTalkClock <factor>` | divides the 30 s, 120 s, 12 s and 60 s windows (20 makes the silence pause 6 s) |
+| `-InkBotDebugTalkInterruptAfter <s>`, `-InkBotDebugTalkInterruptReason interrupted\|route-lost\|reset\|config` | raises that system event after the conversation starts |
+| `-InkBotDebugTalkIntroSeen YES\|NO`, `-InkBotDebugReadRepliesAloud YES\|NO` | preset the two keys for this launch |
+| `-InkBotDebugResetVoice YES` (exists) | also forgets `hq.voice.introSeen`, `hq.voice.readRepliesAloud`, `hq.voice.tip.talk` |
+| `-InkBotDebugTalkProbe YES` | an element `talk.debug` whose value is JSON: status, muted, conversations, keep-awake holds, session owner, speech state, AVKit loaded, take files on disk, the order of the last events |
+| `-InkBotDebugTrayAudio YES` | puts one small audio file in the composer tray of the chat that opens |
+| `-InkBotDebugMemoryWarningAfter <s>` | posts a memory warning |
+| `-InkBotDebugTalkShot <state>` | opens the debug bot's chat and shows one state for screenshots: `starting, listening, still, muted, reconnecting, transcribing, thinking, speaking, lost, paused-silence, paused-interrupted, paused-background, paused-route, stopped, stopped-denied, problem, problem-raw, pill, pill-problem, pill-paused, pill-stopped, intro, info, dictating, dictation-transcribing, reading, ended, diagnostics, preview` |
 
 ### 14.4 Order of work for the builders
 
@@ -2056,7 +2056,7 @@ at. A finding is a failure when it is a crash, a hang over 2 s, a wrong or missi
 left, a second live microphone, audio that keeps playing after End, a kept-awake screen with nothing running, a
 message sent twice or sent late, or a leaked file.
 
-Shared-Mac notes: no test may make a sound (`-HQDebugTalkSpeaker silent`). "Critical process HermesHQNative crashed"
+Shared-Mac notes: no test may make a sound (`-InkBotDebugTalkSpeaker silent`). "Critical process HermesHQNative crashed"
 can be another stream's app on another simulator (see the note in `scripts/e2e-menus.sh`); check how the app exited
 before blaming it, and rerun. Sign in once per launch; never loop sign-ins, also not when the fixture was restarted.
 
@@ -2064,12 +2064,12 @@ before blaming it, and rerun. Sign in once per launch; never loop sign-ins, also
 
 | # | Do | Pass |
 |---|---|---|
-| S-L1 | 200 turns in one conversation: `-HQDebugTalkScript` of 200 `say:1` steps, `transcripts` queue of 200 lines, `streamPace: 0` | 200 prompts and 200 finished streams in the ledger, in order, none twice; memory after turn 200 within 30 MB of turn 10; `Caches/talk` empty (probe); elapsed correct; no hitch over 50 ms in the signpost log |
+| S-L1 | 200 turns in one conversation: `-InkBotDebugTalkScript` of 200 `say:1` steps, `transcripts` queue of 200 lines, `streamPace: 0` | 200 prompts and 200 finished streams in the ledger, in order, none twice; memory after turn 200 within 30 MB of turn 10; `Caches/talk` empty (probe); elapsed correct; no hitch over 50 ms in the signpost log |
 | S-L2 | one 4,000-word reply (plan with 400 chunks, `chunkDelay: 0.05`) spoken while it streams; barge in at about chunk 200 | text is fed at most every 150 ms; scrolling the transcript by hand stays smooth; barge-in silences the bot within 350 ms; the second prompt carries `interrupted: true` |
 | S-L3 | a conversation in a chat with 2,000 messages (`/__fixture/history`) | dock in and out and a fling of the list drop no frames beyond the same chat without voice |
 | S-L4 | Talk → End 50 times as fast as taps land; Mute 100 times; Read Aloud on 20 different replies in 10 s; ⋯ Read Replies Aloud toggled 50 times | no crash; exactly zero conversations, session owner "nothing", zero holds and empty lease lists at the end; never two streams open at once (ledger timestamps) |
 | S-L5 | `hold` script: a take that runs into the 60 s cap | it is sent at 60 s (1.9 MB WAV), transcribed, and the loop carries on |
-| S-L6 | a one-hour conversation at `-HQDebugTalkClock 60` with speech every 100 scaled seconds | never pauses; elapsed reads `1:00:0N` in the dock and the pill |
+| S-L6 | a one-hour conversation at `-InkBotDebugTalkClock 60` with speech every 100 scaled seconds | never pauses; elapsed reads `1:00:0N` in the dock and the pill |
 | S-L7 | Talk started in 10 different chats one after another without ending | always exactly one live; nine "ended" states leave no notice, no pill, no hold |
 | S-L8 | dictation at the 600 s limit (`voice.max_recording_seconds: 600`; run once in real time, the rest with the clock scaled) | stops by itself; the upload is AAC and under 3 MB; the field gets the words; the keyboard and the list stay responsive while it uploads |
 | S-L9 | Settings › Text to Speech with a schema of every provider and 500 ElevenLabs voices | the picker opens and scrolls smoothly; search finds a voice |
@@ -2126,7 +2126,7 @@ The Simulator has no per-device link conditioner, so delay and loss come from th
 
 ### 15.5 Interruption
 
-Raised with `-HQDebugTalkInterruptAfter` and by hand where the Simulator can do the real thing (Home, app switcher,
+Raised with `-InkBotDebugTalkInterruptAfter` and by hand where the Simulator can do the real thing (Home, app switcher,
 a pushed notification with `xcrun simctl push`, Siri through `XCUIDevice.shared.siriService` if the runtime allows).
 
 | # | Do | Pass |
@@ -2137,7 +2137,7 @@ a pushed notification with `xcrun simctl push`, Siri through `XCUIDevice.shared.
 | S-I4 | a question or approval arrives during Listening, Thinking… and speaking; answer it; let another arrive at once | question dock in front, conversation muted, nothing said is sent meanwhile; Listening after the answer; a manual mute before the question stays muted after it |
 | S-I5 | tap a push notification for another chat during a conversation; open Settings as a sheet; open Bot Info; start a memo in another chat; play a memo bubble; open the media viewer | pill rules, T13 and §6.8 hold; nothing leaves two audio users alive |
 | S-I6 | change text size, dark / light, Reduce Motion and Bold Text from the Simulator's settings mid-conversation | the dock re-lays out at once, no restart of audio |
-| S-I7 | `-HQDebugMemoryWarningAfter 5` during speaking | no crash; audio continues or stops with a notice, never a silent dead dock |
+| S-I7 | `-InkBotDebugMemoryWarningAfter 5` during speaking | no crash; audio continues or stops with a notice, never a silent dead dock |
 | S-I8 | delete the chat, archive it, or sign out in Settings while its conversation is live | the conversation ends cleanly, no pill left pointing nowhere, no notice for a chat that is gone |
 | S-I9 | the bot is renamed or its head changed while the dock and the pill show | the new name appears in title, hint and pill without restarting |
 
@@ -2242,7 +2242,7 @@ silent switch and no acoustic path from speaker to microphone. Per the honesty r
 9. **The Simulator proves the logic, not the audio.** Every acoustic claim (echo, routes, interruptions by the
    system) rests on device checks 1–9; until the owner runs them, those parts of L530, L539, L1010 and L1011 are
    "seen in the Simulator only".
-10. **Sound on a shared Mac.** A test that forgot `-HQDebugTalkSpeaker silent` would play tones on the owner's
+10. **Sound on a shared Mac.** A test that forgot `-InkBotDebugTalkSpeaker silent` would play tones on the owner's
     speakers at night. Guard: in a DEBUG build running in the Simulator the speaker is silent unless
-    `-HQDebugTalkSpeaker audible` is passed (§14.3); the same default covers Read Aloud and the Diagnostics Play
+    `-InkBotDebugTalkSpeaker audible` is passed (§14.3); the same default covers Read Aloud and the Diagnostics Play
     button. Memo playback is the memo stream's and is not changed here.

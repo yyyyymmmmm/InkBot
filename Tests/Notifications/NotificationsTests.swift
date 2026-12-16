@@ -883,11 +883,11 @@ enum UIImageForTests {
 
 @Suite(.serialized) struct IdentityTests {
     @Test func identityComesFromInfoPlist() {
-        let original = AppIdentity.from(["HQIdentity": "original", "HQKeychainService": "ai.hermes.ios.gateway", "HQSignedOutKey": "dispatch.vault.signedOut",
-                                         "HQAppGroup": "group.com.charlesmcdowell.dispatch", "CFBundleDisplayName": "InkBot",
+        let original = AppIdentity.from(["InkBotIdentity": "original", "InkBotKeychainService": "ai.hermes.ios.gateway", "InkBotSignedOutKey": "dispatch.vault.signedOut",
+                                         "InkBotAppGroup": "group.com.charlesmcdowell.dispatch", "CFBundleDisplayName": "InkBot",
                                          "CFBundleURLTypes": [["CFBundleURLSchemes": ["hermes"]]]], bundleId: "com.charlesmcdowell.dispatch")
         #expect(original == .original && original.canPush)
-        let native = AppIdentity.from(["HQIdentity": "native", "HQAppGroup": ""], bundleId: "com.charlesmcdowell.hermeshq.native")
+        let native = AppIdentity.from(["InkBotIdentity": "native", "InkBotAppGroup": ""], bundleId: "com.charlesmcdowell.hermeshq.native")
         #expect(native.kind == .native && native.appGroup == nil && !native.canPush && native.keychainService == "ai.hermes.hqnative.gateway")
         #expect(AppIdentity.from([:], bundleId: nil) == .native, "a test host without the keys is native")
         #expect(AppIdentity.current.keychainService == AccountVault.app.service)
@@ -913,7 +913,7 @@ enum UIImageForTests {
         #expect(overrides.count == 1)
         // And a Debug reset never empties the download's data folder.
         let hooks = try String(contentsOf: root.appendingPathComponent("App/Debug/DebugHooks.swift"), encoding: .utf8)
-        let reset = try #require(hooks.range(of: "guard defaults.bool(forKey: \"HQDebugResetAccounts\")"))
+        let reset = try #require(hooks.range(of: "guard defaults.bool(forKey: \"InkBotDebugResetAccounts\")"))
         let wipe = try #require(hooks.range(of: "AccountVault.app.removeAll()"))
         let between = hooks[reset.upperBound..<wipe.lowerBound]
         #expect(between.contains("AppIdentity.current.bundleId == AppIdentity.pushTopic") && between.contains("return"))

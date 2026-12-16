@@ -166,8 +166,8 @@ struct OpenClawAboutView: View {
             diagnosticsSection
         }
         Text("© 2026 OpenClaw Foundation · MIT License.")
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.top, dp(4))
     }
@@ -177,12 +177,12 @@ struct OpenClawAboutView: View {
             OpenClawMark()
                 .frame(width: dp(DeviceWord.isMac ? 64 : 56), height: dp(DeviceWord.isMac ? 64 : 56))
             Text("OpenClaw")
-                .font(Font.hq(.title2, weight: .bold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .bold))
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityAddTraits(.isHeader)
             Text("Your personal AI assistant, running on your own devices.")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let version = model.handshake?.serverVersion.nilIfEmpty {
@@ -247,7 +247,7 @@ struct OpenClawAboutView: View {
                     OCRow(String(localized: "Advertised methods"), value: "\(handshake.advertisedMethods.count)", monoValue: true)
                     if !handshake.grantedScopes.isEmpty {
                         VStack(alignment: .leading, spacing: dp(8)) {
-                            Text("Granted scopes").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                            Text("Granted scopes").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                             OCChipFlow {
                                 ForEach(handshake.grantedScopes.sorted(), id: \.self) { scope in
                                     OCChip(scope, mono: true)
@@ -283,13 +283,13 @@ private struct OpenClawAboutVersionPill: View {
     var body: some View {
         let look = OCLook.on
         Text(text)
-            .font(Font.hqSystem(.caption2, design: .monospaced))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBotSystem(.caption2, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel2)
             .lineLimit(1)
             .padding(.horizontal, dp(8))
             .padding(.vertical, dp(2))
             .background(look ? Color.clear : OCColor.inset, in: Capsule())
-            .overlay { if look { Capsule().strokeBorder(OCColor.strongEdge, lineWidth: HQShape.hairline) } }
+            .overlay { if look { Capsule().strokeBorder(OCColor.strongEdge, lineWidth: InkBotShape.hairline) } }
             .textSelection(.enabled)
     }
 }
@@ -309,13 +309,13 @@ private struct OpenClawAboutLinkBody<Label: View>: View {
         let look = OCLook.on
         label
             .labelStyle(OpenClawAboutLinkLabel())
-            .font(Font.hq(.caption, weight: .semibold))
-            .foregroundStyle(look ? Color.hqLabel : OCColor.accentText)
+            .font(Font.inkBot(.caption, weight: .semibold))
+            .foregroundStyle(look ? Color.inkBotLabel : OCColor.accentText)
             .lineLimit(1)
             .padding(.horizontal, dp(12))
             .frame(minHeight: dp(DeviceWord.isMac ? 26 : 32))
             .background(look ? Color.clear : OCColor.inset, in: Capsule())
-            .overlay { if look { Capsule().strokeBorder(OCColor.strongEdge, lineWidth: HQShape.hairline) } }
+            .overlay { if look { Capsule().strokeBorder(OCColor.strongEdge, lineWidth: InkBotShape.hairline) } }
             .contentShape(Capsule())
             .opacity(pressed ? 0.56 : 1)
     }

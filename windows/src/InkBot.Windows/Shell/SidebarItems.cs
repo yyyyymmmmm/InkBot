@@ -106,8 +106,8 @@ public static class SidebarRowView
     // not the stock secondary/tertiary text brushes for the theme that was active at creation.
     private static Brush Res(string key) => ThemeBrushes.Get(key switch
     {
-        "TextFillColorSecondaryBrush" => "HQLabel2Brush",
-        "TextFillColorTertiaryBrush" => "HQLabel3Brush",
+        "TextFillColorSecondaryBrush" => "InkBotLabel2Brush",
+        "TextFillColorTertiaryBrush" => "InkBotLabel3Brush",
         _ => key,
     });
 
@@ -309,7 +309,7 @@ public static class SidebarRowView
     }
 
     /// [WIN-ROW-FACE-RING-PANEL] What every sidebar face's badges are ringed in: the sidebar panel, on the open sidebar's
-    /// rows and the folded rail alike (MacBotsRail.swift `MacRailHead.configuration` sets `hqBadgeRing` to
+    /// rows and the folded rail alike (MacBotsRail.swift `MacRailHead.configuration` sets `inkBotBadgeRing` to
     /// `MacSidebar.panelColor`), not the page colour, which showed as a halo round every dot.
     private static Brush Ring => Res(BotList.BadgeRingBrushKey(BotList.BadgeGround.SidebarPanel));
 
@@ -329,7 +329,7 @@ public static class SidebarRowView
         return g;
     }
 
-    /// [heads] Unread: a small round dot in the label colour (`PresenceDot`, `Color.hqLabel`: white on a dark page, black
+    /// [heads] Unread: a small round dot in the label colour (`PresenceDot`, `Color.inkBotLabel`: white on a dark page, black
     /// on a light one). The row's unread circle stays at its trailing edge.
     private static Grid PresenceDot(double dot)
     {

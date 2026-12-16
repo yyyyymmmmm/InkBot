@@ -73,7 +73,7 @@ nonisolated struct TravelCardType {
         let container = UIView(frame: CGRect(x: 0, y: 0, width: width, height: laid.height))
         let font = type.chip
         for (text, frame) in laid.frames {
-            let btn = UIButton(type: .system).hqPad()
+            let btn = UIButton(type: .system).inkBotPad()
             var cfg = UIButton.Configuration.filled()
             cfg.baseBackgroundColor = ChatPalette.fill2
             cfg.baseForegroundColor = ChatPalette.label
@@ -135,7 +135,7 @@ private class TravelCardControl: UIControl {
         layer.cornerCurve = .continuous
         let edge = ChatPalette.promptEdge.resolvedColor(with: resolved)
         layer.borderColor = edge.cgColor
-        layer.borderWidth = edge.cgColor.alpha > 0 ? max(HQShape.pixel(resolved.displayScale), 1) : 0
+        layer.borderWidth = edge.cgColor.alpha > 0 ? max(InkBotShape.pixel(resolved.displayScale), 1) : 0
     }
 }
 
@@ -301,7 +301,7 @@ final class FlightsCardView: UIView {
         }
 
         if f.flights.count > FlightsCardLayout.shown {
-            let more = UIButton(type: .system).hqPad()
+            let more = UIButton(type: .system).inkBotPad()
             let hidden = f.flights.count - FlightsCardLayout.shown
             var cfg = UIButton.Configuration.plain()
             cfg.title = card.expanded ? String(localized: "Show Less") : "\(hidden) more ›"
@@ -815,8 +815,8 @@ final class HotelsCardView: UIView, UIScrollViewDelegate {
     private func stepCarousel(forward: Bool) {
         guard let metrics = carouselMetrics else { return }
         let targetX = metrics.steppedOffset(from: carousel.contentOffset.x, forward: forward)
-        carousel.setContentOffset(CGPoint(x: targetX, y: 0), animated: !HQMotion.reduced)
-        if HQMotion.reduced { arrows?.update() }
+        carousel.setContentOffset(CGPoint(x: targetX, y: 0), animated: !InkBotMotion.reduced)
+        if InkBotMotion.reduced { arrows?.update() }
     }
 
     func configure(_ card: HotelsCardRow, _ g: HotelsCardGeometry) {
@@ -917,7 +917,7 @@ final class HotelsCardView: UIView, UIScrollViewDelegate {
         guard scrollView === carousel, let metrics = carouselMetrics, metrics.wholeTiles, metrics.isScrollable else { return }
         let snapped = metrics.snappedOffset(for: scrollView.contentOffset.x)
         if abs(snapped - scrollView.contentOffset.x) > 0.5 {
-            scrollView.setContentOffset(CGPoint(x: snapped, y: 0), animated: !HQMotion.reduced)
+            scrollView.setContentOffset(CGPoint(x: snapped, y: 0), animated: !InkBotMotion.reduced)
         }
     }
 }

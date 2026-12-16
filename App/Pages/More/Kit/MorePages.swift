@@ -18,10 +18,10 @@ enum MorePages {
         var bots: [Bot] { pages.bots }
         /// Default bot first, then roster order (the scope pill's order).
         var botChoices: [Bot] { PagesNames.scopeChoices(pages.bots) }
-        /// A read-only gateway, or the pages' own DEBUG switch for one (`-HQPagesReadOnly YES`).
+        /// A read-only gateway, or the pages' own DEBUG switch for one (`-InkBotPagesReadOnly YES`).
         var readOnly: Bool {
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "HQPagesReadOnly") { return true }
+            if UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly") { return true }
             #endif
             return pages.readOnlyGateway
         }

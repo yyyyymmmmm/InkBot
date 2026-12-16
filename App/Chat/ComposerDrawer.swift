@@ -526,12 +526,12 @@ final class ComposerDrawerController: NSObject, UITableViewDataSource, UITableVi
             #if targetEnvironment(macCatalyst)
             // [mac-feel] The drawer came in one frame over the chat: a short fade of its own. Opacity only, and the
             // rows take keys and clicks from the first frame, so typing is never held up. It still closes at once.
-            panel.hqFadeIn()
+            panel.inkBotFadeIn()
             #endif
             panel.superview?.bringSubviewToFront(panel)
             // VoiceOver stays in the field; the count is said once per opening, never per keystroke.
             let count = Set(sections.flatMap(\.rows).filter(\.tappable).map(\.action)).count   // Favorites lists some twice
-            if count > 0 { HQAnnounce.say(panel.isAt ? String(localized: "\(count) suggestions") : String(localized: "\(count) commands")) }
+            if count > 0 { InkBotAnnounce.say(panel.isAt ? String(localized: "\(count) suggestions") : String(localized: "\(count) commands")) }
             AppLog.trace("composer", "\(modeKind) drawer opened: \(sections.reduce(0) { $0 + $1.rows.count }) rows")
         }
         openKind = modeKind
@@ -734,7 +734,7 @@ final class ComposerDrawerController: NSObject, UITableViewDataSource, UITableVi
             let before = self.path(where: { $0.id == id }).map { table.convert(table.rectForRow(at: $0), to: nil).minY }
             self.show(self.content(), keepHighlight: true)
             self.reload()   // the stars, even where the sections came back the same
-            if let before, let path = self.path(where: { $0.id == id }) { table.hqHoldRow(at: path, onScreenAt: before) }
+            if let before, let path = self.path(where: { $0.id == id }) { table.inkBotHoldRow(at: path, onScreenAt: before) }
         })
     }
 
@@ -931,7 +931,7 @@ final class ComposerDrawerHeader: UITableViewHeaderFooterView {
     static let reuse = "drawer.header"
 
     func configure(_ title: String) {
-        var content = HQSectionHeaderStyle.content(title)   // [design-study step 2] the one section header
+        var content = InkBotSectionHeaderStyle.content(title)   // [design-study step 2] the one section header
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: dp(8), leading: dp(16), bottom: dp(2), trailing: dp(16))
         #if targetEnvironment(macCatalyst)
         // [mac-popups] The Mac pop-overs' section names (MacPickHeader): the Desktop Look's tracked capitals.
@@ -940,7 +940,7 @@ final class ComposerDrawerHeader: UITableViewHeaderFooterView {
             content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: dp(10), leading: dp(16), bottom: dp(4), trailing: dp(16))
         }
         #endif
-        contentConfiguration = content.hqMacSectionHeader()   // [mac] Stress test 2026-10-28 #52
+        contentConfiguration = content.inkBotMacSectionHeader()   // [mac] Stress test 2026-10-28 #52
         backgroundConfiguration = .clear()
         accessibilityTraits = .header
     }
@@ -952,7 +952,7 @@ final class ComposerDrawerCell: UITableViewCell {
     static let reuse = "drawer.row"
     private var marked = false
     private lazy var star: UIButton = {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         var config = UIButton.Configuration.plain()
         config.contentInsets = .zero
         button.configuration = config
@@ -971,7 +971,7 @@ final class ComposerDrawerCell: UITableViewCell {
         }
         let side: CGFloat = DeviceWord.isMac ? dp(30) : 44
         star.frame = CGRect(x: 0, y: 0, width: side, height: side)
-        let font = HQFont.preferred(DeviceWord.isMac ? .subheadline : .body)
+        let font = InkBotFont.preferred(DeviceWord.isMac ? .subheadline : .body)
         // The colour baked into the image: inside the drawer's glass a tint drew black in the iOS look.
         let colour = (state ? ChatPalette.tint : ChatPalette.label2).resolvedColor(with: traitCollection)
         star.configuration?.image = UIImage(systemName: state ? "star.fill" : "star", withConfiguration: UIImage.SymbolConfiguration(font: font))?
@@ -987,18 +987,18 @@ final class ComposerDrawerCell: UITableViewCell {
         marked = highlighted
         // [mac-audit] Check Again reads as the action it is (the sheets' push buttons are tinted), unless marked.
         let titleColor = row.action == .checkAgain && !highlighted ? ChatPalette.tintText : ChatPalette.label
-        var content = UIListContentConfiguration.subtitleCell().hqScaled()
-        let body = HQFont.preferred(.body, compatibleWith: traitCollection)
+        var content = UIListContentConfiguration.subtitleCell().inkBotScaled()
+        let body = InkBotFont.preferred(.body, compatibleWith: traitCollection)
         let titleFont: UIFont
         switch face {
-        case .command: titleFont = HQFont.face(size: body.pointSize, weight: .semibold, family: ThemeTable.current.state.desktopLook
+        case .command: titleFont = InkBotFont.face(size: body.pointSize, weight: .semibold, family: ThemeTable.current.state.desktopLook
                                                    ? ThemeTable.current.state.effectiveSansFamily : nil)
-        case .ref: titleFont = HQFont.monoFace(ofSize: body.pointSize)
+        case .ref: titleFont = InkBotFont.monoFace(ofSize: body.pointSize)
         case .plain: titleFont = body
         }
         if let parent = row.parent {
             let text = NSMutableAttributedString(string: parent, attributes: [.font: titleFont, .foregroundColor: ChatPalette.label2])
-            text.append(NSAttributedString(string: row.title, attributes: [.font: HQFont.monoFace(ofSize: body.pointSize, weight: .semibold),
+            text.append(NSAttributedString(string: row.title, attributes: [.font: InkBotFont.monoFace(ofSize: body.pointSize, weight: .semibold),
                                                                             .foregroundColor: ChatPalette.label]))
             content.attributedText = text
         } else {
@@ -1009,7 +1009,7 @@ final class ComposerDrawerCell: UITableViewCell {
         content.textProperties.numberOfLines = row.tappable ? 1 : 0
         content.textProperties.lineBreakMode = .byTruncatingMiddle
         content.secondaryText = row.detail.isEmpty ? nil : row.detail
-        content.secondaryTextProperties.font = HQFont.preferred(.subheadline, compatibleWith: traitCollection)
+        content.secondaryTextProperties.font = InkBotFont.preferred(.subheadline, compatibleWith: traitCollection)
         content.secondaryTextProperties.color = ChatPalette.label2
         content.secondaryTextProperties.numberOfLines = 2
         content.textToSecondaryTextVerticalPadding = 2
@@ -1062,7 +1062,7 @@ final class ComposerDrawerCell: UITableViewCell {
         #endif
         if state.isHighlighted || marked {
             background.backgroundColor = ChatPalette.fill3
-            background.cornerRadius = HQShape.radius(10, .card)
+            background.cornerRadius = InkBotShape.radius(10, .card)
             background.backgroundInsets = NSDirectionalEdgeInsets(top: 1, leading: dp(6), bottom: 1, trailing: dp(6))
             #if targetEnvironment(macCatalyst)
             // [mac-popups] The window's selection, as the pop-overs mark their rows.

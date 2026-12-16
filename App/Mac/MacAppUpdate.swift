@@ -753,7 +753,7 @@ import UIKit
         }
     }
 
-    // MARK: Pictures (DEBUG `-HQDebugMacUpdateShot <state>`)
+    // MARK: Pictures (DEBUG `-InkBotDebugMacUpdateShot <state>`)
 
     #if DEBUG
     var debugSheetWindow: UIWindow? { sheet?.viewIfLoaded?.window }
@@ -832,12 +832,12 @@ import UIKit
 
 /// A fitted Mac sheet: as tall as its content (the update card is short; the window-tall sheet of Update Hermes would
 /// be mostly empty here), 540 wide, resizing with each step.
-final class MacAppUpdateController: UIHostingController<HQScaledRoot<MacAppUpdateView>> {
+final class MacAppUpdateController: UIHostingController<InkBotScaledRoot<MacAppUpdateView>> {
     private let update: MacAppUpdate
 
     init(update: MacAppUpdate) {
         self.update = update
-        super.init(rootView: HQScaledRoot(MacAppUpdateView(update: update)))
+        super.init(rootView: InkBotScaledRoot(MacAppUpdateView(update: update)))
         modalPresentationStyle = .formSheet
         sizingOptions = [.preferredContentSize]
         isModalInPresentation = false
@@ -880,8 +880,8 @@ struct MacAppUpdateView: View {
         } buttons: {
             buttons
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.phase)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.steps)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.phase)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.steps)
         .accessibilityIdentifier("mac-update")
     }
 
@@ -896,14 +896,14 @@ struct MacAppUpdateView: View {
                         .font(.system(size: dp(22), weight: .semibold))   // a11y-font-ok: a badge on the fixed 64-pt app icon
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, symbol.color)
-                        .background(Circle().fill(Color.hqGroupedPage).padding(-dp(2)))
+                        .background(Circle().fill(Color.inkBotGroupedPage).padding(-dp(2)))
                         .offset(x: dp(6), y: 6)
-                        .transition(.hqMotion(.scale.combined(with: .opacity)))
+                        .transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 } else if update.phase == .checking || update.phase == .restarting {
                     ProgressView()
                         .controlSize(.small)
                         .padding(dp(4))
-                        .background(Circle().fill(Color.hqGroupedPage))
+                        .background(Circle().fill(Color.inkBotGroupedPage))
                         .offset(x: dp(6), y: 6)
                 }
             }
@@ -913,7 +913,7 @@ struct MacAppUpdateView: View {
             if update.phase == .working || update.phase == .ready || update.phase == .restarting {
                 ProgressView(value: update.overall)
                     .progressViewStyle(.linear)
-                    .tint(Color.hqTint)
+                    .tint(Color.inkBotTint)
                     .padding(.top, dp(6))
                     .accessibilityLabel("Update progress")
                     .accessibilityValue("\(Int(update.overall * 100)) percent")
@@ -1013,7 +1013,7 @@ struct MacAppUpdateView: View {
                 Text("Restart when you’re ready")
             }
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.pane)), value: update.countdown)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.pane)), value: update.countdown)
     }
 
     private func push(_ title: String, id: String, prominent: Bool = false, perform: @escaping () -> Void) -> some View {

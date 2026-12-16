@@ -637,7 +637,7 @@ final class CapabilitiesModel {
                         flash(String(localized: "All skills are up to date.")) { $0.skillsNotice = $1 } read: { $0.skillsNotice }
                     } else {
                         showInstalledSkills = true
-                        HQAnnounce.say(String(localized: "\(Self.plural(updates.count, String(localized: "skill update"), String(localized: "skill updates"))) available."))
+                        InkBotAnnounce.say(String(localized: "\(Self.plural(updates.count, String(localized: "skill update"), String(localized: "skill updates"))) available."))
                     }
                 }
             } catch {
@@ -738,7 +738,7 @@ final class CapabilitiesModel {
                 hubResults = found.results
                 hubInstalled = found.installed
                 hubQuery = term
-                HQAnnounce.say(found.results.isEmpty ? String(localized: "No matching skills found in the hub.")
+                InkBotAnnounce.say(found.results.isEmpty ? String(localized: "No matching skills found in the hub.")
                                : Self.plural(found.results.count, String(localized: "result"), String(localized: "results")))
                 AppLog.trace("plugins", "hub search: \(found.results.count) results")
             } catch {
@@ -777,7 +777,7 @@ final class CapabilitiesModel {
         let notice = InstallNotice(profile: profile, identifier: skill.identifier, name: skill.name, bot: bot, done: false)
         installNotices.removeAll { $0.id == notice.id }
         installNotices.append(notice)
-        HQAnnounce.say("\(notice.title). \(notice.message)")
+        InkBotAnnounce.say("\(notice.title). \(notice.message)")
         let start = ContinuousClock.now
         AppLog.trace("plugins", "skill install \(skill.name) for \(AppLog.tag(profile)) started")
         Task {
@@ -851,7 +851,7 @@ final class CapabilitiesModel {
         guard self.profile == profile, isMarketAccount else { return }
         Haptics.play(.success)
         let done = installNotices[index]
-        HQAnnounce.say("\(done.title). \(done.message)")
+        InkBotAnnounce.say("\(done.title). \(done.message)")
     }
 
     /// The "Installed" row leaves 4 s after it was first on screen, or on a tap.

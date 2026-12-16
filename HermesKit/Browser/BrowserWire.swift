@@ -7,10 +7,10 @@ import CoreGraphics
 
 nonisolated enum BrowserWire {
     static let plugin = "/api/plugins/inkbot-browser"
-    static let hqPlugin = "/api/plugins/hermes-hq-browser"
+    static let inkBotPlugin = "/api/plugins/hermes-hq-browser"
     /// The same plugin under its name before InkBot (dispatch-browser 3.3 and earlier): same protocol, older routes.
     static let legacyPlugin = "/api/plugins/dispatch-browser"
-    static let pluginRoots = [plugin, hqPlugin, legacyPlugin]
+    static let pluginRoots = [plugin, inkBotPlugin, legacyPlugin]
     static let protocolVersion = 3
     static let maxFrameImage = 4 * 1024 * 1024
     static let maxMessage = maxFrameImage + 4096

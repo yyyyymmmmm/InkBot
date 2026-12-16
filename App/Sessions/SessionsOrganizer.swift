@@ -59,7 +59,7 @@ extension AppModel: SessionsServices {}
     var surface: UIViewController? {
         // The overlay is above the chat, on the navigation controller. Anchor Undo to its
         // controller so it remains usable after the drawer closes.
-        if let drawerSurface, let owner = HQToast.controller(for: drawerSurface) { return owner }
+        if let drawerSurface, let owner = InkBotToast.controller(for: drawerSurface) { return owner }
         return presenter?.navigationController?.topViewController ?? presenter ?? drawerOrigin
     }
 
@@ -342,7 +342,7 @@ extension AppModel: SessionsServices {}
             done(true)
         }
         read.image = UIImage(systemName: session.unread ? "envelope.open.fill" : "envelope.badge.fill")
-        read.backgroundColor = HQPalette.tint
+        read.backgroundColor = InkBotPalette.tint
         read.accessibilityLabel = session.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
         var list = [read]
         if let quickPR { list.insert(quickPR, at: 0) }
@@ -358,7 +358,7 @@ extension AppModel: SessionsServices {}
                 RowMoreMenu.afterSwipe { self?.openOpenClawSessionTools(session) }
             }
             tools.image = UIImage(systemName: "wrench.and.screwdriver.fill")
-            tools.backgroundColor = HQPalette.tint
+            tools.backgroundColor = InkBotPalette.tint
             let actions = UISwipeActionsConfiguration(actions: [tools])
             actions.performsFirstActionWithFullSwipe = false
             return actions
@@ -390,7 +390,7 @@ extension AppModel: SessionsServices {}
     /// OpenClaw native `/btw` Side Chat sheet for this session.
     private func openOpenClawSideChat(_ session: SessionSummary) {
         NotificationCenter.default.post(
-            name: .hqOpenClawOpenSideChat,
+            name: .inkBotOpenClawOpenSideChat,
             object: (services as? PagesServices)?.gateway,
             userInfo: ["sessionKey": session.id, "title": rowTitle(session)]
         )
@@ -632,12 +632,12 @@ extension AppModel: SessionsServices {}
         let showAll: (String) -> Void = { bot in
             guard let sheet = box.sheet else { return }
             let name = ordered.first { $0.id == bot }?.name ?? String(localized: "this bot")
-            let all = NewChatKeysPage(rootView: AnyView(HQScaledRoot(NewChatAllProjectsView(projects: projects, looks: looks, botName: name,
+            let all = NewChatKeysPage(rootView: AnyView(InkBotScaledRoot(NewChatAllProjectsView(projects: projects, looks: looks, botName: name,
                                                                                            last: NewChatLast.project(for: bot)) { pick(bot, $0) })))
             let allTitle = NewChatSheetView.allTitle(projects)
             // [Mac UI check 2026-11-13] C2: Escape here goes back one step to the sheet's first page, not out of the sheet.
             all.onEscape = { [weak all] in all?.navigationController?.popViewController(animated: true) }
-            all.view.backgroundColor = HQPalette.sheetPage
+            all.view.backgroundColor = InkBotPalette.sheetPage
             all.title = allTitle
             all.navigationItem.largeTitleDisplayMode = .never
             sheet.sheetPresentationController?.animateChanges { sheet.sheetPresentationController?.selectedDetentIdentifier = .large }
@@ -646,17 +646,17 @@ extension AppModel: SessionsServices {}
         box.bot = opensOn
         let view = NewChatSheetView(bots: ordered, projects: projects, looks: looks, bot: opensOn, recent: recent, start: pick, showAll: showAll,
                                     onBot: { box.bot = $0 })
-        let page = NewChatKeysPage(rootView: AnyView(HQScaledRoot(view)))
+        let page = NewChatKeysPage(rootView: AnyView(InkBotScaledRoot(view)))
         // [Mac UI check 2026-11-13] C2: Return starts the chat with the lit bot, as the Start Chat button at the foot does.
         page.onReturn = { pick(box.bot, nil) }
-        page.view.backgroundColor = HQPalette.sheetPage   // [glass] the glass shows around the rows
+        page.view.backgroundColor = InkBotPalette.sheetPage   // [glass] the glass shows around the rows
         // The sheet is as tall as its rows (New Project…, the last one, is on show without a scroll) up to the full
         // height: the title bar, the pills, Start Chat and the heading, then the projects, All Projects and New Project….
         let listed = NewChatLast.shown(all: projects.map(\.key), recent: favorites)
         let folderHeading = projects.contains { $0.isFolder && listed.keys.contains($0.key) } ? 1 : 0   // [own-folder]
         let rows = CGFloat(listed.keys.count + (listed.more ? 1 : 0) + 1 + folderHeading)
         let fit = UISheetPresentationController.Detent.custom(identifier: .init("new-chat.fit")) { context in
-            min(280 + rows * HQFont.scaled(44), context.maximumDetentValue)
+            min(280 + rows * InkBotFont.scaled(44), context.maximumDetentValue)
         }
         // [ipad-polish] Two panes: a pop-over off the compose button, as tall as its rows.
         if let list = self.host {
@@ -835,13 +835,13 @@ extension AppModel: SessionsServices {}
             }
         }
         // [ui-sizing] The scaled root, as every hosted page: its bot names stayed 17 pt beside 75 pt faces at 150 %.
-        let picker = UIHostingController(rootView: HQScaledRoot(ChooseBotView(groups: groups, usual: usual?.bot,
+        let picker = UIHostingController(rootView: InkBotScaledRoot(ChooseBotView(groups: groups, usual: usual?.bot,
                                                                                   project: project?.name, setUsual: setUsual) { bot in
             guard let sheet = box.sheet, sheet.presentingViewController != nil else { deliver(bot.id); return }
             sheet.dismiss(animated: true) { deliver(bot.id) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { deliver(bot.id) }
         }))
-        picker.view.backgroundColor = HQPalette.sheetPage   // [glass] the glass shows around the rows
+        picker.view.backgroundColor = InkBotPalette.sheetPage   // [glass] the glass shows around the rows
         let chooser = ChatSheet.wrap(picker, title: project == nil ? String(localized: "Choose a Bot") : String(localized: "New Chat"))
         box.sheet = chooser
         host.present(chooser, animated: true)
@@ -1109,7 +1109,7 @@ extension AppModel: SessionsServices {}
         DebugHooks.recordText(session.id, as: "copy.txt")
         #endif
         Haptics.play(.success)
-        HQToast.copied(over: surface?.view)
+        InkBotToast.copied(over: surface?.view)
     }
 
     /// Show the concrete working folders before changing which files the bot will use. A project-only
@@ -1371,15 +1371,15 @@ struct ChooseBotView: View {
                         // [ui-sizing 2026-11-09] A name-only row: a 32 pt face in a 44 pt row (× UI Scale), not the Bots
                         // list's 50 pt face in a 58 pt row; four bots filled the half sheet on a 375 pt phone.
                         HStack(spacing: dp(12)) {
-                            HeadImage(raw: bot.head, profile: bot.id, size: HQFont.scaled(32), working: false)
-                            Text(bot.name).foregroundStyle(Color.hqLabel)
+                            HeadImage(raw: bot.head, profile: bot.id, size: InkBotFont.scaled(32), working: false)
+                            Text(bot.name).foregroundStyle(Color.inkBotLabel)
                             Spacer(minLength: 0)
                             if usual == bot.id {
-                                Text("Default").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                Text("Default").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                     .accessibilityIdentifier("choose-bot-default-mark")
                             }
                         }
-                        .frame(minHeight: HQFont.scaled(44))
+                        .frame(minHeight: InkBotFont.scaled(44))
                         .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("choose-bot-\(bot.id)")
@@ -1399,10 +1399,10 @@ struct ChooseBotView: View {
             } header: {
                 if let title = group.title { Text(title).accessibilityIdentifier("choose-bot-heading") }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
     }
 }
@@ -1426,7 +1426,7 @@ struct NewChatSheetView: View {
     /// The lit bot changed (the sheet's Return starts the chat with it).
     var onBot: (_ bot: String) -> Void = { _ in }
 
-    private var faceSize: CGFloat { Theme.isDesktop ? HQFont.scaled(20) : HQFont.scaled(24) }
+    private var faceSize: CGFloat { Theme.isDesktop ? InkBotFont.scaled(20) : InkBotFont.scaled(24) }
     /// A sheet card's row margin: the Mac's one list gutter; 16 pt on the iPhone and iPad, as its form rows.
     fileprivate static var rowSide: CGFloat { DeviceWord.isMac ? ListGutter.side : 16 }
     private static var rowInsets: EdgeInsets { EdgeInsets(top: 0, leading: rowSide, bottom: 0, trailing: rowSide) }
@@ -1455,12 +1455,12 @@ struct NewChatSheetView: View {
     private var newProjectRow: some View {
         Button { start(bot, Self.newProjectTag) } label: {
             HStack(spacing: dp(12)) {
-                Image(systemName: "folder.badge.plus").frame(width: HQFont.scaled(24))
+                Image(systemName: "folder.badge.plus").frame(width: InkBotFont.scaled(24))
                 Text("New Project…")
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(Color.hqTintText)
-            .frame(height: HQFont.scaled(44))
+            .foregroundStyle(Color.inkBotTintText)
+            .frame(height: InkBotFont.scaled(44))
             .contentShape(Rectangle())
         }
         .listRowInsets(Self.rowInsets)
@@ -1498,7 +1498,7 @@ struct NewChatSheetView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
-                        .hqDesktopBareRow()
+                        .inkBotDesktopBareRow()
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal) {
@@ -1510,18 +1510,18 @@ struct NewChatSheetView: View {
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
                 }
-            } header: { HQSectionLabel { Text("Bot") } }
+            } header: { InkBotSectionLabel { Text("Bot") } }
             let allRow = Button { showAll(bot) } label: {
                 HStack(spacing: dp(12)) {
-                    Image(systemName: "folder").foregroundStyle(Color.hqLabel3).frame(width: HQFont.scaled(24))
-                    Text(Self.allTitle(projects)).foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "folder").foregroundStyle(Color.inkBotLabel3).frame(width: InkBotFont.scaled(24))
+                    Text(Self.allTitle(projects)).foregroundStyle(Color.inkBotLabel2)
                     Spacer(minLength: 8)
-                    Text("\(projects.count)").foregroundStyle(Color.hqLabel2)
-                    Image(systemName: "chevron.right").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+                    Text("\(projects.count)").foregroundStyle(Color.inkBotLabel2)
+                    Image(systemName: "chevron.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
                 }
-                .frame(height: HQFont.scaled(44))
+                .frame(height: InkBotFont.scaled(44))
                 .contentShape(Rectangle())
             }
             .listRowInsets(Self.rowInsets)
@@ -1531,33 +1531,33 @@ struct NewChatSheetView: View {
                 if listed.more, shownFolders.isEmpty { allRow }
                 // With no saved project the row that makes one stands in their place.
                 if !hasProjects { newProjectRow }
-            } header: { HQSectionLabel { Text("In a project ") + Text("(optional)").hqWeight(.regular, font: Font.hqSystem(size: HQFont.legibleLiteral(DesktopRows.labelSize * HQFont.dynamicRatio(nil)))) } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("In a project ") + Text("(optional)").inkBotWeight(.regular, font: Font.inkBotSystem(size: InkBotFont.legibleLiteral(DesktopRows.labelSize * InkBotFont.dynamicRatio(nil)))) } }
+            .inkBotSheetRows()
             if !shownFolders.isEmpty {
                 Section {
                     ForEach(shownFolders, id: \.self) { entryRow($0, last: last) }
                     if listed.more { allRow }
-                } header: { HQSectionLabel { Text("In a Folder") } }
-                .hqSheetRows()
+                } header: { InkBotSectionLabel { Text("In a Folder") } }
+                .inkBotSheetRows()
             }
             if hasProjects {
-                Section { newProjectRow }.hqSheetRows()
+                Section { newProjectRow }.inkBotSheetRows()
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
-        .environment(\.defaultMinListRowHeight, HQFont.scaled(44))
+        .environment(\.defaultMinListRowHeight, InkBotFont.scaled(44))
         .listSectionSpacing(.compact)
         .onChange(of: bot) { _, now in onBot(now) }
         // Start Chat stays at the foot of the sheet, under the thumb, however long the list is (owner 2026-11-11).
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button { start(bot, nil) } label: {
                 Text("Start Chat")
-                    .font(Font.hq(.body, weight: .semibold))
+                    .font(Font.inkBot(.body, weight: .semibold))
                     .frame(maxWidth: .infinity)
-                    .frame(height: HQFont.scaled(34))
+                    .frame(height: InkBotFont.scaled(34))
             }
-            .hqProminentButtonStyle()
+            .inkBotProminentButtonStyle()
             .buttonBorderShape(.capsule)
             .padding(.horizontal, ListGutter.side)
             .padding(.top, dp(8))
@@ -1581,23 +1581,23 @@ private struct NewChatProjectRow: View {
         Button(action: action) {
             HStack(spacing: dp(12)) {
                 ProjectLookMark(look: look, size: 17, defaultFilled: false)
-                    .frame(width: HQFont.scaled(24))
+                    .frame(width: InkBotFont.scaled(24))
                 // A long name is cut in the middle, so two that start alike ("acme-platform-…-web", "…-api") still
                 // read apart (owner 2026-11-11: "Test for very long project titles"). VoiceOver reads it whole.
-                Text(title).foregroundStyle(Color.hqLabel).lineLimit(lines).truncationMode(.middle)
+                Text(title).foregroundStyle(Color.inkBotLabel).lineLimit(lines).truncationMode(.middle)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 if last {
                     Text("Last Used")
-                        .font(Font.hq(.caption2, weight: .semibold))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(Font.inkBot(.caption2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTintText)
                         .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
-                        .background(Color.hqTint.opacity(0.18), in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
+                        .background(Color.inkBotTint.opacity(0.18), in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
                 }
             }
             .padding(.vertical, lines > 1 ? dp(6) : 0)
-            .frame(minHeight: HQFont.scaled(44))
-            .frame(height: lines > 1 ? nil : HQFont.scaled(44))
+            .frame(minHeight: InkBotFont.scaled(44))
+            .frame(height: lines > 1 ? nil : InkBotFont.scaled(44))
             .contentShape(Rectangle())
         }
     }
@@ -1631,37 +1631,37 @@ struct NewChatAllProjectsView: View {
         List {
             Section {
                 HStack(spacing: dp(8)) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2)
                     TextField(mixed ? String(localized: "Search projects and folders") : String(localized: "Search projects"), text: $query)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("new-chat-all-search")
                 }
-                .frame(height: HQFont.scaled(40))
+                .frame(height: InkBotFont.scaled(40))
                 .listRowInsets(EdgeInsets(top: 0, leading: NewChatSheetView.rowSide, bottom: 0, trailing: NewChatSheetView.rowSide))
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
             // [own-folder] Saved projects, then the folders Hermes found, each A to Z under its own heading.
             let saved = rows.filter { !$0.isFolder }, folders = rows.filter(\.isFolder)
             if !saved.isEmpty || folders.isEmpty {
                 Section {
                     ForEach(saved) { row($0) }
-                    if rows.isEmpty { Text(mixed ? String(localized: "Nothing matches.") : String(localized: "No projects match.")).foregroundStyle(Color.hqLabel2) }
-                } header: { if mixed, !saved.isEmpty { HQSectionLabel { Text("Projects") } } }
-                  footer: { if folders.isEmpty { HQSectionFooter { Text("Starts the chat with \(botName).") } } }
-                .hqSheetRows()
+                    if rows.isEmpty { Text(mixed ? String(localized: "Nothing matches.") : String(localized: "No projects match.")).foregroundStyle(Color.inkBotLabel2) }
+                } header: { if mixed, !saved.isEmpty { InkBotSectionLabel { Text("Projects") } } }
+                  footer: { if folders.isEmpty { InkBotSectionFooter { Text("Starts the chat with \(botName).") } } }
+                .inkBotSheetRows()
             }
             if !folders.isEmpty {
                 Section {
                     ForEach(folders) { row($0) }
-                } header: { HQSectionLabel { Text("Folders") } }
-                  footer: { HQSectionFooter { Text("Starts the chat with \(botName).") } }
-                .hqSheetRows()
+                } header: { InkBotSectionLabel { Text("Folders") } }
+                  footer: { InkBotSectionFooter { Text("Starts the chat with \(botName).") } }
+                .inkBotSheetRows()
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
-        .environment(\.defaultMinListRowHeight, HQFont.scaled(40))
+        .environment(\.defaultMinListRowHeight, InkBotFont.scaled(40))
         .listSectionSpacing(.compact)
     }
 }
@@ -1689,7 +1689,7 @@ final class NewChatKeysPage: UIHostingController<AnyView> {
         }
         // [macpass] 2026-11-14: on the sheet's first page too. This page holds the keyboard, and the SwiftUI host under
         // it took Escape without doing anything, so the menu's Escape (Close) never closed the sheet.
-        let back = UIKeyCommand(title: onEscape == nil ? String(localized: "Close") : String(localized: "Back"), action: #selector(hqEscape(_:)), input: UIKeyCommand.inputEscape)
+        let back = UIKeyCommand(title: onEscape == nil ? String(localized: "Close") : String(localized: "Back"), action: #selector(inkBotEscape(_:)), input: UIKeyCommand.inputEscape)
         back.wantsPriorityOverSystemBehavior = true
         commands.append(back)
         return commands
@@ -1699,13 +1699,13 @@ final class NewChatKeysPage: UIHostingController<AnyView> {
 
     /// The app's Escape (`KeyCommands.escape`) stops here first while this page is in the responder chain: a pushed
     /// page goes back a step, the first page closes the sheet.
-    @objc func hqEscape(_ sender: Any?) {
+    @objc func inkBotEscape(_ sender: Any?) {
         if let onEscape { onEscape(); return }
         (navigationController ?? self).presentingViewController?.dismiss(animated: true)
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(hqEscape(_:)) { return presentedViewController == nil }
+        if action == #selector(inkBotEscape(_:)) { return presentedViewController == nil }
         return super.canPerformAction(action, withSender: sender)
     }
 }

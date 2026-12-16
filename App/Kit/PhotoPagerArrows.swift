@@ -35,10 +35,10 @@ extension UIKeyCommand {
         scroll.bottomEdgeEffect.isHidden = true
     }
 
-    /// The viewer's close: `hqClose`, on the Mac drawn as a filled button (white 18 %, as the arrows' round buttons sit on
+    /// The viewer's close: `inkBotClose`, on the Mac drawn as a filled button (white 18 %, as the arrows' round buttons sit on
     /// the black; a capsule, the Desktop Look's corner there) so Done reads as something to click.
     static func close(action: UIAction) -> UIBarButtonItem {
-        let close = UIBarButtonItem.hqClose(action: action)
+        let close = UIBarButtonItem.inkBotClose(action: action)
         #if targetEnvironment(macCatalyst)
         if let button = close.customView as? UIButton, var config = button.configuration {
             config.background.backgroundColor = UIColor(white: 1, alpha: 0.18)
@@ -67,12 +67,12 @@ extension UIKeyCommand {
     init(in view: UIView, identifier: String, onStep: @escaping (Bool) -> Void) {
         guard DeviceWord.isMac else { return }
         for forward in [false, true] {
-            var config = UIButton.Configuration.hqGlass()   // [desktoplook3] no glass under the Desktop Look
+            var config = UIButton.Configuration.inkBotGlass()   // [desktoplook3] no glass under the Desktop Look
             config.image = UIImage(systemName: forward ? "chevron.right" : "chevron.left",
                                    withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .large))
             if !Theme.isDesktop { config.cornerStyle = .capsule }
             config.contentInsets = .zero
-            let button = UIButton(configuration: config, primaryAction: UIAction { _ in onStep(forward) }).hqPad()
+            let button = UIButton(configuration: config, primaryAction: UIAction { _ in onStep(forward) }).inkBotPad()
             button.accessibilityLabel = forward ? String(localized: "Next Photo") : String(localized: "Previous Photo")
             button.accessibilityIdentifier = "\(identifier).\(forward ? "next" : "previous")"
             button.toolTip = forward ? String(localized: "Next Photo (→)") : String(localized: "Previous Photo (←)")

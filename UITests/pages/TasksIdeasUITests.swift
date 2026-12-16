@@ -8,7 +8,7 @@ import XCTest
 
 extension PagesTests {
     @MainActor func testTasks_Ideas() throws {
-        app = launchSignedIn(Self.look + ["-HQDebugHapticsProbe", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugHapticsProbe", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         // Tasks opens on Grouped Overview; Suggested sits under Agents (no inline card while Ideas is off).
         let suggested = app.buttons["tasks.view.suggested"].firstMatch
         XCTAssertTrue(suggested.waitForExistence(timeout: 20), "Suggested is listed under Agents on Overview")
@@ -145,7 +145,7 @@ extension PagesTests {
 
         // Tasks Settings has Ideas, on.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesTasksSettings", "YES"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesTasksSettings", "YES"])
         let toggle = app.switches["tasks.settings.ideas"].firstMatch
         for _ in 0..<4 where !(toggle.exists && toggle.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(toggle.waitForExistence(timeout: 15), "Tasks Settings has Ideas")

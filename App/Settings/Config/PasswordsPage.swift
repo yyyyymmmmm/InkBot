@@ -74,7 +74,7 @@ nonisolated enum PasswordsLayout {
 }
 
 /// The page on a navigation stack: More's row and Settings' row both make one.
-final class PasswordsPageController: UIHostingController<HQScaledRoot<PasswordsPageView>> {
+final class PasswordsPageController: UIHostingController<InkBotScaledRoot<PasswordsPageView>> {
     let router: SettingsRouter
     private let vault: VaultModel
 
@@ -83,7 +83,7 @@ final class PasswordsPageController: UIHostingController<HQScaledRoot<PasswordsP
         let vault = VaultModel(api: router.gatewaySettings?.settingsAPI, readOnly: router.gatewaySettings?.isReadOnlyGateway ?? false)
         self.vault = vault
         let keys = EnvKeysModel(api: router.gatewaySettings?.settingsAPI, readOnly: router.gatewaySettings?.isReadOnlyGateway ?? false)
-        super.init(rootView: HQScaledRoot(PasswordsPageView(router: router, model: vault, keys: keys)))
+        super.init(rootView: InkBotScaledRoot(PasswordsPageView(router: router, model: vault, keys: keys)))
         title = String(localized: "Passwords")
         navigationItem.largeTitleDisplayMode = .never
         // The iPhone's one way to add is the + in the bar (as the Passwords app); the Mac has its add row in the list.
@@ -137,7 +137,7 @@ struct PasswordsPageView: View {
                 gatewayKeys
             }
             onThisDevice
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .task { await model.load() }
@@ -180,11 +180,11 @@ struct PasswordsPageView: View {
             if groups.isEmpty {
                 Section {
                     Text(DeviceWord.isMac ? String(localized: "Nothing saved yet.") : String(localized: "Nothing saved yet. Tap + to add a login, card or address."))
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                     if DeviceWord.isMac { addRow }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Logins, Cards & Addresses")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text(savedFooter)
                 } }
             }
@@ -193,10 +193,10 @@ struct PasswordsPageView: View {
                 Section {
                     ForEach(group.items) { item in row(item, symbol: group.symbol) }
                     if DeviceWord.isMac, last { addRow }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(group.title)
                 } } footer: {
-                    if last { HQSectionFooter { Text(savedFooter) } }
+                    if last { InkBotSectionFooter { Text(savedFooter) } }
                 }
             }
         }
@@ -218,14 +218,14 @@ struct PasswordsPageView: View {
                 .layoutPriority(1)
             Spacer(minLength: 8)
             if let detail = PasswordsLayout.detail(item) {
-                Text(detail).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             // [mac-audit] Owner 2026-11-02 (round-4 #13): the Mac shows a trash button on the row under the pointer only
             // (as Finder's and Mail's hover buttons), beside right-click › Delete; VoiceOver and the keyboard still
             // reach it on every row.
             if DeviceWord.isMac, canDelete(item) {
                 Button { confirmRemove(item) } label: {
-                    Image(systemName: "trash").foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "trash").foregroundStyle(Color.inkBotLabel2)
                 }
                 .buttonStyle(.borderless)
                 .help("Delete")
@@ -234,7 +234,7 @@ struct PasswordsPageView: View {
                 .accessibilityIdentifier("vault-item.delete.\(item.label)")
             }
         }
-        .hqMacFormRowHeight()
+        .inkBotMacFormRowHeight()
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hovered = item.id } else if hovered == item.id { hovered = nil }
@@ -306,9 +306,9 @@ struct PasswordsPageView: View {
                     }
                     .accessibilityIdentifier("vault-source.\(source.id)")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Password Managers")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(onePassword.supported
                      ? String(localized: "Let bots fill logins from a password manager on \(HostWord.localizedPhrase). 1Password is allowed in its own app there, once, with no master password.")
                      : String(localized: "Let bots fill logins from a password manager on \(HostWord.localizedPhrase). Its master password is sent once to unlock it and never kept."))
@@ -330,9 +330,9 @@ struct PasswordsPageView: View {
                 SettingsNavigator.openRoot("keys", router: router)
             }
             .accessibilityIdentifier("passwords.tool-keys")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Keys")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text(String(localized: "Kept in Hermes’s settings on \(HostWord.localizedPhrase). InkBot shows them hidden."))
         } }
     }
@@ -356,9 +356,9 @@ struct PasswordsPageView: View {
                 router.push(ConnectAppsScreens.makeRoot(services: router.services))
             }
             .accessibilityIdentifier("passwords.composio")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("On This \(DeviceWord.name)")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("Kept in this \(DeviceWord.name)’s Keychain. The password you sign in with isn’t kept, only the sign-in it gives back.")
         } }
     }

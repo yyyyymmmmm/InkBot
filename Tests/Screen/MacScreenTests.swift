@@ -77,7 +77,7 @@ nonisolated enum MacFixture {
         #expect(client.restLog.map(\.path).suffix(2) == ["/api/plugins/inkbot-screen/health", "/api/plugins/inkbot-screen/health"])
     }
 
-    @Test func hqGatewaysStillAnswerBeforeTheDispatchFallback() async throws {
+    @Test func inkBotGatewaysStillAnswerBeforeTheDispatchFallback() async throws {
         let client = FakeGatewayClient()
         client.onRest { path, _ in
             if path.contains("inkbot-screen") { throw HTTPError(status: 404, body: nil) }
@@ -85,7 +85,7 @@ nonisolated enum MacFixture {
         }
         let reader = MacScreenHealthReader(rest: client)
         _ = try await reader.read()
-        #expect(await reader.remembered == .hq)
+        #expect(await reader.remembered == .inkBot)
         #expect(client.restLog.count == 2)
     }
 

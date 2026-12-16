@@ -155,9 +155,9 @@ public class WorkspaceTabsAndBranchTests
     [Fact]
     public void PersistenceIsolatesGatewaysDeduplicatesAndClearsWhenEmpty()
     {
-        Assert.Equal("HQMacWorkspaceTabs.default", WorkspaceTabList.StorageKey(null));
-        Assert.Equal("HQMacWorkspaceTabs.default", WorkspaceTabList.StorageKey("   "));
-        Assert.Equal("HQMacWorkspaceTabs.gw-1", WorkspaceTabList.StorageKey(" gw-1 "));
+        Assert.Equal("InkBotMacWorkspaceTabs.default", WorkspaceTabList.StorageKey(null));
+        Assert.Equal("InkBotMacWorkspaceTabs.default", WorkspaceTabList.StorageKey("   "));
+        Assert.Equal("InkBotMacWorkspaceTabs.gw-1", WorkspaceTabList.StorageKey(" gw-1 "));
 
         var prefs = new MemoryPrefs();
         var gw1 = new WorkspaceTabList([BotTab("otto", "Otto"), Session("otto", "s1", "Plan")]);

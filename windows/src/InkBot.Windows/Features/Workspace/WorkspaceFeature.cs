@@ -105,13 +105,13 @@ internal static class W
 
     public static TextBlock Text(string text, double size = 14, Brush? color = null, bool bold = false, bool wrap = false) => new()
     {
-        Text = text, FontSize = size, Foreground = color ?? Res<Brush>("HQLabelBrush"), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+        Text = text, FontSize = size, Foreground = color ?? Res<Brush>("InkBotLabelBrush"), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center,
     };
 
     public static FontIcon Glyph(string glyph, double size = 16, Brush? color = null) =>
-        new() { Glyph = glyph, FontSize = size, Foreground = color ?? Res<Brush>("HQLabelBrush"), VerticalAlignment = VerticalAlignment.Center };
+        new() { Glyph = glyph, FontSize = size, Foreground = color ?? Res<Brush>("InkBotLabelBrush"), VerticalAlignment = VerticalAlignment.Center };
 
     /// An icon button in a page's bar, named for Narrator and with its tip under the pointer.
     public static Button BarButton(string glyph, string label, string id)
@@ -146,7 +146,7 @@ internal static class W
         var panel = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520, Margin = new Thickness(24) };
         AutomationProperties.SetAutomationId(panel, id);
         panel.Children.Add(new FontIcon { Glyph = Symbol(symbol), FontSize = 40, Foreground = ink2 ?? Secondary, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) });
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = ink ?? Res<Brush>("HQLabelBrush"), HorizontalAlignment = HorizontalAlignment.Center });
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = ink ?? Res<Brush>("InkBotLabelBrush"), HorizontalAlignment = HorizontalAlignment.Center });
         if (body.Length > 0)
             panel.Children.Add(new TextBlock { Text = body, FontSize = 14, Foreground = ink2 ?? Secondary, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center });
         var buttons = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };

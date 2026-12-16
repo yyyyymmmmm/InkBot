@@ -736,10 +736,10 @@ final class AppModel: AppServices {
         let client = promoted?.client ?? signIn.client(for: account)
         self.client = client
         // [offline] (review) A read-only gateway session writes nothing at all, the app's own performance log included.
-        // Both read-only switches are DEBUG launch arguments today (`-HQDebugReadOnly`, the pages' `-HQPagesReadOnly`).
+        // Both read-only switches are DEBUG launch arguments today (`-InkBotDebugReadOnly`, the pages' `-InkBotPagesReadOnly`).
         var readOnly = readOnlyGateway
         #if DEBUG
-        readOnly = readOnly || UserDefaults.standard.bool(forKey: "HQPagesReadOnly")
+        readOnly = readOnly || UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly")
         #endif
         if readOnly || !client.capabilities.contains(.diagnosticsUpload) {
             LogUploader.shared.setSender(nil, account: account.id)
@@ -973,8 +973,8 @@ final class AppModel: AppServices {
         warmer.sessionRows = { [weak self] in self?.sessionStore?.sessions ?? [] }
         self.warmer = warmer
         #if DEBUG
-        // Probes of a first open with nothing saved (`-HQDebugNoWarmer YES`): no chat tails are saved ahead of a tap.
-        if UserDefaults.standard.bool(forKey: "HQDebugNoWarmer") { self.warmer = nil }
+        // Probes of a first open with nothing saved (`-InkBotDebugNoWarmer YES`): no chat tails are saved ahead of a tap.
+        if UserDefaults.standard.bool(forKey: "InkBotDebugNoWarmer") { self.warmer = nil }
         #endif
         sessions.profileDisplayNames = Self.displayNames(bots.bots)
         sessions.projectBots = Self.projectBots(bots.bots)

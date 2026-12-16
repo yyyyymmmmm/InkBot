@@ -1,6 +1,6 @@
 // [live] Settings › Notifications › Show Progress on Lock Screen, and a long turn's Live Activity, end to end against the
 // settings fixture (POST /__settings/turn makes a reply's turn run long). The app's "debug.live" probe
-// (`-HQDebugLiveProbe YES`) says what is on show. Two builds:
+// (`-InkBotDebugLiveProbe YES`) says what is on show. Two builds:
 //   HQ_ORIGINAL=YES TEST_RUNNER_HQN_LIVE=1 HQN_E2E_ONLY="testLA1_…" scripts/e2e-settings.sh <SIM>   the widget extension is in
 //   HQN_E2E_ONLY="testLA1_…" scripts/e2e-settings.sh <SIM>                                       a shipping-like (native identity) build
 // The widget extension is InkBotTalkActivity (shared with Talk's own Live Activity, docs/spec/3x-talk-background.md):
@@ -18,7 +18,7 @@ extension SettingsEndToEndTests {
     // MARK: - LA1 The switch: on by default, kept across a relaunch, in both looks, light and dark, at Extra Large
 
     @MainActor func testLA1_ShowProgressOnLockScreenSwitch() throws {
-        let looks: [(name: String, arguments: [String])] = [("ios", []), ("desktop", ["-HQDebugDesktopLook", "YES"])]
+        let looks: [(name: String, arguments: [String])] = [("ios", []), ("desktop", ["-InkBotDebugDesktopLook", "YES"])]
         let sizes: [(name: String, arguments: [String])] = [
             ("default", []), ("xl", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXL"]),
         ]
@@ -27,7 +27,7 @@ extension SettingsEndToEndTests {
             for dark in [false, true] {
                 for size in sizes {
                     let appearance = dark ? "dark" : "light"
-                    let app = launchSignedIn(["-hqn.appearance", appearance, "-HQDebugLiveReset", "YES"] + look.arguments + size.arguments)
+                    let app = launchSignedIn(["-hqn.appearance", appearance, "-InkBotDebugLiveReset", "YES"] + look.arguments + size.arguments)
                     openNotifications(app)
                     let toggle = app.switches["notifications.live-activities"]
                     let list = app.collectionViews["notifications.list"]
@@ -74,7 +74,7 @@ extension SettingsEndToEndTests {
 
     @MainActor func testLA2_LongTurnShowsWhileTheAppIsAway() throws {
         try a.control("/__settings/turn", ["seconds": 30])
-        let app = launchSignedIn(["-HQDebugLiveProbe", "YES", "-HQDebugLiveThreshold", "3", "-HQDebugLiveReset", "YES"])
+        let app = launchSignedIn(["-InkBotDebugLiveProbe", "YES", "-InkBotDebugLiveThreshold", "3", "-InkBotDebugLiveReset", "YES"])
         let probe = app.descendants(matching: .any)["debug.live"]
         talk(app, to: "ivy", "Please take your time.")
         Thread.sleep(forTimeInterval: 5)   // past the (shortened) threshold, while the turn still runs
@@ -110,7 +110,7 @@ extension SettingsEndToEndTests {
     @MainActor func testLA3_OffStartsNothing() throws {
         try XCTSkipUnless(liveBuild, "only a build with the widget extension has the switch (testLA2 checks the other build)")
         try a.control("/__settings/turn", ["seconds": 20])
-        let app = launchSignedIn(["-HQDebugLiveProbe", "YES", "-HQDebugLiveThreshold", "3", "-HQDebugLiveReset", "YES"])
+        let app = launchSignedIn(["-InkBotDebugLiveProbe", "YES", "-InkBotDebugLiveThreshold", "3", "-InkBotDebugLiveReset", "YES"])
         openNotifications(app)
         let toggle = app.switches["notifications.live-activities"]
         reveal(toggle, in: app.collectionViews["notifications.list"])
@@ -128,7 +128,7 @@ extension SettingsEndToEndTests {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(!probe.exists || probe.value as? String == "none", "off: nothing on the Lock Screen (\(probe.value ?? "-"))")
         XCTAssertTrue(!probe.exists || probe.label.isEmpty, "and nothing ended either (\(probe.label))")
-        // The next test launches with -HQDebugLiveReset, which puts the switch back on.
+        // The next test launches with -InkBotDebugLiveReset, which puts the switch back on.
         app.terminate()
     }
 
@@ -139,7 +139,7 @@ extension SettingsEndToEndTests {
     @MainActor func testLA4_ADoneCardGoesWhenTheAppIsOpenedAgain() throws {
         try XCTSkipUnless(liveBuild, "only a build with the widget extension shows cards")
         try a.control("/__settings/turn", ["seconds": 12])
-        let app = launchSignedIn(["-HQDebugLiveProbe", "YES", "-HQDebugLiveThreshold", "3", "-HQDebugLiveReset", "YES"])
+        let app = launchSignedIn(["-InkBotDebugLiveProbe", "YES", "-InkBotDebugLiveThreshold", "3", "-InkBotDebugLiveReset", "YES"])
         let probe = app.descendants(matching: .any)["debug.live"]
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let done = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Done"))
@@ -167,7 +167,7 @@ extension SettingsEndToEndTests {
     /// only a bot's Bot Chat had a card. A New Chat's long reply now gets one, under its own subject ("ivy/<id>").
     @MainActor func testLA5_ASideChatsReplyGetsItsOwnCard() throws {
         try a.control("/__settings/turn", ["seconds": 30])
-        let app = launchSignedIn(["-HQDebugLiveProbe", "YES", "-HQDebugLiveThreshold", "3", "-HQDebugLiveReset", "YES"])
+        let app = launchSignedIn(["-InkBotDebugLiveProbe", "YES", "-InkBotDebugLiveThreshold", "3", "-InkBotDebugLiveReset", "YES"])
         let probe = app.descendants(matching: .any)["debug.live"]
         pressMenu(app, app.cells["bot-row-ivy"], "New Chat")
         XCTAssertTrue(waitUntil(timeout: 10) { self.a.writes("session.create").contains { same($0["profile"], "ivy") } }, "a New Chat for Ivy")
@@ -205,7 +205,7 @@ extension SettingsEndToEndTests {
         try a.control("/__settings/turn", ["seconds": 30])
         // The fixture numbers a bot's extra chats in order; this one is the last.
         let made = try a.control("/__settings/chats", ["profile": "ivy", "titles": ["Update hermes plugins and validate every scanner rule"]])
-        let app = launchSignedIn(["-HQDebugLiveProbe", "YES", "-HQDebugLiveThreshold", "3", "-HQDebugLiveReset", "YES"])
+        let app = launchSignedIn(["-InkBotDebugLiveProbe", "YES", "-InkBotDebugLiveThreshold", "3", "-InkBotDebugLiveReset", "YES"])
         XCTAssertTrue(app.cells["bot-row-ivy"].waitForExistence(timeout: 15))
         app.tabButton(id: "tab-sessions", label: "Sessions").tap()
         let n = String(format: "%02d", ((made["chats"] as? [String])?.count ?? 1) - 1)

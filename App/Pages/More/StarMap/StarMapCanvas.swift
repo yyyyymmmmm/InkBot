@@ -53,9 +53,9 @@ final class StarMapStage {
             settled = camera
             if !flewIn, !layout.stars.isEmpty {
                 flewIn = true
-                if !HQMotion.reduced {
+                if !InkBotMotion.reduced {
                     appear = 0
-                    HQMotion.withAnimation(.easeOut(duration: 0.7)) { appear = 1 }
+                    InkBotMotion.withAnimation(.easeOut(duration: 0.7)) { appear = 1 }
                 }
             }
             onFramed?()
@@ -97,11 +97,11 @@ final class StarMapStage {
 
     /// A flick: the map glides a little further (not under Reduce Motion).
     func glide(velocity: CGPoint) {
-        guard !HQMotion.reduced, hypot(velocity.x, velocity.y) > 250 else { return }
+        guard !InkBotMotion.reduced, hypot(velocity.x, velocity.y) > 250 else { return }
         var next = camera
         next.pan(by: CGSize(width: velocity.x * 0.16, height: velocity.y * 0.16))
         next.clamp(to: layout.bounds)
-        HQMotion.withAnimation(.easeOut(duration: 0.45)) { camera = next }
+        InkBotMotion.withAnimation(.easeOut(duration: 0.45)) { camera = next }
         settled = next
     }
 
@@ -147,8 +147,8 @@ final class StarMapStage {
     }
 
     private func move(to next: StarMapCamera) {
-        // Reduce Motion: the map is simply at its new place (HQMotion gives no animation then).
-        HQMotion.withAnimation(.easeInOut(duration: HQMotion.move)) { camera = next }
+        // Reduce Motion: the map is simply at its new place (InkBotMotion gives no animation then).
+        InkBotMotion.withAnimation(.easeInOut(duration: InkBotMotion.move)) { camera = next }
         settled = next
     }
 }
@@ -208,9 +208,9 @@ struct StarMapStyle {
     var hairline: CGFloat
 
     static func current() -> StarMapStyle {
-        StarMapStyle(label: .hqLabel, secondary: .hqLabel2, page: .hqGroupedPage,
-                     clusterFont: Font.hq(.caption, weight: .semibold), starFont: Font.hq(.caption2),
-                     hairline: HQShape.pixel(UITraitCollection.current.displayScale))
+        StarMapStyle(label: .inkBotLabel, secondary: .inkBotLabel2, page: .inkBotGroupedPage,
+                     clusterFont: Font.inkBot(.caption, weight: .semibold), starFont: Font.inkBot(.caption2),
+                     hairline: InkBotShape.pixel(UITraitCollection.current.displayScale))
     }
 }
 
@@ -312,7 +312,7 @@ struct StarMapDrawing: View, @MainActor Animatable {
             if !halos[slot].isEmpty { context.fill(halos[slot], with: .color(color.opacity(0.16 * appear))) }
             context.fill(dots[slot], with: .color(color.opacity(appear)))
         }
-        if !rings.isEmpty { context.stroke(rings, with: .color(style.label.opacity(0.7 * appear)), lineWidth: HQShape.hairline) }
+        if !rings.isEmpty { context.stroke(rings, with: .color(style.label.opacity(0.7 * appear)), lineWidth: InkBotShape.hairline) }
 
         // Cluster names, on the outer side of each cluster (the far side from the middle of the ring).
         var taken: [CGRect] = []
@@ -375,14 +375,14 @@ struct StarMapZoomButtons: View {
             zoomRule
             button("arrow.up.left.and.arrow.down.right", String(localized: "Whole Map"), "starmap.whole", .fit)
         }
-        .hqGlassEffect(in: Capsule())
+        .inkBotGlassEffect(in: Capsule())
     }
 
     /// [Mac AAA rest 2026-11-17] The rule between two zoom buttons: one whole pixel on the Mac; the iPhone and iPad keep
     /// the system's one-pixel Divider (the polish's 1 pt drew three times as thick on a phone).
     @ViewBuilder private var zoomRule: some View {
         #if targetEnvironment(macCatalyst)
-        Rectangle().fill(Color(uiColor: HQPalette.separator)).frame(width: dp(28), height: HQShape.hairline)
+        Rectangle().fill(Color(uiColor: InkBotPalette.separator)).frame(width: dp(28), height: InkBotShape.hairline)
         #else
         Divider().frame(width: dp(28))
         #endif
@@ -391,8 +391,8 @@ struct StarMapZoomButtons: View {
     private func button(_ symbol: String, _ label: String, _ identifier: String, _ step: ZoomStep) -> some View {
         Button { stage.zoom(step) } label: {
             Image(systemName: symbol)
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotLabel)
                 .frame(width: dp(40), height: dp(40))
                 .contentShape(Rectangle())
         }

@@ -963,7 +963,7 @@ public sealed partial class QuickActionsPage : Page, IKeyRefreshing
             Content = face, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = isShort ? new Thickness(14, 10, 14, 10) : new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(14),
-            Background = PageKit.Brush("HQSoftCardBrush"), BorderBrush = PageKit.Brush("HQSoftCardStrokeBrush"),
+            Background = PageKit.Brush("InkBotSoftCardBrush"), BorderBrush = PageKit.Brush("InkBotSoftCardStrokeBrush"),
             BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetAutomationId(button, "quick-tile-" + tile.Id);
@@ -1088,7 +1088,7 @@ public sealed partial class QuickActionsPage : Page, IKeyRefreshing
         var face = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12) };
         face.Children.Add(new FontIcon { Glyph = "\uE710", FontSize = 18, Foreground = accent });
         face.Children.Add(new TextBlock { Text = "Add Action", FontWeight = FontWeights.SemiBold, Foreground = accent, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.WrapWholeWords });
-        // At least 104 tall, with the text (HQFont.scaled(104)); stacked it is a full-width row like the tiles.
+        // At least 104 tall, with the text (InkBotFont.scaled(104)); stacked it is a full-width row like the tiles.
         var grid = new Grid { MinHeight = plan.AddMinHeight };
         grid.Children.Add(new Rectangle { Stroke = accent, StrokeThickness = 1.5, StrokeDashArray = [4, 3], RadiusX = 14, RadiusY = 14 });
         grid.Children.Add(face);

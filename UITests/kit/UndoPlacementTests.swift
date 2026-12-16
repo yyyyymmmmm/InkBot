@@ -5,10 +5,10 @@ final class UndoPlacementTests: XCTestCase {
     @MainActor func testCopyAndUndoLeaveTheTabBarUsable() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-HQDemoLists", "-HQDemoStill", "YES", "-HQDemoNeutralNames", "YES", "-HQDemoTab", "1",
-            "-HQDebugResetAccounts", "YES", "-HQDebugResetTheme", "YES", "-HQDebugDesktopLook", "NO",
-            "-HQDebugNoSwipePeek", "YES", "-HQDemoUndoCopy", "YES", "-HQDebugHUDSeconds", "30",
-            "-HQDebugUndoSeconds", "30"
+            "-InkBotDemoLists", "-InkBotDemoStill", "YES", "-InkBotDemoNeutralNames", "YES", "-InkBotDemoTab", "1",
+            "-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetTheme", "YES", "-InkBotDebugDesktopLook", "NO",
+            "-InkBotDebugNoSwipePeek", "YES", "-InkBotDemoUndoCopy", "YES", "-InkBotDebugHUDSeconds", "30",
+            "-InkBotDebugUndoSeconds", "30"
         ]
         app.launch()
         let undo = app.buttons["undo-pill.undo"].firstMatch

@@ -26,7 +26,7 @@ final class MacSidebarHeader: UIView {
         }, for: .touchUpInside)
 
         brand.text = "InkBot"
-        brand.textColor = HQPalette.label
+        brand.textColor = InkBotPalette.label
         brand.font = MacSidebar.font(24, weight: .semibold)
         brand.adjustsFontSizeToFitWidth = true
         brand.minimumScaleFactor = 0.75
@@ -80,7 +80,7 @@ final class MacSidebarHeader: UIView {
     }
 
     func recolor() {
-        brand.textColor = HQPalette.label
+        brand.textColor = InkBotPalette.label
         searchButton.recolor()
         composeButton.recolor()
         setNeedsLayout()
@@ -156,14 +156,14 @@ private final class HeaderIconButton: UIControl {
     }
 
     func recolor() {
-        bg.layer.cornerRadius = HQShape.radius(MacRadius.control, .control)
+        bg.layer.cornerRadius = InkBotShape.radius(MacRadius.control, .control)
         icon.image = UIImage(systemName: symbolName, withConfiguration: MacGlyph.bar(weight: .medium))
         let dark = traitCollection.userInterfaceStyle == .dark
-        icon.tintColor = isPointerOver ? HQPalette.label : HQPalette.label.withAlphaComponent(dark ? 0.68 : 0.60)
+        icon.tintColor = isPointerOver ? InkBotPalette.label : InkBotPalette.label.withAlphaComponent(dark ? 0.68 : 0.60)
         if isHighlighted {
-            bg.backgroundColor = HQPalette.label.withAlphaComponent(dark ? 0.14 : 0.09)
+            bg.backgroundColor = InkBotPalette.label.withAlphaComponent(dark ? 0.14 : 0.09)
         } else if isPointerOver {
-            bg.backgroundColor = HQPalette.label.withAlphaComponent(dark ? 0.08 : 0.055)
+            bg.backgroundColor = InkBotPalette.label.withAlphaComponent(dark ? 0.08 : 0.055)
         } else {
             bg.backgroundColor = .clear
         }

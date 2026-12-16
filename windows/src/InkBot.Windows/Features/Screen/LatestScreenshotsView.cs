@@ -58,7 +58,7 @@ internal sealed class LatestScreenshotsView : Grid
     public LatestScreenshotsView(ScreenshotFeed feed, Action<string> announce)
     {
         _feed = feed;
-        Background = InkBot.Features.Settings.ThemeService.BrushFor("HQGroupedBrush");
+        Background = InkBot.Features.Settings.ThemeService.BrushFor("InkBotGroupedBrush");
         AutomationProperties.SetAutomationId(this, "screenshots.page");
         AutomationProperties.SetAutomationId(_heading, "screenshots.heading");
         AutomationProperties.SetHeadingLevel(_heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);

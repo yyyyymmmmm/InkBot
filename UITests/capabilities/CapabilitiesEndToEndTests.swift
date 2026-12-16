@@ -209,7 +209,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
     }
 
     @MainActor func testC6_PluginSearch() throws {
-        let app = launch(["-HQDebugPluginCatalogURL", gateway.url + "/plugins.json"])
+        let app = launch(["-InkBotDebugPluginCatalogURL", gateway.url + "/plugins.json"])
         openCapabilities(app, tab: "Plugins")
         let tabs = app.descendants(matching: .any)["capabilities.plugins.tabs"].firstMatch
         let clipper = app.descendants(matching: .any)["plugin-row-web-clipper"]
@@ -284,7 +284,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
 
     /// The fixture has no catalog endpoint. Switching and searching must work independently of that request.
     @MainActor func testC6b_PluginDiscoveryAndReturn() throws {
-        let app = launch(["-HQDebugPluginCatalogURL", gateway.url + "/plugins.json"])
+        let app = launch(["-InkBotDebugPluginCatalogURL", gateway.url + "/plugins.json"])
         openCapabilities(app, tab: "Plugins")
         let tabs = app.descendants(matching: .any)["capabilities.plugins.tabs"].firstMatch
         let clipper = app.descendants(matching: .any)["plugin-row-web-clipper"]
@@ -448,11 +448,11 @@ final class CapabilitiesEndToEndTests: XCTestCase {
 
     // MARK: - Per-tool levels ([tool-levels]): Always allow, Auto-review, Needs approval, Blocked
 
-    /// With an add-on that enforces them (`-HQDebugToolLevels YES` stands in for its answer) each tool takes a level.
+    /// With an add-on that enforces them (`-InkBotDebugToolLevels YES` stands in for its answer) each tool takes a level.
     /// Levels by menu, a tool switched off and on again, the chips, Set All, Discard, then Save: the gateway's entry
     /// carries the levels, and a blocked tool is an excluded one.
     @MainActor func testC30_ConnectorToolLevels() throws {
-        let app = launch(["-HQDebugToolLevels", "YES"])
+        let app = launch(["-InkBotDebugToolLevels", "YES"])
         openCapabilities(app, tab: "Connectors")
         let github = app.descendants(matching: .any)["connector-row-github"]
         XCTAssertTrue(github.waitForExistence(timeout: 10)); github.tap()
@@ -902,7 +902,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
 
     @MainActor func testC9_ConnectAppsSetupConnectBotsRemove() throws {
         try XCTSkipIf(composio.isEmpty, "needs the Composio stand-in")
-        let app = launch(["-HQDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
+        let app = launch(["-InkBotDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
         openConnectApps(app)
         let key = app.secureTextFields["connect-apps.key"]
         if !key.waitForExistence(timeout: 10) {   // below the fold at large text sizes
@@ -969,7 +969,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
     /// "it just feels like it's in the way when I'm scrolling down"). Connect Apps' home and its All Apps page.
     @MainActor func testC9b_ConnectAppsSearchHidesOnScroll() throws {
         try XCTSkipIf(composio.isEmpty, "needs the Composio stand-in")
-        let app = launch(["-HQDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
+        let app = launch(["-InkBotDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
         openConnectApps(app)
         let key = app.secureTextFields["connect-apps.key"]
         if !key.waitForExistence(timeout: 10) { for _ in 0..<4 where !key.exists { app.swipeUp() } }
@@ -999,7 +999,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
     @MainActor func testD1_ConnectAppsRemoveAndNeedsSignIn() throws {
         try XCTSkipIf(composio.isEmpty, "needs the Composio stand-in")
         try mock("/__seed", ["accounts": [["toolkit": "github", "status": "ACTIVE"], ["toolkit": "slack", "status": "EXPIRED", "reason": "The token expired."]]])
-        let app = launch(["-HQDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
+        let app = launch(["-InkBotDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
         openConnectApps(app)
         let key = app.secureTextFields["connect-apps.key"]
         XCTAssertTrue(key.waitForExistence(timeout: 10))
@@ -1049,7 +1049,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
     @MainActor func testD2_ConnectAppsSecondAccount() throws {
         try XCTSkipIf(composio.isEmpty, "needs the Composio stand-in")
         try mock("/__seed", ["single_account": true])
-        let app = launch(["-HQDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
+        let app = launch(["-InkBotDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
         openConnectApps(app)
         let key = app.secureTextFields["connect-apps.key"]
         XCTAssertTrue(key.waitForExistence(timeout: 10))
@@ -1206,11 +1206,11 @@ final class CapabilitiesEndToEndTests: XCTestCase {
     @MainActor func launch(_ arguments: [String] = [], environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         let dark = ProcessInfo.processInfo.environment["HQN_SHOTS_DARK"] == "1"
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES"] + (dark ? ["-hqn.appearance", "dark"] : []) + arguments
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES"] + (dark ? ["-hqn.appearance", "dark"] : []) + arguments
         // HQN_TEXT_SIZE (e.g. UICTContentSizeCategoryAccessibilityL): the same tests at a larger text size.
         if let size = ProcessInfo.processInfo.environment["HQN_TEXT_SIZE"], !size.isEmpty { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
         // HQN_UI_DESKTOPLOOK=1: the same tests with Desktop Look on.
-        if ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] == "1" { app.launchArguments += ["-HQDebugDesktopLook", "YES"] }
+        if ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] == "1" { app.launchArguments += ["-InkBotDebugDesktopLook", "YES"] }
         app.launchEnvironment = ["HQN_SIGNIN_URL": gateway.url, "HQN_SIGNIN_USERNAME": gateway.username, "HQN_SIGNIN_PASSWORD": gateway.password]
             .merging(environment) { _, new in new }
         app.launch()

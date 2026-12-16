@@ -937,7 +937,7 @@ struct ReviewDataRegressionTests {
         let file = try #require(FileManager.default.enumerator(at: cache.root, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }.first { $0.pathExtension == "hqt" })
         // Magic, savedAt, flags, then a message count of UInt64.max (10-byte varint).
-        var bytes = Array("HQT1".utf8) + [UInt8](repeating: 0, count: 8) + [0]
+        var bytes = Array("InkBotT1".utf8) + [UInt8](repeating: 0, count: 8) + [0]
         bytes += [UInt8](repeating: 0xFF, count: 9) + [0x01]
         try Data(bytes).write(to: file)
         let fresh = TranscriptCache(root: cache.root)

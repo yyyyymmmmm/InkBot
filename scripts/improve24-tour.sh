@@ -24,13 +24,13 @@ for look in $LOOKS; do
       name=$screen
       case $screen in
         jobs|tab3) cred=$FIX/morepages.json ;;
-        morepage:*) cred=$FIX/morepages.json; item=${screen#morepage:}; screen=morepage; extra=(-HQDebugTourItem $item)
+        morepage:*) cred=$FIX/morepages.json; item=${screen#morepage:}; screen=morepage; extra=(-InkBotDebugTourItem $item)
                     name=morepage-${item/,/-} ;;
       esac
       HQN_SHOT_WAIT=${HQN_SHOT_WAIT:-9} scripts/desktoplook-shots.sh $U $OUT/$name-look$look-$mode.png $cred -- \
-        -HQDebugResetAccounts YES -HQDebugResetTheme YES -HQDebugDesktopLook $flag \
-        -HQDebugAppearance $mode -hqn.appearance $mode -HQDebugTour $screen -HQDebugNoSwipePeek YES \
-        -HQDebugTalkIntroSeen YES $extra ${=HQN_TOUR_EXTRA} >/dev/null
+        -InkBotDebugResetAccounts YES -InkBotDebugResetTheme YES -InkBotDebugDesktopLook $flag \
+        -InkBotDebugAppearance $mode -hqn.appearance $mode -InkBotDebugTour $screen -InkBotDebugNoSwipePeek YES \
+        -InkBotDebugTalkIntroSeen YES $extra ${=HQN_TOUR_EXTRA} >/dev/null
       echo "$OUT/$name-look$look-$mode.png"
     done
   done

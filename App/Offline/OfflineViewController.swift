@@ -23,7 +23,7 @@ final class OfflineViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         view.accessibilityIdentifier = "offline"
         var exposes = false
         #if DEBUG
@@ -36,7 +36,7 @@ final class OfflineViewController: UIViewController {
                                   onSwitch: { [weak self] id in self?.onSwitch?(id) },
                                   exposesStatus: exposes)
         let hosting = UIHostingController(rootView: content)
-        hosting.view.backgroundColor = HQPalette.page
+        hosting.view.backgroundColor = InkBotPalette.page
         addChild(hosting)
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(hosting.view)
@@ -47,7 +47,7 @@ final class OfflineViewController: UIViewController {
             hosting.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
         hosting.didMove(toParent: self)
-        screen.announce = { words in HQAnnounce.say(words) }
+        screen.announce = { words in InkBotAnnounce.say(words) }
     }
 
     /// An unreadable saved sign-in: ask before leaving it behind (§3.5).

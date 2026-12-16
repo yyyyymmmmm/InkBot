@@ -16,7 +16,7 @@ public sealed record ChatKeyState(OpenPane Pane, string? Profile, string? Stored
 public enum ArchiveStep { None, Archive, Unarchive }
 
 /// File › New Chat Here (⌥⌘N), Close Chat (⌘W) and Archive Chat (⌃⌘A) as App/Root/KeyCommands.swift (93f984bb1) has
-/// them: `hqNewChatHere`, `hqCloseChat`, `hqArchiveChat` and their `validate` cases. Windows keys (ShellKeys): Ctrl+Alt+N,
+/// them: `inkBotNewChatHere`, `inkBotCloseChat`, `inkBotArchiveChat` and their `validate` cases. Windows keys (ShellKeys): Ctrl+Alt+N,
 /// Ctrl+W, Ctrl+Alt+A. A key that cannot act does nothing, as the Mac's disabled item does.
 ///
 /// - Close Chat: the chat (or the bot's own chat) leaves the pane, which then shows "No Chat Open", and the sidebar has

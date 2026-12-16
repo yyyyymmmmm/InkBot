@@ -35,13 +35,13 @@ import UIKit
             out.font = .menusFont(.footnote, weight: .semibold)
             return out
         }
-        sendButton = UIButton(configuration: sendConfig).hqPad()
+        sendButton = UIButton(configuration: sendConfig).inkBotPad()
 
         var dismissConfig = UIButton.Configuration.plain()
         dismissConfig.image = UIImage(systemName: "xmark",
                                       withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium))
         dismissConfig.baseForegroundColor = ChatPalette.label2
-        dismissButton = UIButton(configuration: dismissConfig).hqPad()
+        dismissButton = UIButton(configuration: dismissConfig).inkBotPad()
 
         super.init(frame: .zero)
         accessibilityIdentifier = Self.identifier
@@ -70,7 +70,7 @@ import UIKit
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        codeField.font = HQFont.preferred(.subheadline)
+        codeField.font = InkBotFont.preferred(.subheadline)
         codeField.adjustsFontForContentSizeCategory = true
         codeField.textColor = ChatPalette.label
         codeField.tintColor = ChatPalette.caret

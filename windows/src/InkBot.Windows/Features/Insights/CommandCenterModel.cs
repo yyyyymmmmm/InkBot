@@ -56,10 +56,10 @@ public sealed class CommandCenterModel
     private void Notify() => OnUi(() => Changed?.Invoke());
 
     /// Reads the live gateway's read-only status (matching Mac `MorePages.Context.readOnly` / `pages.readOnlyGateway`):
-    /// gateway.ready payload flags, store read-only state, and debug read-only switches (`HQPagesReadOnly` / `HQW_READ_ONLY`).
+    /// gateway.ready payload flags, store read-only state, and debug read-only switches (`InkBotPagesReadOnly` / `HQW_READ_ONLY`).
     public static bool IsReadOnlyGateway(HermesClient? client)
     {
-        if (IsTruthyEnv("HQPagesReadOnly") || IsTruthyEnv("HQW_READ_ONLY")) return true;
+        if (IsTruthyEnv("InkBotPagesReadOnly") || IsTruthyEnv("HQW_READ_ONLY")) return true;
         if (client?.Rpc.ReadyPayload is { } ready)
         {
             if (ready.Bool("read_only") == true

@@ -405,10 +405,10 @@ nonisolated enum PromptFonts {
 
     static func font(_ style: UIFont.TextStyle, _ category: UIContentSizeCategory, weight: UIFont.Weight? = nil,
                      cap: CGFloat? = nil) -> UIFont {
-        let base = HQFont.preferred(style, compatibleWith: traits(category))
+        let base = InkBotFont.preferred(style, compatibleWith: traits(category))
         let size = cap.map { min($0, base.pointSize) } ?? base.pointSize
-        if let weight { return HQFont.face(ofSize: size, weight: weight) }
-        if cap != nil { return HQFont.face(ofSize: size, weight: style == .headline ? .semibold : .regular) }
+        if let weight { return InkBotFont.face(ofSize: size, weight: weight) }
+        if cap != nil { return InkBotFont.face(ofSize: size, weight: style == .headline ? .semibold : .regular) }
         return base
     }
 
@@ -419,13 +419,13 @@ nonisolated enum PromptFonts {
     }
 
     static func mono(_ category: UIContentSizeCategory) -> UIFont {
-        UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular),
+        UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular),
                                                           compatibleWith: traits(category))
     }
 
     static func tabular(_ style: UIFont.TextStyle, _ category: UIContentSizeCategory, cap: CGFloat? = nil) -> UIFont {
         let f = font(style, category, cap: cap)
-        return HQFont.monoDigitFace(ofSize: f.pointSize, weight: .regular)
+        return InkBotFont.monoDigitFace(ofSize: f.pointSize, weight: .regular)
     }
 
     /// Button titles: Subheadline semibold, capped at 22 (spec 1x §4.2).
@@ -818,7 +818,7 @@ nonisolated enum PromptLayout {
         let line = NSMutableAttributedString(attributedString: text(r.title, strongFont, ChatPalette.label2))
         if !r.subject.isEmpty {
             line.append(text(" · ", font, ChatPalette.label3))
-            let subjectFont = r.kind == .command ? HQFont.mono(ofSize: font.pointSize * 0.94, weight: .regular) : font
+            let subjectFont = r.kind == .command ? InkBotFont.mono(ofSize: font.pointSize * 0.94, weight: .regular) : font
             line.append(text(r.subject, subjectFont, ChatPalette.label2))
         }
         let textX = side + iconSide + dp(6)

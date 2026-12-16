@@ -24,11 +24,11 @@ extension SettingsEndToEndTests {
     /// The model fixture can open directly from Sessions. It needs the Bots tab only for Bot Info.
     @MainActor func launchModelFixture(showBots: Bool = false) -> XCUIApplication {
         #if targetEnvironment(macCatalyst)
-        return launchSignedIn(["-HQDebugResetProviderPrefs", "YES"])
+        return launchSignedIn(["-InkBotDebugResetProviderPrefs", "YES"])
         #else
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugResetProviderPrefs", "YES",
-                               "-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetProviderPrefs", "YES",
+                               "-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launchEnvironment = ["HQN_SIGNIN_URL": a.url, "HQN_SIGNIN_USERNAME": a.username, "HQN_SIGNIN_PASSWORD": a.password]
         app.launch()
         let bots = app.buttons["tab-bots"].firstMatch

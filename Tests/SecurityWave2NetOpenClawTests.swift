@@ -444,8 +444,8 @@ struct SecurityWave2NetOpenClawTests {
         #expect(TerminalOSCPolicy.maximumClipboardBytes == 64 * 1024)
         #expect(TerminalOSCPolicy.maximumTitleLength == 120)
 
-        // HQTerminalView initializes cleanly with hardened options
-        let view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), font: nil)
+        // InkBotTerminalView initializes cleanly with hardened options
+        let view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), font: nil)
         #expect(view.bounds.width == 320)
 
         // Title sanitization: strips control, bidi, invisible chars, collapses whitespace, caps length

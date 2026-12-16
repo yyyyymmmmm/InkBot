@@ -270,7 +270,7 @@ final class ApprovalDockCard: UIView {
     }
 
     private static func commandFont(_ a: ApprovalCardRow, _ category: UIContentSizeCategory) -> UIFont {
-        (a.showsDescription || a.kind == .network) ? HQFont.preferred(.footnote) : PromptFonts.mono(category)
+        (a.showsDescription || a.kind == .network) ? InkBotFont.preferred(.footnote) : PromptFonts.mono(category)
     }
 
     override func layoutSubviews() {
@@ -300,7 +300,7 @@ final class ApprovalDockCard: UIView {
         icon.image = UIImage(systemName: a.expired ? "clock" : "checkmark.shield",
                              withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(15), weight: .medium))
         icon.tintColor = a.expired ? ChatPalette.label3 : ChatPalette.tint
-        titleLabel.font = HQFont.face(ofSize: HQFont.preferred(.subheadline).pointSize, weight: .semibold)
+        titleLabel.font = InkBotFont.face(ofSize: InkBotFont.preferred(.subheadline).pointSize, weight: .semibold)
         titleLabel.textColor = ChatPalette.label
         titleLabel.text = Self.title(a)
         countLabel.font = PromptFonts.tabular(.caption2, category)
@@ -310,7 +310,7 @@ final class ApprovalDockCard: UIView {
         expiry.font = PromptFonts.tabular(.footnote, category, cap: 24)
         expiry.textColor = ChatPalette.label2
         expiry.isHidden = a.expired
-        lineLabel.font = HQFont.preferred(.footnote)
+        lineLabel.font = InkBotFont.preferred(.footnote)
         lineLabel.textColor = a.expired ? ChatPalette.label2 : ChatPalette.label
         lineLabel.text = Self.line(a)
 
@@ -319,7 +319,7 @@ final class ApprovalDockCard: UIView {
         commandLabel.font = Self.commandFont(a, category)
         commandLabel.textColor = ChatPalette.label
         commandLabel.text = details
-        showAllLabel.font = HQFont.preferred(.footnote)
+        showAllLabel.font = InkBotFont.preferred(.footnote)
         showAllLabel.textColor = ChatPalette.tintText
         showAllLabel.isHidden = !shape.cut
         paper.accessibilityLabel = "\(PromptLayout.approvalMetaLabel(a)): \(details)"
@@ -329,7 +329,7 @@ final class ApprovalDockCard: UIView {
         let reason = (a.risk ?? a.description).trimmingCharacters(in: .whitespacesAndNewlines)
         let showsReason = !a.showsDescription && !reason.isEmpty && !a.expired
         reasonLabel.isHidden = !showsReason
-        reasonLabel.font = HQFont.preferred(.footnote)
+        reasonLabel.font = InkBotFont.preferred(.footnote)
         reasonLabel.textColor = ChatPalette.label2
         reasonLabel.text = showsReason ? reason : nil
 
@@ -371,7 +371,7 @@ final class ApprovalDockCard: UIView {
     }
 
     private func makeButton(_ kind: ApprovalButton) -> UIButton {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         button.accessibilityIdentifier = "chat.approval.dock.\(kind)"
         if kind == .more {
             button.showsMenuAsPrimaryAction = true
@@ -454,7 +454,7 @@ final class ApprovalDockCard: UIView {
         paper.layer.cornerRadius = look ? OCLook.radius(.small) : dp(10)
         let line = ChatPalette.separator.resolvedColor(with: traitCollection)
         paper.layer.borderColor = line.cgColor
-        paper.layer.borderWidth = line.cgColor.alpha > 0 ? HQShape.pixel(traitCollection.displayScale) : 0
+        paper.layer.borderWidth = line.cgColor.alpha > 0 ? InkBotShape.pixel(traitCollection.displayScale) : 0
     }
 
     // MARK: Countdown (in place)

@@ -253,8 +253,8 @@ nonisolated public struct WorkspaceTabList: Equatable, Sendable {
 
     // MARK: - Persistence (per gateway & unified All Gateways)
 
-    public static let storagePrefix = "HQMacWorkspaceTabs."
-    public static let unifiedStorageKey = "HQMacWorkspaceTabs.all-gateways"
+    public static let storagePrefix = "InkBotMacWorkspaceTabs."
+    public static let unifiedStorageKey = "InkBotMacWorkspaceTabs.all-gateways"
 
     public static func storageKey(for gatewayId: String?) -> String {
         let clean = (gatewayId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

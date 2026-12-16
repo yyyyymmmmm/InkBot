@@ -217,7 +217,7 @@ final class QuestionsEndToEndTests: XCTestCase {
     // The owner needs to read the preceding reply before answering. Minimize is not Skip: the gateway keeps
     // waiting, the keyboard goes away, and reopening keeps the same page, picks and typed answer.
     @MainActor func test17b_MinimizeToReadThenResumeAndSend() throws {
-        launch(["-HQDebugDesktopLook", "NO"])
+        launch(["-InkBotDebugDesktopLook", "NO"])
         openChat()
         send("ask me")
         let dock = app.otherElements["question.dock"]
@@ -268,7 +268,7 @@ final class QuestionsEndToEndTests: XCTestCase {
     }
 
     @MainActor func test17c_MinimizeLongQuestionDesktopAndCancelWhileHidden() throws {
-        launch(["-HQDebugDesktopLook", "YES", "-HQDebugSkin", "midnight"])
+        launch(["-InkBotDebugDesktopLook", "YES", "-InkBotDebugSkin", "midnight"])
         openChat()
         send("long")
         let dock = app.otherElements["question.dock"]
@@ -424,7 +424,7 @@ final class QuestionsEndToEndTests: XCTestCase {
     /// The dock replaces the composer, recorder and all: the take must not go on recording out of sight. It is kept as
     /// the chat's draft chip (as when the chat is left), which shows above the field once the dock goes.
     @MainActor func test22_QuestionDuringALockedMemoKeepsItAsADraft() throws {
-        launch(["-HQDebugMemoFixture", "granted", "-HQDebugResetVoice", "YES"])
+        launch(["-InkBotDebugMemoFixture", "granted", "-InkBotDebugResetVoice", "YES"])
         openChat()
         let mic = app.buttons["composer.mic"]
         XCTAssertTrue(mic.waitForExistence(timeout: 8), "the mic shows")
@@ -546,7 +546,7 @@ final class QuestionsEndToEndTests: XCTestCase {
 
     @MainActor private func launch(_ arguments: [String] = []) {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"] + arguments
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"] + arguments
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                  "HQN_SIGNIN_PASSWORD": account.password]
         app.launch()

@@ -32,10 +32,10 @@ final class QuickActionsUITests: MorePagesCase {
 
     /// With the picture already showing on More, Soft Cards can request a redraw during Favorites setup.
     @MainActor func testQuickActions_OpenWithSoftCards() {
-        launchSignedIn(["-HQDebugResetQuickActions", "YES", "-HQDebugDesktopLook", "NO",
-                        "-HQDebugAppBackground", "aurora", "-HQDebugAppBackgroundCards", "YES"])
+        launchSignedIn(["-InkBotDebugResetQuickActions", "YES", "-InkBotDebugDesktopLook", "NO",
+                        "-InkBotDebugAppBackground", "aurora", "-InkBotDebugAppBackgroundCards", "YES"])
         // The debug background is saved across launches, including other tests using this sign-in.
-        defer { relaunch(["-HQDebugAppBackground", "none"]) }
+        defer { relaunch(["-InkBotDebugAppBackground", "none"]) }
 
         openMore("quick-actions")
         XCTAssertTrue(tile("starter-memo").waitForExistence(timeout: 10))
@@ -46,7 +46,7 @@ final class QuickActionsUITests: MorePagesCase {
     }
 
     @MainActor func testQuickActions_AddRenameWideReorderRemoveKeep() throws {
-        launchSignedIn(["-HQDebugResetQuickActions", "YES"])
+        launchSignedIn(["-InkBotDebugResetQuickActions", "YES"])
         tab("More")
         XCTAssertTrue(revealMore("quick-actions").exists, "Quick Actions is in More")
         openMore("quick-actions")
@@ -193,7 +193,7 @@ final class QuickActionsUITests: MorePagesCase {
     /// The page's looks for the report: as the shortcut opens it (a sheet over the top), the setup form, and under
     /// Desktop Look. Run alone with HQN_TEXT_SIZE for the largest text (one column, icons beside the words).
     @MainActor func testQuickActions_Looks() throws {
-        launchSignedIn(["-HQDebugResetQuickActions", "YES", "-HQDebugDesktopLook", "NO"])
+        launchSignedIn(["-InkBotDebugResetQuickActions", "YES", "-InkBotDebugDesktopLook", "NO"])
         hook("quick-actions-intent")
         XCTAssertTrue(app.otherElements["quick-actions.sheet"].waitForExistence(timeout: 10) || grid.waitForExistence(timeout: 2),
                       "the intent opens the page as a sheet")
@@ -205,7 +205,7 @@ final class QuickActionsUITests: MorePagesCase {
         // Desktop Look has no tab bar for `launchSignedIn` to wait on: the same sign-in, relaunched, and the shortcut.
         // `relaunch` drops HQN_TEXT_SIZE, so it is passed again here.
         let size = ProcessInfo.processInfo.environment["HQN_TEXT_SIZE"].flatMap { $0.isEmpty ? nil : $0 }
-        relaunch(["-HQDebugDesktopLook", "YES"] + (size.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []))
+        relaunch(["-InkBotDebugDesktopLook", "YES"] + (size.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []))
         RunLoop.current.run(until: Date().addingTimeInterval(3))
         hook("quick-actions-intent")
         XCTAssertTrue(tile("starter-memo").waitForExistence(timeout: 15), "the page under Desktop Look")
@@ -214,12 +214,12 @@ final class QuickActionsUITests: MorePagesCase {
         XCTAssertTrue(app.cells["quick-actions.add-tile"].waitForExistence(timeout: 5))
         shot("quick-actions-desktop-look-editing")
         edit("Done")
-        relaunch(["-HQDebugDesktopLook", "NO"])
+        relaunch(["-InkBotDebugDesktopLook", "NO"])
     }
 
     /// Settings › Tabs can make Quick Actions a tab of its own; it then leaves More.
     @MainActor func testQuickActions_AsATab() throws {
-        launchSignedIn(["-HQDebugResetQuickActions", "YES", "-hqn.tabOrder", "(bots, sessions, \"page.quick-actions\")"])
+        launchSignedIn(["-InkBotDebugResetQuickActions", "YES", "-hqn.tabOrder", "(bots, sessions, \"page.quick-actions\")"])
         tab("Favorites")
         XCTAssertTrue(tile("starter-memo").waitForExistence(timeout: 10), "the tab shows the page")
         tab("More")
@@ -230,7 +230,7 @@ final class QuickActionsUITests: MorePagesCase {
     /// person chose there are page tiles after the starter set; and a Favorites tab is the Quick Actions tab. (The
     /// launch arguments seed what a build with Favorites stored.)
     @MainActor func testQuickActions_ReplacesFavorites() throws {
-        launchSignedIn(["-HQDebugResetQuickActions", "YES", "-hqn.favorites", "(review, webhooks)",
+        launchSignedIn(["-InkBotDebugResetQuickActions", "YES", "-hqn.favorites", "(review, webhooks)",
                         "-hqn.tabOrder", "(bots, sessions, \"page.favorites\")"])
         tab("Favorites")
         XCTAssertTrue(tile("starter-memo").waitForExistence(timeout: 10), "the Favorites tab is the Quick Actions tab")
@@ -248,7 +248,7 @@ final class QuickActionsUITests: MorePagesCase {
     /// visual wireframe previews; nav bar `+` opens the visual Add to Favorites gallery with Build Custom Tile hero and
     /// live widget previews; adding a live card automatically dismisses the unedited-starter Explore banner.
     @MainActor func testQuickActions_GalleryPresetsAndMoreMenuNoKeyboard() throws {
-        launchSignedIn(["-HQDebugResetQuickActions", "YES", "-hqn.quickActions.dismissedExplore", "NO"])
+        launchSignedIn(["-InkBotDebugResetQuickActions", "YES", "-hqn.quickActions.dismissedExplore", "NO"])
         tab("More")
         openMore("quick-actions")
         XCTAssertTrue(tile("starter-memo").waitForExistence(timeout: 10), "the starter set loads")

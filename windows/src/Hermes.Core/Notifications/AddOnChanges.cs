@@ -27,7 +27,7 @@ public static class AddOnChanges
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
 
     /// Any first-party Hermes HQ plugin published in `yyyyymmmmm/hermes-plugins` (including future `hermes-hq-*` plugins).
-    public static bool IsHQPlugin(string? plugin) =>
+    public static bool IsInkBotPlugin(string? plugin) =>
         !string.IsNullOrWhiteSpace(plugin)
         && plugin.Trim().StartsWith("hermes-hq-", StringComparison.OrdinalIgnoreCase);
 

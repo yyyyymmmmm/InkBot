@@ -195,7 +195,7 @@ enum CountBadge {
         init(count: Int) {
             super.init(frame: .zero)
             label.text = "\(count)"
-            label.font = HQFont.scaled(16, weight: .regular, like: .callout, design: .rounded)
+            label.font = InkBotFont.scaled(16, weight: .regular, like: .callout, design: .rounded)
             label.textColor = .white
             label.textAlignment = .center
             label.translatesAutoresizingMaskIntoConstraints = false
@@ -228,7 +228,7 @@ struct CountBadgeView: View {
     // [ui-sizing 2026-11-09] The digit and the pill grow together, as the UIKit pill: the pill followed the text size
     // and UI Scale while the digit followed UI Scale only, so at the largest text sizes a 64 pt red pill held a 16 pt "1".
     @ScaledMetric(relativeTo: .callout) private var textSide: CGFloat = 22
-    private var side: CGFloat { min(textSide, 34) * HQFont.scale }
+    private var side: CGFloat { min(textSide, 34) * InkBotFont.scale }
 
     var body: some View {
         Text("\(count)")

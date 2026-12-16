@@ -78,8 +78,8 @@ internal static class TodoCloseCardView
             {
                 CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(14, 10, 14, 10),
-                Background = Brush("HQPromptCardBrush"),
-                BorderBrush = Brush("HQPromptEdgeBrush"),
+                Background = Brush("InkBotPromptCardBrush"),
+                BorderBrush = Brush("InkBotPromptEdgeBrush"),
                 BorderThickness = new Thickness(1),
                 Child = _body,
             };

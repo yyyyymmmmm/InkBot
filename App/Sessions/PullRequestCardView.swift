@@ -92,26 +92,26 @@ struct PullRequestCardView: View {
                 // The words start where the section labels under them do, and clear of the cell's rounded corner
                 // (at 4 pt the corner cut the first letter of the last line).
                 .listRowInsets(EdgeInsets(top: dp(4), leading: dp(20), bottom: dp(8), trailing: dp(20)))
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
             if let notice = card.unknownNotice {
                 Section {
                     VStack(alignment: .leading, spacing: dp(8)) {
                         Text(notice)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityIdentifier("prcard.unknownNotice")
                         HStack(spacing: dp(16)) {
                             if model.canRefresh {
                                 Button("Try Again") { model.refresh(manual: true) }
-                                    .font(Font.hq(.subheadline, weight: .semibold))
-                                    .foregroundStyle(Color.hqTintText)
+                                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotTintText)
                                     .disabled(model.loading)
                                     .accessibilityIdentifier("prcard.retry")
                             }
                             if model.status.unknownReason == .unmatched, let onRepository {
                                 Button("Link Repository…", action: onRepository)
-                                    .font(Font.hq(.subheadline, weight: .semibold))
-                                    .foregroundStyle(Color.hqTintText)
+                                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotTintText)
                                     .accessibilityIdentifier("prcard.linkRepository")
                             }
                         }
@@ -123,16 +123,16 @@ struct PullRequestCardView: View {
                 Section {
                     HStack(spacing: dp(10)) {
                         Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(Color.hqOrange)
+                            .foregroundStyle(Color.inkBotOrange)
                             .accessibilityHidden(true)
                         Text(error)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                         Spacer(minLength: 8)
                         if model.canRefresh {
                             Button("Retry") { model.refresh(manual: true) }
-                                .font(Font.hq(.footnote, weight: .semibold))
-                                .foregroundStyle(Color.hqTintText)
+                                .font(Font.inkBot(.footnote, weight: .semibold))
+                                .foregroundStyle(Color.inkBotTintText)
                                 .disabled(model.loading)
                                 .accessibilityIdentifier("prcard.retry")
                         }
@@ -143,7 +143,7 @@ struct PullRequestCardView: View {
             if let checks = card.checksRow {
                 Section {
                     checksRow(checks)
-                } header: { HQSectionLabel { Text("Checks") } }
+                } header: { InkBotSectionLabel { Text("Checks") } }
             }
             let files = card.fileRows
             if let label = card.changesLabel {
@@ -153,11 +153,11 @@ struct PullRequestCardView: View {
                     }
                     if let more = card.moreFilesWords {
                         Text(more)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityIdentifier("prcard.moreFiles")
                     }
-                } header: { HQSectionLabel { Text(verbatim: label) }.accessibilityIdentifier("prcard.changes") }
+                } header: { InkBotSectionLabel { Text(verbatim: label) }.accessibilityIdentifier("prcard.changes") }
             }
             let actions = card.actions
             let pinnedPrimary = primaryPinnedAction(for: card)
@@ -176,30 +176,30 @@ struct PullRequestCardView: View {
                         switch action {
                         case .openOnGitHub(let url):
                             Button("Open on GitHub") { onOpen(url) }
-                                .foregroundStyle(Color.hqTintText)
+                                .foregroundStyle(Color.inkBotTintText)
                                 .accessibilityIdentifier("prcard.openOnGitHub")
                         case .askToFixChecks(let words):
                             Button(card.fixChecksTitle) { onAsk(words, card.fixChecksTitle) }
-                                .foregroundStyle(Color.hqTintText)
+                                .foregroundStyle(Color.inkBotTintText)
                                 .accessibilityIdentifier("prcard.askToFixChecks")
                         case .askToMerge(let words):
                             Button(card.mergeTitle) { onAsk(words, card.mergeConfirmTitle(chatWorking: chatWorking)) }
-                                .foregroundStyle(Color.hqTintText)
+                                .foregroundStyle(Color.inkBotTintText)
                                 .accessibilityIdentifier("prcard.askToMerge")
                         }
                     }
                     if showOpenChatInList, let onOpenChat {
                         Button("Open Chat", action: onOpenChat)
-                            .foregroundStyle(Color.hqTintText)
+                            .foregroundStyle(Color.inkBotTintText)
                             .accessibilityIdentifier("prcard.openChat")
                     }
                     if let markToggle, let onMarkClosed {
                         Button(markToggle ? String(localized: "Mark as Closed") : String(localized: "Reopen")) { onMarkClosed(markToggle) }
-                            .foregroundStyle(markToggle ? Color.hqLabel : Color.hqTintText)
+                            .foregroundStyle(markToggle ? Color.inkBotLabel : Color.inkBotTintText)
                             .disabled(model.marking)
                             .accessibilityIdentifier(markToggle ? "prcard.markClosed" : "prcard.reopen")
                     }
-                } header: { HQSectionLabel { Text("Actions") } }
+                } header: { InkBotSectionLabel { Text("Actions") } }
             }
             let others = card.others
             if !others.isEmpty {
@@ -208,7 +208,7 @@ struct PullRequestCardView: View {
                         Button { onOther(other.focus) } label: {
                             HStack(spacing: dp(10)) {
                                 PullRequestGlyph(state: other.state, size: 16)
-                                Text(other.label).foregroundStyle(Color.hqLabel).lineLimit(1)
+                                Text(other.label).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                                 Spacer(minLength: 8)
                                 SettingsChevron()
                             }
@@ -219,9 +219,9 @@ struct PullRequestCardView: View {
                         .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("prcard.other.\(place)")
                     }
-                } header: { HQSectionLabel { Text("Also in This Chat") } }
+                } header: { InkBotSectionLabel { Text("Also in This Chat") } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .settingsList()
         .accessibilityIdentifier("prcard")
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -267,11 +267,11 @@ struct PullRequestCardView: View {
                     onAsk(words, card.mergeConfirmTitle(chatWorking: chatWorking))
                 } label: {
                     Text(card.mergeTitle)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(isReady ? Color.white : Color.hqOnTintFill)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(isReady ? Color.white : Color.inkBotOnTintFill)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(12))
-                        .background(isReady ? Color.hqGreen : Color.hqTintFill, in: RoundedRectangle(cornerRadius: HQShape.radius(12, .control), style: .continuous))
+                        .background(isReady ? Color.inkBotGreen : Color.inkBotTintFill, in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .control), style: .continuous))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -281,11 +281,11 @@ struct PullRequestCardView: View {
                     onAsk(words, card.fixChecksTitle)
                 } label: {
                     Text(card.fixChecksTitle)
-                        .font(Font.hq(.subheadline, weight: .semibold))
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(12))
-                        .background(Color.hqRed, in: RoundedRectangle(cornerRadius: HQShape.radius(12, .control), style: .continuous))
+                        .background(Color.inkBotRed, in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .control), style: .continuous))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -294,12 +294,12 @@ struct PullRequestCardView: View {
             if let onOpenChat {
                 Button(action: onOpenChat) {
                     Text("Open Chat")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .padding(.horizontal, dp(14))
                         .padding(.vertical, dp(12))
-                        .background(Color.hqGroupedCard, in: RoundedRectangle(cornerRadius: HQShape.radius(12, .control), style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: HQShape.radius(12, .control), style: .continuous).strokeBorder(Color.hqStroke, lineWidth: 0.75))
+                        .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .control), style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .control), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: 0.75))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -317,10 +317,10 @@ struct PullRequestCardView: View {
     @ViewBuilder private func checksRow(_ checks: PullRequestCard.ChecksRow) -> some View {
         let line = HStack(spacing: dp(10)) {
             PullRequestCheckMark(state: checks.state)
-                .frame(width: HQFont.scaled(14))
+                .frame(width: InkBotFont.scaled(14))
             Text(checks.words)
-                .font(Font.hq(.body))
-                .foregroundStyle(checks.state == .failed ? Color.hqRed : Color.hqLabel)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(checks.state == .failed ? Color.inkBotRed : Color.inkBotLabel)
             Spacer(minLength: 8)
             if checks.runs != nil { SettingsChevron() }
         }
@@ -346,14 +346,14 @@ struct PullRequestCardView: View {
         let line = HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(verbatim: file.name)
-                    .font(Font.hqMono(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotMono(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let second = [file.folder, file.note].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
                     Text(verbatim: second)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -361,9 +361,9 @@ struct PullRequestCardView: View {
             Spacer(minLength: 8)
             if let counts = file.counts {
                 Text(verbatim: counts)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize()
             }
             if case .patch = file.body { SettingsChevron() }
@@ -395,11 +395,11 @@ struct PullRequestCardView: View {
             HStack(spacing: dp(6)) {
                 PullRequestGlyph(state: card.markState, size: 16)
                 Text(card.stateWords)
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .foregroundStyle(Color(uiColor: PullRequestInk.text(card.markState)))
                 if model.loading {
                     // [pr-card-detail] Asking for the checks and files: a quiet mark, the content stays.
-                    ProgressView().controlSize(.mini).tint(Color.hqLabel3)
+                    ProgressView().controlSize(.mini).tint(Color.inkBotLabel3)
                         .accessibilityLabel(String(localized: "Loading"))
                         .accessibilityIdentifier("prcard.loading")
                 }
@@ -407,14 +407,14 @@ struct PullRequestCardView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("prcard.state")
             Text(card.name)
-                .font(Font.hq(.title3, weight: .bold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title3, weight: .bold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(2)
                 .accessibilityIdentifier("prcard.name")
             if let place = card.place {
                 Text(place)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityIdentifier("prcard.place")
@@ -431,7 +431,7 @@ struct PullRequestGlyph: View {
     var body: some View {
         Image(uiImage: SessionPRGlyph.image(state)).renderingMode(.template)
             .resizable().scaledToFit()
-            .frame(width: HQFont.scaled(size), height: HQFont.scaled(size))
+            .frame(width: InkBotFont.scaled(size), height: InkBotFont.scaled(size))
             .foregroundStyle(Color(uiColor: SessionPRGlyph.color(state)))
             .accessibilityHidden(true)
     }
@@ -443,7 +443,7 @@ struct PullRequestGlyph: View {
     private static var cache: [SessionPRStatus.State: UIColor] = [:]
     static func text(_ state: SessionPRStatus.State) -> UIColor {
         if let colour = cache[state] { return colour }
-        let mark = SessionPRGlyph.color(state), ink = HQPalette.label, card = HQPalette.groupedCard
+        let mark = SessionPRGlyph.color(state), ink = InkBotPalette.label, card = InkBotPalette.groupedCard
         let colour = UIColor { @Sendable traits in
             ThemeMath.readable(rgba(mark.resolvedColor(with: traits)), text: rgba(ink.resolvedColor(with: traits)),
                                on: rgba(card.resolvedColor(with: traits))).uiColor

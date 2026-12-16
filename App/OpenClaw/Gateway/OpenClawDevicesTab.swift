@@ -157,7 +157,7 @@ struct OpenClawDevicesTab: View {
                 if model.loading {
                     HStack(spacing: dp(8)) {
                         ProgressView().controlSize(.small)
-                        Text("Loading devices…").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text("Loading devices…").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                 } else {
                     OCEmpty(String(localized: "No paired devices."))
@@ -298,8 +298,8 @@ private struct OpenClawDeviceTile: View {
 
     var body: some View {
         Image(systemName: systemName)
-            .font(Font.hq(.subheadline))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.subheadline))
+            .foregroundStyle(Color.inkBotLabel2)
             .frame(width: dp(32), height: dp(32))
             .ocCardBack(.small, fill: OCColor.inset)
             .accessibilityHidden(true)
@@ -322,8 +322,8 @@ private struct OpenClawDeviceTile: View {
 private struct OpenClawDeviceMenuMark: View {
     var body: some View {
         Image(systemName: "ellipsis")
-            .font(Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel2)
             .frame(width: dp(32), height: dp(32))
             .contentShape(Rectangle())
     }
@@ -354,13 +354,13 @@ private struct OpenClawPendingDeviceRow: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 OCChipFlow {
                     Text(request.displayName)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     OCChip(String(localized: "Pending approval"), tone: .warn, dot: true)
                 }
                 Text(meta)
                     .font(OCLook.rowNote)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if !wide { buttons.padding(.top, dp(4)) }
             }
@@ -372,7 +372,7 @@ private struct OpenClawPendingDeviceRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // One flat band per request, edge to edge; the card's clip is the only rounding (a ShapeStyle background
         // took the container's rounded shape and read as a card inside the card).
-        .background { Rectangle().fill(Color.hqOrange.opacity(OCLook.on ? 0.06 : 0.10)) }
+        .background { Rectangle().fill(Color.inkBotOrange.opacity(OCLook.on ? 0.06 : 0.10)) }
     }
 
     private var buttons: some View {
@@ -412,14 +412,14 @@ private struct OpenClawGatewayDeviceRow: View {
                 // The actions sit on the name's line only, so the facts line and the bars take the row's full width.
                 HStack(alignment: .top, spacing: dp(8)) {
                     OCChipFlow {
-                        Text(name).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                        Text(name).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         OCChip(String(localized: "gateway"), tone: .accent, dot: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     actions
                 }
                 if !facts.isEmpty {
-                    Text(facts).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                    Text(facts).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let stats = model.gatewayHost?.stats {
@@ -507,7 +507,7 @@ private struct OpenClawDeviceRow: View {
                     menu
                 }
                 if !facts.isEmpty {
-                    Text(facts).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                    Text(facts).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let stats = entry.node?.hostStats {
@@ -533,8 +533,8 @@ private struct OpenClawDeviceRow: View {
     private var heading: some View {
         OCChipFlow {
             Text(entry.name)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             if entry.connected {
                 OCChip(String(localized: "connected"), tone: .ok, dot: true)
             } else {
@@ -569,10 +569,10 @@ private struct OpenClawDeviceRow: View {
 
     private func fact(_ label: String, _ value: String, mono: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: dp(1)) {
-            Text(label).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+            Text(label).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
             Text(value)
-                .font(mono ? Font.hqSystem(.caption, design: .monospaced) : Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel)
+                .font(mono ? Font.inkBotSystem(.caption, design: .monospaced) : Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }

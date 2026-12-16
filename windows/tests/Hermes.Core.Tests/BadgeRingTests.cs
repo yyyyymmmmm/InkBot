@@ -1,6 +1,6 @@
 // [WIN-ROW-FACE-RING-PANEL] A sidebar face's badges are ringed in the colour behind them, the sidebar's panel, not the
 // page. As the Mac at 93f984bb1: App/Bots/BotRowViews.swift (every badge's `.background(Circle().fill(ring ??
-// Color.hqPage).padding(-2))`, `EnvironmentValues.hqBadgeRing`), App/Mac/MacBotsRail.swift (`MacRailHead.configuration`
+// Color.inkBotPage).padding(-2))`, `EnvironmentValues.inkBotBadgeRing`), App/Mac/MacBotsRail.swift (`MacRailHead.configuration`
 // sets it to `MacSidebar.panelColor`, for the open sidebar's rows and the folded rail alike) and App/Mac/MacSidebar.swift
 // (`panelColor`: `Theme.isDesktop ? ChatPalette.sidebar : glassTintColor` made opaque; `glassTintColor`: the page 10 % of
 // the way to its ink in light, 14 % in dark). Synthetic data only.
@@ -88,10 +88,10 @@ public class BadgeRingTests
         var t = ThemeResolver.Resolve(ThemeState.Default).Light;
         Assert.Equal(t.Page, BotList.BadgeRing(BotList.BadgeGround.Page, t));
         Assert.Equal(t.SidebarPanel, BotList.BadgeRing(BotList.BadgeGround.SidebarPanel, t));
-        Assert.Equal("HQPageBrush", BotList.BadgeRingBrushKey(BotList.BadgeGround.Page));
-        Assert.Equal("HQSidebarPanelBrush", BotList.BadgeRingBrushKey(BotList.BadgeGround.SidebarPanel));
+        Assert.Equal("InkBotPageBrush", BotList.BadgeRingBrushKey(BotList.BadgeGround.Page));
+        Assert.Equal("InkBotSidebarPanelBrush", BotList.BadgeRingBrushKey(BotList.BadgeGround.SidebarPanel));
         // Under a Windows contrast theme the panel is a ground: Window, as the sidebar's.
-        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("HQSidebarPanelBrush"));
+        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("InkBotSidebarPanelBrush"));
     }
 
     // MARK: The Windows sidebar draws it
@@ -110,7 +110,7 @@ public class BadgeRingTests
     public void TheSidebarsBadgesAreRingedInThePanelTwoWide()
     {
         var theme = Source("Features", "Settings", "ThemeService.cs");
-        Assert.Contains("(\"HQSidebarPanelBrush\", t => t.SidebarPanel)", theme);
+        Assert.Contains("(\"InkBotSidebarPanelBrush\", t => t.SidebarPanel)", theme);
         var items = Source("Shell", "SidebarItems.cs");
         Assert.Contains("private static Brush Ring => Res(BotList.BadgeRingBrushKey(BotList.BadgeGround.SidebarPanel));", items);
         foreach (var signature in new[] { "private static Grid RingedDot(double dot, string fill)", "private static Grid RingedBadge(double badge, UIElement content)" })

@@ -15,7 +15,7 @@ namespace InkBot.Services;
 ///                    category it was last left on, the main window still on Sessions; Ctrl+, again opens no second
 ///                    window and brings the one open forward. Another category picked in it (Enter on its row) shows
 ///                    and is marked. Ctrl+W in it closes it alone, the main window still on Sessions; opened again it
-///                    shows the category it was closed on (MacSettingsWindow, KeyCommands.hqSettings / hqCloseChat).
+///                    shows the category it was closed on (MacSettingsWindow, KeyCommands.inkBotSettings / inkBotCloseChat).
 /// Keys go in by SendInput; where they don't arrive, the walk calls what the key calls and says so in the app log.
 internal static partial class ProofWalks
 {

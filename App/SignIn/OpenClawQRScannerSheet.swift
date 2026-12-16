@@ -48,11 +48,11 @@ struct OpenClawQRScannerSheet: View {
                     VStack(spacing: dp(12)) {
                         ProgressView()
                         Text(DeviceWord.isMac ? String(localized: "Preparing importer…") : String(localized: "Preparing camera…"))
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.hqPage.ignoresSafeArea())
+                    .background(Color.inkBotPage.ignoresSafeArea())
 
                 case .ready:
                     #if !targetEnvironment(macCatalyst)
@@ -60,7 +60,7 @@ struct OpenClawQRScannerSheet: View {
                     #else
                     fallbackView(
                         symbol: "qrcode.viewfinder",
-                        tint: Color.hqLabel2,
+                        tint: Color.inkBotLabel2,
                         title: String(localized: "Choose a QR Image"),
                         message: String(localized: "Select a screenshot of your /pair qr or openclaw qr code from Photos, or paste the setup code instead."),
                         showOpenSettings: false,
@@ -71,7 +71,7 @@ struct OpenClawQRScannerSheet: View {
                 case .cameraDenied:
                     fallbackView(
                         symbol: "camera.fill",
-                        tint: Color.hqOrange,
+                        tint: Color.inkBotOrange,
                         title: String(localized: "Camera Access Needed"),
                         message: String(localized: "Allow camera access in Settings to scan your /pair qr code, or choose a QR screenshot from Photos or paste the setup code below."),
                         showOpenSettings: true,
@@ -81,7 +81,7 @@ struct OpenClawQRScannerSheet: View {
                 case .cameraRestricted:
                     fallbackView(
                         symbol: "lock.shield.fill",
-                        tint: Color.hqRed,
+                        tint: Color.inkBotRed,
                         title: String(localized: "Camera Restricted"),
                         message: String(localized: "Camera access is restricted on this device. Choose a QR screenshot from Photos or paste a setup code instead."),
                         showOpenSettings: false,
@@ -91,7 +91,7 @@ struct OpenClawQRScannerSheet: View {
                 case .unavailable(let reason):
                     fallbackView(
                         symbol: "qrcode.viewfinder",
-                        tint: Color.hqLabel2,
+                        tint: Color.inkBotLabel2,
                         title: DeviceWord.isMac ? String(localized: "Import QR Image") : String(localized: "Camera Scanner Unavailable"),
                         message: reason,
                         showOpenSettings: false,
@@ -176,7 +176,7 @@ struct OpenClawQRScannerSheet: View {
                     .accessibilityHidden(true)
 
                 Text("Point at /pair qr or openclaw qr")
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, dp(14))
                     .padding(.vertical, dp(8))
@@ -188,10 +188,10 @@ struct OpenClawQRScannerSheet: View {
                 if let toastMessage {
                     HStack(spacing: dp(10)) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.hqOrange)
+                            .foregroundStyle(Color.inkBotOrange)
                             .accessibilityHidden(true)
                         Text(toastMessage)
-                            .font(Font.hq(.footnote, weight: .medium))
+                            .font(Font.inkBot(.footnote, weight: .medium))
                             .foregroundStyle(Color.white)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -202,7 +202,7 @@ struct OpenClawQRScannerSheet: View {
                     .padding(.top, dp(16))
                     .padding(.horizontal, dp(20))
                     .accessibilityElement(children: .combine)
-                    .transition(.hqMotion(.move(edge: .top).combined(with: .opacity)))
+                    .transition(.inkBotMotion(.move(edge: .top).combined(with: .opacity)))
                 }
 
                 Spacer()
@@ -217,12 +217,12 @@ struct OpenClawQRScannerSheet: View {
                                 torchEnabled ? String(localized: "Flash On") : String(localized: "Flash"),
                                 systemImage: torchEnabled ? "flashlight.on.fill" : "flashlight.off.fill"
                             )
-                            .font(Font.hq(.subheadline, weight: .semibold))
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
                             .foregroundStyle(torchEnabled ? Color.black : Color.white)
                             .padding(.horizontal, dp(14))
                             .padding(.vertical, dp(10))
                             .frame(minWidth: 44, minHeight: 44)
-                            .background(torchEnabled ? Color.hqOrange : Color.black.opacity(0.68), in: Capsule())
+                            .background(torchEnabled ? Color.inkBotOrange : Color.black.opacity(0.68), in: Capsule())
                         }
                         .accessibilityLabel(torchEnabled ? String(localized: "Turn off flashlight") : String(localized: "Turn on flashlight"))
                     }
@@ -239,7 +239,7 @@ struct OpenClawQRScannerSheet: View {
                             Text("Photos")
                         }
                     }
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, dp(14))
                     .padding(.vertical, dp(10))
@@ -252,7 +252,7 @@ struct OpenClawQRScannerSheet: View {
                         finish(onPasteCode)
                     } label: {
                         Label("Paste Code", systemImage: "doc.on.clipboard")
-                            .font(Font.hq(.subheadline, weight: .semibold))
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .padding(.horizontal, dp(14))
                             .padding(.vertical, dp(10))
@@ -264,7 +264,7 @@ struct OpenClawQRScannerSheet: View {
                 .padding(.horizontal, dp(20))
             }
         }
-        .animation(HQMotion.swiftUI(.snappy), value: toastMessage)
+        .animation(InkBotMotion.swiftUI(.snappy), value: toastMessage)
     }
     #endif
 
@@ -273,19 +273,19 @@ struct OpenClawQRScannerSheet: View {
         ScrollView {
             VStack(spacing: dp(20)) {
                 Image(systemName: symbol)
-                    .font(Font.hqSystem(size: 52, weight: .semibold))
+                    .font(Font.inkBotSystem(size: 52, weight: .semibold))
                     .foregroundStyle(tint)
                     .padding(.top, dp(28))
                     .accessibilityHidden(true)
 
                 VStack(spacing: dp(8)) {
                     Text(title)
-                        .font(Font.hq(.title2, weight: .bold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title2, weight: .bold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .multilineTextAlignment(.center)
                     Text(message)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -294,19 +294,19 @@ struct OpenClawQRScannerSheet: View {
                 if let toastMessage {
                     HStack(spacing: dp(8)) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.hqOrange)
+                            .foregroundStyle(Color.inkBotOrange)
                             .accessibilityHidden(true)
                         Text(toastMessage)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(dp(12))
                     .background(
-                        RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous)
-                            .fill(Color(uiColor: HQPalette.card))
+                        RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous)
+                            .fill(Color(uiColor: InkBotPalette.card))
                     )
                     .padding(.horizontal, dp(24))
                 }
@@ -317,21 +317,21 @@ struct OpenClawQRScannerSheet: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         } label: {
                             Label("Open Settings", systemImage: "gear")
-                                .font(Font.hq(.headline))
+                                .font(Font.inkBot(.headline))
                                 .frame(maxWidth: .infinity)
                         }
-                        .hqGlassProminentButtonStyle()
-                        .tint(Color.hqTint)
+                        .inkBotGlassProminentButtonStyle()
+                        .tint(Color.inkBotTint)
                         .controlSize(.large)
                     }
 
                     if isDecodingPhoto { ProgressView(String(localized: "Reading QR code…")) }
                     Button { choosingFile = true } label: {
                         Label(DeviceWord.isMac ? String(localized: "Choose Image from Finder") : String(localized: "Choose Image from Files"), systemImage: "folder")
-                            .font(Font.hq(.headline))
+                            .font(Font.inkBot(.headline))
                             .frame(maxWidth: .infinity)
                     }
-                    .hqGlassButtonStyle()
+                    .inkBotGlassButtonStyle()
                     .controlSize(.large)
                     .disabled(isDecodingPhoto)
                     .accessibilityIdentifier("openclaw-qr-choose-file")
@@ -340,8 +340,8 @@ struct OpenClawQRScannerSheet: View {
                         Label("Choose QR from Photos", systemImage: "photo.on.rectangle")
                             .frame(maxWidth: .infinity)
                     }
-                    .font(Font.hq(.headline))
-                    .hqGlassButtonStyle()
+                    .font(Font.inkBot(.headline))
+                    .inkBotGlassButtonStyle()
                     .controlSize(.large)
                     .disabled(isDecodingPhoto)
                     .accessibilityIdentifier("openclaw-qr-choose-photo")
@@ -350,10 +350,10 @@ struct OpenClawQRScannerSheet: View {
                         finish(onPasteCode)
                     } label: {
                         Label("Paste Setup Code", systemImage: "doc.on.clipboard")
-                            .font(Font.hq(.headline))
+                            .font(Font.inkBot(.headline))
                             .frame(maxWidth: .infinity)
                     }
-                    .hqGlassButtonStyle()
+                    .inkBotGlassButtonStyle()
                     .controlSize(.large)
                     .accessibilityIdentifier("openclaw-qr-paste-fallback")
 
@@ -361,8 +361,8 @@ struct OpenClawQRScannerSheet: View {
                         Button("Try Camera Again") {
                             Task { await evaluateAvailability(requestPermissionIfNeeded: true) }
                         }
-                        .font(Font.hq(.subheadline, weight: .medium))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(Font.inkBot(.subheadline, weight: .medium))
+                        .foregroundStyle(Color.inkBotTintText)
                         .padding(.top, dp(4))
                     }
                 }
@@ -370,7 +370,7 @@ struct OpenClawQRScannerSheet: View {
             }
             .padding(.bottom, dp(32))
         }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
     }
 
     private func evaluateAvailability(requestPermissionIfNeeded: Bool) async {
@@ -443,7 +443,7 @@ struct OpenClawQRScannerSheet: View {
     }
 
     private func showToast(_ message: String) {
-        HQAnnounce.say(message, priority: .high, coalesce: true)
+        InkBotAnnounce.say(message, priority: .high, coalesce: true)
         toastMessage = message
         toastDismissTask?.cancel()
         toastDismissTask = Task { @MainActor in

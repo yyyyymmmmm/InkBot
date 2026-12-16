@@ -14,8 +14,8 @@ namespace InkBot;
 
 public sealed partial class MainWindow : Window
 {
-    /// Main window frame persistence key (App/Mac/MacWindow.swift `HQMacMainWindowFrame`).
-    public const string FramePrefKey = "HQMacMainWindowFrame";
+    /// Main window frame persistence key (App/Mac/MacWindow.swift `InkBotMacMainWindowFrame`).
+    public const string FramePrefKey = "InkBotMacMainWindowFrame";
     private const int DefaultWidth = 1180, DefaultHeight = 800;
     private const int MinWidth = 640, MinHeight = 480;
 
@@ -66,7 +66,7 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    /// Restores the main window's saved position and size (`HQMacMainWindowFrame`), clamped within visible screen bounds,
+    /// Restores the main window's saved position and size (`InkBotMacMainWindowFrame`), clamped within visible screen bounds,
     /// falling back to the 1180×800 default (App/Mac/MacWindow.swift `restoreFrame`).
     private void RestoreWindowFrame()
     {

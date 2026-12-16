@@ -698,7 +698,7 @@ extension SessionsTests {
             ["role": "user", "content": "Call Corner Bistro and book a table for two at 7"],
             ["role": "assistant", "content": "[Call +12125550142](\(link))"],
         ]]])
-        let app = try phoneChat(samplehost, scenario: "ringing", extra: ["-HQDebugAppearance", mode])
+        let app = try phoneChat(samplehost, scenario: "ringing", extra: ["-InkBotDebugAppearance", mode])
         try placeSimulatedCall(app, samplehost, goal: "Book a table for two at 7 tonight", name: "Corner Bistro")
         XCTAssertTrue(app.buttons["Cancel Call"].waitForExistence(timeout: 10))
         shot(app, "phone-1-ringing-\(mode)")
@@ -834,7 +834,7 @@ extension SessionsTests {
         try samplehost.control("/__fixture/texml_trap", [:])
         try account.control("/__fixture/mode", ["prompts": "reply"])
 
-        let app = launch(fresh: true, extra: ["-HQDebugAppearance", "dark"],
+        let app = launch(fresh: true, extra: ["-InkBotDebugAppearance", "dark"],
                          environment: ["HQ_SAMPLEHOST_BASE_URL": samplehost.url + "/v2"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 20))
         openPhoneSettings(app)

@@ -2,13 +2,13 @@
 // source tree next to this file. Each failure names the file and line and says what to use instead.
 //
 // How to satisfy them in new code:
-//   1. Text sizes: `UIFont.preferredFont`, `HQFont.scaled/mono/digits/style`, a SwiftUI text style, or
-//      `.hqSymbolFont`. A size that truly must stay fixed (a letter inside a face, a spacer) carries
+//   1. Text sizes: `UIFont.preferredFont`, `InkBotFont.scaled/mono/digits/style`, a SwiftUI text style, or
+//      `.inkBotSymbolFont`. A size that truly must stay fixed (a letter inside a face, a spacer) carries
 //      `// a11y-font-ok: <why>` on its line.
-//   2. Settings: `HQAccessibility.current` / `HQMotion.reduced`, never `UIAccessibility.is…` (the DEBUG overrides
+//   2. Settings: `InkBotAccessibility.current` / `InkBotMotion.reduced`, never `UIAccessibility.is…` (the DEBUG overrides
 //      the UI tests use only work through them).
-//   3. Motion: checked per call, not per file. Every animating line needs a Reduce Motion word (`HQMotion`,
-//      `hqMotion`, `reduced`, `reduceMotion`) on it or within the 6 lines above it, or carries
+//   3. Motion: checked per call, not per file. Every animating line needs a Reduce Motion word (`InkBotMotion`,
+//      `inkBotMotion`, `reduced`, `reduceMotion`) on it or within the 6 lines above it, or carries
 //      `// motion-ok: <why>` (opacity only, a readout, guarded farther up: say where). `.transition(.opacity)` and
 //      reads of a layer's animation (`.animation(forKey:`) need nothing.
 //
@@ -76,27 +76,27 @@ import Testing
     @Test func noFixedFontSizes() {
         let found = matches(#"(\.system\(size:|systemFont\(ofSize:|monospacedSystemFont\(ofSize:|monospacedDigitSystemFont\(ofSize:)\s*[0-9]"#,
                             skipping: ["App/Debug/", "App/Heads/", "App/Kit/Accessibility/", "/Debug/"]) { line in
-            !["UIFontMetrics", "HQFont", "a11y-font-ok", "pointSize", "scaledValue"].contains(where: line.text.contains)
+            !["UIFontMetrics", "InkBotFont", "a11y-font-ok", "pointSize", "scaledValue"].contains(where: line.text.contains)
         }
-        verdict(found, "Fixed font sizes. Use HQFont.scaled / a text style, or mark `// a11y-font-ok: <why>`.")
+        verdict(found, "Fixed font sizes. Use InkBotFont.scaled / a text style, or mark `// a11y-font-ok: <why>`.")
     }
 
     /// C6: one source for the settings.
     @Test func noDirectAccessibilitySettingReads() {
         let found = matches(#"UIAccessibility\.(is[A-Z][A-Za-z]+Enabled|is[A-Z][A-Za-z]+Running|buttonShapesEnabled|prefersCrossFadeTransitions)"#,
                             skipping: ["App/Kit/Accessibility/"])
-        verdict(found, "Read HQAccessibility.current / HQMotion.reduced instead.")
+        verdict(found, "Read InkBotAccessibility.current / InkBotMotion.reduced instead.")
         let posts = matches(#"UIAccessibility\.post\(notification:\s*\.announcement"#, skipping: ["App/Kit/Accessibility/"])
-        verdict(posts, "Speak through HQAnnounce.say (logged for tests).")
+        verdict(posts, "Speak through InkBotAnnounce.say (logged for tests).")
     }
 
-    /// E4: no call animates without having considered Reduce Motion. Per call: a file that mentions `HQMotion`
+    /// E4: no call animates without having considered Reduce Motion. Per call: a file that mentions `InkBotMotion`
     /// somewhere proves nothing about its other animations.
     @Test func noUnguardedAnimations() {
-        verdict(Self.unguardedAnimations(in: sources()), "Animate through HQMotion, or mark the line `// motion-ok: <why>`.")
+        verdict(Self.unguardedAnimations(in: sources()), "Animate through InkBotMotion, or mark the line `// motion-ok: <why>`.")
     }
 
-    static let motionWords = ["HQMotion", "hqMotion", "reduced", "reduceMotion", "ReduceMotion", "motion-ok"]
+    static let motionWords = ["InkBotMotion", "inkBotMotion", "reduced", "reduceMotion", "ReduceMotion", "motion-ok"]
 
     static func unguardedAnimations(in files: [(file: String, lines: [String])]) -> [String] {
         let pattern = #"UIView\.animate|UIView\.transition|UIViewPropertyAnimator\(|withAnimation\(|withAnimation \{|\.animation\(|CASpringAnimation\(|CABasicAnimation\(|CAKeyframeAnimation\(|CADisplayLink\(|\.transition\("#
@@ -110,10 +110,10 @@ import Testing
                 // A read of a running animation, and a plain fade, move nothing.
                 let harmless = text.replacingOccurrences(of: ".animation(forKey:", with: "").replacingOccurrences(of: ".transition(.opacity)", with: "")
                 if regex.firstMatch(in: harmless, range: NSRange(harmless.startIndex..., in: harmless)) == nil { continue }
-                // [Mac AAA 2026-11-16] A duration from the scale (`HQMotion.pane`) says how long, not what Reduce Motion
+                // [Mac AAA 2026-11-16] A duration from the scale (`InkBotMotion.pane`) says how long, not what Reduce Motion
                 // does: it does not count as the guard.
                 let window = lines[max(0, index - 6)...index].map { line in
-                    line.replacingOccurrences(of: #"HQMotion\.(hover|quick|fade|pane|move)\b"#, with: "", options: .regularExpression)
+                    line.replacingOccurrences(of: #"InkBotMotion\.(hover|quick|fade|pane|move)\b"#, with: "", options: .regularExpression)
                 }
                 if window.contains(where: { line in motionWords.contains(where: line.contains) }) { continue }
                 found.append("\(file):\(index + 1): \(trimmed.prefix(100))")
@@ -124,9 +124,9 @@ import Testing
 
     /// The scan itself: a guard in the same file but far away does not excuse a call.
     @Test func theAnimationScanIsPerCall() {
-        let far = ["if HQMotion.reduced { return }"] + Array(repeating: "let x = 1", count: 10) + ["UIView.animate(withDuration: 0.2) { v.transform = .identity }"]
+        let far = ["if InkBotMotion.reduced { return }"] + Array(repeating: "let x = 1", count: 10) + ["UIView.animate(withDuration: 0.2) { v.transform = .identity }"]
         #expect(Self.unguardedAnimations(in: [("App/X.swift", far)]).count == 1, "a guard 11 lines up does not count")
-        let near = ["guard !HQMotion.reduced else { return }", "let a = 1", "UIView.animate(withDuration: 0.2) { v.transform = .identity }"]
+        let near = ["guard !InkBotMotion.reduced else { return }", "let a = 1", "UIView.animate(withDuration: 0.2) { v.transform = .identity }"]
         #expect(Self.unguardedAnimations(in: [("App/X.swift", near)]).isEmpty)
         let marked = ["UIView.animate(withDuration: 0.2) { v.alpha = 0 }   // motion-ok: opacity only"]
         #expect(Self.unguardedAnimations(in: [("App/X.swift", marked)]).isEmpty)

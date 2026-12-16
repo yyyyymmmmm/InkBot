@@ -109,12 +109,12 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         view.accessibilityIdentifier = "artifact.text"
         textView.isEditable = false
         textView.isSelectable = true
         textView.alwaysBounceVertical = true
-        textView.backgroundColor = HQPalette.page
+        textView.backgroundColor = InkBotPalette.page
         textView.textContainerInset = UIEdgeInsets(top: dp(16), left: dp(16), bottom: dp(24), right: dp(16))
         textView.adjustsFontForContentSizeCategory = true
         textView.dataDetectorTypes = [.link]
@@ -173,9 +173,9 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
                                      spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor)])
         // [morepages] "Loading <name>…" under the spinner for a linked note.
-        loadingLabel.font = HQFont.preferred(.subheadline)
+        loadingLabel.font = InkBotFont.preferred(.subheadline)
         loadingLabel.adjustsFontForContentSizeCategory = true
-        loadingLabel.textColor = HQPalette.label2
+        loadingLabel.textColor = InkBotPalette.label2
         loadingLabel.textAlignment = .center
         loadingLabel.numberOfLines = 0
         loadingLabel.isHidden = true
@@ -244,8 +244,8 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
     }
 
     private func showFailure(_ error: Error) {
-        var config = HQEmptyState.configuration(symbol: "doc.questionmark", title: failureTitle ?? "Couldn’t Open This File", text: ArtifactFiles.failureText(error, image: false))
-        var retry = UIButton.Configuration.hqEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
+        var config = InkBotEmptyState.configuration(symbol: "doc.questionmark", title: failureTitle ?? "Couldn’t Open This File", text: ArtifactFiles.failureText(error, image: false))
+        var retry = UIButton.Configuration.inkBotEmptyAction()   // [mac] Stress test 2026-10-28 #55 (round 6)
         retry.title = String(localized: "Try Again")
         config.button = retry
         config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.reload() }
@@ -285,7 +285,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
             control = host.view
         } else {
             nextHost = nil
-            let segments = HQSegmentedControl(items: [String(localized: "Preview"), String(localized: "Source")])
+            let segments = InkBotSegmentedControl(items: [String(localized: "Preview"), String(localized: "Source")])
             segments.selectedSegmentIndex = mode.index
             segments.addAction(UIAction { [weak self, weak segments] _ in
                 guard let self, let segments else { return }
@@ -301,7 +301,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         // of the window and cut the file's name to "trip-notes…". It is a switch's width at most; a narrow pane
         // still squeezes it, so the name keeps its room there.
         control.translatesAutoresizingMaskIntoConstraints = false
-        control.widthAnchor.constraint(lessThanOrEqualToConstant: (240 * HQFont.scale).rounded()).isActive = true
+        control.widthAnchor.constraint(lessThanOrEqualToConstant: (240 * InkBotFont.scale).rounded()).isActive = true
         #endif
         // The control is its own capsule: without this the bar's glass drew a second ring around it.
         let item = UIBarButtonItem(customView: control)
@@ -396,9 +396,9 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
     }
 
     /// ⌘+ ⌘− ⌘0 zoom the page while its Preview has the keys (clicked into), as in the page's own window.
-    @objc func hqTextBigger(_ sender: Any?) { PageZoom.change(by: 1) }
-    @objc func hqTextSmaller(_ sender: Any?) { PageZoom.change(by: -1) }
-    @objc func hqTextNormal(_ sender: Any?) { PageZoom.change(by: 0) }
+    @objc func inkBotTextBigger(_ sender: Any?) { PageZoom.change(by: 1) }
+    @objc func inkBotTextSmaller(_ sender: Any?) { PageZoom.change(by: -1) }
+    @objc func inkBotTextNormal(_ sender: Any?) { PageZoom.change(by: 0) }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if [KeyCommands.textBigger, KeyCommands.textSmaller, KeyCommands.textNormal].contains(action) {
@@ -450,7 +450,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         if let libraryAsk {
             guard libraryAsk(msg.text, msg.display) else {
                 askBar?.text = question
-                HQToast.show(String(localized: "Couldn’t send your message"), in: self)
+                InkBotToast.show(String(localized: "Couldn’t send your message"), in: self)
                 return
             }
         } else {
@@ -460,7 +460,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         let target = (askBotName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let who = target.isEmpty ? "bot" : target
         let lift = askBar.map { max(0, view.bounds.height - $0.frame.minY - view.safeAreaInsets.bottom + dp(8)) } ?? 0
-        HQToast.show(String(localized: "Sent to \(who)"), in: self, lift: lift, identifier: "artifact.ask.sent")
+        InkBotToast.show(String(localized: "Sent to \(who)"), in: self, lift: lift, identifier: "artifact.ask.sent")
     }
 
     override func viewDidLayoutSubviews() {
@@ -486,7 +486,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         let category = traitCollection.preferredContentSizeCategory
         if markdown && !showsSource {
             // The Preview renders off the main thread (a bot's report can be hundreds of KB); the spinner shows meanwhile.
-            let key = "\(category.rawValue)|\(traitCollection.userInterfaceStyle.rawValue)|\(HQFont.scale)|\(Theme.shared.generation)"
+            let key = "\(category.rawValue)|\(traitCollection.userInterfaceStyle.rawValue)|\(InkBotFont.scale)|\(Theme.shared.generation)"
             if let cached = previews[key] {
                 spinner.stopAnimating()
                 textView.attributedText = cached
@@ -495,7 +495,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
                 return
             }
             spinner.startAnimating()
-            let text = self.text, label = HQPalette.label, label2 = HQPalette.label2
+            let text = self.text, label = InkBotPalette.label, label2 = InkBotPalette.label2
             Task { [weak self] in
                 let rendered = await Self.renderPreview(text, category: category, label: label, label2: label2)
                 guard let self, self.text == text else { return }
@@ -511,11 +511,11 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         spinner.stopAnimating()
         // Owner 2026-11-17 (Mac calls Q14): on the Mac the code at the body's size (15 pt on the screen, as the rest of
         // the Mac), still monospaced; it was 13 pt in code, about 12 on the screen. The iPhone keeps its 13.
-        let font = DeviceWord.isMac ? HQFont.monoFace(ofSize: MacType.row.pointSize)
-            : UIFontMetrics(forTextStyle: .body).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
+        let font = DeviceWord.isMac ? InkBotFont.monoFace(ofSize: MacType.row.pointSize)
+            : UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byWordWrapping   // "Rossio" was split "R" / "ossio"; a word too long still breaks
-        let attributed = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: HQPalette.label,
+        let attributed = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: InkBotPalette.label,
                                                                              .paragraphStyle: paragraph])
         textView.attributedText = attributed
         tableCards.place()
@@ -544,7 +544,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         let (facts, body) = frontMatter(text)
         let out = NSMutableAttributedString()
         if !facts.isEmpty {
-            let font = HQFont.preferred(.footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+            let font = InkBotFont.preferred(.footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
             for (key, value) in facts {
                 out.append(NSAttributedString(string: key + "  ", attributes: [.font: font.pagesWeight(.semibold), .foregroundColor: label2]))
                 out.append(NSAttributedString(string: value + "\n", attributes: [.font: font, .foregroundColor: label]))
@@ -660,7 +660,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         let top = -textView.adjustedContentInset.top
         let bottom = max(top, textView.contentSize.height + textView.adjustedContentInset.bottom - textView.bounds.height)
         let y = min(max(rect.minY - textView.adjustedContentInset.top - dp(12), top), bottom)
-        textView.setContentOffset(CGPoint(x: textView.contentOffset.x, y: y), animated: !HQMotion.reduced)
+        textView.setContentOffset(CGPoint(x: textView.contentOffset.x, y: y), animated: !InkBotMotion.reduced)
         lastFragment = fragment
         return true
     }

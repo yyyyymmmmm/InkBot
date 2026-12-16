@@ -2,10 +2,10 @@
 """desktoplook2: SwiftUI section headers take the desktop's label in the Desktop Look (tracked capitals,
 phone-ui-desktop.css:149-151). Mechanical and idempotent, like scripts/desktoplook-migrate.py:
 
-  Section("Words") { … }          ->  Section { … } header: { HQSectionLabel { Text("Words") } }
-  } header: { … }                 ->  } header: { HQSectionLabel { … } }
+  Section("Words") { … }          ->  Section { … } header: { InkBotSectionLabel { Text("Words") } }
+  } header: { … }                 ->  } header: { InkBotSectionLabel { … } }
 
-`HQSectionLabel` (App/Theme/DesktopLayout.swift) returns its content unchanged with the look off.
+`InkBotSectionLabel` (App/Theme/DesktopLayout.swift) returns its content unchanged with the look off.
   python3 scripts/desktoplook2-headers.py           rewrite App/
   python3 scripts/desktoplook2-headers.py --check   exit 1 if anything is left to rewrite
 """
@@ -53,7 +53,7 @@ def match_brace(s, i):
 
 
 SECTION = re.compile(r'Section\(("(?:[^"\\]|\\.)*")\) \{')
-HEADER = re.compile(r'\} header: \{(?! HQSectionLabel)')
+HEADER = re.compile(r'\} header: \{(?! InkBotSectionLabel)')
 
 
 def rewrite(s):
@@ -67,7 +67,7 @@ def rewrite(s):
         if close < 0:
             break
         title = m.group(1)
-        s = s[:close + 1] + f' header: {{ HQSectionLabel {{ Text({title}) }} }}' + s[close + 1:]
+        s = s[:close + 1] + f' header: {{ InkBotSectionLabel {{ Text({title}) }} }}' + s[close + 1:]
         s = s[:m.start()] + 'Section {' + s[m.end():]
         changed += 1
     pos = 0
@@ -81,7 +81,7 @@ def rewrite(s):
             pos = m.end()
             continue
         s = s[:close] + '}' + (' ' if s[close - 1] != '\n' else '') + s[close:]
-        s = s[:m.end()] + ' HQSectionLabel {' + s[m.end():]
+        s = s[:m.end()] + ' InkBotSectionLabel {' + s[m.end():]
         changed += 1
         pos = m.end()
     return s, changed

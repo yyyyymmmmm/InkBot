@@ -513,8 +513,8 @@ public sealed partial class CodingPipelinePage : Page, IKeyRefreshing
             Child = grid,
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            BorderBrush = selected ? Accent : Brush("HQSoftCardStrokeBrush"),
-            Background = selected ? AccentWash(0.10) : Brush("HQSoftCardBrush"),
+            BorderBrush = selected ? Accent : Brush("InkBotSoftCardStrokeBrush"),
+            Background = selected ? AccentWash(0.10) : Brush("InkBotSoftCardBrush"),
             Margin = new Thickness(0, 2, 0, 2),
         };
         AutomationProperties.SetAutomationId(card, "coding.row." + row.Session.Id);

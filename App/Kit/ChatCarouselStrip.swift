@@ -236,13 +236,13 @@ nonisolated struct ChatCarouselMetrics: Sendable, Equatable {
         let desktop = Theme.isDesktop
         for button in [previousButton, nextButton].compactMap({ $0 }) {
             let traits = button.traitCollection
-            button.layer.cornerRadius = desktop ? HQShape.desktopRadius(.control) : 16
+            button.layer.cornerRadius = desktop ? InkBotShape.desktopRadius(.control) : 16
             button.layer.shadowOpacity = desktop ? 0 : 0.18
             button.backgroundColor = ChatPalette.elevated.resolvedColor(with: traits).withAlphaComponent(desktop ? 1 : 0.94)
             let edge = ChatPalette.promptEdge.resolvedColor(with: traits)
             let fallback = ChatPalette.separator.resolvedColor(with: traits)
             button.layer.borderColor = (edge.cgColor.alpha > 0 ? edge : fallback).cgColor
-            button.layer.borderWidth = max(HQShape.pixel(traits.displayScale), 1)
+            button.layer.borderWidth = max(InkBotShape.pixel(traits.displayScale), 1)
         }
         #endif
     }
@@ -259,8 +259,8 @@ nonisolated struct ChatCarouselMetrics: Sendable, Equatable {
         let button = UIButton(configuration: config, primaryAction: UIAction { _ in
             Haptics.play(.selection)
             action()
-        }).hqPad()
-        button.layer.cornerRadius = Theme.isDesktop ? HQShape.desktopRadius(.control) : 16
+        }).inkBotPad()
+        button.layer.cornerRadius = Theme.isDesktop ? InkBotShape.desktopRadius(.control) : 16
         button.layer.cornerCurve = .continuous
         button.layer.shadowColor = UIColor.black.cgColor
         button.layer.shadowOpacity = Theme.isDesktop ? 0 : 0.18

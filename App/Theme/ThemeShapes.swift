@@ -4,7 +4,7 @@
 import SwiftUI
 import UIKit
 
-nonisolated enum HQShape {
+nonisolated enum InkBotShape {
     /// `surface` and `toolCard` draw as `card`; `pill` and `tag` as `capsule`.
     nonisolated enum Role: CaseIterable { case inline, control, card, bubble, field, capsule, pill, tag, tile, group, sheet, surface, toolCard }
 
@@ -134,9 +134,9 @@ nonisolated enum HQShape {
                 queue: nil) { note in refreshMacBacking(window: note.object as? NSObject) }
         }
         #if DEBUG
-        // [mac-polish-1209] -HQDebugMacBacking 1: lay out for a 1x screen on a Retina one, so a capture shows the 1x
+        // [mac-polish-1209] -InkBotDebugMacBacking 1: lay out for a 1x screen on a Retina one, so a capture shows the 1x
         // layout's half-point edges as odd pixel rows (checks on a machine without a 1x display).
-        let forced = UserDefaults.standard.double(forKey: "HQDebugMacBacking")
+        let forced = UserDefaults.standard.double(forKey: "InkBotDebugMacBacking")
         if forced >= 1 {
             cachedMacBacking = forced
             return forced
@@ -167,13 +167,13 @@ nonisolated enum HQShape {
 
 /// Sand 3-layer elevation recipe: crisp translucent hairline rim + tight key shadow + soft ambient lift.
 /// Automatically adapts between Dark and Light modes and stays flat in Desktop Look or High Contrast.
-@MainActor enum HQElevation {
+@MainActor enum InkBotElevation {
     enum Level { case inline, card, popover, modal }
 
     static func apply(_ level: Level, to view: UIView, radius: CGFloat, rim: UIColor? = nil) {
         let layer = view.layer
         let traits = view.traitCollection
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         if Theme.isDesktop || high {
             layer.shadowOpacity = 0
             layer.shadowPath = nil
@@ -194,7 +194,7 @@ nonisolated enum HQShape {
             layer.shadowPath = UIBezierPath(roundedRect: view.bounds, cornerRadius: radius).cgPath
         }
         if let rim {
-            layer.borderWidth = HQShape.pixel(traits.displayScale)
+            layer.borderWidth = InkBotShape.pixel(traits.displayScale)
             layer.borderColor = rim.resolvedColor(with: traits).cgColor
         }
     }
@@ -206,7 +206,7 @@ nonisolated enum HQShape {
 }
 
 /// Sand translucent semantic tint recipe: soft 10-12% color wash + 20-24% translucent hairline rim + calibrated ink.
-nonisolated enum HQSemanticTint {
+nonisolated enum InkBotSemanticTint {
     nonisolated static func fillOpacity(dark: Bool, high: Bool) -> Double {
         high ? (dark ? 0.20 : 0.16) : (dark ? 0.13 : 0.10)
     }
@@ -214,7 +214,7 @@ nonisolated enum HQSemanticTint {
     static func fill(_ tone: UIColor) -> UIColor {
         UIColor { @Sendable traits in
             let dark = traits.userInterfaceStyle == .dark
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             let alpha = CGFloat(fillOpacity(dark: dark, high: high))
             return tone.resolvedColor(with: traits).withAlphaComponent(alpha)
         }
@@ -223,7 +223,7 @@ nonisolated enum HQSemanticTint {
     static func border(_ tone: UIColor) -> UIColor {
         UIColor { @Sendable traits in
             let dark = traits.userInterfaceStyle == .dark
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             let alpha: CGFloat = high ? (dark ? 0.44 : 0.36) : (dark ? 0.24 : 0.20)
             return tone.resolvedColor(with: traits).withAlphaComponent(alpha)
         }
@@ -232,37 +232,37 @@ nonisolated enum HQSemanticTint {
 
 /// [Mac AAA 2026-11-16] A pill: iOS's capsule with the look off; the Desktop Look's 4 pt box with it on (its brand is
 /// square corners: round chips in it, as Marketplace's Install, read as borrowed from the iPhone).
-nonisolated struct HQPill: InsettableShape {
+nonisolated struct InkBotPill: InsettableShape {
     var desktop = ThemeTable.current.state.desktopLook
     var inset: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
         let box = rect.insetBy(dx: inset, dy: inset)
         return desktop
-            ? RoundedRectangle(cornerRadius: HQShape.desktopRadius(.capsule), style: .continuous).path(in: box)
+            ? RoundedRectangle(cornerRadius: InkBotShape.desktopRadius(.capsule), style: .continuous).path(in: box)
             : Capsule().path(in: box)
     }
 
-    func inset(by amount: CGFloat) -> HQPill {
+    func inset(by amount: CGFloat) -> InkBotPill {
         var shape = self
         shape.inset += amount
         return shape
     }
 }
 
-/// [Mac AAA 2026-11-16] The app's one SwiftUI hairline: `HQShape.hairline` thick (one screen pixel on the Mac) and, on
+/// [Mac AAA 2026-11-16] The app's one SwiftUI hairline: `InkBotShape.hairline` thick (one screen pixel on the Mac) and, on
 /// the Mac, moved by under a pixel to where its edge lands on a whole screen pixel given where it really is in the
 /// window. A line only one pixel wide that SwiftUI placed on the point grid still smeared over two pixel rows (R9).
-/// `length`: a fixed length along the line (nil: what it is offered). `-HQDebugHairlines YES` (DEBUG) writes each
+/// `length`: a fixed length along the line (nil: what it is offered). `-InkBotDebugHairlines YES` (DEBUG) writes each
 /// line's screen-pixel edge to the app's log. iPhone and iPad: the plain rectangle.
-struct HQHairline: View {
+struct InkBotHairline: View {
     var axis: Axis = .horizontal
-    var color = Color(uiColor: HQPalette.separator)
+    var color = Color(uiColor: InkBotPalette.separator)
     var length: CGFloat?
 
     var body: some View {
-        let width = axis == .vertical ? HQShape.hairline : length
-        let height = axis == .horizontal ? HQShape.hairline : length
+        let width = axis == .vertical ? InkBotShape.hairline : length
+        let height = axis == .horizontal ? InkBotShape.hairline : length
         #if targetEnvironment(macCatalyst)
         // The line is drawn inside a reader of its own place, moved there and then, with no state: a nudge kept in
         // state re-rendered the view, and in the Desktop Look's segment strip at 150 % that fed back into the strip's
@@ -273,9 +273,9 @@ struct HQHairline: View {
                 GeometryReader { proxy in
                     let frame = proxy.frame(in: .global)
                     let at = axis == .horizontal ? frame.minY : frame.minX
-                    let nudge = HQShape.pixelNudge(at)
+                    let nudge = InkBotShape.pixelNudge(at)
                     #if DEBUG
-                    let _ = HQHairline.note(axis: axis, at: at, nudge: nudge)
+                    let _ = InkBotHairline.note(axis: axis, at: at, nudge: nudge)
                     #endif
                     Rectangle().fill(color)
                         .offset(x: axis == .vertical ? nudge : 0, y: axis == .horizontal ? nudge : 0)
@@ -288,10 +288,10 @@ struct HQHairline: View {
     }
 
     #if DEBUG && targetEnvironment(macCatalyst)
-    /// `-HQDebugHairlines YES`: each line's screen-pixel edge in the app's log (it must be whole, ± 0.01).
+    /// `-InkBotDebugHairlines YES`: each line's screen-pixel edge in the app's log (it must be whole, ± 0.01).
     static func note(axis: Axis, at: CGFloat, nudge: CGFloat) {
-        guard UserDefaults.standard.bool(forKey: "HQDebugHairlines") else { return }
-        let pixels = (at + nudge) * MacTypeSteps.catalyst * HQShape.macBacking
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugHairlines") else { return }
+        let pixels = (at + nudge) * MacTypeSteps.catalyst * InkBotShape.macBacking
         let off = abs(pixels - pixels.rounded())
         AppLog.note("mac", String(format: "hairline %@ at %.3f pt → screen px %.3f (%@)", axis == .horizontal ? "y" : "x",
                                   at, pixels, off <= 0.01 ? "whole" : "OFF GRID"))

@@ -37,7 +37,7 @@ import UserNotifications
     var onStateChange: (() -> Void)?
     /// Posted after each registration attempt: an open Notifications page reads the plugin and "On" again (the setup
     /// can finish in the background, after the bot installed the add-on, while the page shows "Add-on Needed").
-    nonisolated static let didRegister = Notification.Name("HQPushDidRegister")
+    nonisolated static let didRegister = Notification.Name("InkBotPushDidRegister")
 
     private let defaults: UserDefaults
     private let answersVault: PushAnswersVault
@@ -99,10 +99,10 @@ import UserNotifications
     // MARK: Identity
 
     /// Signed builds must use a supported notification topic.
-    /// DEBUG: `-HQDebugPushAnyTopic YES` lets a fixture plugin register the native identity too.
+    /// DEBUG: `-InkBotDebugPushAnyTopic YES` lets a fixture plugin register the native identity too.
     static var available: Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugPushAnyTopic") { return true }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugPushAnyTopic") { return true }
         #endif
         return AppIdentity.current.canPush
     }

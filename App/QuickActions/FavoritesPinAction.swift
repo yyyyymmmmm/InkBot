@@ -37,7 +37,7 @@ import UIKit
             PagesHUD.show(added ? String(localized: "Added to Favorites") : String(localized: "Removed from Favorites"),
                           symbol: added ? "star.fill" : "star.slash", from: host)
         }
-        HQAnnounce.say(added ? String(localized: "Added to Favorites") : String(localized: "Removed from Favorites"))
+        InkBotAnnounce.say(added ? String(localized: "Added to Favorites") : String(localized: "Removed from Favorites"))
         return added
     }
 

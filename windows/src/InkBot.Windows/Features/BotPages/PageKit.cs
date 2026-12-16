@@ -37,7 +37,7 @@ public static class Kit
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
         TextTrimming = TextTrimming.CharacterEllipsis,
         MaxLines = maxLines,
-        Foreground = color ?? Res<Brush>("HQLabelBrush"),
+        Foreground = color ?? Res<Brush>("InkBotLabelBrush"),
         IsTextSelectionEnabled = false,
     };
 
@@ -47,13 +47,13 @@ public static class Kit
         IsTextSelectionEnabled = true,
     };
 
-    /// A section's heading over its card (HQSectionLabel).
+    /// A section's heading over its card (InkBotSectionLabel).
     public static TextBlock SectionLabel(string text) => new()
     {
         Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Secondary, Margin = new Thickness(12, 16, 0, 6),
     };
 
-    /// A section's footnote under its card (HQSectionFooter).
+    /// A section's footnote under its card (InkBotSectionFooter).
     public static TextBlock Footer(string text, Brush? color = null) => new()
     {
         Text = text, FontSize = 12, Foreground = color ?? Secondary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 6, 12, 0),
@@ -71,7 +71,7 @@ public static class Kit
         return new Border
         {
             Child = stack, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-            Background = Res<Brush>("HQSoftCardBrush"), BorderBrush = Res<Brush>("HQSoftCardStrokeBrush"),
+            Background = Res<Brush>("InkBotSoftCardBrush"), BorderBrush = Res<Brush>("InkBotSoftCardStrokeBrush"),
         };
     }
 

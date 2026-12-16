@@ -94,12 +94,12 @@ final class TaskTagPickerModel {
     }
 }
 
-final class TaskTagPickerHost: UIHostingController<HQScaledRoot<TaskTagPickerView>> {
+final class TaskTagPickerHost: UIHostingController<InkBotScaledRoot<TaskTagPickerView>> {
     let model: TaskTagPickerModel
 
     init(model: TaskTagPickerModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(TaskTagPickerView(model: model)))
+        super.init(rootView: InkBotScaledRoot(TaskTagPickerView(model: model)))
         model.controller = self
         title = String(localized: "Tags")
         let save = UIBarButtonItem(title: String(localized: "Save"), primaryAction: UIAction { [weak self] _ in
@@ -110,11 +110,11 @@ final class TaskTagPickerHost: UIHostingController<HQScaledRoot<TaskTagPickerVie
         save.style = .prominent
         save.accessibilityIdentifier = "task.tags.save"
         navigationItem.rightBarButtonItem = save
-        let cancel = UIBarButtonItem.hqClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in
+        let cancel = UIBarButtonItem.inkBotClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
         cancel.accessibilityIdentifier = "sheet.close"
-        navigationItem.hqPlaceFormClose(cancel)
+        navigationItem.inkBotPlaceFormClose(cancel)
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -128,7 +128,7 @@ struct TaskTagPickerView: View {
         Form {
             Section {
                 HStack(spacing: dp(8)) {
-                    Image(systemName: "tag").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                    Image(systemName: "tag").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                     TextField("Filter or add tags (e.g. hiring, q4)", text: $model.input)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -140,19 +140,19 @@ struct TaskTagPickerView: View {
                         .accessibilityIdentifier("task.tags.field")
                     if model.canAddTyped {
                         Button("Add") { model.addFromInput() }
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTintText)
                             .buttonStyle(.plain)
                             .disabled(model.slots == 0)
                             .accessibilityIdentifier("task.tags.add-typed")
                     }
                 }
             } footer: {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     Text(model.slots == 0 ? String(localized: "No slots left. Remove a selected tag to add another, or clear the field to save.") : String(localized: "\(model.slots) of 10 slots left. Separate new tags with commas."))
                 }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             if !model.filteredKnown.isEmpty {
                 Section {
@@ -161,16 +161,16 @@ struct TaskTagPickerView: View {
                             let on = model.isSelected(tag)
                             Button { model.toggle(tag) } label: {
                                 HStack(spacing: dp(6)) {
-                                    Image(systemName: "checkmark").font(Font.hq(.caption2, weight: .bold))
+                                    Image(systemName: "checkmark").font(Font.inkBot(.caption2, weight: .bold))
                                         .opacity(on ? 1 : 0).accessibilityHidden(true)
                                     Text(tag).lineLimit(1)
                                 }
-                                .font(Font.hq(.footnote, weight: .medium))
-                                .foregroundStyle(on ? Color.hqTintText : Color.hqLabel)
+                                .font(Font.inkBot(.footnote, weight: .medium))
+                                .foregroundStyle(on ? Color.inkBotTintText : Color.inkBotLabel)
                                 .padding(.horizontal, dp(12)).padding(.vertical, dp(6))
-                                .background(Capsule().fill(on ? Color.hqTint.opacity(0.18) : Color.hqFill3))
+                                .background(Capsule().fill(on ? Color.inkBotTint.opacity(0.18) : Color.inkBotFill3))
                                 .overlay {
-                                    if on { Capsule().strokeBorder(Color.hqTint.opacity(0.4), lineWidth: HQShape.hairline) }
+                                    if on { Capsule().strokeBorder(Color.inkBotTint.opacity(0.4), lineWidth: InkBotShape.hairline) }
                                 }
                                 .contentShape(Capsule())
                             }
@@ -183,12 +183,12 @@ struct TaskTagPickerView: View {
                     }
                     .padding(.vertical, dp(4))
                 } header: {
-                    HQSectionLabel { Text(model.selected.isEmpty ? String(localized: "Existing Tags") : String(localized: "Tags (\(model.selected.count)/10)")) }
+                    InkBotSectionLabel { Text(model.selected.isEmpty ? String(localized: "Existing Tags") : String(localized: "Tags (\(model.selected.count)/10)")) }
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .onAppear { focused = true }
     }
 }

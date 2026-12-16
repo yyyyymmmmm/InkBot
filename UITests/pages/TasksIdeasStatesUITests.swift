@@ -9,7 +9,7 @@ extension PagesTests {
     @MainActor func testTasks_IdeasStates() throws {
         // An add-on before 0.9.39: Overview has Smart Views, with nothing about Suggested.
         try account.control("/__fixture/tasks-mode", ["older_addon": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let today = app.buttons["tasks.view.today"].firstMatch
         let suggested = app.buttons["tasks.view.suggested"].firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 20), "Overview shows Smart Views")
@@ -32,7 +32,7 @@ extension PagesTests {
         app.terminate()
         try account.control("/__fixture/reset", [:])
         try account.control("/__fixture/tasks-mode", ["empty": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         XCTAssertTrue(app.buttons["tasks.empty.new"].firstMatch.waitForExistence(timeout: 20), "an empty list says No Tasks, with New Task")
         XCTAssertTrue(today.exists, "the Smart Views show on an empty list")
         XCTAssertFalse(app.buttons["tasks.view.bots"].exists, "no Bots view until a bot has a task of its own")
@@ -46,7 +46,7 @@ extension PagesTests {
         // The largest text: Overview, Suggested rows, and card still fit, and Add stays in reach.
         app.terminate()
         try account.control("/__fixture/reset", [:])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks",
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
                                           "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         XCTAssertTrue(today.waitForExistence(timeout: 20))
         shot("tasks-ideas-states-4-large-overview" + Self.lookName)

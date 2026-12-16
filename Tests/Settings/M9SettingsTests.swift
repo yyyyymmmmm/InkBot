@@ -166,21 +166,21 @@ private func swiftSources(_ folders: [String]) -> [(file: String, lines: [String
         defer { power.override = before }
 
         power.override = false
-        #expect(HQMotion.decorativeStill == HQMotion.reduced)
-        #expect(HeadMotionSettings.shared.isStill == HQMotion.reduced)
+        #expect(InkBotMotion.decorativeStill == InkBotMotion.reduced)
+        #expect(HeadMotionSettings.shared.isStill == InkBotMotion.reduced)
         #expect(!ScreenPower.slow)
 
         power.override = true
-        #expect(HQMotion.decorativeStill)
+        #expect(InkBotMotion.decorativeStill)
         #expect(HeadMotionSettings.shared.isStill, "heads keep still while saving power, heat included")
         #expect(ScreenPower.slow, "the Screen viewer reads the same state")
 
         power.override = false
-        #expect(HeadMotionSettings.shared.isStill == HQMotion.reduced, "and move again when saving ends")
+        #expect(HeadMotionSettings.shared.isStill == InkBotMotion.reduced, "and move again when saving ends")
     }
 
     @Test func theSkeletonShimmerStopsWhileSavingAndStartsAgain() throws {
-        try #require(!HQMotion.reduced, "Reduce Motion is off in the test simulator")
+        try #require(!InkBotMotion.reduced, "Reduce Motion is off in the test simulator")
         let power = PowerState.shared
         let before = power.override
         defer { power.override = before }

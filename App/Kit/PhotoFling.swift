@@ -86,7 +86,7 @@ import UIKit
 
     private func settle() {
         let moving = moving, bars = bars
-        HQMotion.spring(duration: 0.35, damping: 0.85, changes: {
+        InkBotMotion.spring(duration: 0.35, damping: 0.85, changes: {
             moving?.transform = .identity
             bars.forEach { $0.alpha = 1 }
         })
@@ -104,9 +104,9 @@ import UIKit
         let height = host.view.bounds.height
         let towardY: CGFloat = t.y < 0 ? -height : height
         let speed = max(abs(v.y), 1500)
-        let duration = min(HQMotion.pane, TimeInterval(abs(towardY - t.y) / speed))
+        let duration = min(InkBotMotion.pane, TimeInterval(abs(towardY - t.y) / speed))
         let towardX = t.x + v.x * CGFloat(duration)
-        HQMotion.animate(duration, options: [.curveEaseOut], changes: {
+        InkBotMotion.animate(duration, options: [.curveEaseOut], changes: {
             moving.transform = CGAffineTransform(translationX: towardX, y: towardY)
         }, reduced: {}, completion: { _ in
             host.dismiss(animated: true)

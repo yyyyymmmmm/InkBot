@@ -1,4 +1,4 @@
-// [Mac AAA 2026-11-16] DEBUG: `-HQDebugMacShotsLists YES`, the list places in one run (morepages or sessions2
+// [Mac AAA 2026-11-16] DEBUG: `-InkBotDebugMacShotsLists YES`, the list places in one run (morepages or sessions2
 // fixture): Sessions (a chat open, a search, grouped by bot and by project), Jobs (a job open, a search), Tasks (a task
 // open, Upcoming, Inbox), Kanban, Artifacts (Unavailable open), then the window at 1000 × 700 for each list. One run
 // per look instead of a dozen one-picture runs.
@@ -57,7 +57,7 @@ extension MacShots {
             let rows = list.visibleCells.filter { ($0.accessibilityIdentifier ?? "").hasPrefix(prefix) }.sorted { $0.frame.minY < $1.frame.minY }
             MacHover.debugHover(list, row: rows.indices.contains(index) ? rows[index] : nil)
         }
-        let shrink = UserDefaults.standard.bool(forKey: "HQDebugListsNarrow")
+        let shrink = UserDefaults.standard.bool(forKey: "InkBotDebugListsNarrow")
         let frame = window.windowScene?.effectiveGeometry.systemFrame ?? CGRect(x: 80, y: 80, width: 1280, height: 800)
         if shrink {
             window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: frame.minX, y: frame.minY, width: 1000, height: 700))) { _ in }

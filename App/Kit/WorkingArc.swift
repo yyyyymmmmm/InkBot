@@ -53,7 +53,7 @@ final class WorkingArcView: UIView {
         travel.anchorPoint = .zero
         layer.addSublayer(travel)
         let center = NotificationCenter.default
-        for name in [HQAccessibility.didChange, PowerState.changed, UIApplication.willEnterForegroundNotification, AppVisibility.didChange] {
+        for name in [InkBotAccessibility.didChange, PowerState.changed, UIApplication.willEnterForegroundNotification, AppVisibility.didChange] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.restart() }
             })
@@ -133,7 +133,7 @@ final class WorkingArcView: UIView {
     /// (`.arc-row`: a tail behind each spike).
     private func paint() {
         let dark = traitCollection.userInterfaceStyle == .dark
-        let c1 = (dark ? HQPalette.label : HQPalette.tint).resolvedColor(with: traitCollection)
+        let c1 = (dark ? InkBotPalette.label : InkBotPalette.tint).resolvedColor(with: traitCollection)
         let clear = c1.withAlphaComponent(0).cgColor, bright = c1.cgColor, tail = c1.withAlphaComponent(0.4).cgColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -142,7 +142,7 @@ final class WorkingArcView: UIView {
         CATransaction.commit()
     }
 
-    /// One endless lap; still at its start under Reduce Motion only (`HQMotion.reduced`; not the power saver, build 294).
+    /// One endless lap; still at its start under Reduce Motion only (`InkBotMotion.reduced`; not the power saver, build 294).
     private func restart() {
         travel.removeAnimation(forKey: Self.key)
         guard window != nil, bounds.width > 0 else { return }
@@ -152,14 +152,14 @@ final class WorkingArcView: UIView {
         CATransaction.setDisableActions(true)
         travel.position = CGPoint(x: -size.width * 0.1, y: -size.height * 0.1)
         CATransaction.commit()
-        guard !HQMotion.reduced, AppVisibility.shared.isVisible else { return }
-        let lap = CABasicAnimation(keyPath: "position")   // HQMotion: reduced checked above
+        guard !InkBotMotion.reduced, AppVisibility.shared.isVisible else { return }
+        let lap = CABasicAnimation(keyPath: "position")   // InkBotMotion: reduced checked above
         lap.fromValue = CGPoint(x: -size.width * 0.1, y: -size.height * 0.1)
         lap.toValue = CGPoint(x: -size.width * 0.5, y: -size.height * 0.5)
         lap.duration = Self.lap
         lap.repeatCount = .infinity
         lap.isRemovedOnCompletion = false
-        lap.preferredFrameRateRange = HQMotion.pulseFrameRate
+        lap.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         travel.position = lap.fromValue as! CGPoint
         travel.add(lap, forKey: Self.key)
     }
@@ -211,7 +211,7 @@ extension WorkingArc {
     /// rule beneath (owner, build 328). There the ring is a rounded card 5 pt in at the top and foot, and the list
     /// hides the hairlines that touch a ringed row (`ringHidesSeparator`), as UIKit does round a pressed row.
     static let rowLine: CGFloat = 1.25
-    static var rowCorner: CGFloat { HQShape.radius(14, .inline) }
+    static var rowCorner: CGFloat { InkBotShape.radius(14, .inline) }
     static var rowInsets: EdgeInsets {
         guard Theme.isDesktop else { return EdgeInsets(top: dp(6), leading: dp(8), bottom: dp(6), trailing: dp(8)) }
         let inset = DesktopRows.pressInset

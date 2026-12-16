@@ -41,8 +41,8 @@ struct MacHermesUpdateView: View {
         } middle: {
             if let command {
                 Text(command)
-                    .font(Font.hqSystem(.callout, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.callout, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(dp(14))
@@ -62,8 +62,8 @@ struct MacHermesUpdateView: View {
         } buttons: {
             buttons
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.phase)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.steps)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.phase)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.steps)
         .accessibilityIdentifier("hermes-update")
     }
 
@@ -79,8 +79,8 @@ struct MacHermesUpdateView: View {
             if let versions = update.versions { MacUpdateVersions(text: versions, id: "hermes-update.versions") }
             // Which machine this is, so a gateway is never taken for a Nous agent (or the other way round).
             Label(update.place, systemImage: update.kind == .cloud ? "cloud" : "server.rack")
-                .font(Font.hq(.footnote, weight: .medium))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("hermes-update.place")
             if let line = update.line { MacUpdateLine(text: line, id: "hermes-update.line") }
@@ -183,8 +183,8 @@ struct MacAddOnUpdateView: View {
             if update.showsChanges {
                 VStack(alignment: .leading, spacing: dp(8)) {
                     Text(update.setUp ? String(localized: "What’s Included") : String(localized: "What’s Changing"))
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                     ForEach(update.changes) { MacAddOnChangesCard(item: $0, setUp: update.setUp) }
                 }
             }
@@ -202,8 +202,8 @@ struct MacAddOnUpdateView: View {
         } buttons: {
             buttons
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.phase)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.steps)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.phase)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.steps)
         .accessibilityIdentifier("addon-update")
     }
 
@@ -271,8 +271,8 @@ struct MacAddOnUpdateView: View {
     private var restartChooser: some View {
         Toggle(isOn: Binding(get: { update.byHand }, set: { update.chooseRestart(byHand: $0) })) {
             Text(AddOnUpdate.byHandToggle)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -306,12 +306,12 @@ private struct MacAddOnChangesCard: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(item.title)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     if let note = item.note {   // [plugin-updates] which bots get it
                         Text(note)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -327,14 +327,14 @@ private struct MacAddOnChangesCard: View {
                 HStack(spacing: dp(8)) {
                     ProgressView().controlSize(.small)
                     Text("Checking what’s new…")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .accessibilityIdentifier("addon-update.loading-changes")
             } else if item.lines.isEmpty, let fallback = item.fallback, !fallback.isEmpty {
                 Text(fallback)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("addon-update.fallback")
@@ -342,16 +342,16 @@ private struct MacAddOnChangesCard: View {
                 ForEach(shownLines, id: \.version) { change in
                     HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                         Text(change.version)
-                            .font(Font.hq(.caption, weight: .semibold))
+                            .font(Font.inkBot(.caption, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             // [Mac AAA 2026-11-16] Room for "0.9.40": one column across the cards.
                             .frame(minWidth: dp(52), alignment: .leading)
                         Text(change.line)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
@@ -360,11 +360,11 @@ private struct MacAddOnChangesCard: View {
                 }
                 if hiddenCount > 0 {
                     Button {
-                        withAnimation(HQMotion.swiftUI(.smooth(duration: HQMotion.move))) { expanded.toggle() }
+                        withAnimation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move))) { expanded.toggle() }
                     } label: {
                         Text(expanded ? String(localized: "Show Fewer") : String(localized: "Show \(hiddenCount) Earlier \(hiddenCount == 1 ? "Update" : "Updates")"))
-                            .font(Font.hq(.footnote, weight: .medium))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.footnote, weight: .medium))
+                            .foregroundStyle(Color.inkBotTint)
                     }
                     .buttonStyle(.plain)
                     .padding(.top, dp(2))

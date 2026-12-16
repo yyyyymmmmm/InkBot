@@ -390,9 +390,9 @@ enum TaskChatLinks {
     }
 
     #if DEBUG
-    /// `-HQDebugResetTaskChats YES`: this device's task-chat links go at launch (a UI test's task starts with none).
+    /// `-InkBotDebugResetTaskChats YES`: this device's task-chat links go at launch (a UI test's task starts with none).
     private static let debugReset: Void = {
-        guard UserDefaults.standard.bool(forKey: "HQDebugResetTaskChats") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugResetTaskChats") else { return }
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("tasks.chats.") {
             UserDefaults.standard.removeObject(forKey: key)
         }

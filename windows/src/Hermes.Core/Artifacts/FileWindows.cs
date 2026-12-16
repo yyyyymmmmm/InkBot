@@ -121,7 +121,7 @@ public enum FileWindowKeyAction
     Nothing,
 }
 
-/// Escape and Ctrl+W while a file window is in front (AppDelegate.hqCloseChat, escapeInFileWindow,
+/// Escape and Ctrl+W while a file window is in front (AppDelegate.inkBotCloseChat, escapeInFileWindow,
 /// validateInFileWindow): they close it, never the main window's chat.
 public static class FileWindowKeys
 {

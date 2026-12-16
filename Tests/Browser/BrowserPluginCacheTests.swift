@@ -120,11 +120,11 @@ nonisolated private final class QuietServer: GatewayPluginSockets, @unchecked Se
     @Test func discoveryUsesLegacyRoutesOnlyForMissingHealth() async throws {
         let (service, client) = service(sockets: CountingSockets())
         client.onREST { _, path, _, _ in
-            guard path == BrowserWire.hqPlugin + "/health" else { throw HTTPError(status: 404, body: nil) }
+            guard path == BrowserWire.inkBotPlugin + "/health" else { throw HTTPError(status: 404, body: nil) }
             return try cacheReadyHealth.encoded()
         }
         let hq = try await service.plugin()
-        #expect(hq.base == BrowserWire.hqPlugin && !hq.legacy)
+        #expect(hq.base == BrowserWire.inkBotPlugin && !hq.legacy)
         #expect(healthCalls(client) == 2)
         client.onREST { _, _, _, _ in throw HTTPError(status: 403, body: nil) }
         await #expect(throws: HTTPError.self) { try await service.plugin(fresh: true) }

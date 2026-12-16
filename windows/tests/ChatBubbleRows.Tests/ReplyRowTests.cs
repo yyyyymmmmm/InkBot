@@ -296,7 +296,7 @@ public class ReplyRowTests
         var rows = Draw([Parts("w") with { Sender = Sender("ivy") }], group: true);
         var b = Box(rows.Last());
         Assert.Equal("Window", b.Background?.SystemElement);
-        Assert.Equal(ThemeService.Resolve("HQPageBrush").Color, b.Background?.Color);
+        Assert.Equal(ThemeService.Resolve("InkBotPageBrush").Color, b.Background?.Color);
         Assert.Equal("WindowText", b.BorderBrush?.SystemElement);
         Assert.NotEqual(b.Background!.Color, b.BorderBrush!.Color);
         Assert.Equal(1, b.BorderBrush.Color.A);

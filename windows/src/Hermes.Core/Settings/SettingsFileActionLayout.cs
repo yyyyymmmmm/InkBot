@@ -16,7 +16,7 @@ public readonly record struct SettingsFileActionMetrics(double FontSize, double 
 
     public static SettingsFileActionMetrics For(ThemeState state, bool inMainFrame, double cardEdge = 0, double focusRoom = 0)
     {
-        // HQFont's default-size body. WinUI still applies the person's Windows text size to the button.
+        // InkBotFont's default-size body. WinUI still applies the person's Windows text size to the button.
         // Only the main frame has ThemeService.ApplyScale; the separate Settings window is untransformed.
         var unit = ChatStyle.Catalyst / (inMainFrame ? state.Scale : 1);
         var points = (state.DesktopLook ? 15 : 17) * (state.Scale * ChatStyle.MacBase(state.DesktopLook));

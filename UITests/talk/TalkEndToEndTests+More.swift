@@ -154,7 +154,7 @@ extension TalkEndToEndTests {
         }
         try XCTUnwrap(blue.pngData()).write(to: picture)
         let words = "Make this picture brighter please"
-        let app = launch(["-HQDebugAttach", picture.path, "-HQDebugLiveWords", words], opens: "ivy")
+        let app = launch(["-InkBotDebugAttach", picture.path, "-InkBotDebugLiveWords", words], opens: "ivy")
         let dictate = app.buttons["composer.dictate"]
         XCTAssertTrue(dictate.waitForExistence(timeout: 15), "with a picture in the tray the mic is Dictate")
         XCTAssertTrue(app.buttons["composer.send"].waitForExistence(timeout: 10), "and the circle is Send")
@@ -296,7 +296,7 @@ extension TalkEndToEndTests {
         try account.control("/__fixture/voice", ["streamMode": "fallback", "speakFail": ["status": 503, "detail": "The voice provider is down for maintenance."]])
         // §7.7: the iPhone's voice takes over a failing computer voice (E30); only when it fails too does the reading
         // end with the computer's reason.
-        let app = launch(["-HQDebugPhoneVoice", "fails"])
+        let app = launch(["-InkBotDebugPhoneVoice", "fails"])
         openChat(app, "ivy")
         let read = app.buttons["chat.read-reply"]
         XCTAssertTrue(read.waitForExistence(timeout: 8))
@@ -351,7 +351,7 @@ extension TalkEndToEndTests {
     @MainActor func testE16b_ReadsTheReplyThatCompletesOnScreen() throws {
         let long = Array(repeating: "This reply is read out loud as soon as it is finished.", count: 5).joined(separator: " ")
         try account.control("/__fixture/plan", ["plans": [["replyText": long]]])
-        let app = launch(["-HQDebugReadRepliesAloud", "YES"])
+        let app = launch(["-InkBotDebugReadRepliesAloud", "YES"])
         openChat(app, "ivy")
         Thread.sleep(forTimeInterval: 2.5)
         XCTAssertEqual(ledger("streams").count, 0, "the reply that was already there is not read")
@@ -371,7 +371,7 @@ extension TalkEndToEndTests {
 
     @MainActor func testE16c_NeverReadsAReplyOfAChatThatIsNotOnScreen() throws {
         try account.control("/__fixture/plan", ["plans": [["replyDelay": 4.0, "replyText": "This one finishes while the list is on screen."]]])
-        let app = launch(["-HQDebugReadRepliesAloud", "YES"])
+        let app = launch(["-InkBotDebugReadRepliesAloud", "YES"])
         openChat(app, "ivy")
         send(app, "Answer while I am away")
         back(app)
@@ -755,7 +755,7 @@ extension TalkEndToEndTests {
     @MainActor func testE19d_AVoiceThisPhoneCannotPlay() throws {
         try account.control("/__fixture/voice", ["streamMode": "fallback", "speakMime": "audio/ogg", "transcript": "Say something"])
         // §7.7: unplayable audio hands over to the iPhone's voice; with that failing too the conversation stops and says why.
-        let app = launch(["-HQDebugPhoneVoice", "fails"], script: "say:1.5", speaks: true)
+        let app = launch(["-InkBotDebugPhoneVoice", "fails"], script: "say:1.5", speaks: true)
         openChat(app, "ivy")
         talk(app).tap()
         let title = app.staticTexts["talk.notice.title"]
@@ -850,7 +850,7 @@ extension TalkEndToEndTests {
     @MainActor func testE21b_DiagnosticsDuringAConversation() throws {
         // The long windows are ten times longer here: on a loaded Mac the walk to the last Diagnostics row used to
         // outlast the conversation's own 2-minute silence pause (stress round 1), and this test is about a live one.
-        let app = launch(["-HQDebugTalkClock", "0.1"])
+        let app = launch(["-InkBotDebugTalkClock", "0.1"])
         openChat(app, "ivy")
         talk(app).tap()
         XCTAssertTrue(waitForTitle(app, "Listening", timeout: 12))
@@ -874,7 +874,7 @@ extension TalkEndToEndTests {
     // MARK: E22 The audio preview
 
     @MainActor func testE22_AudioPreview() throws {
-        let app = launch(["-HQDebugTrayAudio", "12"], opens: "ivy")
+        let app = launch(["-InkBotDebugTrayAudio", "12"], opens: "ivy")
         let tile = app.descendants(matching: .any)["composer.tray.tile.0"]
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "the recording is in the tray")
         tile.tap()
@@ -908,7 +908,7 @@ extension TalkEndToEndTests {
     }
 
     @MainActor func testE22b_ACorruptRecordingSaysSo() throws {
-        let app = launch(["-HQDebugTrayAudio", "0"], opens: "ivy")
+        let app = launch(["-InkBotDebugTrayAudio", "0"], opens: "ivy")
         let tile = app.descendants(matching: .any)["composer.tray.tile.0"]
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
@@ -922,7 +922,7 @@ extension TalkEndToEndTests {
     // MARK: E23 Accessibility sizes
 
     @MainActor private func sizes(_ category: String, _ name: String) throws {
-        let app = launch(["-UIPreferredContentSizeCategoryName", category, "-HQDebugTalkClock", "8"], introSeen: false)
+        let app = launch(["-UIPreferredContentSizeCategoryName", category, "-InkBotDebugTalkClock", "8"], introSeen: false)
         openChat(app, "ivy")
         talk(app).tap()
         // The intro: only large, scrolling, with both buttons reachable.
@@ -1053,7 +1053,7 @@ extension TalkEndToEndTests {
     // MARK: E24 Relaunch
 
     @MainActor func testE24_ARelaunchKeepsNothingOfAConversation() throws {
-        var app = launch(["-HQDebugTalkClock", "20", "-HQDebugReadRepliesAloud", "YES"])
+        var app = launch(["-InkBotDebugTalkClock", "20", "-InkBotDebugReadRepliesAloud", "YES"])
         openChat(app, "ivy")
         talk(app).tap()
         XCTAssertTrue(app.staticTexts["talk.notice.title"].waitForExistence(timeout: 20), "a paused notice waits in Ivy's chat")

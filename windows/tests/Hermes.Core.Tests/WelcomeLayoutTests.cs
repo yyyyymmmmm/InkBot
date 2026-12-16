@@ -67,7 +67,7 @@ public class WelcomeLayoutTests
             Assert.Null(text.Attribute("MaxLines"));
             Assert.Null(text.Attribute("Height"));
         });
-        Assert.Equal("{ThemeResource HQPageBrush}", (string?)Named(page, "PageGround").Attribute("Background"));
+        Assert.Equal("{ThemeResource InkBotPageBrush}", (string?)Named(page, "PageGround").Attribute("Background"));
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class WelcomeLayoutTests
     }
 
     [Theory]
-    // Detached 1245 HQFont at the ordinary OS text size, in screen points (no Windows rasterization).
+    // Detached 1245 InkBotFont at the ordinary OS text size, in screen points (no Windows rasterization).
     [InlineData(80, true, 17.71, 11.935, 11.55, 12.705, 5.775)]  // desktop floor on the detail face
     [InlineData(86, false, 25.795, 13.09, 11.55, 15.4, 11.55)]
     [InlineData(90, false, 26.95, 13.475, 11.935, 15.785, 11.55)]

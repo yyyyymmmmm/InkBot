@@ -34,7 +34,7 @@ public sealed partial class BriefsPage : Page
     public BriefsPage()
     {
         NavigationCacheMode = NavigationCacheMode.Disabled;
-        Background = ThemeBrushes.Get("HQPageBrush");
+        Background = ThemeBrushes.Get("InkBotPageBrush");
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -81,7 +81,7 @@ public sealed partial class BriefsPage : Page
                 {
                     Glyph = "\uE8A1",
                     FontSize = 32,
-                    Foreground = ThemeBrushes.Get("HQLabel3Brush"),
+                    Foreground = ThemeBrushes.Get("InkBotLabel3Brush"),
                     HorizontalAlignment = HorizontalAlignment.Center,
                 },
                 new TextBlock
@@ -98,7 +98,7 @@ public sealed partial class BriefsPage : Page
                     TextWrapping = TextWrapping.Wrap,
                     TextAlignment = TextAlignment.Center,
                     MaxWidth = 380,
-                    Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+                    Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
                 },
             },
         };
@@ -137,7 +137,7 @@ public sealed partial class BriefsPage : Page
 
     private void ApplyBackdrop()
     {
-        Background = BackdropPainter.CreateBrush(BackdropPlace.App) ?? ThemeBrushes.Get("HQPageBrush");
+        Background = BackdropPainter.CreateBrush(BackdropPlace.App) ?? ThemeBrushes.Get("InkBotPageBrush");
     }
 
     private void OnLookChanged()
@@ -247,8 +247,8 @@ public sealed partial class BriefsPage : Page
 
         return new Border
         {
-            Background = ThemeBrushes.Get("HQSoftCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQSoftCardStrokeBrush"),
+            Background = ThemeBrushes.Get("InkBotSoftCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotSoftCardStrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Child = cardStack,
@@ -267,7 +267,7 @@ public sealed partial class BriefsPage : Page
             Glyph = collapsed ? "\uE76C" : "\uE70D",
             FontSize = 10,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+            Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
         };
         grid.Children.Add(chevron);
 
@@ -305,7 +305,7 @@ public sealed partial class BriefsPage : Page
             Text = $"{group.Entries.Count} · {ListTime.Format(group.LatestTimestamp)}",
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+            Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
         };
         Grid.SetColumn(meta, 2);
         grid.Children.Add(meta);
@@ -348,14 +348,14 @@ public sealed partial class BriefsPage : Page
             Glyph = expanded ? "\uE70D" : "\uE76C",
             FontSize = 9,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeBrushes.Get("HQLabel3Brush"),
+            Foreground = ThemeBrushes.Get("InkBotLabel3Brush"),
         });
 
         var summary = new TextBlock
         {
             Text = digest.Summary,
             FontSize = 13,
-            Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+            Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -366,7 +366,7 @@ public sealed partial class BriefsPage : Page
         {
             Text = ListTime.Format(digest.LatestTimestamp),
             FontSize = 11.5,
-            Foreground = ThemeBrushes.Get("HQLabel3Brush"),
+            Foreground = ThemeBrushes.Get("InkBotLabel3Brush"),
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(time, 2);
@@ -423,7 +423,7 @@ public sealed partial class BriefsPage : Page
         {
             Text = ListTime.Format(entry.Timestamp),
             FontSize = 11.5,
-            Foreground = ThemeBrushes.Get("HQLabel3Brush"),
+            Foreground = ThemeBrushes.Get("InkBotLabel3Brush"),
         };
         grid.Children.Add(time);
 
@@ -433,7 +433,7 @@ public sealed partial class BriefsPage : Page
             FontSize = 13.5,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
-            Foreground = ThemeBrushes.Get(string.IsNullOrWhiteSpace(entry.Body) ? "HQLabel3Brush" : "HQLabelBrush"),
+            Foreground = ThemeBrushes.Get(string.IsNullOrWhiteSpace(entry.Body) ? "InkBotLabel3Brush" : "InkBotLabelBrush"),
         };
         Grid.SetRow(body, 1);
         grid.Children.Add(body);

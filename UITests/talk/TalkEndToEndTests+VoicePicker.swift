@@ -7,7 +7,7 @@ extension TalkEndToEndTests {
     @MainActor func testE30_PickAVoice() throws {
         try account.control("/__fixture/voice", ["grokAvailable": true, "liveAvailable": true, "schemaVoice": true])
         // The engine is picked with a tap: a launch argument would pin it (the argument domain wins over a save).
-        var app = launch(["-HQDebugOpenVoice", "conversation"])
+        var app = launch(["-InkBotDebugOpenVoice", "conversation"])
         let grok = app.buttons["voice.settings.engine.grok-live"]
         XCTAssertTrue(grok.waitForExistence(timeout: 15), "Voice Conversation opens")
         grok.tap()

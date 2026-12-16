@@ -20,7 +20,7 @@ final class TranscriptEndToEndTests: XCTestCase {
     @MainActor func launch(_ account: FixtureAccount, args: [String] = [], covered: Bool = false) -> XCUIApplication {
         if !Self.signedInThisRun {
             let first = XCUIApplication()
-            first.launchArguments = ["-HQDebugResetAccounts", "YES"]
+            first.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
             first.launch()
             signIn(first, account)
             XCTAssertTrue(first.cells[Self.botRow].waitForExistence(timeout: 25), "signed in to the fixture")
@@ -31,10 +31,10 @@ final class TranscriptEndToEndTests: XCTestCase {
         // Written for Rows and every timestamp (One Line and Fewer Timestamps became the defaults later). The "Know When
         // a Bot Replies?" offer is answered already: on a fresh install it came up over a reply's composer (S3).
         let look = args.contains("-hq.chat.toolCallStyle") ? [] : ["-hq.chat.toolCallStyle", "rows"]
-        // `-HQDebugDesktopLook` is saved, not just read for one launch: a test that asks for no look gets the iOS look,
+        // `-InkBotDebugDesktopLook` is saved, not just read for one launch: a test that asks for no look gets the iOS look,
         // so one run in the Desktop Look doesn't carry over into every test after it.
-        let skin = args.contains("-HQDebugDesktopLook") || args.contains("-hqn.theme.desktopLook") ? [] : ["-HQDebugDesktopLook", "NO"]
-        app.launchArguments = ["-HQDebugOpenBot", "default", "-dispatch.notifications.asked", "YES"]
+        let skin = args.contains("-InkBotDebugDesktopLook") || args.contains("-hqn.theme.desktopLook") ? [] : ["-InkBotDebugDesktopLook", "NO"]
+        app.launchArguments = ["-InkBotDebugOpenBot", "default", "-dispatch.notifications.asked", "YES"]
             + look + skin + args
         app.launch()
         let table = app.tables["chat.table"]
@@ -514,7 +514,7 @@ final class TranscriptEndToEndTests: XCTestCase {
         try account.control("/__fixture/older", ["fail": 0, "seconds": 30])
         defer { _ = try? account.control("/__fixture/older", ["fail": 0, "seconds": 0]) }
         for desktop in [true, false] {
-            let app = launch(account, args: ["-HQDebugDesktopLook", desktop ? "YES" : "NO"])
+            let app = launch(account, args: ["-InkBotDebugDesktopLook", desktop ? "YES" : "NO"])
             XCTAssertTrue(labelled(app, containing: "Line 200 of a long chat.").waitForExistence(timeout: 10))
             let table = app.tables["chat.table"]
             let pill = app.descendants(matching: .any)["chat.earlier"]
@@ -615,7 +615,7 @@ final class TranscriptEndToEndTests: XCTestCase {
     // separate Switch Provider button, docs/spec/3x-transcript.md §6.1)
 
     @MainActor func testT18_LowCreditCard() throws { try lowCreditCard("", args: []) }
-    @MainActor func testT18b_LowCreditCardInTheDesktopLook() throws { try lowCreditCard("-desktop", args: ["-HQDebugDesktopLook", "YES"]) }
+    @MainActor func testT18b_LowCreditCardInTheDesktopLook() throws { try lowCreditCard("-desktop", args: ["-InkBotDebugDesktopLook", "YES"]) }
     @MainActor func testT18c_LowCreditCardAtExtraLargeText() throws {
         try lowCreditCard("-xl", args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
     }
@@ -688,7 +688,7 @@ final class TranscriptEndToEndTests: XCTestCase {
 
     /// The card in the other looks: Desktop Look, extra-large text, and the default At the Bottom style (no
     /// per-step diff previews there, just the card under the reply).
-    @MainActor func testT20c_FilesCardInTheDesktopLook() throws { try filesCardLook("-desktop", args: ["-HQDebugDesktopLook", "YES"]) }
+    @MainActor func testT20c_FilesCardInTheDesktopLook() throws { try filesCardLook("-desktop", args: ["-InkBotDebugDesktopLook", "YES"]) }
     @MainActor func testT20d_FilesCardAtExtraLargeText() throws {
         try filesCardLook("-xl", args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
     }
@@ -732,7 +732,7 @@ final class TranscriptEndToEndTests: XCTestCase {
     /// default the card is one line, "7 files changed +20 −3", that opens on the card in place and folds back.
     @MainActor func testT20f_FilesFoldedLineOpensTheCard() throws { try filesFolded("", args: ["-hq.chat.toolCallStyle", "bottom"]) }
     @MainActor func testT20g_FilesFoldedInTheDesktopLook() throws {
-        try filesFolded("-desktop", args: ["-hq.chat.toolCallStyle", "bottom", "-HQDebugDesktopLook", "YES"])
+        try filesFolded("-desktop", args: ["-hq.chat.toolCallStyle", "bottom", "-InkBotDebugDesktopLook", "YES"])
     }
 
     @MainActor private func filesFolded(_ tag: String, args: [String]) throws {

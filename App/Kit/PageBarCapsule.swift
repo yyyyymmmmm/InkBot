@@ -83,7 +83,7 @@ import UIKit
         let page = configuration.page
         if let menu = configuration.filterMenu {
             // [sessions-m9] A UIButton in the bar: the same symbol, size and room as its neighbours, in the same glass group.
-            let button = BarItemButton(type: .system).hqPad()
+            let button = BarItemButton(type: .system).inkBotPad()
             button.setImage(UIImage(systemName: "line.3.horizontal.decrease"), for: .normal)
             button.setPreferredSymbolConfiguration(Self.filterGlyph, forImageIn: .normal)   // [mac] Stress test 2026-10-28 #58
             button.showsMenuAsPrimaryAction = true
@@ -101,7 +101,7 @@ import UIKit
                 guard box.width > 0, box.height > 0 else { return nil }
                 let side = min(34, min(box.width, box.height))
                 let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
-                return PointerEffects.Outline(rect: rect, radius: HQShape.radius(MacRadius.control, .control))
+                return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(MacRadius.control, .control))
             }
             button.accessibilityLabel = configuration.filterLabel
             button.accessibilityIdentifier = "\(page).filter"
@@ -255,7 +255,7 @@ import UIKit
         // and the look's quiet grey (`DesktopBars.quietGlyph`) again after. The iOS look keeps its disc.
         if Theme.isDesktop, DeviceWord.isMac {
             searchItem?.isSelected = false
-            searchItem?.tintColor = on ? HQPalette.tint : HQPalette.label2
+            searchItem?.tintColor = on ? InkBotPalette.tint : InkBotPalette.label2
         } else {
             searchItem?.isSelected = on
         }

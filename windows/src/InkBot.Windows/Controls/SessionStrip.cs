@@ -313,7 +313,7 @@ public sealed class SessionStrip : UserControl
             row.Children.Add(new Ellipse
             {
                 Width = 6, Height = 6,
-                Fill = ThemeBrushes.Get("HQGreenBrush"),
+                Fill = ThemeBrushes.Get("InkBotGreenBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
@@ -322,7 +322,7 @@ public sealed class SessionStrip : UserControl
             row.Children.Add(new Ellipse
             {
                 Width = 6, Height = 6,
-                Fill = ThemeBrushes.Get("HQTintBrush"),
+                Fill = ThemeBrushes.Get("InkBotTintBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
@@ -371,7 +371,7 @@ public sealed class SessionStrip : UserControl
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(8, 0, 8, 0),
                 CornerRadius = new CornerRadius(1, 1, 0, 0),
-                Background = ThemeBrushes.Get("HQTintBrush"),
+                Background = ThemeBrushes.Get("InkBotTintBrush"),
                 IsHitTestVisible = false,
             });
         }

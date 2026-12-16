@@ -400,7 +400,7 @@ public sealed partial class WorkspaceBar : Grid
         var dark = ThemeService.Dark;
         var radius = ThemeService.State.ShapeRadius(ShapeRole.Control, 8);
         var tabRadius = ThemeService.State.ShapeRadius(ShapeRole.Control, 9);
-        var labelBrush = ThemeBrushes.Get("HQLabelBrush");
+        var labelBrush = ThemeBrushes.Get("InkBotLabelBrush");
 
         foreach (var btn in new[] { _backButton, _forwardButton, _listToggleButton, _addButton })
         {
@@ -442,9 +442,9 @@ public sealed partial class WorkspaceBar : Grid
         }
         if (pill.Dot != null)
         {
-            pill.Dot.Fill = ThemeBrushes.Get("HQTintBrush");
+            pill.Dot.Fill = ThemeBrushes.Get("InkBotTintBrush");
         }
-        pill.CloseIcon.Foreground = ThemeBrushes.Get("HQLabel2Brush");
+        pill.CloseIcon.Foreground = ThemeBrushes.Get("InkBotLabel2Brush");
         pill.CloseButton.Opacity = (pill.Hovered || active) ? 0.85 : 0;
 
         if (active)

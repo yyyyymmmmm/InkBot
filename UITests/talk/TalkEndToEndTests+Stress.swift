@@ -129,7 +129,7 @@ extension TalkEndToEndTests {
 
     @MainActor func testS_L5_ATakeThatRunsIntoItsCapIsSent() throws {
         try account.control("/__fixture/voice", ["transcript": "A very long sentence"])
-        let app = launch(["-HQDebugTalkClock", "10"], script: "hold")     // the 60 s cap is 6 s on this clock
+        let app = launch(["-InkBotDebugTalkClock", "10"], script: "hold")     // the 60 s cap is 6 s on this clock
         openChat(app, "ivy")
         talk(app).tap()
         XCTAssertTrue(waitForTitle(app, "Listening", timeout: 12))

@@ -44,8 +44,8 @@ final class GoalOfferCell: ChatBaseCell {
     private var buttons: [UIButton] = []
     private let status = UILabel()
     private let statusMark = UIImageView()
-    private let undoButton = UIButton(type: .system).hqPad()
-    private let quietButton = UIButton(type: .system).hqPad()
+    private let undoButton = UIButton(type: .system).inkBotPad()
+    private let quietButton = UIButton(type: .system).inkBotPad()
     private let quietNote = UILabel()
     private var layout: GoalOfferLayout?
     private var foot = GoalOfferFoot()
@@ -111,7 +111,7 @@ final class GoalOfferCell: ChatBaseCell {
             kicker.frame = CGRect(x: x, y: frame.minY, width: frame.maxX - x, height: frame.height)
             let parts = words.components(separatedBy: " · ")
             let text = NSMutableAttributedString(string: parts.first ?? words, attributes: [
-                .font: HQFont.face(ofSize: g.detailFont.pointSize, weight: .semibold), .foregroundColor: ChatPalette.tintText])
+                .font: InkBotFont.face(ofSize: g.detailFont.pointSize, weight: .semibold), .foregroundColor: ChatPalette.tintText])
             if parts.count > 1 {
                 text.append(NSAttributedString(string: " · " + parts.dropFirst().joined(separator: " · "),
                                                attributes: [.font: g.detailFont, .foregroundColor: ChatPalette.label2]))
@@ -124,7 +124,7 @@ final class GoalOfferCell: ChatBaseCell {
         mark.frame = g.markFrame
         mark.image = UIImage(systemName: "smallcircle.filled.circle")
         mark.tintColor = UIColor(r.color.ink)
-        let headFont = HQFont.face(ofSize: g.font.pointSize, weight: .semibold)
+        let headFont = InkBotFont.face(ofSize: g.font.pointSize, weight: .semibold)
         let head = NSMutableAttributedString(string: r.title, attributes: [.font: headFont, .foregroundColor: ChatPalette.label])
         if !r.tag.isEmpty {
             head.append(NSAttributedString(string: "  " + r.tag, attributes: [.font: g.detailFont, .foregroundColor: ChatPalette.label2]))
@@ -201,7 +201,7 @@ final class GoalOfferCell: ChatBaseCell {
             v.mark.frame = line.markFrame
             v.title.font = g.detailFont
             v.title.frame = line.titleFrame
-            v.trail.font = HQFont.face(ofSize: (g.detailFont.pointSize * 0.9).rounded())
+            v.trail.font = InkBotFont.face(ofSize: (g.detailFont.pointSize * 0.9).rounded())
             let side = ceil(line.trailFrame.height * 0.82)
             let trailText: String
             if let bot = line.line.bot {
@@ -220,7 +220,7 @@ final class GoalOfferCell: ChatBaseCell {
             v.trail.text = trailText
         }
         while moreButtons.count < g.mores.count {
-            let button = UIButton(type: .system).hqPad()
+            let button = UIButton(type: .system).inkBotPad()
             button.contentHorizontalAlignment = .leading
             button.addTarget(self, action: #selector(moreTapped), for: .touchUpInside)
             button.accessibilityIdentifier = "chat.goal-offer.more"
@@ -290,7 +290,7 @@ final class GoalOfferCell: ChatBaseCell {
         // The buttons: one row, the filled one first, the others outlined; the same row holds the answered line.
         let shown: [GoalOfferButton] = foot.main.map { [$0] + foot.others } ?? []
         while buttons.count < shown.count {
-            let button = UIButton(type: .system).hqPad()
+            let button = UIButton(type: .system).inkBotPad()
             button.addTarget(self, action: #selector(buttonTapped(_:)), for: .touchUpInside)
             contentView.addSubview(button)
             buttons.append(button)
@@ -321,7 +321,7 @@ final class GoalOfferCell: ChatBaseCell {
             statusMark.isHidden = !foot.good
             statusMark.image = UIImage(systemName: "checkmark.circle.fill")
             statusMark.tintColor = Self.green
-            status.font = HQFont.face(ofSize: g.font.pointSize, weight: foot.good ? .semibold : .regular)
+            status.font = InkBotFont.face(ofSize: g.font.pointSize, weight: foot.good ? .semibold : .regular)
             status.textColor = foot.good ? Self.green : ChatPalette.label2
             status.text = foot.line
             let x = foot.good ? statusMark.frame.maxX + dp(7) : g.buttonsFrame.minX
@@ -348,7 +348,7 @@ final class GoalOfferCell: ChatBaseCell {
             } else {
                 quietButton.isHidden = true
                 quietNote.isHidden = false
-                quietNote.font = HQFont.face(ofSize: (g.detailFont.pointSize * 0.93).rounded())
+                quietNote.font = InkBotFont.face(ofSize: (g.detailFont.pointSize * 0.93).rounded())
                 quietNote.text = words
             }
         } else {
@@ -360,7 +360,7 @@ final class GoalOfferCell: ChatBaseCell {
     static let titleInset: CGFloat = MacIdiom.pt(6)
 
     static func titleFont(_ font: UIFont, main: Bool, scale: CGFloat = 1) -> UIFont {
-        HQFont.face(ofSize: font.pointSize * 0.94 * scale, weight: main ? .semibold : .medium)
+        InkBotFont.face(ofSize: font.pointSize * 0.94 * scale, weight: main ? .semibold : .medium)
     }
 
     static func configuration(_ title: String, main: Bool, font: UIFont, busy: Bool, scale: CGFloat = 1) -> UIButton.Configuration {
@@ -475,19 +475,19 @@ struct GoalOfferCard: View {
                 HStack(spacing: dp(6)) {
                     HeadImage(raw: model.head, profile: offer.bot, size: dp(16)).frame(width: dp(16), height: dp(16)).accessibilityHidden(true)
                     let parts = kicker.components(separatedBy: " · ")
-                    (Text(parts.first ?? kicker).foregroundStyle(Color.hqTintText).hqWeight(.semibold, in: .footnote)
-                     + Text(parts.count > 1 ? " · " + parts.dropFirst().joined(separator: " · ") : "").foregroundStyle(Color.hqLabel2))
-                        .font(Font.hq(.footnote))
+                    (Text(parts.first ?? kicker).foregroundStyle(Color.inkBotTintText).inkBotWeight(.semibold, in: .footnote)
+                     + Text(parts.count > 1 ? " · " + parts.dropFirst().joined(separator: " · ") : "").foregroundStyle(Color.inkBotLabel2))
+                        .font(Font.inkBot(.footnote))
                         .lineLimit(1)
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Image(systemName: "smallcircle.filled.circle")
-                    .font(Font.hq(.footnote, weight: .semibold))
+                    .font(Font.inkBot(.footnote, weight: .semibold))
                     .foregroundStyle((model.goal?.tint ?? .blue).ink)
                     .accessibilityHidden(true)
-                (Text(offer.title.isEmpty ? (model.goal?.title ?? "A goal") : offer.title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                 + Text(offer.kind == "checkin" ? "" : "  " + GoalOffers.tag(offer)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2))
+                (Text(offer.title.isEmpty ? (model.goal?.title ?? "A goal") : offer.title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                 + Text(offer.kind == "checkin" ? "" : "  " + GoalOffers.tag(offer)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(GoalOffers.spoken(offer, goal: model.goal, botName: name))
                     .accessibilityAddTraits(.isHeader)
@@ -495,8 +495,8 @@ struct GoalOfferCard: View {
             let words = offer.kind == "checkin" ? offer.summary : (offer.kind == "goal" ? offer.why : "")
             if !words.isEmpty {
                 Text(words)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             let added = offer.state == "accepted"
@@ -508,8 +508,8 @@ struct GoalOfferCard: View {
                 section(GoalOffers.builtOnHeader) {
                     ForEach(Array(builtOn.enumerated()), id: \.offset) { _, words in
                         Text(words)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("goal.offer-card.built-on")
@@ -541,8 +541,8 @@ struct GoalOfferCard: View {
             footer
             if offer.kind == "tasks", let note = GoalOffers.leadNote(offer, goal: model.goal, botName: name) {
                 Text(note)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .fixedSize(horizontal: false, vertical: true)
@@ -592,7 +592,7 @@ struct GoalOfferCard: View {
                 }
                 if let quiet = foot.quiet {
                     Button { tap(quiet) } label: {
-                        Text(quiet.title).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).frame(maxWidth: .infinity)
+                        Text(quiet.title).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
                     .disabled(!enabled || model.busy)
@@ -608,14 +608,14 @@ struct GoalOfferCard: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(TodoInk.color(.ready)).accessibilityHidden(true)
                 }
                 Text(foot.line ?? String(localized: "Answered"))
-                    .font(Font.hq(.subheadline, weight: foot.good ? .semibold : .regular))
-                    .foregroundStyle(foot.good ? TodoInk.color(.ready) : Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline, weight: foot.good ? .semibold : .regular))
+                    .foregroundStyle(foot.good ? TodoInk.color(.ready) : Color.inkBotLabel2)
                     .lineLimit(2)
                 Spacer(minLength: 8)
                 if foot.undo {
                     Button("Undo", action: undo)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotTintText)
                         .disabled(!enabled || model.busy)
                         .accessibilityIdentifier("goal.offer-card.undo")
                 }
@@ -640,9 +640,9 @@ struct GoalOfferCard: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             if let header {
                 Text(header.uppercased())
-                    .font(Font.hq(.caption2, weight: .semibold))
+                    .font(Font.inkBot(.caption2, weight: .semibold))
                     .kerning(0.4)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .accessibilityAddTraits(.isHeader)
             }
             content()
@@ -652,13 +652,13 @@ struct GoalOfferCard: View {
     private func line<Trail: View>(_ title: String, milestone: Bool, added: Bool, gone: Bool, @ViewBuilder trail: () -> Trail) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             Image(systemName: GoalOffers.lineMark(milestone: milestone, added: added))   // [goals set-up] added, not done
-                .font(Font.hq(.footnote))
-                .foregroundStyle(added ? TodoInk.color(.ready) : Color.hqLabel3)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(added ? TodoInk.color(.ready) : Color.inkBotLabel3)
                 .accessibilityHidden(true)
             Text(title)
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .strikethrough(gone)
-                .foregroundStyle(gone ? Color.hqLabel2 : Color.hqLabel)
+                .foregroundStyle(gone ? Color.inkBotLabel2 : Color.inkBotLabel)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             trail()
@@ -675,13 +675,13 @@ struct GoalOfferCard: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(8)))
         return layout {
             Text(row.label)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: typeSize.isAccessibilitySize ? nil : 58, alignment: .leading)
             Text(row.value)
-                .font(Font.hq(.footnote))   // one weight in every state: the words wrap the same, the card keeps its height
+                .font(Font.inkBot(.footnote))   // one weight in every state: the words wrap the same, the card keeps its height
                 .strikethrough(gone)
-                .foregroundStyle(gone ? Color.hqLabel2 : Color.hqLabel)
+                .foregroundStyle(gone ? Color.inkBotLabel2 : Color.inkBotLabel)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -698,19 +698,19 @@ struct GoalOfferCard: View {
                 HeadImage(raw: model.heads[bot], profile: bot, size: dp(14)).frame(width: dp(14), height: dp(14)).accessibilityHidden(true)
                 Text(name(bot)).lineLimit(1)
             }
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize()
         } else if milestone {
-            if let day { Text(day).font(Font.hq(.caption)).monospacedDigit().foregroundStyle(Color.hqLabel2).fixedSize() }
+            if let day { Text(day).font(Font.inkBot(.caption)).monospacedDigit().foregroundStyle(Color.inkBotLabel2).fixedSize() }
         } else {
-            Text(day.map { "You · \($0)" } ?? "You").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).fixedSize()
+            Text(day.map { "You · \($0)" } ?? "You").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).fixedSize()
         }
     }
 
     private func moreLine(_ n: Int) -> some View {
         Button(action: more) {
-            Text("\(n) more ›").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+            Text("\(n) more ›").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
         }
         .buttonStyle(.plain)
         .padding(.leading, dp(24))
@@ -723,14 +723,14 @@ struct GoalOfferCard: View {
 /// The card's buttons: the filled one, and the quiet ones beside it (board 4's Add These 3 / Change / Not Now), the
 /// button family's small ones.
 enum GoalCardButtons {
-    static func style(main: Bool) -> HQButtonStyle { HQButtonStyle(main ? .primary : .secondary, size: .small) }
+    static func style(main: Bool) -> InkBotButtonStyle { InkBotButtonStyle(main ? .primary : .secondary, size: .small) }
 }
 
 // MARK: - The whole card ("N more ›")
 
 enum GoalOfferAllSheet {
     @MainActor static func make(_ offer: TodoOffer, goal: Goal?, botName: @escaping (String?) -> String) -> UIViewController {
-        let host = UIHostingController(rootView: HQScaledRoot(GoalOfferAllView(offer: offer, goal: goal, botName: botName)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(GoalOfferAllView(offer: offer, goal: goal, botName: botName)))
         let title = offer.title.isEmpty ? (goal?.title ?? String(localized: "Goal")) : offer.title
         let nav = ChatSheet.wrap(host, title: title, detents: [.medium(), .large()])
         return nav
@@ -751,16 +751,16 @@ struct GoalOfferAllView: View {
             if !builtOn.isEmpty {
                 Section {
                     ForEach(Array(builtOn.enumerated()), id: \.offset) { _, words in
-                        Text(words).foregroundStyle(Color.hqLabel2).accessibilityIdentifier("goal.offer-all.built-on")
+                        Text(words).foregroundStyle(Color.inkBotLabel2).accessibilityIdentifier("goal.offer-all.built-on")
                     }
-                } header: { HQSectionLabel { Text(GoalOffers.builtOnHeader) } }
+                } header: { InkBotSectionLabel { Text(GoalOffers.builtOnHeader) } }
             }
             let setup = GoalOffers.setupRows(offer, now: Date())
             if !setup.isEmpty {
                 Section {
                     ForEach(setup, id: \.key) { row in
                         HStack(alignment: .firstTextBaseline) {
-                            Text(row.label).foregroundStyle(Color.hqLabel2)
+                            Text(row.label).foregroundStyle(Color.inkBotLabel2)
                             Spacer(minLength: 12)
                             Text(row.value).multilineTextAlignment(.trailing)
                         }
@@ -768,7 +768,7 @@ struct GoalOfferAllView: View {
                         .accessibilityLabel(GoalOffers.setupSpoken(row))
                         .accessibilityIdentifier("goal.offer-all.setup.\(row.key)")
                     }
-                } header: { HQSectionLabel { Text(GoalOffers.setupHeader) } }
+                } header: { InkBotSectionLabel { Text(GoalOffers.setupHeader) } }
             }
             if !offer.milestones.isEmpty {
                 Section {
@@ -777,13 +777,13 @@ struct GoalOfferAllView: View {
                             mark(milestone: true, added: added)
                             Text(m.title)
                             Spacer()
-                            if let day = TodoDates.due(m.due) { Text(TodoWords.day(day.date, now: Date())).foregroundStyle(Color.hqLabel2) }
+                            if let day = TodoDates.due(m.due) { Text(TodoWords.day(day.date, now: Date())).foregroundStyle(Color.inkBotLabel2) }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityValue(GoalOffers.lineState(added: added))
                         .accessibilityIdentifier("goal.offer-all.line")
                     }
-                } header: { HQSectionLabel { Text(GoalOffers.milestoneCount(offer.milestones.count)) } }
+                } header: { InkBotSectionLabel { Text(GoalOffers.milestoneCount(offer.milestones.count)) } }
             }
             if !offer.tasks.isEmpty {
                 Section {
@@ -792,23 +792,23 @@ struct GoalOfferAllView: View {
                             mark(milestone: false, added: added)
                             Text(task.title)
                             Spacer()
-                            Text(GoalOffers.who(task, offer: offer, botName: botName)).foregroundStyle(Color.hqLabel2)
+                            Text(GoalOffers.who(task, offer: offer, botName: botName)).foregroundStyle(Color.inkBotLabel2)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityValue(GoalOffers.lineState(added: added))
                         .accessibilityIdentifier("goal.offer-all.line")
                     }
-                } header: { HQSectionLabel { Text(TodoLists.count(offer.tasks.count).capitalized) } }
+                } header: { InkBotSectionLabel { Text(TodoLists.count(offer.tasks.count).capitalized) } }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
-        .font(Font.hq(.callout))
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
+        .font(Font.inkBot(.callout))
         .accessibilityIdentifier("goal.offer-all")
     }
 
     private func mark(milestone: Bool, added: Bool) -> some View {
         Image(systemName: GoalOffers.lineMark(milestone: milestone, added: added))
-            .foregroundStyle(added ? TodoInk.color(.ready) : Color.hqLabel3)
+            .foregroundStyle(added ? TodoInk.color(.ready) : Color.inkBotLabel3)
             .accessibilityHidden(true)
     }
 }
@@ -829,13 +829,13 @@ struct GoalStallCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text(GoalViews.stallLine(stall))
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqOrange)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotOrange)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("goal.stall.line")
             Text(question)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("goal.stall.question")
             let buttons = Group {
@@ -852,8 +852,8 @@ struct GoalStallCard: View {
                 HStack(spacing: dp(8)) { buttons }   // equal widths: each label fills its share (board 4)
             }
             Button("Keep Going", action: keep)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, minHeight: dp(30))
                 .contentShape(Rectangle())
@@ -866,11 +866,11 @@ struct GoalStallCard: View {
         .background {
             RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : 14, style: .continuous)
                 // A warm wash (board 4) from the orange a goal's ring is drawn in; the words keep the theme's readable
-                // orange (hqOrange is darkened for 4.5:1, and a wash of it reads pink).
+                // orange (inkBotOrange is darkened for 4.5:1, and a wash of it reads pink).
                 .fill(TodoListColor.orange.ink.opacity(0.1))
                 .overlay {
                     RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : 14, style: .continuous)
-                        .strokeBorder(TodoListColor.orange.ink.opacity(0.32), lineWidth: HQShape.hairline)
+                        .strokeBorder(TodoListColor.orange.ink.opacity(0.32), lineWidth: InkBotShape.hairline)
                 }
         }
         .accessibilityElement(children: .contain)

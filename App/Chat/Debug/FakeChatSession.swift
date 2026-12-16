@@ -6,15 +6,15 @@ import UIKit
 /// with Stop.
 class FakeChatSession: ChatSessionModel, ChatSessionDetails {
     let title: String
-    /// `-HQDemoBotTalk`: Inbox's chat, with Inbox's face.
-    let profile = ChatDemo.flag("-HQDemoBotTalk") ? "inbox" : "demo"
-    var head: JSONValue? { openedHead ?? (ChatDemo.flag("-HQDemoBotTalk") ? FakeChatSession.inboxHead : nil) }
-    /// [face-colour] The face of the bot this demo chat stands in for (`-HQDemoOpen` with -HQDemoRealChat), so the chat's
+    /// `-InkBotDemoBotTalk`: Inbox's chat, with Inbox's face.
+    let profile = ChatDemo.flag("-InkBotDemoBotTalk") ? "inbox" : "demo"
+    var head: JSONValue? { openedHead ?? (ChatDemo.flag("-InkBotDemoBotTalk") ? FakeChatSession.inboxHead : nil) }
+    /// [face-colour] The face of the bot this demo chat stands in for (`-InkBotDemoOpen` with -InkBotDemoRealChat), so the chat's
     /// colour comes from that face as a real bot's chat does.
     var openedHead: JSONValue?
     var layoutScope: String { "demo-account|\(profile)|\(title)" }
-    /// `-HQDemoSessionOf <bot>`: the chat is one of that bot's sessions (its name shows under the title).
-    var botName: String { ChatDemo.argument("-HQDemoSessionOf") ?? title }
+    /// `-InkBotDemoSessionOf <bot>`: the chat is one of that bot's sessions (its name shows under the title).
+    var botName: String { ChatDemo.argument("-InkBotDemoSessionOf") ?? title }
     let modelName: String? = "Claude Opus"
     var seenThrough: Date? { messages.last(where: { $0.rowId != nil })?.timestamp }
     /// Streams the reply 60 characters per 16 ms (a fast provider), instead of 18 per 33 ms.
@@ -52,17 +52,17 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         messages = Array(all.suffix(first))
         all.removeLast(first)
         older = all
-        if ChatDemo.flag("-HQDemoDrafts") { messages += FakeChatSession.draftMessages }
-        if ChatDemo.flag("-HQDemoSkippedQuestion") { messages += FakeChatSession.skippedQuestionMessages }
-        if ChatDemo.flag("-HQDemoShopping") { messages += FakeChatSession.shoppingMessages }   // [shopping]
-        if ChatDemo.flag("-HQDemoTravel") { messages += FakeChatSession.travelMessages }       // [travel]
-        if ChatDemo.flag("-HQDemoAskCard") { messages += FakeChatSession.askMessages }         // [asks]
-        if ChatDemo.flag("-HQDemoClarifyContext") { messages += FakeChatSession.clarifyContextMessages }   // [clarify-context]
-        if ChatDemo.flag("-HQDemoSlackAlert") || ChatDemo.flag("-HQDemoAlerts") { messages += FakeChatSession.alertMessages }   // [alerts]
-        if ChatDemo.flag("-HQDemoDeck") { messages += FakeChatSession.deckMessages }           // [proactive-deck]
+        if ChatDemo.flag("-InkBotDemoDrafts") { messages += FakeChatSession.draftMessages }
+        if ChatDemo.flag("-InkBotDemoSkippedQuestion") { messages += FakeChatSession.skippedQuestionMessages }
+        if ChatDemo.flag("-InkBotDemoShopping") { messages += FakeChatSession.shoppingMessages }   // [shopping]
+        if ChatDemo.flag("-InkBotDemoTravel") { messages += FakeChatSession.travelMessages }       // [travel]
+        if ChatDemo.flag("-InkBotDemoAskCard") { messages += FakeChatSession.askMessages }         // [asks]
+        if ChatDemo.flag("-InkBotDemoClarifyContext") { messages += FakeChatSession.clarifyContextMessages }   // [clarify-context]
+        if ChatDemo.flag("-InkBotDemoSlackAlert") || ChatDemo.flag("-InkBotDemoAlerts") { messages += FakeChatSession.alertMessages }   // [alerts]
+        if ChatDemo.flag("-InkBotDemoDeck") { messages += FakeChatSession.deckMessages }           // [proactive-deck]
     }
 
-    /// `-HQDemoSkippedQuestion` [questions]: a question that went unanswered while you were away (its card offers Answer
+    /// `-InkBotDemoSkippedQuestion` [questions]: a question that went unanswered while you were away (its card offers Answer
     /// Now), then the bot's reply waiting on it.
     static var skippedQuestionMessages: [ChatMessage] {
         let result: JSONValue = ["responses": [
@@ -82,7 +82,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoDrafts` [drafts]: two replies that each hold a draft for review (a Slack message, a long email).
+    /// `-InkBotDemoDrafts` [drafts]: two replies that each hold a draft for review (a Slack message, a long email).
     static var draftMessages: [ChatMessage] {
         func draft(_ id: String, _ args: [String: JSONValue]) -> ChatPart {
             .tool(ToolCall(id: id, name: DraftCards.tool, title: "Draft message", argsText: ChatJSON.stringify(.object(args)),
@@ -250,8 +250,8 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
                                                    state: .running, durationSeconds: nil)))
                 }
             }
-            // -HQDemoHoldStep: the first step runs on, so the thinking row (and its timer) can be looked at.
-            if ChatDemo.flag("-HQDemoHoldStep") { return }
+            // -InkBotDemoHoldStep: the first step runs on, so the thinking row (and its timer) can be looked at.
+            if ChatDemo.flag("-InkBotDemoHoldStep") { return }
             t += 0.9
             schedule(t) { [weak self] in
                 self?.mutate(id) { m in
@@ -270,9 +270,9 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
             self?.onChange?(.state)
             self?.mutate(id) { $0.parts.append(.text("")) }
         }
-        // -HQDemoStreamStep <characters> / -HQDemoStreamInterval <seconds>: chunkier deltas (the hold-engage check).
-        let step = ChatDemo.argument("-HQDemoStreamStep").flatMap(Int.init) ?? (fastStream ? 60 : 18)
-        let interval = ChatDemo.argument("-HQDemoStreamInterval").flatMap(Double.init) ?? (fastStream ? 0.016 : 0.033)
+        // -InkBotDemoStreamStep <characters> / -InkBotDemoStreamInterval <seconds>: chunkier deltas (the hold-engage check).
+        let step = ChatDemo.argument("-InkBotDemoStreamStep").flatMap(Int.init) ?? (fastStream ? 60 : 18)
+        let interval = ChatDemo.argument("-InkBotDemoStreamInterval").flatMap(Double.init) ?? (fastStream ? 0.016 : 0.033)
         while index < reply.endIndex {
             let next = reply.index(index, offsetBy: step, limitedBy: reply.endIndex) ?? reply.endIndex
             let chunk = String(reply[index..<next])
@@ -510,7 +510,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         return out.joined(separator: "\n\n")
     }
 
-    /// The long cases (`-HQDemoLong`): a 25,000-character reply, a 300-line fence, a write_file call with 200 KB of
+    /// The long cases (`-InkBotDemoLong`): a 25,000-character reply, a 300-line fence, a write_file call with 200 KB of
     /// arguments, and a long message of yours (clamped at 10 lines).
     static func longShowcase(at now: Date) -> [ChatMessage] {
         let fence = "Here is the whole file:\n\n```python\n" + (0..<300).map { "def handler_\($0)(event):  # line \($0)\n    return process(event, retries=\($0 % 5))" }.joined(separator: "\n") + "\n```\n\nThat's all 300 handlers."
@@ -528,7 +528,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoWorkFold`: a long turn of replies that did their work and said nothing, each changing files, between
+    /// `-InkBotDemoWorkFold`: a long turn of replies that did their work and said nothing, each changing files, between
     /// helpers' deliveries (owner's screenshot of Otto's chat, 2026-11-10): one line, not a card and a line for each.
     static func workFoldThread(now: Date = Date()) -> [ChatMessage] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
@@ -567,7 +567,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoBusy`: a short, busy bot thread (thoughts, several step runs per reply, replies split by steps, gaps
+    /// `-InkBotDemoBusy`: a short, busy bot thread (thoughts, several step runs per reply, replies split by steps, gaps
     /// of 30+ minutes) for the thread-cleanup mockup.
     static func busyThread(now: Date = Date()) -> [ChatMessage] {
         var n = 0
@@ -627,7 +627,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoUpdates`: replies with finished work, another bot's messages, a scheduled run and notes between them
+    /// `-InkBotDemoUpdates`: replies with finished work, another bot's messages, a scheduled run and notes between them
     /// ([updates] the centred group lines).
     static func updatesThread(now: Date = Date()) -> [ChatMessage] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
@@ -670,7 +670,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoIdle`: a bot left alone for ten days, its scheduled runs and background updates one or two a day, each
+    /// `-InkBotDemoIdle`: a bot left alone for ten days, its scheduled runs and background updates one or two a day, each
     /// scheduled run answered silently ([idle] Northwind's chat, owner's screenshot 2026-11-10).
     static func idleThread(now: Date = Date()) -> [ChatMessage] {
         func at(_ days: Double, _ hour: Double) -> Date {
@@ -701,7 +701,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         return out
     }
 
-    /// `-HQDemoBotTalk`: an inbox bot's chat (a real one; ids, names and figures changed):
+    /// `-InkBotDemoBotTalk`: an inbox bot's chat (a real one; ids, names and figures changed):
     /// Hermes asks for an overview, Inbox works with a helper and messages Hermes twice, then Hermes's
     /// replies and the helper's report land between Inbox's own words ([updates] the folded lines).
     static func botTalkThread(now: Date = Date()) -> [ChatMessage] {
@@ -758,7 +758,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoBotExchange`: Hermes's chat on 2026-10-29 (a real one; ids and details changed, the    /// owner's flower watch): one voice memo, then Hermes and Home (and App) back and forth for five minutes, Hermes
+    /// `-InkBotDemoBotExchange`: Hermes's chat on 2026-10-29 (a real one; ids and details changed, the    /// owner's flower watch): one voice memo, then Hermes and Home (and App) back and forth for five minutes, Hermes
     /// writing you a short update after each of their messages. [exchange] Only the last update stays a bubble. The demo
     /// goes on with `botExchangeFollowUp`.
     static func botExchangeThread(now: Date = Date()) -> [ChatMessage] {
@@ -859,7 +859,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoRestated`: Hermes's chat on 2026-10-30 (a real one, ids removed): your voice
+    /// `-InkBotDemoRestated`: Hermes's chat on 2026-10-30 (a real one, ids removed): your voice
     /// memo, Hermes's first answer, the request as Hermes restated it after compressing the chat at 9:38, Hermes and Home
     /// at work, then its answer. [restated] The restated request is a note, not a second bubble of yours.
     static func restatedThread(now: Date = Date()) -> [ChatMessage] {
@@ -887,7 +887,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoBotExchange`'s roster: Hermes, Home and App, each with a face.
+    /// `-InkBotDemoBotExchange`'s roster: Hermes, Home and App, each with a face.
     @MainActor static func botExchangeRoster() {
         func head(_ color: String, _ form: String, _ seed: Double) -> JSONValue {
             .object(["v": .number(6), "theme": .string("shape"), "color": .string(color), "form": .string(form), "seed": .number(seed),
@@ -900,7 +900,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ])
     }
 
-    /// `-HQDemoBotTalk`'s roster: Hermes with a face, Inbox with its sky blob (the owner's).
+    /// `-InkBotDemoBotTalk`'s roster: Hermes with a face, Inbox with its sky blob (the owner's).
     @MainActor static func botTalkRoster() {
         func head(_ fields: [String: JSONValue]) -> JSONValue { .object(fields) }
         DeliveryRoster.set([
@@ -914,7 +914,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
     static let inboxHead: JSONValue = .object(["v": .number(6), "theme": .string("shape"), "color": .string("sky"), "form": .string("blob"),
                                                "look": .string("ovals"), "seed": .number(416723), "tile": .string("none")])
 
-    /// `-HQDemoPage <path>`: a sales bot's chat (2026-10-31, details changed), the reply carrying its chart as a `::preview` line.
+    /// `-InkBotDemoPage <path>`: a sales bot's chat (2026-10-31, details changed), the reply carrying its chart as a `::preview` line.
     static func pageThread(_ path: String, now: Date = Date()) -> [ChatMessage] {
         let ask = "Can you chart our follow-ups by channel and by outcome? I need to know where to stop following up."
         let reply = "I built a chart for exactly this. For each channel, it shows how many replies every follow-up produces. "
@@ -925,8 +925,8 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
             ChatMessage(id: "pg-u1", role: .user, parts: [.text(ask)], timestamp: now.addingTimeInterval(-120), rowId: nil),
             ChatMessage(id: "pg-a1", role: .assistant, parts: [.text(reply)], timestamp: now.addingTimeInterval(-60), rowId: nil),
         ]
-        // `-HQDemoPageTwice YES`: you comment on the page and the bot hands it over again (the first card folds).
-        if UserDefaults.standard.bool(forKey: "HQDemoPageTwice") {
+        // `-InkBotDemoPageTwice YES`: you comment on the page and the bot hands it over again (the first card folds).
+        if UserDefaults.standard.bool(forKey: "InkBotDemoPageTwice") {
             let file = (path as NSString).lastPathComponent
             thread += [
                 ChatMessage(id: "pg-u2", role: .user, parts: [.text("On \(file), about the chart “Replies by attempt”:\nMake the stop line thicker")],
@@ -938,7 +938,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         return thread
     }
 
-    /// [voice record] `-HQDemoVoiceRecord`: a typed exchange, then what a live voice chat left in the chat.
+    /// [voice record] `-InkBotDemoVoiceRecord`: a typed exchange, then what a live voice chat left in the chat.
     static func voiceRecordThread(now: Date = Date()) -> [ChatMessage] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
         let said: [VoiceChatRecord.Turn] = [
@@ -958,7 +958,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// [photo-grid] `-HQDemoPhotos <folder>`: one message per set of pictures (`ChatDemo.photoSets`).
+    /// [photo-grid] `-InkBotDemoPhotos <folder>`: one message per set of pictures (`ChatDemo.photoSets`).
     static func photosThread(now: Date = Date()) -> [ChatMessage] {
         let sets = ChatDemo.photoSets
         return sets.enumerated().map { i, set in
@@ -970,7 +970,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         }
     }
 
-    /// [mac-audit] `-HQDemoLinks`: short plain replies (their time on the last line) and two bare links, one a page
+    /// [mac-audit] `-InkBotDemoLinks`: short plain replies (their time on the last line) and two bare links, one a page
     /// with no title (pair with `-HQNLinkPreviewStub 'https://example.com/=>-;https://example.org/guide=>The Guide'`).
     static func linksThread(now: Date = Date()) -> [ChatMessage] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
@@ -983,7 +983,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// `-HQDemoRichReply`: one reply holding bold, italic, inline code, a list, a shell block, a table and a
+    /// `-InkBotDemoRichReply`: one reply holding bold, italic, inline code, a list, a shell block, a table and a
     /// quote, the parts the desktop app's reference capture shows (invented words, demo bots only).
     static func richReplyThread(now: Date = Date()) -> [ChatMessage] {
         let reply = "Here is a short summary of the **release checklist** for the *staging* deploy. Run `make verify` first, "
@@ -1001,7 +1001,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// [type] `-HQDemoProse`: everyday reading — multi-paragraph replies, a heading, a list and short answers (the
+    /// [type] `-InkBotDemoProse`: everyday reading — multi-paragraph replies, a heading, a list and short answers (the
     /// typography pass is judged on it, 2026-12-07; invented words, demo bots only).
     static func proseThread(now: Date = Date()) -> [ChatMessage] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
@@ -1026,7 +1026,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// [wide-tables] `-HQDemoWideTable`: a three-column table of long rows, as the tester's (2026-11-06), with words
+    /// [wide-tables] `-InkBotDemoWideTable`: a three-column table of long rows, as the tester's (2026-11-06), with words
     /// before and after it.
     static func wideTableThread(now: Date = Date()) -> [ChatMessage] {
         let rows = [
@@ -1046,7 +1046,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ]
     }
 
-    /// [tables] `-HQDemoTables`: the tables bots send most (a short comparison, money and numbers, a status list with
+    /// [tables] `-InkBotDemoTables`: the tables bots send most (a short comparison, money and numbers, a status list with
     /// links and code, and a wide one), for judging the table card's design (owner 2026-12-07).
     static func tablesThread(now: Date = Date()) -> [ChatMessage] {
         let compare = """
@@ -1091,7 +1091,7 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
         ] + wideTableThread(now: now)
     }
 
-    /// [transcript] `-HQDemoMath`: a reply of formulas a tester named (2026-11-09): inline, display, aligned, cases
+    /// [transcript] `-InkBotDemoMath`: a reply of formulas a tester named (2026-11-09): inline, display, aligned, cases
     /// and matrices.
     static func mathThread(now: Date = Date()) -> [ChatMessage] {
         let reply = #"""
@@ -1195,25 +1195,25 @@ class FakeChatSession: ChatSessionModel, ChatSessionDetails {
     static func generate(count: Int, long: Bool = false) -> [ChatMessage] {
         guard count > 0 else { return [] }
         if let script { FakeChatSession.script = nil; return script }   // [threads] a thread's own demo chat
-        if ChatDemo.flag("-HQDemoThreads") { return threadsThread() }   // [threads]
-        if ChatDemo.flag("-HQDemoMath") { return mathThread() }
-        if ChatDemo.flag("-HQDemoWideTable") { return wideTableThread() }
-        if ChatDemo.flag("-HQDemoTables") { return tablesThread() }   // [tables]
-        if ChatDemo.flag("-HQDemoLinks") { return linksThread() }
-        if ChatDemo.flag("-HQDemoProse") { return proseThread() }   // [type]
-        if ChatDemo.flag("-HQDemoRichReply") { return richReplyThread() }
-        if ChatDemo.flag("-HQDemoBusy") { return busyThread() }
-        if ChatDemo.flag("-HQDemoUpdates") { return updatesThread() }
-        if ChatDemo.flag("-HQDemoIdle") { return idleThread() }
-        if ChatDemo.flag("-HQDemoWorkFold") { return workFoldThread() }
-        if ChatDemo.flag("-HQDemoBotTalk") { return botTalkThread() }
-        if ChatDemo.flag("-HQDemoBotExchange") { return botExchangeThread(now: Date().addingTimeInterval(-35 * 60)) + botExchangeFollowUp() }
-        if ChatDemo.flag("-HQDemoRestated") { return restatedThread() }
-        if ChatDemo.flag("-HQDemoBackgroundChatter") { return backgroundChatterThread() }
-        if ChatDemo.flag("-HQDemoNarration") { return narrationThread() }
-        if let page = ChatDemo.argument("-HQDemoPage") { return pageThread(page) }
-        if ChatDemo.flag("-HQDemoVoiceRecord") { return voiceRecordThread() }
-        if ChatDemo.argument("-HQDemoPhotos") != nil { return photosThread() }
+        if ChatDemo.flag("-InkBotDemoThreads") { return threadsThread() }   // [threads]
+        if ChatDemo.flag("-InkBotDemoMath") { return mathThread() }
+        if ChatDemo.flag("-InkBotDemoWideTable") { return wideTableThread() }
+        if ChatDemo.flag("-InkBotDemoTables") { return tablesThread() }   // [tables]
+        if ChatDemo.flag("-InkBotDemoLinks") { return linksThread() }
+        if ChatDemo.flag("-InkBotDemoProse") { return proseThread() }   // [type]
+        if ChatDemo.flag("-InkBotDemoRichReply") { return richReplyThread() }
+        if ChatDemo.flag("-InkBotDemoBusy") { return busyThread() }
+        if ChatDemo.flag("-InkBotDemoUpdates") { return updatesThread() }
+        if ChatDemo.flag("-InkBotDemoIdle") { return idleThread() }
+        if ChatDemo.flag("-InkBotDemoWorkFold") { return workFoldThread() }
+        if ChatDemo.flag("-InkBotDemoBotTalk") { return botTalkThread() }
+        if ChatDemo.flag("-InkBotDemoBotExchange") { return botExchangeThread(now: Date().addingTimeInterval(-35 * 60)) + botExchangeFollowUp() }
+        if ChatDemo.flag("-InkBotDemoRestated") { return restatedThread() }
+        if ChatDemo.flag("-InkBotDemoBackgroundChatter") { return backgroundChatterThread() }
+        if ChatDemo.flag("-InkBotDemoNarration") { return narrationThread() }
+        if let page = ChatDemo.argument("-InkBotDemoPage") { return pageThread(page) }
+        if ChatDemo.flag("-InkBotDemoVoiceRecord") { return voiceRecordThread() }
+        if ChatDemo.argument("-InkBotDemoPhotos") != nil { return photosThread() }
         var rng = SeededRNG(seed: 42)
         var out: [ChatMessage] = []
         out.reserveCapacity(count)
@@ -1291,7 +1291,7 @@ struct SeededRNG {
     mutating func next(_ bound: Int) -> Int { Int(nextUInt64() % UInt64(max(1, bound))) }
 }
 
-// [files] The demo threads' edits carry a diff, as a gateway's do (the files card reads them: `-HQDemoWorkFold`).
+// [files] The demo threads' edits carry a diff, as a gateway's do (the files card reads them: `-InkBotDemoWorkFold`).
 extension FakeChatSession: ChatToolDetails {
     func toolDetail(messageId: String, toolId: String) -> ToolDetail? {
         guard toolId.hasPrefix("wf-e"), let n = Int(toolId.dropFirst(4)) else { return nil }

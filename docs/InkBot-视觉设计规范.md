@@ -82,7 +82,7 @@
 
 ## 04 实现与验收
 
-复用 [HQFont](../App/Theme/ThemeFonts.swift)、[InkBotSpacing 与 HQSpace](../App/Theme/HQScale.swift)、[分组标题](../App/Kit/HQSectionHeader.swift) 和 [通用空状态](../App/Kit/HQEmptyState.swift)。HQSpace 提供可用数值，具体场景按本文取值。旧代码注释中的 16 点页面边距、2 点标题间距不作为新页面默认值。
+复用 [InkBotFont](../App/Theme/ThemeFonts.swift)、[InkBotSpacing 与 InkBotSpace](../App/Theme/InkBotScale.swift)、[分组标题](../App/Kit/InkBotSectionHeader.swift) 和 [通用空状态](../App/Kit/InkBotEmptyState.swift)。InkBotSpace 提供可用数值，具体场景按本文取值。旧代码注释中的 16 点页面边距、2 点标题间距不作为新页面默认值。
 
 - [ ] 在 320、369、370、390、430 pt 内容宽度检查左右边距、标题起点和窄栏切换。
 - [ ] 默认字号 → 最大辅助字号 → 默认字号，确认无截断关键内容、残留空白、文字重叠或滚动位置异常。

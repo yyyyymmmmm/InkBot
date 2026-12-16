@@ -49,7 +49,7 @@ Stream facts: builders use ports **9910–9914** and the simulator **"HQN-m9-sha
    Nothing is ever queued to send later.
 9. No relay, plugin or real-gateway change is needed. The App Group, the `.share` App ID and its App Store profile
    already exist (§15).
-10. New stand-in gateway `scripts/fixtures/share-gateway.py`, a test-only host app `HQShareProbe` that opens the system
+10. New stand-in gateway `scripts/fixtures/share-gateway.py`, a test-only host app `InkBotShareProbe` that opens the system
     share sheet with known items, and `scripts/e2e-share.sh` (§10).
 
 ---
@@ -72,7 +72,7 @@ Every choice the reference or the owner's notes did not settle is marked **DECIS
 | DECISION D10 | **Storage names stay as build 240 wrote them**: App Group folder `Library/Application Support/Dispatch Share/`, gateway staging folder `.dispatch-attachments`, temporary folders `dispatch-share-<UUID>`. | They are storage keys nobody sees; the same names mean a roster, choice or last-sent note written by build 240 is read by the native build after the update. |
 | DECISION D11 | **JSON-RPC ids are `hq-share-<n>`** (strings). | Opaque to Hermes; the reference used `dispatch-share-<n>` (`W:…/DispatchShareKit.swift:811`). |
 | DECISION D12 | **A Nous pair is renewed by the app's own rule** (`NousTokens.needsRenewal`, `N:HermesKit/Net/SavedAccounts.swift:64-69`) and a rotated pair is written with `obtainedAt` = now. Pairs are compared by access token, refresh token and user id (`samePair`). | One rule on the phone; the app's D6 margin needs `obtainedAt`. |
-| DECISION D13 | **UI tests drive a test-only host app, `HQShareProbe`**, which presents the real system share sheet with items a test names; tests read and write the App Group folder through its simulator path. Three opt-in tests still go through Safari, Photos and Files. | Driving Apple's apps is slow and flaky on a shared Mac; the probe gives the same `NSItemProvider` hand-off deterministically, with the app in the background as in real use. |
+| DECISION D13 | **UI tests drive a test-only host app, `InkBotShareProbe`**, which presents the real system share sheet with items a test names; tests read and write the App Group folder through its simulator path. Three opt-in tests still go through Safari, Photos and Files. | Driving Apple's apps is slow and flaky on a shared Mac; the probe gives the same `NSItemProvider` hand-off deterministically, with the app in the background as in real use. |
 | DECISION D14 | **DEBUG builds only:** a file `debug.json` in the App Group folder can force a blocked state or a failure row, for screenshots of states the simulator cannot reach (needs-update, Keychain locked/unreadable, Tailscale off). Compiled out of Release. | Wording and layout of those states still need to be looked at; their logic is unit-tested. |
 | DECISION D15 | **While sending, the sheet cannot be swiped away** (`isModalInPresentation = true` on `ShareViewController`, plus `.interactiveDismissDisabled`); a sheet that goes away any other way cancels cleanly (`viewDidDisappear` → `model.abandon()`). The send runs inside `ProcessInfo.performExpiringActivity` so a share in flight survives the person leaving the host app for a few seconds. | The reference only had the SwiftUI modifier; a remote sheet honours the UIKit flag. |
 | DECISION D16 | **VoiceOver hears failures too** (`UIAccessibility.post(.announcement, failure.message)`), not only "Sent to <name>". | The failure row appears below the fold; a VoiceOver user would otherwise hear nothing. |
@@ -132,7 +132,7 @@ Every choice the reference or the owner's notes did not settle is marked **DECIS
 
 ```
 ShareKit/                       NEW · app + Share extension · every declaration `nonisolated`
-  ShareIdentity.swift           App Group id, Keychain service, read from Info.plist (HQAppGroup, HQKeychainService)
+  ShareIdentity.swift           App Group id, Keychain service, read from Info.plist (InkBotAppGroup, InkBotKeychainService)
   ShareModels.swift             ShareBot, ShareRoster, ShareSent
   ShareStore.swift              the App Group folder: roster.json, avatars/, last-sent.json, choice.json
   ShareRules.swift              ids, caps, promptText, fits, megabytes, accountKey, safeName, staging names
@@ -194,7 +194,7 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
   # Test-only host for the Share UI tests: presents the system share sheet. Never embedded, never archived.
-  HQShareProbe:
+  InkBotShareProbe:
     type: application
     platform: iOS
     sources: [TestSupport/ShareProbe]
@@ -212,7 +212,7 @@ schemes:
       targets: {HermesHQNative: all, HermesHQNotifications: [test], HermesHQShare: [test], HermesHQNativeTests: [test]}
   HermesHQNativeUI:
     build:
-      targets: {HermesHQNative: all, HermesHQShare: [test], HQShareProbe: [test], HermesHQNativeUITests: [test]}
+      targets: {HermesHQNative: all, HermesHQShare: [test], InkBotShareProbe: [test], HermesHQNativeUITests: [test]}
 ```
 
 `project-original.yml`: add `- target: HermesHQShare` under the app's dependencies and replace the comment "there is
@@ -231,8 +231,8 @@ build <UDID>`, and both `test` runs.
 | `CFBundleShortVersionString` / `CFBundleVersion` | `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)` (the App Store requires them to equal the app's) |
 | `NSAppTransportSecurity` | `NSAllowsArbitraryLoads = true` (as `N:App/Info.plist:35`; the address already passed the app's own check) |
 | `NSLocalNetworkUsageDescription` | `$(HQ_DISPLAY_NAME) connects to the Hermes gateway on your local network or Tailscale.` (as `N:App/Info.plist:38`) |
-| `HQKeychainService` | `$(HQ_KEYCHAIN_SERVICE)` |
-| `HQAppGroup` | `$(HQ_APP_GROUP)` |
+| `InkBotKeychainService` | `$(HQ_KEYCHAIN_SERVICE)` |
+| `InkBotAppGroup` | `$(HQ_APP_GROUP)` |
 | `NSExtension.NSExtensionPointIdentifier` | `com.apple.share-services` |
 | `NSExtension.NSExtensionPrincipalClass` | `ShareViewController` |
 | `NSExtensionActivationRule` | dictionary: `NSExtensionActivationSupportsText = true`, `…SupportsWebURLWithMaxCount = 1`, `…SupportsImageWithMaxCount = 10`, `…SupportsMovieWithMaxCount = 10`, `…SupportsFileWithMaxCount = 10` |
@@ -498,7 +498,7 @@ anything user-facing.
 **Acceptance.**
 1. `scripts/check-share-target.sh` passes on an original-identity simulator build.
 2. Both identities build and their unit tests compile the extension.
-3. On "HQN-m9-share", from `HQShareProbe`: a text share, a link share, a 1-photo share, a 10-photo share, a video
+3. On "HQN-m9-share", from `InkBotShareProbe`: a text share, a link share, a 1-photo share, a 10-photo share, a video
    share and a file share each show **Hermes HQ** in the system share sheet (screenshot looked at).
 4. An 11-photo share does not offer Hermes HQ.
 5. The label reads "Hermes HQ"; no string in the built `.appex` shown to a person contains "Dispatch"
@@ -610,7 +610,7 @@ build/fixtures/share-it.json --files build/fixtures/share-it-files --log build/f
    `DELETE /api/files`, `prompt.submit`. The key set of every call's params equals §6.3 exactly, and the fixture
    recorded no `4000`.
 2. Exactly one prompt reached Ivy's chat, with `queued == true`.
-3. UI test: with the app **terminated**, a share from `HQShareProbe` shows "Sent to Ivy"; afterwards the app's process
+3. UI test: with the app **terminated**, a share from `InkBotShareProbe` shows "Sent to Ivy"; afterwards the app's process
    is still not running and every request in the fixture's log during the share carries the extension's user agent
    (`HermesHQShare/…`), none the app's.
 4. Fixture test: the fixture sends an `approval.request` server request on the share's socket before answering
@@ -1187,7 +1187,7 @@ F2 and F3 both use 9913 and are never run at the same time. The stress tester ru
 Rules: check the port is free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`); stop only the process you started (its
 pid); never start anything outside 9910–9919; one sign-in attempt per test, never a loop.
 
-### 10.3 `HQShareProbe` (test-only host app)
+### 10.3 `InkBotShareProbe` (test-only host app)
 
 `TestSupport/ShareProbe/ProbeApp.swift`, about 80 lines of SwiftUI. It reads the environment variable
 `HQ_PROBE_ITEMS`, a JSON array, and shows one button **Share** (`probe.share`) that presents a
@@ -1218,7 +1218,7 @@ bytes), `note.txt`, `p01.jpg` … `p12.jpg` (small photos with GPS), `big.bin` (
 2. makes the media, starts F1 (and F4 on `${HQN_SHARE_PORT_B:-9914}`), waits for the credentials files;
 3. `xcodegen generate -q`, then `xcodebuild build-for-testing` on scheme `HermesHQNativeUI`, destination the given
    simulator, derived data `${HQN_DD:-build/dd}`;
-4. `scripts/check-share-target.sh` on the built app; `xcrun simctl install` the app and `HQShareProbe.app` on that
+4. `scripts/check-share-target.sh` on the built app; `xcrun simctl install` the app and `InkBotShareProbe.app` on that
    simulator; reads the group folder with
    `xcrun simctl get_app_container <UDID> com.charlesmcdowell.dispatch group.com.charlesmcdowell.dispatch`;
 5. `xcodebuild test-without-building -only-testing:HermesHQNativeUITests/ShareEndToEndTests` with
@@ -1283,7 +1283,7 @@ most. Covers §7.3 checks 1, 2, 4, 5, 6; §7.4 checks 3–5; §7.7 check 2; §7.
 | `testS14_NousAccountShares` (needs `HQN_SHARE_NOUS=1`) | §7.9 checks 6–7 |
 | `testH1_LinkFromSafari`, `testH2_PhotoFromPhotos`, `testH3_FileFromFiles` (need `HQN_SHARE_REAL_HOSTS=1`) | the real apps' hand-off shapes, ported from `W:ios/App/AppUITests/ShareUITests.swift:91-178` |
 
-Every test starts from a clean phone (`-HQDebugResetAccounts YES`) and signs in through the form once. A failed UI
+Every test starts from a clean phone (`-InkBotDebugResetAccounts YES`) and signs in through the form once. A failed UI
 test is rerun once before it is called a failure; no assertion is loosened to make it pass. A row is recorded "done"
 only when its checks passed and the screenshots were looked at.
 

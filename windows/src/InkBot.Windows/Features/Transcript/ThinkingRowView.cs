@@ -27,7 +27,7 @@ namespace InkBot.Features.Transcript;
 /// and timer; Windows has no chat-background picture yet (`BackdropShows`), so the pill is placed but never shown.
 /// [WIN-THINKING-TEXT-STYLE] The words and the timer are the Mac's `style.notice` (Hermes.Core ChatStyle): 12.705 in the
 /// Desktop Look, 11.55 in the iOS look at UI Scale 100 %, regular, in the window's typeface (a skin's in the Desktop
-/// Look); the timer in the same size with steady-width digits (`HQFont.monoDigitFace`), plain digits under a skin's
+/// Look); the timer in the same size with steady-width digits (`InkBotFont.monoDigitFace`), plain digits under a skin's
 /// typeface as the Mac. The row lays out on the Mac's line (`style.notice.lineHeight`), which follows Windows' text size
 /// as the Mac's follows Dynamic Type; WinUI grows the words by the text size itself. Like a UILabel, each line of words
 /// is centred in that line box.
@@ -241,7 +241,7 @@ internal sealed class ThinkingRowView
     private void Paint()
     {
         var pill = BackdropShows;
-        _capsule.Background = pill ? null : ThemeBrushes.Get("HQBotBubbleBrush");
+        _capsule.Background = pill ? null : ThemeBrushes.Get("InkBotBotBubbleBrush");
         var dot = ThemeBrushes.Get(pill ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
         foreach (var d in _dots.Children) ((Microsoft.UI.Xaml.Shapes.Ellipse)d).Fill = dot;
         _words.Foreground = ThemeBrushes.Get(pill ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
@@ -385,7 +385,7 @@ internal sealed class ThinkingRowView
         Shimmer(wordsWidth, natural, WaitingShimmer.Band(zeroWidth));   // over the words' own line
     }
 
-    /// The timer fades in over the Mac's `HQMotion.move` (0.3 s); only called while Windows lets things animate.
+    /// The timer fades in over the Mac's `InkBotMotion.move` (0.3 s); only called while Windows lets things animate.
     private static void Fade(UIElement element)
     {
         var fade = new DoubleAnimation { From = 0, To = 1, Duration = new Duration(TimeSpan.FromSeconds(0.3)) };

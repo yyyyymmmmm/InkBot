@@ -8,7 +8,7 @@ namespace Hermes.Core.Tests;
 /// [WIN-LINK-CHIP-SCALE] A link chip's size under UI Scale and the text size, as the Mac's
 /// (App/Chat/Cells/LinkChipView.swift at 93f984bb1): `iconSize` 18 on the Mac, `padH` 12, `padV` 10,
 /// `height(style:)` = padV + body line + 2 + time line + padV (the chat style's line heights, which grow with the text
-/// size), `width(maxText:)` = min(maxText, 300 × HQFont.glyphScale) (glyphScale is 1 on the Mac: its width and icon stay
+/// size), `width(maxText:)` = min(maxText, 300 × InkBotFont.glyphScale) (glyphScale is 1 on the Mac: its width and icon stay
 /// put while its words grow), the host cut in the middle (`.byTruncatingMiddle`), the title at its tail.
 ///
 /// On Windows UI Scale is one ScaleTransform over the window (ThemeService.ApplyScale), so the chip's layout numbers are

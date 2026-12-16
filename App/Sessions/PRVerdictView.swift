@@ -14,18 +14,18 @@ struct PRVerdictMark: View {
         switch verdict {
         case .passed:
             Image(systemName: "checkmark")
-                .font(Font.hq(.caption2, weight: .semibold))
+                .font(Font.inkBot(.caption2, weight: .semibold))
                 .foregroundStyle(ink)
         case .failing:
             Image(systemName: "xmark")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(Color.hqRed)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotRed)
         case .running:
             ZStack {
                 Circle().stroke(ink.opacity(0.32), lineWidth: dp(1.5))
                 Circle().trim(from: 0, to: 0.25).stroke(ink, style: StrokeStyle(lineWidth: dp(1.5), lineCap: .round))
             }
-            .frame(width: HQFont.scaled(8), height: HQFont.scaled(8))
+            .frame(width: InkBotFont.scaled(8), height: InkBotFont.scaled(8))
             .padding(.trailing, dp(2))   // a symbol brings its own side bearing; the ring has none and sat against the words
         case .size:
             EmptyView()
@@ -43,9 +43,9 @@ struct PRVerdictView: View {
             PRVerdictMark(verdict: verdict, ink: ink)
             if let words = verdict.words {
                 Text(verbatim: words)
-                    .font(Font.hq(.caption))
+                    .font(Font.inkBot(.caption))
                     .monospacedDigit()
-                    .foregroundStyle(isFailing ? Color.hqRed : ink)
+                    .foregroundStyle(isFailing ? Color.inkBotRed : ink)
             }
         }
         .lineLimit(1)

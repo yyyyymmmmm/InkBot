@@ -19,13 +19,13 @@ for look in $LOOKS; do
   flag=$([[ $look == on ]] && echo YES || echo NO)
   for mode in $MODES; do
     for page in $PAGES; do
-      if [[ $page == list ]]; then stops=($SCROLLS); item=(); else stops=(0); item=(-HQDebugTourItem $page); fi
+      if [[ $page == list ]]; then stops=($SCROLLS); item=(); else stops=(0); item=(-InkBotDebugTourItem $page); fi
       for y in $stops; do
-        scroll=(); [[ $y != 0 ]] && scroll=(-HQDebugTourScroll $y)
+        scroll=(); [[ $y != 0 ]] && scroll=(-InkBotDebugTourScroll $y)
         HQN_SHOT_WAIT=${HQN_SHOT_WAIT:-8} scripts/desktoplook-shots.sh $U $OUT/$page-$y-look$look-$mode.png $CRED -- \
-          -HQDebugResetAccounts YES -HQDebugResetTheme YES -HQDebugDesktopLook $flag \
-          -HQDebugAppearance $mode -hqn.appearance $mode -HQDebugTour connectors $item $scroll -HQDebugNoSwipePeek YES \
-          -HQDebugTalkIntroSeen YES ${=HQN_TOUR_EXTRA} >/dev/null
+          -InkBotDebugResetAccounts YES -InkBotDebugResetTheme YES -InkBotDebugDesktopLook $flag \
+          -InkBotDebugAppearance $mode -hqn.appearance $mode -InkBotDebugTour connectors $item $scroll -InkBotDebugNoSwipePeek YES \
+          -InkBotDebugTalkIntroSeen YES ${=HQN_TOUR_EXTRA} >/dev/null
         echo "$OUT/$page-$y-look$look-$mode.png"
       done
     done

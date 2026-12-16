@@ -265,7 +265,7 @@ public static class BriefsFeature
                 {
                     Glyph = "\uE711",
                     FontSize = 10,
-                    Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+                    Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
                 },
             };
             AutomationProperties.SetName(dismissBtn, "Dismiss since you were here summary");
@@ -283,8 +283,8 @@ public static class BriefsFeature
             {
                 CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(6, 4, 6, 4),
-                Background = ThemeBrushes.Get("HQSoftCardBrush"),
-                BorderBrush = ThemeBrushes.Get("HQSoftCardStrokeBrush"),
+                Background = ThemeBrushes.Get("InkBotSoftCardBrush"),
+                BorderBrush = ThemeBrushes.Get("InkBotSoftCardStrokeBrush"),
                 BorderThickness = new Thickness(1),
                 Child = grid,
             };
@@ -360,7 +360,7 @@ public static class BriefsFeature
             {
                 Text = divider.Label,
                 FontSize = 12,
-                Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+                Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
             },
         };
         AutomationProperties.SetAutomationId(button, "chat.presence.divider");
@@ -413,7 +413,7 @@ public static class BriefsFeature
             {
                 Text = archive.Label,
                 FontSize = 12,
-                Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+                Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
             },
         };
         AutomationProperties.SetAutomationId(toggle, "chat.archive.divider");
@@ -429,7 +429,7 @@ public static class BriefsFeature
             {
                 Glyph = "\uE711",
                 FontSize = 10,
-                Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+                Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
             },
         };
         var client = AppState.Client;
@@ -466,7 +466,7 @@ public static class BriefsFeature
             {
                 Text = chip.Label,
                 FontSize = 12,
-                Foreground = ThemeBrushes.Get("HQLabel2Brush"),
+                Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
             },
         };
         AutomationProperties.SetAutomationId(button, $"chat.fold.{chip.RunKey}");

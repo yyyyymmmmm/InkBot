@@ -74,24 +74,24 @@ nonisolated enum GuideText {
             case .bold(let s):
                 var run = AttributedString(s)
                 run.inlinePresentationIntent = .stronglyEmphasized
-                run.foregroundColor = Color(uiColor: HQPalette.label)
+                run.foregroundColor = Color(uiColor: InkBotPalette.label)
                 result += run
             case .key(let s):
                 var run = AttributedString("\u{200A}" + s.replacingOccurrences(of: " ", with: "\u{00A0}") + "\u{200A}")
                 run.inlinePresentationIntent = .stronglyEmphasized
-                run.foregroundColor = Color(uiColor: HQPalette.label)
-                run.backgroundColor = Color(uiColor: HQPalette.fill3)
+                run.foregroundColor = Color(uiColor: InkBotPalette.label)
+                run.backgroundColor = Color(uiColor: InkBotPalette.fill3)
                 result += run
             case .code(let s):
                 var run = AttributedString(s.replacingOccurrences(of: " ", with: "\u{00A0}"))
                 run.inlinePresentationIntent = .code
-                run.foregroundColor = Color(uiColor: HQPalette.label)
-                run.backgroundColor = Color(uiColor: HQPalette.fill3)
+                run.foregroundColor = Color(uiColor: InkBotPalette.label)
+                run.backgroundColor = Color(uiColor: InkBotPalette.fill3)
                 result += run
             case .link(let s, let address):
                 var run = AttributedString(s)
                 run.link = URL(string: address)
-                run.foregroundColor = Color(uiColor: HQPalette.tint)
+                run.foregroundColor = Color(uiColor: InkBotPalette.tint)
                 result += run
             }
         }
@@ -103,10 +103,10 @@ nonisolated enum GuideText {
 struct GuideParagraph: View {
     let markup: String
     var font: Font = .body
-    var color: Color = .hqLabel2
+    var color: Color = .inkBotLabel2
     var open: ((String) -> Void)?
 
-    init(_ markup: String, font: Font = .body, color: Color = .hqLabel2, open: ((String) -> Void)? = nil) {
+    init(_ markup: String, font: Font = .body, color: Color = .inkBotLabel2, open: ((String) -> Void)? = nil) {
         self.markup = markup; self.font = font; self.color = color; self.open = open
     }
 
@@ -114,7 +114,7 @@ struct GuideParagraph: View {
         let text = Text(GuideText.attributed(markup))
             .font(font)
             .foregroundStyle(color)
-            .tint(Color.hqTint)
+            .tint(Color.inkBotTint)
             .lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -187,16 +187,16 @@ struct GuidePage<Content: View, Footer: View>: View {
         FirstRunScroll {
             VStack(alignment: .leading, spacing: dp(20)) {
                 Text(heading)
-                    .font(Font.hq(.title, weight: .hqBold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title, weight: .inkBotBold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier(id)
                 content
                 if !error.isEmpty {
                     Label { Text(error) } icon: { Image(systemName: "exclamationmark.circle.fill") }
-                        .font(Font.hq(.callout))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.callout))
+                        .foregroundStyle(Color.inkBotRed)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier(id + ".error")
@@ -210,7 +210,7 @@ struct GuidePage<Content: View, Footer: View>: View {
             .padding(.horizontal, dp(24))
             .firstRunVerticalPadding(top: 8, bottom: 32, centred: layout?.centred == true)
             .frame(maxWidth: .infinity)
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: error)
+            .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: error)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if pinsFooter {
@@ -219,10 +219,10 @@ struct GuidePage<Content: View, Footer: View>: View {
                     .padding(.horizontal, dp(24))
                     .padding(.vertical, dp(12))
                     .frame(maxWidth: .infinity)
-                    .background(Color.hqPage.ignoresSafeArea(edges: .bottom))
+                    .background(Color.inkBotPage.ignoresSafeArea(edges: .bottom))
             }
         }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
     }
 }
 
@@ -242,7 +242,7 @@ struct GuideSteps: View {
         VStack(alignment: .leading, spacing: dp(20)) {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 GuideStepRow(number: index + 1, badge: badge) {
-                    GuideParagraph(step, color: .hqLabel).accessibilityHidden(true)
+                    GuideParagraph(step, color: .inkBotLabel).accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(index + 1). \(GuideText.spoken(step))")
@@ -260,10 +260,10 @@ struct GuideStepRow<Content: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
             Text("\(number)")
-                .font(Font.hq(.subheadline, weight: .hqBold))
-                .foregroundStyle(Color.hqOnTintFill)   // [paper-ink]
+                .font(Font.inkBot(.subheadline, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotOnTintFill)   // [paper-ink]
                 .frame(width: badge, height: badge)
-                .background(Circle().fill(Color.hqTintFill))
+                .background(Circle().fill(Color.inkBotTintFill))
                 .accessibilityHidden(true)
             content
         }
@@ -278,14 +278,14 @@ struct GuideCard<Content: View>: View {
             .padding(.vertical, dp(14))
             .padding(.horizontal, dp(16))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: HQShape.radius(14, .card), style: .continuous).fill(Color(uiColor: HQPalette.groupedCard)))
+            .background(RoundedRectangle(cornerRadius: InkBotShape.radius(14, .card), style: .continuous).fill(Color(uiColor: InkBotPalette.groupedCard)))
     }
 }
 
 struct GuideNote: View {
     let text: String
     var body: some View {
-        GuideCard { GuideParagraph(text, font: .subheadline, color: .hqLabel) }
+        GuideCard { GuideParagraph(text, font: .subheadline, color: .inkBotLabel) }
     }
 }
 
@@ -296,14 +296,14 @@ struct GuideBlock: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hqSystem(.footnote, design: .monospaced))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBotSystem(.footnote, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel)
             .lineSpacing(3)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(dp(12))
-            .background(RoundedRectangle(cornerRadius: HQShape.radius(10, .control), style: .continuous).fill(Color(uiColor: HQPalette.fill3)))
+            .background(RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous).fill(Color(uiColor: InkBotPalette.fill3)))
             .accessibilityIdentifier(id ?? "")
     }
 }
@@ -316,8 +316,8 @@ struct GuideStatusLine: View {
     var body: some View {
         if !text.isEmpty {
             Text(text)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier(id)
@@ -337,17 +337,17 @@ struct GuideDisclosure<Content: View>: View {
         VStack(alignment: .leading, spacing: dp(12)) {
             Button {
                 Haptics.play(.selection)   // a fold, as folds elsewhere
-                HQMotion.withAnimation(.smooth(duration: HQMotion.pane)) { open.toggle() }
+                InkBotMotion.withAnimation(.smooth(duration: InkBotMotion.pane)) { open.toggle() }
             } label: {
                 HStack(spacing: dp(8)) {
-                    Text(title).font(Font.hq(.body)).multilineTextAlignment(.leading)
+                    Text(title).font(Font.inkBot(.body)).multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(Font.hq(.footnote, weight: .semibold))
+                        .font(Font.inkBot(.footnote, weight: .semibold))
                         .rotationEffect(.degrees(open ? 90 : 0))
                         .accessibilityHidden(true)
                 }
-                .foregroundStyle(Color.hqTint)
+                .foregroundStyle(Color.inkBotTint)
                 .frame(minHeight: dp(44))
                 .contentShape(Rectangle())
             }
@@ -381,7 +381,7 @@ struct CommandCard<Extra: View>: View {
             GuideStatusLine(text: feedback.status, id: id + ".status")
             extra
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: feedback.status)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: feedback.status)
     }
 
     @ViewBuilder private var buttons: some View {
@@ -415,14 +415,14 @@ struct GuideTintedButton: View {
             // ViewThatFits still measures them on one line, so they sit side by side only when both fit unwrapped.
             // There the label is at least 44 pt tall too; the default sizes keep 30, so no setup screen moves.
             Text(title)
-                .font(Font.hq(.body, weight: .medium))
+                .font(Font.inkBot(.body, weight: .medium))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: fill ? .infinity : nil, minHeight: typeSize.isAccessibilitySize ? dp(44) : dp(30))
                 .padding(.horizontal, dp(4))
         }
-        .hqGlassButtonStyle()
-        .tint(Color.hqTint)
+        .inkBotGlassButtonStyle()
+        .tint(Color.inkBotTint)
         .accessibilityIdentifier(id)
     }
 }
@@ -437,18 +437,18 @@ struct GuideActionButton: View {
 
     var body: some View {
         let button = Button(action: action) {
-            Text(title).font(Font.hq(.headline)).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: height)
+            Text(title).font(Font.inkBot(.headline)).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: height)
         }
         .controlSize(.large)
         .accessibilityIdentifier(id)
         if prominent {
-            button.hqGlassProminentButtonStyle().tint(Color.hqTint)
+            button.inkBotGlassProminentButtonStyle().tint(Color.inkBotTint)
         } else if DeviceWord.isMac {
             // [macpass-settings2] The Mac's plain push button, as the prominent one above is its default push button:
             // iOS's glass capsule stood 48 pt tall under a 32 pt Get Started, and sat 14 pt off the bottom at 600 pt.
-            button.hqBorderedButtonStyle()
+            button.inkBotBorderedButtonStyle()
         } else {
-            button.hqGlassButtonStyle()
+            button.inkBotGlassButtonStyle()
         }
     }
 }
@@ -467,8 +467,8 @@ struct GuideTailnetToggle: View {
         GuideCard {
             layout {
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(OnboardingCopy.Tailnet.toggleTitle).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
-                    Text(OnboardingCopy.Tailnet.toggleText).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text(OnboardingCopy.Tailnet.toggleTitle).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
+                    Text(OnboardingCopy.Tailnet.toggleText).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -499,13 +499,13 @@ struct GuideChoiceRow: View {
         Button(action: action) {
             HStack(spacing: dp(14)) {
                 Image(systemName: symbol)
-                    .font(Font.hq(.title2))
-                    .foregroundStyle(Color.hqTint)
+                    .font(Font.inkBot(.title2))
+                    .foregroundStyle(Color.inkBotTint)
                     .frame(width: min(icon, 58))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(title).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
-                    Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text(title).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
+                    Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -517,7 +517,7 @@ struct GuideChoiceRow: View {
             .frame(maxWidth: .infinity, minHeight: dp(76), alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle(rest: Color(uiColor: HQPalette.groupedCard), pressedFill: Color(uiColor: HQPalette.cellPressed), radius: HQShape.radius(14, .card)))
+        .buttonStyle(InkBotPressStyle(rest: Color(uiColor: InkBotPalette.groupedCard), pressedFill: Color(uiColor: InkBotPalette.cellPressed), radius: InkBotShape.radius(14, .card)))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A bot's head with its status badge (bottom-right, 2 pt outside, ringed in the page colour; spec 06 §6.1).
 struct BotAvatar: View {
-    @Environment(\.hqBadgeRing) private var ring
+    @Environment(\.inkBotBadgeRing) private var ring
     var bot: Bot
     var size: CGFloat
     /// [all-gateways] Optional gateway account id scoping photo & mood lookups when rendering bots from multiple gateways.
@@ -43,7 +43,7 @@ struct BotAvatar: View {
                         .frame(width: Self.badgeSize(size), height: Self.badgeSize(size))
                         // [mac-polish-1209] On the Mac the ring is cut out of the face (`BadgeCutout`), not painted:
                         // this read the outer `ring`, so the spinner kept a page-coloured disc on a chosen row.
-                        .background(Circle().fill(DeviceWord.isMac ? Color.clear : (ring ?? Color.hqPage)).padding(-dp(2)))
+                        .background(Circle().fill(DeviceWord.isMac ? Color.clear : (ring ?? Color.inkBotPage)).padding(-dp(2)))
                         .offset(x: dp(2), y: 2)
                         .accessibilityHidden(true)
                 } else if status == .needsInput {
@@ -60,7 +60,7 @@ struct BotAvatar: View {
                     }
                 }
             }
-            .environment(\.hqBadgeRing, DeviceWord.isMac ? Color.clear : ring)   // [mac-polish-1209] cut out, not painted
+            .environment(\.inkBotBadgeRing, DeviceWord.isMac ? Color.clear : ring)   // [mac-polish-1209] cut out, not painted
     }
 
     /// [mac-polish-1209] Where the overlay's badge sits (as the branches above choose it), for `BadgeCutout`.
@@ -88,12 +88,12 @@ struct BotAvatar: View {
 /// page and black on a light one, with the other badges' 2 pt page-colour ring. Rows and tiles draw their own mark instead.
 struct PresenceDot: View {
     var height: CGFloat
-    @Environment(\.hqBadgeRing) private var ring
+    @Environment(\.inkBotBadgeRing) private var ring
     var body: some View {
         Circle()
-            .fill(Color.hqLabel)
+            .fill(Color.inkBotLabel)
             .frame(width: height, height: height)
-            .background(Circle().fill(ring ?? Color.hqPage).padding(-dp(2)))
+            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
             .accessibilityHidden(true)
     }
 }
@@ -101,12 +101,12 @@ struct PresenceDot: View {
 /// Waiting for the person (an approval, a question): an orange dot with the other badges' 2 pt page-colour ring.
 struct WaitingBadge: View {
     var height: CGFloat
-    @Environment(\.hqBadgeRing) private var ring
+    @Environment(\.inkBotBadgeRing) private var ring
     var body: some View {
         Circle()
-            .fill(Color.hqOrange)
+            .fill(Color.inkBotOrange)
             .frame(width: height, height: height)
-            .background(Circle().fill(ring ?? Color.hqPage).padding(-dp(2)))
+            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
             .accessibilityHidden(true)
     }
 }
@@ -117,7 +117,7 @@ struct WaitingBadge: View {
 /// pulses them, `bot-avatar.css:17`). Still under Reduce Motion: typing dots aren't decoration.
 struct WorkingBadge: View {
     var height: CGFloat
-    @Environment(\.hqBadgeRing) private var ring
+    @Environment(\.inkBotBadgeRing) private var ring
     var body: some View {
         let dot = max(2, (height * 0.15).rounded())
         let gap = max(1, (height * 0.1).rounded())
@@ -125,18 +125,18 @@ struct WorkingBadge: View {
         // UIViewRepresentable exports a zero firstTextBaseline, which pushes trailing HStacks down inside baseline-
         // aligned rows such as SessionTitleLine.
         Circle()
-            .fill(Color.hqTintFill)
+            .fill(Color.inkBotTintFill)
             .frame(width: height, height: height)
             .overlay {
-                if HQMotion.reduced {
+                if InkBotMotion.reduced {
                     HStack(spacing: gap) {
-                        ForEach(0..<3, id: \.self) { _ in Circle().fill(Color.hqOnTintFill).frame(width: dot, height: dot) }
+                        ForEach(0..<3, id: \.self) { _ in Circle().fill(Color.inkBotOnTintFill).frame(width: dot, height: dot) }
                     }
                 } else {
                     WorkingBadgeDotsView(dot: dot, gap: gap)
                 }
             }
-            .background(Circle().fill(ring ?? Color.hqPage).padding(-dp(2)))
+            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
             .accessibilityHidden(true)
     }
 
@@ -200,7 +200,7 @@ private struct WorkingBadgeDotsView: UIViewRepresentable {
         }
 
         private func applyColor() {
-            let color = HQPalette.onTintFill.resolvedColor(with: traitCollection).cgColor
+            let color = InkBotPalette.onTintFill.resolvedColor(with: traitCollection).cgColor
             for d in dotLayers { d.backgroundColor = color }
         }
 
@@ -225,7 +225,7 @@ private struct WorkingBadgeDotsView: UIViewRepresentable {
         }
 
         private func syncAnimation() {
-            guard window != nil, !HQMotion.reduced, AppVisibility.shared.isVisible else {
+            guard window != nil, !InkBotMotion.reduced, AppVisibility.shared.isVisible else {
                 for d in dotLayers { d.removeAnimation(forKey: "wave") }
                 return
             }
@@ -234,14 +234,14 @@ private struct WorkingBadgeDotsView: UIViewRepresentable {
             let ease = CAMediaTimingFunction(name: .easeInEaseOut)
             for (i, d) in dotLayers.enumerated() {
                 guard d.animation(forKey: "wave") == nil else { continue }
-                let anim = CAKeyframeAnimation(keyPath: "opacity")   // motion-ok: skipped when HQMotion.reduced
+                let anim = CAKeyframeAnimation(keyPath: "opacity")   // motion-ok: skipped when InkBotMotion.reduced
                 anim.values = [0.3, 1.0, 0.3, 0.3]
                 anim.keyTimes = [0.0, 0.25, 0.5, 1.0]
                 anim.timingFunctions = [ease, ease, CAMediaTimingFunction(name: .linear)]
                 anim.duration = 1.2
                 anim.repeatCount = .infinity
                 anim.beginTime = now - cycle + Double(i) * 0.2
-                anim.preferredFrameRateRange = HQMotion.pulseFrameRate
+                anim.preferredFrameRateRange = InkBotMotion.pulseFrameRate
                 d.add(anim, forKey: "wave")
             }
         }
@@ -251,14 +251,14 @@ private struct WorkingBadgeDotsView: UIViewRepresentable {
 /// [botslist] A standing problem on a pinned tile: an orange circle with the working badge's 2 pt page-colour ring.
 struct AttentionBadge: View {
     var height: CGFloat
-    @Environment(\.hqBadgeRing) private var ring
+    @Environment(\.inkBotBadgeRing) private var ring
     var body: some View {
         Image(systemName: "exclamationmark")
-            .font(Font.hqSystem(size: height * 0.55, weight: .heavy))
+            .font(Font.inkBotSystem(size: height * 0.55, weight: .heavy))
             .foregroundStyle(.white)
             .frame(width: height, height: height)
-            .background(Circle().fill(Color.hqOrange))
-            .background(Circle().fill(ring ?? Color.hqPage).padding(-dp(2)))
+            .background(Circle().fill(Color.inkBotOrange))
+            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
             .accessibilityHidden(true)
     }
 }
@@ -267,14 +267,14 @@ struct AttentionBadge: View {
 /// (R:src/ui-kit/bot-avatar.tsx:14-29; spec 3x-presence §4.2).
 struct ComputerBadge: View {
     var height: CGFloat
-    @Environment(\.hqBadgeRing) private var ring
+    @Environment(\.inkBotBadgeRing) private var ring
     var body: some View {
         Image(systemName: "display")
-            .font(Font.hqSystem(size: height * 0.5, weight: .bold))
-            .foregroundStyle(Color.hqOnTintFill)   // [paper-ink] the tint's own ink: white on blue, dark on Paper's ivory
+            .font(Font.inkBotSystem(size: height * 0.5, weight: .bold))
+            .foregroundStyle(Color.inkBotOnTintFill)   // [paper-ink] the tint's own ink: white on blue, dark on Paper's ivory
             .frame(width: height, height: height)
-            .background(Circle().fill(Color.hqTintFill))
-            .background(Circle().fill(ring ?? Color.hqPage).padding(-dp(2)))
+            .background(Circle().fill(Color.inkBotTintFill))
+            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
             .accessibilityHidden(true)
     }
 }
@@ -318,7 +318,7 @@ extension EnvironmentValues {
     /// What a face's badges (the unread dot, working dots, attention, computer) are ringed in: the page by default
     /// (nil). [mac] Mac polish #55: the Mac's sidebar gives its panel's, where a page-white ring showed on the iOS look's
     /// grey panel as a halo round every unread dot.
-    var hqBadgeRing: Color? {
+    var inkBotBadgeRing: Color? {
         get { self[BadgeRingKey.self] }
         set { self[BadgeRingKey.self] = newValue }
     }
@@ -397,10 +397,10 @@ struct BotRowView: View {
     @ViewBuilder private var currentBadge: some View {
         if isCurrent {
             Text(String(localized: "Current"))
-                .font(Font.hq(phoneRow ? .caption : .caption2, weight: .medium))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(phoneRow ? .caption : .caption2, weight: .medium))
+                .foregroundStyle(Color.inkBotTintText)
                 .padding(.horizontal, phoneRow ? 7 : dp(6)).padding(.vertical, dp(2))
-                .background(Color.hqTint.opacity(0.10), in: RoundedRectangle(cornerRadius: phoneRow ? 6 : 20, style: .continuous))
+                .background(Color.inkBotTint.opacity(0.10), in: RoundedRectangle(cornerRadius: phoneRow ? 6 : 20, style: .continuous))
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -409,14 +409,14 @@ struct BotRowView: View {
     /// Preserve both ends of long names. Keep the gateway separate so a long name cannot push it off screen.
     @ViewBuilder private func identity(_ style: Font.TextStyle) -> some View {
         let name = Text(bot.name)
-            .font(Font.hq(style, weight: nameWeight))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(style, weight: nameWeight))
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(large ? nil : 1)
             .truncationMode(.middle)
         if let gatewayTag, !gatewayTag.isEmpty {
             let gateway = Text(gatewayTag)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(large ? nil : 1)
                 .truncationMode(.middle)
             if large {
@@ -424,9 +424,9 @@ struct BotRowView: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: dp(4)) {
                     name
-                    Text("·").foregroundStyle(Color.hqLabel2)
+                    Text("·").foregroundStyle(Color.inkBotLabel2)
                     // Both labels can yield space in a narrow pane, even at the largest Mac UI scale.
-                    gateway.frame(maxWidth: HQFont.scaled(96), alignment: .leading)
+                    gateway.frame(maxWidth: InkBotFont.scaled(96), alignment: .leading)
                 }
             }
         } else {
@@ -447,27 +447,27 @@ struct BotRowView: View {
                             identity(DesktopRows.titleStyle)
                             currentBadge
                             if bot.hidden {
-                                Image(systemName: "eye.slash").font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                                Image(systemName: "eye.slash").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                         Spacer(minLength: 0)
                         Text(time)
-                            .font(Font.hq(.caption2))
+                            .font(Font.inkBot(.caption2))
                             .monospacedDigit()
-                            .foregroundStyle(BotList.showsUnread(bot) ? Color.hqTintText : Color.hqLabel2)
+                            .foregroundStyle(BotList.showsUnread(bot) ? Color.inkBotTintText : Color.inkBotLabel2)
                             .lineLimit(1)
                             .fixedSize()
                     }
                     let line = BotList.secondLine(bot)
                     HStack(alignment: .center, spacing: dp(6)) {
                         previewText(line, in: DesktopRows.previewStyle)
-                            .font(Font.hq(DesktopRows.previewStyle))
-                            .foregroundStyle(line.tone == .tint ? Color.hqTintText : line.tone == .attention ? Color.hqOrange : Color.hqLabel2)
+                            .font(Font.inkBot(DesktopRows.previewStyle))
+                            .foregroundStyle(line.tone == .tint ? Color.inkBotTintText : line.tone == .attention ? Color.inkBotOrange : Color.inkBotLabel2)
                             .lineLimit(bot.step != nil && BotList.rowStatus(bot) == .working ? 1 : DesktopRows.previewLines)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if muted { Image(systemName: "bell.slash.fill").font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2).accessibilityHidden(true) }
-                        if bot.pinned { Image(systemName: "pin.fill").font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2) }
-                        if BotList.showsUnread(bot) { Circle().fill(muted ? Color.hqLabel3 : Color.hqTint).frame(width: dp(8), height: dp(8)) }
+                        if muted { Image(systemName: "bell.slash.fill").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true) }
+                        if bot.pinned { Image(systemName: "pin.fill").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2) }
+                        if BotList.showsUnread(bot) { Circle().fill(muted ? Color.inkBotLabel3 : Color.inkBotTint).frame(width: dp(8), height: dp(8)) }
                     }
                 }
             }
@@ -516,14 +516,14 @@ struct BotRowView: View {
                             .buttonStyle(.plain)
                         } else { phoneActivity }
                     }
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .lineLimit(1)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: true, vertical: false)
                     .padding(.leading, 4)
                 }
             }
-            .padding(.vertical, phoneRow ? HQSpace.s8 : BotRowMetrics.padV)
+            .padding(.vertical, phoneRow ? InkBotSpace.s8 : BotRowMetrics.padV)
             .inkBotColumn(fallback: BotRowMetrics.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -557,20 +557,20 @@ struct BotRowView: View {
 
     private var activity: (label: String, symbol: String, color: Color)? {
         if bot.needsInput == nil && bot.attention == nil, let chat = actions.activeChat {
-            if chat.status == .needsInput { return (String(localized: "Needs attention"), "circle.fill", .hqOrange) }
-            return (String(localized: "Working"), "ellipsis", .hqTint)
+            if chat.status == .needsInput { return (String(localized: "Needs attention"), "circle.fill", .inkBotOrange) }
+            return (String(localized: "Working"), "ellipsis", .inkBotTint)
         }
         switch BotList.rowStatus(bot) {
-        case .attention: return (String(localized: "Needs attention"), "exclamationmark.circle", .hqOrange)
+        case .attention: return (String(localized: "Needs attention"), "exclamationmark.circle", .inkBotOrange)
         case .needsInput:
             let text = switch bot.needsInput {
             case .approval: String(localized: "Awaiting confirmation")
             case .reply: String(localized: "Awaiting reply")
             default: String(localized: "Needs attention")
             }
-            return (text, "circle.fill", .hqOrange)
-        case .waking: return (String(localized: "Waking up…"), "ellipsis", .hqTint)
-        case .working, .browser, .computer: return (String(localized: "Working"), "ellipsis", .hqTint)
+            return (text, "circle.fill", .inkBotOrange)
+        case .waking: return (String(localized: "Waking up…"), "ellipsis", .inkBotTint)
+        case .working, .browser, .computer: return (String(localized: "Working"), "ellipsis", .inkBotTint)
         case .idle:
             guard let gatewayState, !gatewayState.isEmpty else { return nil }
             let label = switch gatewayState {
@@ -580,7 +580,7 @@ struct BotRowView: View {
             case "Signed Out": String(localized: "Signed Out")
             default: gatewayState
             }
-            return (label, label == String(localized: "Sleeping") ? "moon" : "network", .hqLabel2)
+            return (label, label == String(localized: "Sleeping") ? "moon" : "network", .inkBotLabel2)
         }
     }
 
@@ -588,11 +588,11 @@ struct BotRowView: View {
         if let activity {
             HStack(spacing: dp(4)) {
                 Image(systemName: activity.symbol)
-                    .font(Font.hqSystem(size: activity.symbol == "circle.fill" ? 7 : 14))
+                    .font(Font.inkBotSystem(size: activity.symbol == "circle.fill" ? 7 : 14))
                 Text(activity.label)
-                    .font(Font.hq(.caption, weight: .medium))
+                    .font(Font.inkBot(.caption, weight: .medium))
             }
-            .foregroundStyle(activity.color == Color.hqTint ? Color.hqTintText : activity.color)
+            .foregroundStyle(activity.color == Color.inkBotTint ? Color.inkBotTintText : activity.color)
             .padding(.horizontal, dp(8))
             .padding(.vertical, dp(4))
             .background(activity.color.opacity(0.10), in: Capsule())
@@ -608,8 +608,8 @@ struct BotRowView: View {
                 if !phoneRow { currentBadge }
                 if bot.hidden {
                     Image(systemName: "eye.slash")
-                        .font(Font.hqSystem(size: min(glyph, 26)))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotSystem(size: min(glyph, 26)))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             }
             Spacer(minLength: 0)
@@ -619,23 +619,23 @@ struct BotRowView: View {
 
     private var timeText: some View {
         Text(time)
-            .font(Font.hq(phoneRow ? .footnote : .caption))
+            .font(Font.inkBot(phoneRow ? .footnote : .caption))
             .monospacedDigit()
-            .foregroundStyle(BotList.showsUnread(bot) ? Color.hqTintText : (DeviceWord.isMac ? Color.hqLabel3 : Color.hqLabel2))
+            .foregroundStyle(BotList.showsUnread(bot) ? Color.inkBotTintText : (DeviceWord.isMac ? Color.inkBotLabel3 : Color.inkBotLabel2))
             .lineLimit(1)
             .fixedSize()
     }
 
     /// The preview with its lead ("Draft:", "From Inbox:") in the label colour (spec 02 §6.4 item 4; verify round 3).
-    /// `style`: the style the line is set in (its lead is that font at a weight, `Text.hqWeight`).
+    /// `style`: the style the line is set in (its lead is that font at a weight, `Text.inkBotWeight`).
     private func previewText(_ line: (text: String, tone: BotList.Tone), in style: Font.TextStyle) -> Text {
         guard BotList.rowStatus(bot) == .idle, let prefix = bot.previewPrefix, line.text.hasPrefix(prefix + " ") else { return Text(line.text) }
         let rest = String(line.text.dropFirst(prefix.count))
         // [botslist] "Not Delivered:" is red and semibold, as the Sessions row draws it (parity §3 L189).
         if prefix == RosterPreview.notDeliveredPrefix {
-            return Text("\(Text(prefix).hqWeight(.semibold, in: style).foregroundStyle(Color.hqRed))\(rest)")
+            return Text("\(Text(prefix).inkBotWeight(.semibold, in: style).foregroundStyle(Color.inkBotRed))\(rest)")
         }
-        return Text("\(Text(prefix).foregroundStyle(Color.hqLabel))\(rest)")
+        return Text("\(Text(prefix).foregroundStyle(Color.inkBotLabel))\(rest)")
     }
 
     private var bottomLine: some View {
@@ -646,8 +646,8 @@ struct BotRowView: View {
                 ProgressView().controlSize(.mini).frame(height: previewLine).accessibilityHidden(true)
             }
             previewText(line, in: Density.compact ? .footnote : .subheadline)
-                .font(Font.hq(!phoneRow && Density.compact ? .footnote : .subheadline))
-                .foregroundStyle(line.tone == .tint ? Color.hqTint : line.tone == .attention ? Color.hqOrange : Color.hqLabel2)
+                .font(Font.inkBot(!phoneRow && Density.compact ? .footnote : .subheadline))
+                .foregroundStyle(line.tone == .tint ? Color.inkBotTint : line.tone == .attention ? Color.inkBotOrange : Color.inkBotLabel2)
                 // [mac] Stress test 2026-10-28: one line in both looks. [toolnow] A step's line too: the row keeps its
                 // height as the steps change.
                 .lineLimit(large ? 3 : 1)
@@ -660,21 +660,21 @@ struct BotRowView: View {
     @ViewBuilder private func marks(topPadded: Bool) -> some View {
         if muted {
             Image(systemName: "bell.slash.fill")
-                .font(Font.hqSystem(size: min(glyph, 26) * 0.9))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(size: min(glyph, 26) * 0.9))
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.top, topPadded ? max(0, (previewLine - min(glyph, 26)) / 2) : 0)
                 .accessibilityHidden(true)
         }
         if bot.pinned && (!phoneRow || BotPinnedLook.saved != .rows) {
             Image(systemName: "pin.fill")
-                .font(Font.hqSystem(size: min(glyph, 26) * 0.9))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(size: min(glyph, 26) * 0.9))
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.top, topPadded ? max(0, (previewLine - min(glyph, 26)) / 2) : 0)
         }
         if BotList.showsUnread(bot) {
             let dot: CGFloat = phoneRow ? 6 : Density.ios(16, 10)   // [density] the one-line preview's size in Compact
             Circle()
-                .fill(muted ? Color.hqLabel3 : Color.hqTint)
+                .fill(muted ? Color.inkBotLabel3 : Color.inkBotTint)
                 .frame(width: dot, height: dot)
                 .padding(.top, topPadded ? max(0, (previewLine - dot) / 2) : 0)
         }
@@ -695,11 +695,11 @@ struct PinnedTileView: View {
     var gatewayTag: String? = nil
     /// [compact] 60 pt (was 72): the pinned row was the tallest thing on the Bots tab (owner 2026-10-17: too big).
     /// On Mac, compact 42 pt heads keep 4 pinned bots cleanly aligned in a single horizontal strip.
-    static var face: CGFloat { DeviceWord.isMac ? HQFont.scaled(42) : Density.ios(60, 44) }
+    static var face: CGFloat { DeviceWord.isMac ? InkBotFont.scaled(42) : Density.ios(60, 44) }
     static let gap: CGFloat = MacIdiom.pt(6)
 
     var body: some View {
-        let faceSide = DeviceWord.isMac ? Self.face : (Theme.isDesktop ? HQFont.scaled(48) : Self.face)
+        let faceSide = DeviceWord.isMac ? Self.face : (Theme.isDesktop ? InkBotFont.scaled(48) : Self.face)
         VStack(spacing: DeviceWord.isMac ? dp(4) : (Theme.isDesktop ? dp(8) : Self.gap)) {
             // Unread shows once, as the circle beside the name: the face's corner dot made it two (owner, 2026-10-28).
             BotAvatar(bot: bot, size: faceSide, accountId: accountId, tile: true, faceArc: true, presence: false)
@@ -708,26 +708,26 @@ struct PinnedTileView: View {
             VStack(spacing: dp(1)) {
                 HStack(alignment: .center, spacing: dp(4)) {
                     Text(bot.name)
-                        .font(Font.hq(DeviceWord.isMac ? .caption : .footnote, weight: .medium))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(DeviceWord.isMac ? .caption : .footnote, weight: .medium))
+                        .foregroundStyle(Color.inkBotLabel)
                         .multilineTextAlignment(.center)
                         .lineLimit(DeviceWord.isMac ? 1 : (gatewayTag == nil ? 2 : 1))
                         .truncationMode(.middle)
                         .minimumScaleFactor(DeviceWord.isMac ? 0.82 : 1)
                     if muted {
                         Image(systemName: "bell.slash.fill")
-                            .font(Font.hq(.caption2))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption2))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityHidden(true)
                     }
                     if BotList.showsUnread(bot) {
-                        Circle().fill(muted ? Color.hqLabel3 : Color.hqTint).frame(width: DeviceWord.isMac ? dp(6) : dp(10), height: DeviceWord.isMac ? dp(6) : dp(10))
+                        Circle().fill(muted ? Color.inkBotLabel3 : Color.inkBotTint).frame(width: DeviceWord.isMac ? dp(6) : dp(10), height: DeviceWord.isMac ? dp(6) : dp(10))
                     }
                 }
                 if let gatewayTag, !gatewayTag.isEmpty {
                     Text(gatewayTag)
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .allowsTightening(true)
@@ -811,8 +811,8 @@ struct TileHalo: ViewModifier {
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
             }
-            .animation(.easeOut(duration: HQMotion.fade), value: press.pressed)   // motion-ok: opacity and colour only
-            .animation(.easeOut(duration: HQMotion.hover), value: press.hovered)   // motion-ok: colour only
+            .animation(.easeOut(duration: InkBotMotion.fade), value: press.pressed)   // motion-ok: opacity and colour only
+            .animation(.easeOut(duration: InkBotMotion.hover), value: press.hovered)   // motion-ok: colour only
     }
 
     @ViewBuilder private func ringShape(side: CGFloat) -> some View {
@@ -835,11 +835,11 @@ struct TileHalo: ViewModifier {
     private var halo: UIColor? {
         #if targetEnvironment(macCatalyst)
         // A thin ring needs more colour than the disc had: the accent itself while its pane has the focus.
-        if press.marked { return press.focused ? HQPalette.tint : HQPalette.label3 }
-        if press.pressed { return HQPalette.label3 }
+        if press.marked { return press.focused ? InkBotPalette.tint : InkBotPalette.label3 }
+        if press.pressed { return InkBotPalette.label3 }
         return press.hovered ? MacHover.buttonFill : nil
         #else
-        return press.marked ? HQPalette.cellPressed : nil
+        return press.marked ? InkBotPalette.cellPressed : nil
         #endif
     }
 }
@@ -895,8 +895,8 @@ struct BotSectionHeaderView: View {
     @ViewBuilder private var trailingGatewayGlyph: some View {
         if let gatewaySymbol {
             Image(systemName: gatewaySymbol)
-                .font(Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
     }
@@ -915,18 +915,18 @@ struct BotSectionHeaderView: View {
         HStack(spacing: 6) {
             leadingGatewayChrome
             Text(title)
-                .font(Font.hq(.headline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.headline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
             trailingGatewayGlyph
             Spacer(minLength: 0)
             if let gatewayStatus, !gatewayStatus.isEmpty {
                 Text(gatewayStatus)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(gatewayTone == .pending ? Color.hqOrange : Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(gatewayTone == .pending ? Color.inkBotOrange : Color.inkBotLabel2)
                     .lineLimit(1)
             }
-            trailing(font: Font.hq(.footnote), chevron: Font.hq(.footnote, weight: .semibold))
+            trailing(font: Font.inkBot(.footnote), chevron: Font.inkBot(.footnote, weight: .semibold))
         }
         .frame(minHeight: 44)
         .padding(.top, first ? 0 : 8)
@@ -943,17 +943,17 @@ struct BotSectionHeaderView: View {
     private var desktopBody: some View {
         HStack(spacing: dp(6)) {
             leadingGatewayChrome
-            HQSectionTitle(title)   // [design-study step 2] the one section header's words
+            InkBotSectionTitle(title)   // [design-study step 2] the one section header's words
             trailingGatewayGlyph
             Spacer(minLength: 0)
             if let gatewayStatus, !gatewayStatus.isEmpty {
                 Text(gatewayStatus)
-                    .font(Font.hq(.caption2))
-                    .foregroundStyle(gatewayTone == .pending ? Color.hqOrange : Color.hqLabel3)
+                    .font(Font.inkBot(.caption2))
+                    .foregroundStyle(gatewayTone == .pending ? Color.inkBotOrange : Color.inkBotLabel3)
                     .lineLimit(1)
             }
-            trailing(font: Font.hqSystem(size: HQFont.legibleLiteral(DesktopRows.labelSize * HQFont.dynamicRatio(nil))),
-                     chevron: Font.hqSystem(size: HQFont.legibleLiteral(DesktopRows.labelSize * HQFont.dynamicRatio(nil)), weight: .semibold))
+            trailing(font: Font.inkBotSystem(size: InkBotFont.legibleLiteral(DesktopRows.labelSize * InkBotFont.dynamicRatio(nil))),
+                     chevron: Font.inkBotSystem(size: InkBotFont.legibleLiteral(DesktopRows.labelSize * InkBotFont.dynamicRatio(nil)), weight: .semibold))
         }
         .padding(.horizontal, DesktopRows.gutter)
         .frame(minHeight: dp(36))
@@ -972,16 +972,16 @@ struct BotSectionHeaderView: View {
     private var iosBody: some View {
         HStack(spacing: dp(6)) {
             leadingGatewayChrome
-            HQSectionTitle(title)   // [design-study step 2] the one section header's words
+            InkBotSectionTitle(title)   // [design-study step 2] the one section header's words
             trailingGatewayGlyph
             Spacer(minLength: 0)
             if let gatewayStatus, !gatewayStatus.isEmpty {
                 Text(gatewayStatus)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(gatewayTone == .pending ? Color.hqOrange : Color.hqLabel3)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(gatewayTone == .pending ? Color.inkBotOrange : Color.inkBotLabel3)
                     .lineLimit(1)
             }
-            trailing(font: Font.hq(.subheadline), chevron: Font.hq(.subheadline, weight: .semibold))
+            trailing(font: Font.inkBot(.subheadline), chevron: Font.inkBot(.subheadline, weight: .semibold))
         }
         .inkBotColumn()
         // [soft-cards] On a card the name stands as far under the card's top as the last row's words over its foot:
@@ -1013,10 +1013,10 @@ struct BotSectionHeaderView: View {
                 .imageScale(.small)
                 .rotationEffect(.degrees(collapsed ? 0 : 90))
         }
-        .foregroundStyle(phone ? Color.hqLabel2 : Color.hqLabel3)
+        .foregroundStyle(phone ? Color.inkBotLabel2 : Color.inkBotLabel3)
         .opacity(restOpacity)
-        .animation(HQMotion.sandEase(HQMotion.micro, fades: true), value: headerHovered)
-        .animation(HQMotion.sandEase(HQMotion.fade, fades: true), value: collapsed)
+        .animation(InkBotMotion.sandEase(InkBotMotion.micro, fades: true), value: headerHovered)
+        .animation(InkBotMotion.sandEase(InkBotMotion.fade, fades: true), value: collapsed)
         .accessibilityHidden(true)
     }
 }
@@ -1043,17 +1043,17 @@ private struct SectionHeaderAccessibility: ViewModifier {
 }
 
 /// Cold-load placeholder at the rows' own metrics: a 50 pt circle (a drawn head's shape) and two lines at 40 % and 78 %
-/// width, in the one placeholder (`HQSkeleton`).
+/// width, in the one placeholder (`InkBotSkeleton`).
 struct BotSkeletonRowView: View {
     var body: some View {
         // [ui-sizing 2026-11-09] The real row's gap and padding (12/10, Compact 10/6): at 14/14 the placeholders stood
         // 4-12 pt taller than the rows that replaced them, so the list jumped as it loaded.
         HStack(spacing: BotRowMetrics.gap) {
-            HQSkeletonCircle(size: BotRowMetrics.face)
+            InkBotSkeletonCircle(size: BotRowMetrics.face)
             GeometryReader { geo in
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    HQSkeletonBar(width: geo.size.width * 0.4, height: dp(15))
-                    HQSkeletonBar(width: geo.size.width * 0.78, height: dp(12))
+                    InkBotSkeletonBar(width: geo.size.width * 0.4, height: dp(15))
+                    InkBotSkeletonBar(width: geo.size.width * 0.78, height: dp(12))
                 }
                 .frame(maxHeight: .infinity)
             }
@@ -1062,6 +1062,6 @@ struct BotSkeletonRowView: View {
         .padding(.vertical, BotRowMetrics.padV)
         .padding(.horizontal, BotRowMetrics.leading)
         .frame(minHeight: BotRowMetrics.minHeight)
-        .hqSkeletonShine()   // [skeleton] the one light, in step with every other placeholder (was a pulse)
+        .inkBotSkeletonShine()   // [skeleton] the one light, in step with every other placeholder (was a pulse)
     }
 }

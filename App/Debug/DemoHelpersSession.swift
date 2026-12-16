@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// [mac-layout] `-HQDemoHelpers YES` (with -HQDemoRealChat): the demo chat has three helpers this turn (one running,
+/// [mac-layout] `-InkBotDemoHelpers YES` (with -InkBotDemoRealChat): the demo chat has three helpers this turn (one running,
 /// one done, one failed), so the shelf's Subagents card and the Mac inspector's Helpers tab can be looked at without a
 /// gateway. Steer and Stop do nothing here (no store).
 final class DemoHelpersSession: FakeChatSession, ChatActivityProviding {

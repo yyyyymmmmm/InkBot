@@ -1,6 +1,6 @@
-// [design-system] Unified inline status/error banner (`HQBanner`) and copyable error reference codes (`HQErrorReference`).
+// [design-system] Unified inline status/error banner (`InkBotBanner`) and copyable error reference codes (`InkBotErrorReference`).
 // Renders scrubbed plain-word errors, attaches a deterministic copyable reference code (`ERR-XXXXXX`) when detail
-// exists, adapts to narrow panes via `ViewThatFits`, copies via `HQToast.copied()`, and automatically records shown
+// exists, adapts to narrow panes via `ViewThatFits`, copies via `InkBotToast.copied()`, and automatically records shown
 // warning/danger banners into `KeptErrors`.
 
 import CryptoKit
@@ -9,7 +9,7 @@ import UIKit
 
 /// Produces a short, deterministic, scrubbed reference code (e.g. `ERR-A4F9C2`) from raw error detail
 /// so support/diagnostics logs can correlate a user-visible banner without dumping secrets into the UI.
-nonisolated enum HQErrorReference {
+nonisolated enum InkBotErrorReference {
     static func code(for detail: String) -> String? {
         let trimmed = detail.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -19,8 +19,8 @@ nonisolated enum HQErrorReference {
     }
 }
 
-struct HQBanner: View {
-    var tone: HQTone
+struct InkBotBanner: View {
+    var tone: InkBotTone
     var title: String
     var message: String? = nil
     var symbol: String? = nil
@@ -30,7 +30,7 @@ struct HQBanner: View {
     var route: String? = nil
     var recordError: Bool = true
     var actionTitle: String? = nil
-    var actionRole: HQButtonRole = .secondary
+    var actionRole: InkBotButtonRole = .secondary
     var actionIdentifier: String? = nil
     var onAction: (() -> Void)? = nil
     var onDismiss: (() -> Void)? = nil
@@ -50,11 +50,11 @@ struct HQBanner: View {
     }
 
     private var referenceCode: String? {
-        scrubbedDetail.flatMap(HQErrorReference.code(for:))
+        scrubbedDetail.flatMap(InkBotErrorReference.code(for:))
     }
 
     private var radius: CGFloat {
-        HQShape.radius(dp(HQRadius.card), .card)
+        InkBotShape.radius(dp(InkBotRadius.card), .card)
     }
 
     var body: some View {
@@ -63,29 +63,29 @@ struct HQBanner: View {
             if !typeSize.isAccessibilitySize { horizontalLayout }
             verticalLayout
         }
-        .padding(dp(HQSpace.s12))
+        .padding(dp(InkBotSpace.s12))
         .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(tone.softFillColor))
-        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(tone.borderColor, lineWidth: HQShape.hairline))
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(tone.borderColor, lineWidth: InkBotShape.hairline))
         .onAppear(perform: recordIfNeeded)
         .accessibilityElement(children: .contain)
     }
 
     private var horizontalLayout: some View {
-        HStack(alignment: .top, spacing: dp(HQSpace.s12)) {
+        HStack(alignment: .top, spacing: dp(InkBotSpace.s12)) {
             leadingIcon
             copyBlock
-            Spacer(minLength: dp(HQSpace.s4))
+            Spacer(minLength: dp(InkBotSpace.s4))
             trailingControls
         }
     }
 
     private var verticalLayout: some View {
-        VStack(alignment: .leading, spacing: dp(HQSpace.s8)) {
-            HStack(alignment: .top, spacing: dp(HQSpace.s12)) {
+        VStack(alignment: .leading, spacing: dp(InkBotSpace.s8)) {
+            HStack(alignment: .top, spacing: dp(InkBotSpace.s12)) {
                 if !typeSize.isAccessibilitySize { leadingIcon }
                 copyBlock
                 if let onDismiss {
-                    Spacer(minLength: dp(HQSpace.s4))
+                    Spacer(minLength: dp(InkBotSpace.s4))
                     dismissButton(onDismiss)
                 }
             }
@@ -97,37 +97,37 @@ struct HQBanner: View {
 
     private var leadingIcon: some View {
         Image(systemName: symbol ?? tone.defaultSymbolName)
-            .font(Font.hq(.body, weight: .semibold))
+            .font(Font.inkBot(.body, weight: .semibold))
             .foregroundStyle(tone.foregroundColor)
             .accessibilityHidden(true)
     }
 
     private var copyBlock: some View {
-        VStack(alignment: .leading, spacing: dp(HQSpace.s4)) {
+        VStack(alignment: .leading, spacing: dp(InkBotSpace.s4)) {
             Text(title)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if let message = supportingMessage {
                 Text(message)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let code = referenceCode {
                 Button {
                     UIPasteboard.general.string = code
                     Haptics.play(.selection)
-                    HQToast.copied()
+                    InkBotToast.copied()
                 } label: {
-                    HStack(spacing: dp(HQSpace.s4)) {
+                    HStack(spacing: dp(InkBotSpace.s4)) {
                         Image(systemName: "doc.on.doc")
-                            .font(Font.hq(.caption2))
+                            .font(Font.inkBot(.caption2))
                             .accessibilityHidden(true)
                         Text(code)
-                            .font(Font.hqMono(.caption2))
+                            .font(Font.inkBotMono(.caption2))
                     }
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minWidth: target, minHeight: target)
                     .contentShape(Rectangle())
                 }
@@ -138,7 +138,7 @@ struct HQBanner: View {
     }
 
     @ViewBuilder private var trailingControls: some View {
-        HStack(spacing: dp(HQSpace.s4)) {
+        HStack(spacing: dp(InkBotSpace.s4)) {
             if let actionTitle, let onAction {
                 actionButton(actionTitle, fullWidth: false, action: onAction)
             }
@@ -153,12 +153,12 @@ struct HQBanner: View {
             Haptics.play(actionRole.defaultHaptic)
             action()
         }
-        .buttonStyle(HQButtonStyle(actionRole, size: .small, fullWidth: fullWidth))
+        .buttonStyle(InkBotButtonStyle(actionRole, size: .small, fullWidth: fullWidth))
         .accessibilityIdentifier(actionIdentifier ?? "")
     }
 
     private var target: CGFloat {
-        DeviceWord.isMac ? MacCanvas.accessoryTargetSize : HQButtonMetrics.touchHeight
+        DeviceWord.isMac ? MacCanvas.accessoryTargetSize : InkBotButtonMetrics.touchHeight
     }
 
     private func dismissButton(_ action: @escaping () -> Void) -> some View {
@@ -167,8 +167,8 @@ struct HQBanner: View {
             action()
         } label: {
             Image(systemName: "xmark")
-                .font(Font.hq(.caption, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: target,
                        minHeight: target)
                 .contentShape(Rectangle())

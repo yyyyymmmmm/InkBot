@@ -43,14 +43,14 @@ public sealed class GroupTiming
     public TimeSpan HarvestEvery { get; set; } = TimeSpan.FromSeconds(5);
     public TimeSpan Call { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// The Mac's DEBUG `-HQGroupsTurnLimit 6` (UI tests strand a turn in seconds) is the environment's
-    /// `HQGroupsTurnLimit` here: a turn that stays busy is given up at twice the limit.
+    /// The Mac's DEBUG `-InkBotGroupsTurnLimit 6` (UI tests strand a turn in seconds) is the environment's
+    /// `InkBotGroupsTurnLimit` here: a turn that stays busy is given up at twice the limit.
     public static GroupTiming Standard
     {
         get
         {
             var timing = new GroupTiming();
-            if (double.TryParse(Environment.GetEnvironmentVariable("HQGroupsTurnLimit"), NumberStyles.Float, CultureInfo.InvariantCulture, out var limit) && limit > 0)
+            if (double.TryParse(Environment.GetEnvironmentVariable("InkBotGroupsTurnLimit"), NumberStyles.Float, CultureInfo.InvariantCulture, out var limit) && limit > 0)
             {
                 timing.Base = TimeSpan.FromSeconds(limit);
                 timing.HardCap = TimeSpan.FromSeconds(limit * 2);

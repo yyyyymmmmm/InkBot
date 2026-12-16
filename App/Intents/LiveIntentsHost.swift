@@ -332,7 +332,7 @@ extension Notification.Name {
             // [keys] Mac UI check 2026-11-13 (K1, K2): the Dock's Search Sessions does what Edit › Search Sessions (⇧⌘F)
             // does: with no Sessions place in the sidebar, Open Quickly (which finds the sessions too).
             if root.controller(for: .sessions) == nil {
-                (UIApplication.shared.delegate as? AppDelegate)?.hqOpenQuickly(nil)
+                (UIApplication.shared.delegate as? AppDelegate)?.inkBotOpenQuickly(nil)
                 return
             }
             #endif

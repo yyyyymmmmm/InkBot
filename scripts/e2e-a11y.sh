@@ -120,11 +120,11 @@ if [[ -n "$HQN_A11Y_LIVE" ]]; then
   APP=$(ls -d ${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app | head -1)
   BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
   xcrun simctl install $SIM "$APP"
-  for ROOT in "-HQDemoChat 400 -HQDemoAutoOpen" "-HQDemoLists"; do
-    NAME=${${ROOT#-HQDemo}%% *}
+  for ROOT in "-InkBotDemoChat 400 -InkBotDemoAutoOpen" "-InkBotDemoLists"; do
+    NAME=${${ROOT#-InkBotDemo}%% *}
     xcrun simctl terminate $SIM $BUNDLE >/dev/null 2>&1 || true
     xcrun simctl ui $SIM content_size large; xcrun simctl ui $SIM increase_contrast disabled
-    xcrun simctl launch $SIM $BUNDLE ${=ROOT} -HQA11yAudit YES >/dev/null
+    xcrun simctl launch $SIM $BUNDLE ${=ROOT} -InkBotA11yAudit YES >/dev/null
     sleep 6
     LIVEPID=$(xcrun simctl spawn $SIM launchctl list | awk -v b="$BUNDLE" '$3 ~ b {print $1}' | head -1)
     for SIZE in extra-small accessibility-extra-extra-extra-large large accessibility-large extra-extra-extra-large accessibility-extra-large large; do

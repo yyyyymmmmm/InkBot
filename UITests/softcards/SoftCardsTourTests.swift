@@ -26,12 +26,12 @@ final class SoftCardsTourTests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
         app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
-        app.launchArguments = ["-HQDebugNoSwipePeek", "YES", "-HQDebugTalkIntroSeen", "YES", "-HQDebugResetTheme", "YES",
-                               "-HQDebugSkin", environment["HQN_SOFT_SKIN"] ?? "nous", "-HQDebugDesktopLook", "NO",
-                               "-HQDebugAppearance", mode, "-hqn.appearance", mode,
-                               "-HQDebugAppBackground", environment["HQN_SOFT_PIC"] ?? "doodleTravel",
-                               "-HQDebugAppBackgroundCards", environment["HQN_SOFT_CARDS"] ?? "YES"]
-        // TEST_RUNNER_HQN_UI_EXTRA_ARGS: more launch arguments, split at spaces (`-HQDebugAppBackgroundDim 0`).
+        app.launchArguments = ["-InkBotDebugNoSwipePeek", "YES", "-InkBotDebugTalkIntroSeen", "YES", "-InkBotDebugResetTheme", "YES",
+                               "-InkBotDebugSkin", environment["HQN_SOFT_SKIN"] ?? "nous", "-InkBotDebugDesktopLook", "NO",
+                               "-InkBotDebugAppearance", mode, "-hqn.appearance", mode,
+                               "-InkBotDebugAppBackground", environment["HQN_SOFT_PIC"] ?? "doodleTravel",
+                               "-InkBotDebugAppBackgroundCards", environment["HQN_SOFT_CARDS"] ?? "YES"]
+        // TEST_RUNNER_HQN_UI_EXTRA_ARGS: more launch arguments, split at spaces (`-InkBotDebugAppBackgroundDim 0`).
         app.launchArguments += environment["HQN_UI_EXTRA_ARGS"].map { $0.split(separator: " ").map(String.init) } ?? []
         app.launch()
         self.app = app

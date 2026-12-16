@@ -57,7 +57,7 @@ public static class TypeToChat
         /// A list, a row, a button, a link, the transcript: nothing that types.
         Other,
         /// A text field, editable or read-only: the message box itself, a search field, Find, a selectable text
-        /// (the Mac's `hqTypingInput`).
+        /// (the Mac's `inkBotTypingInput`).
         TextInput,
         /// A drop-down list, which picks its items by their first letters (Windows' own meaning for the keys).
         ChoiceBox,

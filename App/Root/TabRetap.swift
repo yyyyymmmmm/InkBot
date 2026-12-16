@@ -18,7 +18,7 @@ enum TabRetap {
         guard root.isViewLoaded, let scroll = mainScrollView(in: root.view) else { return false }
         let top = CGPoint(x: scroll.contentOffset.x, y: -scroll.adjustedContentInset.top)
         guard scroll.contentOffset.y > top.y + 0.5 else { return true }
-        scroll.setContentOffset(top, animated: animated && !HQMotion.reduced)
+        scroll.setContentOffset(top, animated: animated && !InkBotMotion.reduced)
         return true
     }
 

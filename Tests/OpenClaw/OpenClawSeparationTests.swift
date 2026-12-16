@@ -331,7 +331,7 @@ struct OpenClawSeparationTests {
         }
 
         // Tab 3 (Kanban/Artifacts) is not built on OpenClaw.
-        #expect(!pages.tabs.contains(where: { $0.tabBarItem.tag == HQTab.workspace.rawValue }))
+        #expect(!pages.tabs.contains(where: { $0.tabBarItem.tag == InkBotTab.workspace.rawValue }))
     }
 
     @Test("SessionFilterMenuModel hides Hermes Projects and Outside Chats on OpenClaw; Show › Archived stays (Option A)")

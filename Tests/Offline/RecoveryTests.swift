@@ -490,8 +490,8 @@ extension ReconnectShareTests {
 
     @Test func theLaunchBackgroundAssetIsThePageColour() throws {
         let asset = try #require(UIColor(named: "LaunchBackground", in: Bundle(for: AppModel.self), compatibleWith: nil))
-        #expect(rgb(asset, .light) == rgb(HQPalette.page, .light))
-        #expect(rgb(asset, .dark) == rgb(HQPalette.page, .dark))
+        #expect(rgb(asset, .light) == rgb(InkBotPalette.page, .light))
+        #expect(rgb(asset, .dark) == rgb(InkBotPalette.page, .dark))
         #expect(rgb(asset, .light) == [0xFF, 0xFF, 0xFF, 255])
         #expect(rgb(asset, .dark) == [0x16, 0x16, 0x16, 255])
     }
@@ -510,7 +510,7 @@ extension ReconnectShareTests {
         screen.loadViewIfNeeded()
         screen.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
         screen.view.layoutIfNeeded()
-        #expect(screen.view.backgroundColor == HQPalette.page)
+        #expect(screen.view.backgroundColor == InkBotPalette.page)
         #if targetEnvironment(macCatalyst)
         let expectedSide: CGFloat = 74 // 96 design points at 77%, rounded to whole Mac points.
         #else
@@ -567,7 +567,7 @@ extension ReconnectShareTests {
         #expect(largest.pointSize == cap.pointSize)
         #if targetEnvironment(macCatalyst)
         // The Mac uses the theme's UI Scale, not iOS Dynamic Type.
-        let subheadline = HQFont.preferred(.subheadline)
+        let subheadline = InkBotFont.preferred(.subheadline)
         #expect(ConnectionBanner.BannerView.font(at: .large).pointSize == subheadline.pointSize)
         #expect(cap.pointSize == subheadline.pointSize)
         #expect(cap.fontName == subheadline.fontName)

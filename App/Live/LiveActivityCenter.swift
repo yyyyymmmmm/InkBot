@@ -54,10 +54,10 @@ import ActivityKit
     static let shared = LiveActivityCenter(driver: LiveActivityCenter.systemDriver(), steps: PushRegistrar.shared,
                                            stepUpdateInterval: LiveActivityCenter.defaultStepUpdateInterval)
 
-    /// `-HQDebugLiveReset YES` (Debug builds): a UI test starts from the defaults (on, grouped), whatever an earlier test left.
+    /// `-InkBotDebugLiveReset YES` (Debug builds): a UI test starts from the defaults (on, grouped), whatever an earlier test left.
     private static let debugReset: Void = {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugLiveReset") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugLiveReset") {
             UserDefaults.standard.removeObject(forKey: defaultsKey)
             UserDefaults.standard.removeObject(forKey: groupedDefaultsKey)
         }
@@ -123,7 +123,7 @@ import ActivityKit
         self.stepUpdateInterval = stepUpdateInterval
         planner = LiveActivityPlanner(enabled: enabled, available: driver.isOffered, grouped: grouped)
         #if DEBUG
-        let seconds = UserDefaults.standard.double(forKey: "HQDebugLiveThreshold")   // a launch argument is a string; this reads it
+        let seconds = UserDefaults.standard.double(forKey: "InkBotDebugLiveThreshold")   // a launch argument is a string; this reads it
         if seconds > 0 { planner.turnThreshold = seconds }
         #endif
         self.driver.onPushToken = { [weak self] subject, activity, token in self?.pushToken(subject, activity: activity, token: token) }
@@ -399,14 +399,14 @@ import ActivityKit
     }
 
     #if DEBUG
-    /// `-HQDebugLiveProbe YES`: a one-point element "debug.live" whose value lists what is on show
+    /// `-InkBotDebugLiveProbe YES`: a one-point element "debug.live" whose value lists what is on show
     /// ("job:deploys|j-watch=running turn:default=working", "none"), so a UI test can tell an activity started and ended.
     private weak var probeView: UIView?
     /// The last one that ended and how ("job:deploys|j-watch=done"): the probe's label.
     private var lastEnd: String?
 
     func showProbe() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugLiveProbe") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugLiveProbe") else { return }
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
         guard let window else { return }
         let view = probeView ?? {
@@ -470,12 +470,12 @@ import ActivityKit
     var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
     func start(_ start: LiveActivityStart) -> Bool {
-        let attributes = HQLiveAttributes(subject: start.subject, botName: start.botName, detail: start.detail, link: start.link,
-                                          accent: HQPalette.cardAccent)
+        let attributes = InkBotLiveAttributes(subject: start.subject, botName: start.botName, detail: start.detail, link: start.link,
+                                          accent: InkBotPalette.cardAccent)
         let content = ActivityContent(state: start.content, staleDate: LiveActivityPlanner.staleDate(start.content, now: Date()))
         let pushed = start.subject.kind == .turn && wantsPushTokens()
         do {
-            let activity: Activity<HQLiveAttributes>
+            let activity: Activity<InkBotLiveAttributes>
             do {
                 activity = try Activity.request(attributes: attributes, content: content, pushType: pushed ? .token : nil)
             } catch where pushed {
@@ -502,7 +502,7 @@ import ActivityKit
     }
 
     @concurrent private nonisolated static func pushTokens(id: String, _ report: @escaping @MainActor @Sendable (String) -> Void) async {
-        guard let activity = Activity<HQLiveAttributes>.activities.first(where: { $0.id == id }) else { return }
+        guard let activity = Activity<InkBotLiveAttributes>.activities.first(where: { $0.id == id }) else { return }
         for await data in activity.pushTokenUpdates {
             let token = data.map { String(format: "%02x", $0) }.joined()
             await report(token)
@@ -525,9 +525,9 @@ import ActivityKit
     }
 
     func startGroup(_ content: LiveGroupedContent) -> Bool {
-        let attributes = HQGroupedLiveAttributes(appName: AppIdentity.current.displayName,
+        let attributes = InkBotGroupedLiveAttributes(appName: AppIdentity.current.displayName,
                                                  link: "\(AppIdentity.current.urlScheme)://",
-                                                 accent: HQPalette.cardAccent)
+                                                 accent: InkBotPalette.cardAccent)
         let activityContent = ActivityContent(state: content, staleDate: LiveActivityPlanner.staleDate(content, now: Date()))
         do {
             let activity = try Activity.request(attributes: attributes, content: activityContent, pushType: nil)
@@ -573,12 +573,12 @@ import ActivityKit
     }
 
     @concurrent private nonisolated static func update(id: String, _ content: LiveActivityContent) async {
-        guard let activity = Activity<HQLiveAttributes>.activities.first(where: { $0.id == id }) else { return }
+        guard let activity = Activity<InkBotLiveAttributes>.activities.first(where: { $0.id == id }) else { return }
         await activity.update(ActivityContent(state: content, staleDate: LiveActivityPlanner.staleDate(content, now: Date())))
     }
 
     @concurrent private nonisolated static func end(id: String, _ content: LiveActivityContent?, _ dismissal: LiveActivityDismissal) async {
-        guard let activity = Activity<HQLiveAttributes>.activities.first(where: { $0.id == id }) else {
+        guard let activity = Activity<InkBotLiveAttributes>.activities.first(where: { $0.id == id }) else {
             AppLog.note("live", "end: the card was already gone")
             return
         }
@@ -594,12 +594,12 @@ import ActivityKit
     }
 
     @concurrent private nonisolated static func updateGroup(id: String, _ content: LiveGroupedContent) async {
-        guard let activity = Activity<HQGroupedLiveAttributes>.activities.first(where: { $0.id == id }) else { return }
+        guard let activity = Activity<InkBotGroupedLiveAttributes>.activities.first(where: { $0.id == id }) else { return }
         await activity.update(ActivityContent(state: content, staleDate: LiveActivityPlanner.staleDate(content, now: Date())))
     }
 
     @concurrent private nonisolated static func endGroup(id: String, _ content: LiveGroupedContent?, _ dismissal: LiveActivityDismissal) async {
-        guard let activity = Activity<HQGroupedLiveAttributes>.activities.first(where: { $0.id == id }) else {
+        guard let activity = Activity<InkBotGroupedLiveAttributes>.activities.first(where: { $0.id == id }) else {
             AppLog.note("live", "end group: the card was already gone")
             return
         }
@@ -613,22 +613,22 @@ import ActivityKit
     }
 
     @concurrent private nonisolated static func clearFinished() async {
-        for activity in Activity<HQLiveAttributes>.activities where activity.activityState == .ended || activity.content.state.isOver {
+        for activity in Activity<InkBotLiveAttributes>.activities where activity.activityState == .ended || activity.content.state.isOver {
             AppLog.note("live", "clear \(activity.attributes.subject.kind.rawValue): the card was \(described(activity))")
             await activity.end(nil, dismissalPolicy: .immediate)
         }
-        for activity in Activity<HQGroupedLiveAttributes>.activities where activity.activityState == .ended || activity.content.state.isOver {
+        for activity in Activity<InkBotGroupedLiveAttributes>.activities where activity.activityState == .ended || activity.content.state.isOver {
             AppLog.note("live", "clear group: \(activity.content.state.summary)")
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }
 
     @concurrent private nonisolated static func endAll(except known: Set<String>, groupExcept knownGroup: String?) async {
-        for activity in Activity<HQLiveAttributes>.activities where !known.contains(activity.id) {
+        for activity in Activity<InkBotLiveAttributes>.activities where !known.contains(activity.id) {
             AppLog.note("live", "end leftover \(activity.attributes.subject.kind.rawValue): the card was \(described(activity))")
             await activity.end(nil, dismissalPolicy: .immediate)
         }
-        for activity in Activity<HQGroupedLiveAttributes>.activities where activity.id != knownGroup {
+        for activity in Activity<InkBotGroupedLiveAttributes>.activities where activity.id != knownGroup {
             AppLog.note("live", "end leftover group: \(activity.content.state.summary)")
             await activity.end(nil, dismissalPolicy: .immediate)
         }
@@ -638,7 +638,7 @@ import ActivityKit
     /// done, 4 min, last change pushed"): whether the add-on's pushes (its steps, its end) reached it while the app was
     /// away, and whether NotificationService's try at ending one ever finds it (owner, 2026-11-01: a long turn's clock
     /// counted on after the turn ended, though the add-on had sent every end).
-    private nonisolated static func described(_ activity: Activity<HQLiveAttributes>) -> String {
+    private nonisolated static func described(_ activity: Activity<InkBotLiveAttributes>) -> String {
         let state = activity.content.state
         let minutes = Int(Date().timeIntervalSince(state.startedAt) / 60)
         let tries = PushAlertDiagnostics.counts().filter { $0.key.hasPrefix("liveEnd.") && !$0.key.hasSuffix("LastAt") }
@@ -667,7 +667,7 @@ struct LiveStepsHandOver: Equatable, Sendable {
     func withdrawSteps(_ activity: String) async
 }
 
-extension HQPalette {
+extension InkBotPalette {
     /// [live] The theme's tint for a Lock Screen card (always drawn dark), red green blue 0…1: the widget extension has
     /// no theme, and its `.accentColor` was system blue.
     static var cardAccent: [Double] {

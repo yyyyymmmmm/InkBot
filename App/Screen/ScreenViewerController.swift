@@ -140,12 +140,12 @@ final class ScreenViewerController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         // Stress test 2026-10-28 #56, #78: in the Desktop Look, the look's page and bar, as Watch Browser.
-        view.backgroundColor = HQPalette.plainPage
+        view.backgroundColor = InkBotPalette.plainPage
         navigationItem.title = screenTitle   // the Browser viewer's pattern ("Ivy’s Browser")
         navigationItem.largeTitleDisplayMode = .never
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in self?.close() })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in self?.close() })
         close.accessibilityIdentifier = "screen.close"
-        navigationItem.hqPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac, after the zoom
+        navigationItem.inkBotPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac, after the zoom
         #if targetEnvironment(macCatalyst)
         // [mac] A mouse has no pinch (round 2 #37): Zoom Out and Zoom In beside the title (= / - / 0 and ⌘-scroll too).
         navigationItem.rightBarButtonItems = [zoomInItem, zoomOutItem]
@@ -414,7 +414,7 @@ final class ScreenViewerController: UIViewController {
         // Sideways with the keyboard up there is little room: the top bar steps aside until the keyboard goes down.
         let hideTop = inCompact && traitCollection.verticalSizeClass == .compact
         if let navigation = navigationController, navigation.isNavigationBarHidden != hideTop {
-            navigation.setNavigationBarHidden(hideTop, animated: !HQMotion.reduced)
+            navigation.setNavigationBarHidden(hideTop, animated: !InkBotMotion.reduced)
         }
         bar.isHidden = !live
         if aboveBar?.isActive != live {
@@ -630,7 +630,7 @@ final class ScreenViewerController: UIViewController {
         switch notice {
         case .controlStarted:
             Haptics.play(.light)
-            HQAnnounce.say(String(localized: "You are in control"))
+            InkBotAnnounce.say(String(localized: "You are in control"))
             showPill(ControlWords.screenGestures,
                      id: "screen.hint.gestures", seconds: 8, announce: true)
         case .controlEnded:
@@ -639,7 +639,7 @@ final class ScreenViewerController: UIViewController {
             keyField.resignFirstResponder()
             stage.dropTouches()
             if pill.accessibilityIdentifier == "screen.hint.gestures" { hidePill() }
-            HQAnnounce.say(session.caption)
+            InkBotAnnounce.say(session.caption)
         case .controlTaken:
             Haptics.play(.warning)
             typingWanted = false
@@ -692,8 +692,8 @@ final class ScreenViewerController: UIViewController {
         pill.text = text
         pill.accessibilityIdentifier = id
         pill.isHidden = false
-        UIView.animate(withDuration: HQMotion.fade) { self.pill.alpha = 1 }   // motion-ok: opacity only
-        if announce { HQAnnounce.say(text) }
+        UIView.animate(withDuration: InkBotMotion.fade) { self.pill.alpha = 1 }   // motion-ok: opacity only
+        if announce { InkBotAnnounce.say(text) }
         pillTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.hidePill() }
         }
@@ -702,7 +702,7 @@ final class ScreenViewerController: UIViewController {
     private func hidePill() {
         pillTimer?.invalidate()
         pillTimer = nil
-        UIView.animate(withDuration: HQMotion.fade, animations: { self.pill.alpha = 0 }, completion: { [weak self] _ in   // motion-ok: opacity only
+        UIView.animate(withDuration: InkBotMotion.fade, animations: { self.pill.alpha = 0 }, completion: { [weak self] _ in   // motion-ok: opacity only
             guard let self, pillTimer == nil else { return }
             pill.isHidden = true
         })
@@ -769,11 +769,11 @@ final class ScreenViewerController: UIViewController {
     }
 
     /// ⌘W (the menu's Close Chat) closes the viewer, as its ✕ does.
-    @objc func hqCloseChat(_ sender: Any?) { close() }
+    @objc func inkBotCloseChat(_ sender: Any?) { close() }
 
     /// Escape (the menu's Stop or Close) closes it too. Typing on the bot's screen, Escape is the bot's (the key view
     /// reads it itself; should the menu take it first, it is passed on).
-    @objc func hqEscape(_ sender: Any?) {
+    @objc func inkBotEscape(_ sender: Any?) {
         if keyField.isFirstResponder { press(ScreenKeys.Named.escape.keysym, []) } else { close() }
     }
 
@@ -903,8 +903,8 @@ final class ScreenStatePanel: UIView {
     private let body = UILabel()
     private let footnote = UILabel()
     private let code = UITextView()
-    private let primary = UIButton(configuration: .hqProminentGlass()).hqPad()
-    private let secondary = UIButton(configuration: .hqGlass()).hqPad()
+    private let primary = UIButton(configuration: .inkBotProminentGlass()).inkBotPad()
+    private let secondary = UIButton(configuration: .inkBotGlass()).inkBotPad()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -943,21 +943,21 @@ final class ScreenStatePanel: UIView {
             scroll.contentLayoutGuide.heightAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.heightAnchor),
             snug,
         ])
-        title.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: HQFont.system(ofSize: 20, weight: .semibold))
+        title.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: InkBotFont.system(ofSize: 20, weight: .semibold))
         title.accessibilityTraits = .header
-        body.font = HQFont.preferred(.body)
-        footnote.font = HQFont.preferred(.footnote)
+        body.font = InkBotFont.preferred(.body)
+        footnote.font = InkBotFont.preferred(.footnote)
         for label in [title, body, footnote] {
             label.numberOfLines = 0
             label.textAlignment = .center
             label.adjustsFontForContentSizeCategory = true
         }
-        code.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
+        code.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
         code.adjustsFontForContentSizeCategory = true
         code.isEditable = false
         code.isScrollEnabled = false
-        code.backgroundColor = HQPalette.card
-        code.layer.cornerRadius = HQShape.radius(12, .card)
+        code.backgroundColor = InkBotPalette.card
+        code.layer.cornerRadius = InkBotShape.radius(12, .card)
         code.layer.cornerCurve = .continuous
         code.textContainerInset = UIEdgeInsets(top: dp(12), left: dp(10), bottom: dp(12), right: dp(10))
         code.accessibilityIdentifier = "screen.command"
@@ -979,10 +979,10 @@ final class ScreenStatePanel: UIView {
     private func apply() {
         isHidden = model.hidden
         guard !model.hidden else { spinner.stopAnimating(); return }
-        backgroundColor = model.overPicture ? .clear : HQPalette.plainPage   // #78
+        backgroundColor = model.overPicture ? .clear : InkBotPalette.plainPage   // #78
         isUserInteractionEnabled = !model.overPicture
-        let text: UIColor = model.overPicture ? .white : HQPalette.label
-        let quiet: UIColor = model.overPicture ? UIColor.white.withAlphaComponent(0.8) : HQPalette.label2
+        let text: UIColor = model.overPicture ? .white : InkBotPalette.label
+        let quiet: UIColor = model.overPicture ? UIColor.white.withAlphaComponent(0.8) : InkBotPalette.label2
         spinner.isHidden = !model.spinner
         spinner.color = model.overPicture ? .white : nil
         if model.spinner { spinner.startAnimating() } else { spinner.stopAnimating() }
@@ -991,11 +991,11 @@ final class ScreenStatePanel: UIView {
         title.isHidden = model.title == nil
         title.accessibilityIdentifier = model.id + ".title"
         body.text = model.body
-        body.textColor = model.title == nil ? quiet : HQPalette.label2
+        body.textColor = model.title == nil ? quiet : InkBotPalette.label2
         body.isHidden = model.body.isEmpty
         body.accessibilityIdentifier = model.id
         footnote.text = model.footnote
-        footnote.textColor = HQPalette.label2      // label-3 is for glyphs, never words
+        footnote.textColor = InkBotPalette.label2      // label-3 is for glyphs, never words
         footnote.isHidden = model.footnote == nil
         footnote.accessibilityIdentifier = model.id + ".footnote"
         code.text = model.code

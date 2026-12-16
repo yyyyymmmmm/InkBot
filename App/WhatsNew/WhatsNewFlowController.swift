@@ -42,7 +42,7 @@ struct WhatsNewFlowView: View {
                     continueTitle: chainsToReview ? String(localized: "Continue") : String(localized: "Done"),
                     onContinue: {
                         if chainsToReview {
-                            HQMotion.withAnimation(.easeInOut(duration: HQMotion.move), fades: true) {
+                            InkBotMotion.withAnimation(.easeInOut(duration: InkBotMotion.move), fades: true) {
                                 step = .review
                             }
                         } else {
@@ -51,7 +51,7 @@ struct WhatsNewFlowView: View {
                     },
                     onClose: onDismiss
                 )
-                .transition(.hqMotion(
+                .transition(.inkBotMotion(
                     .asymmetric(
                         insertion: .move(edge: .leading).combined(with: .opacity),
                         removal: .move(edge: .leading).combined(with: .opacity)
@@ -64,7 +64,7 @@ struct WhatsNewFlowView: View {
                     onSendFeedback: onSendFeedback,
                     onClose: onDismiss
                 )
-                .transition(.hqMotion(
+                .transition(.inkBotMotion(
                     .asymmetric(
                         insertion: .move(edge: .trailing).combined(with: .opacity),
                         removal: .opacity
@@ -72,12 +72,12 @@ struct WhatsNewFlowView: View {
                 ))
             }
         }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
     }
 }
 
 @MainActor
-final class WhatsNewFlowController: UIHostingController<HQScaledRoot<WhatsNewFlowView>> {
+final class WhatsNewFlowController: UIHostingController<InkBotScaledRoot<WhatsNewFlowView>> {
     init(
         release: WhatsNewRelease = .current,
         startStep: WhatsNewFlowStep = .whatsNew,
@@ -94,8 +94,8 @@ final class WhatsNewFlowController: UIHostingController<HQScaledRoot<WhatsNewFlo
             onSendFeedback: onSendFeedback,
             onDismiss: onDismiss
         )
-        super.init(rootView: HQScaledRoot(content))
-        view.backgroundColor = HQPalette.page
+        super.init(rootView: InkBotScaledRoot(content))
+        view.backgroundColor = InkBotPalette.page
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

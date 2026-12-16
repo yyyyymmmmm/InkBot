@@ -44,8 +44,8 @@ public static class AskCardView
             Margin = new Thickness(16, 6, 16, 6),
             MaxWidth = MaxCardWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = ThemeBrushes.Get("HQPromptCardBrush"),
-            BorderBrush = ThemeBrushes.Get("HQPromptEdgeBrush"),
+            Background = ThemeBrushes.Get("InkBotPromptCardBrush"),
+            BorderBrush = ThemeBrushes.Get("InkBotPromptEdgeBrush"),
             BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetAutomationId(card, "ask.card");
@@ -61,7 +61,7 @@ public static class AskCardView
                 Width = 26,
                 Height = 26,
                 CornerRadius = new CornerRadius(13),
-                Background = ThemeBrushes.Get(answer != null ? "HQGreenBrush" : "AccentFillColorDefaultBrush"),
+                Background = ThemeBrushes.Get(answer != null ? "InkBotGreenBrush" : "AccentFillColorDefaultBrush"),
                 Child = new FontIcon
                 {
                     Glyph = answer != null ? "\uE73E" : GlyphFor(ask),
@@ -104,7 +104,7 @@ public static class AskCardView
                 {
                     Width = 3,
                     CornerRadius = new CornerRadius(1.5),
-                    Background = ThemeBrushes.Get("HQTintBrush"),
+                    Background = ThemeBrushes.Get("InkBotTintBrush"),
                     Opacity = 0.65,
                 });
                 var qText = new TextBlock
@@ -148,7 +148,7 @@ public static class AskCardView
                         Child = chipRow,
                         Padding = new Thickness(10, 4, 10, 4),
                         CornerRadius = new CornerRadius(12),
-                        BorderBrush = ThemeBrushes.Get("HQSeparatorBrush"),
+                        BorderBrush = ThemeBrushes.Get("InkBotSeparatorBrush"),
                         BorderThickness = new Thickness(1),
                         HorizontalAlignment = HorizontalAlignment.Left,
                     });
@@ -188,7 +188,7 @@ public static class AskCardView
                 {
                     Glyph = "\uE73E",
                     FontSize = 13,
-                    Foreground = ThemeBrushes.Get("HQGreenBrush"),
+                    Foreground = ThemeBrushes.Get("InkBotGreenBrush"),
                 });
                 statusRow.Children.Add(new TextBlock
                 {
@@ -273,7 +273,7 @@ public static class AskCardView
                     {
                         Width = 2.5,
                         CornerRadius = new CornerRadius(1.25),
-                        Background = ThemeBrushes.Get("HQTintBrush"),
+                        Background = ThemeBrushes.Get("InkBotTintBrush"),
                     });
                     var rText = new TextBlock
                     {

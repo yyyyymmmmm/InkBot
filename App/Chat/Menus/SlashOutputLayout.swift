@@ -8,7 +8,7 @@ extension TextLayout {
     nonisolated static func slashOutput(command: String, output: String, gap: CGFloat, width: CGFloat, style: ChatStyle,
                                         markdown: Bool = false) -> RowLayout {
         let font = style.notice
-        let mono = HQFont.monoFace(ofSize: font.pointSize, weight: .regular)
+        let mono = InkBotFont.monoFace(ofSize: font.pointSize, weight: .regular)
         let color = ChatPalette.label2
         let content = width - 2 * ChatMetrics.sideInset
         let maxWidth = floor(content * 0.85)

@@ -101,7 +101,7 @@ enum TextFit {
         text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, _, _ in
             tallest = max(tallest, (value as? UIFont)?.lineHeight ?? 0)
         }
-        return ceil(tallest > 0 ? tallest : HQFont.preferred(.body, compatibleWith: UITraitCollection.current).lineHeight)
+        return ceil(tallest > 0 ? tallest : InkBotFont.preferred(.body, compatibleWith: UITraitCollection.current).lineHeight)
     }
 
     /// Where a line may break: spaces (not the no-break ones) and the zero-width space `breakable` adds.
@@ -190,7 +190,7 @@ final class FitLabel: UILabel {
 
     /// One line keeps its full line height (rows line up whatever shrinks); wrapped words take what they need.
     func fittedHeight(width: CGFloat) -> CGFloat {
-        let oneLine = ceil((font ?? HQFont.preferred(.body, compatibleWith: UITraitCollection.current)).lineHeight)
+        let oneLine = ceil((font ?? InkBotFont.preferred(.body, compatibleWith: UITraitCollection.current)).lineHeight)
         guard let source else { return oneLine }
         let result = TextFit.fit(source, width: width, maxLines: maxLines, maxHeight: maxTextHeight)
         guard result.lines > 1 else { return max(oneLine, TextFit.lineHeight(TextFit.scaled(source, by: result.scale))) }
