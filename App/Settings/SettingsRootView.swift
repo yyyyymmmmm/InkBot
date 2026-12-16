@@ -1396,6 +1396,7 @@ struct SettingsRootView: View {
                 }
                 .inkBotMacSettingsRowInsets()
             }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             #if !targetEnvironment(macCatalyst)
             .refreshable { await model.refreshDirectory() }

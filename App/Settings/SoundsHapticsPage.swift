@@ -53,6 +53,7 @@ struct SoundsHapticsPageView: View {
                     SoundsHapticsRowsContent(revealed: revealed)
                 }
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .accessibilityIdentifier("settings.sounds-list")
             .onAppear { model.refresh() }

@@ -288,6 +288,7 @@ struct ConnectAppsSetupView: View {
                 .padding(.vertical, dp(4))
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("connect-apps.setup")
@@ -359,6 +360,7 @@ struct ConnectAppsHomeView: View {
                 } header: { InkBotSectionLabel { Text("Browse") } }
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .searchable(text: $model.query, prompt: "Search Apps")
         .refreshable { await model.loadHome(); await model.loadBots() }
@@ -550,6 +552,7 @@ struct ConnectCategoryView: View {
                 Text("\(DeviceWord.Tap) an app to see what your bots can do with it, then connect it.")
             } }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(category.title)")
         .task { await load() }
@@ -603,6 +606,7 @@ struct ConnectAllAppsView: View {
                 }
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Apps")
         .accessibilityIdentifier("connect-apps.all-list")
@@ -688,6 +692,7 @@ struct ConnectAppsBotsView: View {
                 }
             } }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("connect-apps.bots")
         .task { if model.botStates == nil { await model.loadBots() } }
@@ -822,6 +827,7 @@ struct ConnectAppView: View {
                 Section { connectButton.listRowBackground(Color.clear).inkBotDesktopBareRow() }
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !DeviceWord.isMac && !fine && !toolkit.noAuth {
                 connectButton
@@ -1280,6 +1286,7 @@ struct ConnectAccountView: View {
                 Section { Text("This account is no longer connected.").foregroundStyle(Color.inkBotLabel2) }
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("connect-account.page")
         .task {
@@ -1430,6 +1437,7 @@ struct ConnectActionsView: View {
                 .padding(.vertical, dp(4))
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Actions")
         .accessibilityIdentifier("connect-app.actions-list")

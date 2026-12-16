@@ -37,6 +37,7 @@ struct PhoneVoicePage: View {
                 } }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .task {
             let candidates = await PhoneVoiceList.load()

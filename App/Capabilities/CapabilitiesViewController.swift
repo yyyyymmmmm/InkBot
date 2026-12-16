@@ -337,6 +337,7 @@ struct CapabilitiesView: View {
             refreshFailure
             pageSections
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         // [mac] Stress test 2026-10-28 round 8: the empty states (No Tools, No Plugins) know the list's height, so they
         // are centred in the room under the Bot row. Without it they had their 280 pt floor, too short for Plugins'
         // symbol, title, line and button: ContentUnavailableView dropped the symbol and its title stood about 80 pt

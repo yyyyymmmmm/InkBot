@@ -687,6 +687,7 @@ struct SubagentsView: View {
                                         sectionHeader: String(localized: "Subagent Defaults"))
                 }
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .saveFailureFeedback(routing.saveFailure, anchor: Self.saveFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
@@ -1839,6 +1840,7 @@ struct ModelRouteEditorView: View {
                     }
                 }
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .scrollDismissesKeyboard(.interactively)
             .saveFailureFeedback(failure)

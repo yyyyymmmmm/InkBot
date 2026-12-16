@@ -180,6 +180,7 @@ struct DiagnosticsView: View {
                 } }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .refreshable { await collect() }
         .task { await collect() }

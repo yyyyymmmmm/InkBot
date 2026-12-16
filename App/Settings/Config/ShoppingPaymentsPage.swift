@@ -246,6 +246,7 @@ struct ShoppingPaymentsPageView: View {
             shopPaySection
             browserVaultSection
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .task { await model.load() }
         .refreshable { await model.load() }

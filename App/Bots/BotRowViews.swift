@@ -623,7 +623,7 @@ struct BotRowView: View {
     }
 
     private var phoneUnreadColumn: some View {
-        VStack(alignment: .trailing, spacing: dp(3)) {
+        VStack(alignment: .trailing, spacing: dp(4)) {
             if !time.isEmpty { timeText.foregroundStyle(Color.inkBotLabel2) }
             PhoneBotUnreadBadge(bot: bot)
         }
@@ -703,7 +703,7 @@ private struct PhoneBotUnreadBadge: View {
                 Text(count)
                     .font(Font.inkBot(.caption2, weight: .semibold))
                     .foregroundStyle(Color.white)
-                    .padding(.horizontal, dp(5))
+                    .padding(.horizontal, dp(6))
                     .padding(.vertical, dp(2))
                     .frame(minWidth: dp(17), minHeight: dp(17))
                     .background(Color.inkBotRed, in: Capsule())

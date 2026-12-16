@@ -661,6 +661,7 @@ struct GatewayPageView: View {
             }
             .id("gateway.sign-out")
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .refreshable { await model.refreshCloud() }
         #if DEBUG
         .task {

@@ -341,6 +341,7 @@ struct DeviceAccessSettingsView: View {
                 Text(model.gatewayFooter)
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.list")
     }
@@ -438,6 +439,7 @@ struct DeviceAccessKindView: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.\(kind.rawValue).list")
     }
@@ -574,6 +576,7 @@ struct DeviceAccessHealthCategoryView: View {
                 Text("Your bots can read summaries of what’s switched on, never change it.")
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.health.\(category.rawValue).list")
     }
@@ -612,6 +615,7 @@ struct DeviceAccessRecentView: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("device-access.recent.list")
     }

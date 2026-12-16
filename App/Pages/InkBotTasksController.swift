@@ -387,7 +387,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                         .font(Font.inkBot(.footnote, weight: .medium))
                         .layoutPriority(1)
                 }
-                .padding(.vertical, dp(13))
+                .padding(.vertical, dp(14))
                 .frame(minHeight: dp(82))
                 .overlay(alignment: .bottom) {
                     if !last { Divider() }
@@ -411,7 +411,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 ProgressView().controlSize(.small).tint(Color.inkBotTint)
                     .accessibilityLabel("Task Running")
             } else if let date = row.date {
-                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: dp(3)) {
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: dp(4)) {
                     Text(JobWords.edgeDay(date, Date(), calendar: .current))
                         .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     Text(date.formatted(date: .omitted, time: .shortened))

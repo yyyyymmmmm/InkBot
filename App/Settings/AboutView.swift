@@ -53,6 +53,7 @@ struct AboutView: View {
                 .accessibilityIdentifier("about.credits")
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .environment(\.openURL, LinkOpener.openURLAction)
     }
@@ -74,6 +75,7 @@ private struct InkBotCreditsView: View {
                 Text("InkBot is based on Hermes HQ and connects to Hermes Agent by Nous Research. We thank the authors and contributors of both projects.")
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .environment(\.openURL, LinkOpener.openURLAction)
     }
@@ -206,6 +208,7 @@ struct InkBotHelpView: View {
                 }
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .environment(\.openURL, LinkOpener.openURLAction)
         .onChange(of: logsExpanded) { _, expanded in
@@ -366,6 +369,7 @@ struct LicensesView: View {
                     .accessibilityIdentifier("licenses.intro")
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("licenses.list")
         .task {

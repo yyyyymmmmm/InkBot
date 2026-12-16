@@ -194,6 +194,7 @@ struct NotificationsSettingsView: View {
                     delivery
                 }
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .accessibilityIdentifier("notifications.list")
             .task(id: reveal) {

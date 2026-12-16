@@ -127,12 +127,13 @@ struct InkBotPluginDeployment {
     func check() async throws -> [Item] {
         let list = try await inventory()
         let installed = Self.ids.intersection(list.map(\.name))
-        let versions = await withTaskGroup(of: (String, String?).self, returning: [String: String].self) { group in
+        // Not `withTaskGroup`: optimized builds abort when a child finishes into a destroyed group (ChildTasks.swift).
+        let versions = await withChildTasks(of: (String, String?).self) { group in
             for id in installed {
                 group.addTask { (id, await Self.release(id)) }
             }
             var result = [String: String]()
-            for await (id, version) in group { result[id] = version }
+            while let (id, version) = await group.next() { result[id] = version }
             return result
         }
         var items = [Item]()

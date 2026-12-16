@@ -125,6 +125,7 @@ struct TabOrderPage: View {
                     }
                 }
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .environment(\.editMode, .constant(.active))
             .onReceive(NotificationCenter.default.publisher(for: .inkBotGatewayDidSwitch)

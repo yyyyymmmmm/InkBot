@@ -222,6 +222,7 @@ struct LinkWalletSetupView: View {
                 failedSection(why)
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .onAppear { model.resume() }
         .onDisappear { model.stop() }

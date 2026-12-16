@@ -218,6 +218,7 @@ struct ServicesSettingsPage: View {
             }
             .inkBotMacSettingsRowInsets()
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
     }
 }

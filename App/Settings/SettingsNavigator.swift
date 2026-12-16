@@ -495,6 +495,7 @@ struct CompletionSoundPicker: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
     }
 }
@@ -529,6 +530,7 @@ struct AttachmentLimitPage: View {
                 Text(AttachmentLimit.footer())
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .onChange(of: megabytes) { _, value in
             AttachmentLimit.megabytes = value

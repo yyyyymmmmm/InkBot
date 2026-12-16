@@ -608,6 +608,7 @@ struct ProvidersPageView: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .task { await model.load() }
@@ -1032,6 +1033,7 @@ struct ProviderPageView: View {
                 Section { Text("This provider was removed.").foregroundStyle(Color.inkBotLabel2) }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(failure)
         .onChange(of: row?.endpoint) { _, _ in

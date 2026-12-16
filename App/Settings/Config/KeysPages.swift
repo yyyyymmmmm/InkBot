@@ -708,6 +708,7 @@ struct KeysPageView: View {
                 } }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         // Stress test 2026-10-28 #84, round 2 (both): set numbers and on/off keys are read so their rows show the value.

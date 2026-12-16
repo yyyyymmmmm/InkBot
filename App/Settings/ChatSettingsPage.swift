@@ -61,6 +61,7 @@ struct ChatSettingsPageView: View {
             List { Group {
                 ChatSections(model: model, router: router, actions: actions, revealed: revealed, includeAppStartup: true)
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .accessibilityIdentifier("settings.chat-list")
             .onAppear { model.refresh() }

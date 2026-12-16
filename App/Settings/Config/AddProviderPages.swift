@@ -119,6 +119,7 @@ struct AddProviderChooser: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .task {

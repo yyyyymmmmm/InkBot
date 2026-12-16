@@ -138,6 +138,7 @@ struct PasswordsPageView: View {
             }
             onThisDevice
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .task { await model.load() }

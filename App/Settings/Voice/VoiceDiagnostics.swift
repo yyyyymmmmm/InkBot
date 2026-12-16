@@ -556,6 +556,7 @@ struct VoiceDiagnosticsView: View {
                 .accessibilityIdentifier("voice.diag.copy")
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .onAppear { model.pageShown() }
         .onDisappear { model.pageLeft() }

@@ -88,6 +88,7 @@ struct InkBotFeedbackView: View {
             }
             if !service.records.isEmpty { history }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .tint(Color.inkBotTint)
         .navigationTitle("Feedback")

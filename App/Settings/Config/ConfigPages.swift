@@ -216,6 +216,7 @@ struct ConfigSectionView: View {
             }
             extraSections
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
@@ -247,6 +248,7 @@ struct ConfigSectionView: View {
             .inkBotFormGroup(pages.map { ($0.title, pageSummary($0.key)) })
             extraSections
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .task { await store.load() }
         .accessibilityIdentifier("config-section.\(section.id)")
@@ -300,6 +302,7 @@ struct ConfigPageView: View {
                 }
                 ConfigFieldsContent(page: page, store: store, router: router, excluding: excluding)
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .saveFailureFeedback(store.failure?.text)
             .task {
@@ -622,6 +625,7 @@ struct ConfigFieldEditor: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         #if !targetEnvironment(macCatalyst)

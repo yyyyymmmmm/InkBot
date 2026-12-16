@@ -137,6 +137,7 @@ struct OnePasswordMoveView: View {
             case .failed(let why, _): failed(why)
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in

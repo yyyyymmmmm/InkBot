@@ -245,6 +245,7 @@ struct ModelChooserView: View {
                 choices
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .onAppear { syncDefaultProvider() }
@@ -530,6 +531,7 @@ struct MainModelView: View {
                 ConfigFieldsContent(page: ConfigCatalog.page("model.main")!, store: store, router: router,
                                     excluding: ["agent.reasoning_effort", "agent.service_tier", "model"], showsLoadState: true)
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .saveFailureFeedback(applyError, anchor: Self.applyFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
@@ -1136,6 +1138,7 @@ struct FallbackModelsView: View {
                 } }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         // [mac] Always in Edit mode with a fallback listed: a lone one had only a swipe to remove it, which a mouse can't do.
@@ -1242,6 +1245,7 @@ struct AuxiliaryModelsView: View {
                 } }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(failure)
         .task {
@@ -1321,6 +1325,7 @@ struct AuxiliaryTaskView: View {
                     .accessibilityIdentifier("aux.use-main")
                 }
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .frame(maxHeight: dp(150))
             ModelChooserView(catalog: catalog, title: String(localized: "Model"), currentProvider: task.followsMain ? "" : task.provider,
@@ -1596,6 +1601,7 @@ struct MixtureOfAgentsView: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(model.saveError)
         .task {

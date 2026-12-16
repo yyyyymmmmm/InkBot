@@ -492,6 +492,7 @@ struct ProviderPoolStrategyPicker: View {
                 }
             }.inkBotMacSettingsRowInsets()
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .onDisappear { store.flush() }
         .accessibilityIdentifier("provider-strategy.page")
@@ -609,6 +610,7 @@ private struct AddProviderAccountView: View {
                 }
             }.inkBotMacSettingsRowInsets()
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("add-account.page")
     }
@@ -849,6 +851,7 @@ private struct OAuthPKCESignInView: View {
                 }
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .task {
             await startAndPoll()

@@ -125,6 +125,7 @@ struct BackgroundPage: View {
                     OpenClawChatBackgroundRow()
                 } footer: { InkBotSectionFooter { Text(BackdropLines.note) } }
             }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
         } else {
             pictureSettings

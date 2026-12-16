@@ -215,7 +215,7 @@ final class InkBotFeedbackService: ObservableObject {
             ?? Record(id: UUID().uuidString, date: Date(), category: category, fingerprint: fingerprint)
         var body = payload
         body["client_submission_id"] = record.id
-        let encoded = try JSONSerialization.data(withJSONObject: body, options: .withoutEscapingSlashes)
+        encoded = try JSONSerialization.data(withJSONObject: body, options: .withoutEscapingSlashes)
         post.httpMethod = "POST"
         post.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         post.httpBody = encoded

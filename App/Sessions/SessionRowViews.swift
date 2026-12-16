@@ -967,13 +967,13 @@ struct SessionRowView: View {
                 }
                 // [sessions-m9] Row Detail's figures, then the time when Time is on; nothing when all are off.
                 if !desk && session.unread {
-                    VStack(alignment: .trailing, spacing: dp(3)) {
+                    VStack(alignment: .trailing, spacing: dp(4)) {
                         if let words = SessionRowWords.trailing(session, detail: detail, time: time) { trailingWords(words) }
                         if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
                             Text(count)
                                 .font(Font.inkBot(.caption2, weight: .semibold))
                                 .foregroundStyle(Color.white)
-                                .padding(.horizontal, dp(5))
+                                .padding(.horizontal, dp(6))
                                 .padding(.vertical, dp(2))
                                 .frame(minWidth: dp(17), minHeight: dp(17))
                                 .background(Color.inkBotRed, in: Capsule())

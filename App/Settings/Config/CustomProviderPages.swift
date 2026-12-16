@@ -268,6 +268,7 @@ struct CustomProviderEditor: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .saveFailureFeedback(failure)
@@ -613,6 +614,7 @@ struct CustomProviderModelChooser: View {
                      : String(localized: "Type the model’s name as the service spells it."))
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("custom-provider.models.page")
     }

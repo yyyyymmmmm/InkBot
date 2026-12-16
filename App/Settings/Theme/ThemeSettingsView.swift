@@ -98,6 +98,7 @@ struct ThemeSettingsView: View {
                         OpenClawThemeSyncSection(model: openClawThemeSync)
                     }
                 }.inkBotMacSettingsRowInsets() }
+                .inkBotGroupedPage()   // [desktoplook] the page follows the skin
                 .inkBotSettingsList()
             }
         }

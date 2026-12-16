@@ -545,7 +545,7 @@ struct JobDetailView: View {
                 let script = JobWords.jobIsScriptOnly(job) && (job.prompt ?? "").isEmpty
                 HStack(alignment: .top, spacing: dp(12)) {
                     Image(systemName: script ? "terminal" : "text.alignleft")
-                        .frame(width: dp(22)).padding(.top, dp(5)).foregroundStyle(Color.inkBotLabel2)
+                        .frame(width: dp(22)).padding(.top, dp(6)).foregroundStyle(Color.inkBotLabel2)
                         .accessibilityLabel(script ? "Script" : "Task Instructions")
                     PromptBlock(text: script ? text : PagesMarkdown.promptMarkdown(text), markdown: !script, open: $model.promptOpen)
                 }
@@ -1051,7 +1051,7 @@ private struct JobRunResult: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(dp(18))
+            .padding(dp(20))
             .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: dp(20), style: .continuous))
             .padding(.horizontal, dp(16))
             .padding(.top, dp(8))

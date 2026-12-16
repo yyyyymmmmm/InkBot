@@ -303,6 +303,7 @@ struct BillingPageView: View {
                 LoadingSection()
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .task { await load() }
         .refreshable { await load() }
@@ -481,6 +482,7 @@ struct SessionsSettingsView: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task {
@@ -619,6 +621,7 @@ struct DefaultProjectFolderPage: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

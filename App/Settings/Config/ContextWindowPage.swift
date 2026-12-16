@@ -67,6 +67,7 @@ struct ContextWindowView: View {
                 } }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task {

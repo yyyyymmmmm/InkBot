@@ -45,6 +45,7 @@ struct AppearancePageView: View {
             List { Group {
                 AppearanceSections(model: model, router: router, revealed: revealed)
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             .accessibilityIdentifier("settings.appearance-list")
             .onAppear { model.refresh() }   // App Icon's value, back from its page

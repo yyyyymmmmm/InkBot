@@ -27,6 +27,7 @@ struct BackupResetPageView: View {
             Section { SettingsToolLink(id: "import-sessions", router: actions.router) }
             BackupResetSection(model: model, actions: actions)
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .accessibilityIdentifier("settings.backup-reset-list")
     }

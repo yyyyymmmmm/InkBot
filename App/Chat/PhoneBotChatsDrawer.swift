@@ -2351,7 +2351,7 @@ private final class DrawerRowCell: UITableViewCell {
         trailingColumn.setContentHuggingPriority(.required, for: .horizontal)
         trailingColumn.setContentCompressionResistancePriority(.required, for: .horizontal)
         unreadDot.backgroundColor = InkBotPalette.red
-        unreadDot.layer.cornerRadius = 3.5
+        unreadDot.layer.cornerRadius = 4
         unreadDot.translatesAutoresizingMaskIntoConstraints = false
         unreadDot.textColor = .white
         unreadDot.textAlignment = .center

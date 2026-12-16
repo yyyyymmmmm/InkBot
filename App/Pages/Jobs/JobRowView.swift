@@ -635,9 +635,9 @@ struct ScheduleMark: View {
             case .brand(let brand):
                 CatalogLogo(name: brand.rawValue, slugs: [], size: size * 0.8)
             case .emoji(let glyph):
-                Text(verbatim: glyph).font(.system(size: side * 0.56))
+                Text(verbatim: glyph).font(Font.inkBotSystem(size: side * 0.56))
             default:
-                Image(systemName: icon.symbol).font(.system(size: side * 0.44, weight: .medium))
+                Image(systemName: icon.symbol).font(Font.inkBotSystem(size: side * 0.44, weight: .medium))
                     .foregroundStyle(icon.color)
             }
         }

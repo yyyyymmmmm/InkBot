@@ -251,6 +251,7 @@ private enum KitChange: Identifiable {
                 }
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom) { actionBar }
         .task {
@@ -331,7 +332,7 @@ private enum KitChange: Identifiable {
                     if !recommended.isEmpty {
                         Text(verbatim: "\(recommended.count)")
                             .font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
                             .background(Color.inkBotRed, in: Capsule())
                     }
                 }
@@ -414,6 +415,7 @@ private enum KitChange: Identifiable {
                 }
             }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom) { actionBar }
     }
@@ -430,6 +432,7 @@ private enum KitChange: Identifiable {
             }
             if !history.isEmpty { historySection }
         }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom) { actionBar }
     }
@@ -439,7 +442,7 @@ private enum KitChange: Identifiable {
             HStack(spacing: 12) {
                 if busy {
                     ProgressView()
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         if transfer.scope == historyKey {
                             Text(transfer.operation).font(Font.inkBot(.subheadline, weight: .semibold))
                         }
@@ -528,7 +531,7 @@ private enum KitChange: Identifiable {
         let fraction = plugins.isEmpty ? 0 : Double(readyCount) / Double(total)
         let done = !plugins.isEmpty && readyCount == plugins.count
         return ZStack {
-            Circle().stroke(Color.inkBotLabel3.opacity(0.25), lineWidth: 6)
+            Circle().stroke(Color.inkBotLabel3.opacity(0.24), lineWidth: 6)
             Circle().trim(from: 0, to: fraction)
                 .stroke(done ? Color.inkBotGreen : Color.inkBotTint,
                         style: StrokeStyle(lineWidth: 6, lineCap: .round))
@@ -547,7 +550,7 @@ private enum KitChange: Identifiable {
     }
 
     private func statusDot(_ title: LocalizedStringKey, ok: Bool) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             Circle().fill(ok ? Color.inkBotGreen : Color.inkBotLabel3).frame(width: 8, height: 8)
             Text(title).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         }
@@ -711,7 +714,7 @@ private enum KitChange: Identifiable {
                     ForEach(items) { item in entryRow(item) }
                 } label: {
                     Label {
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(title)
                             Text(categorySummary(items)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         }
@@ -1022,7 +1025,7 @@ private enum KitChange: Identifiable {
                 if !regular.isEmpty {
                     Section("Install & Update") {
                         ForEach(regular) { file in
-                            VStack(alignment: .leading, spacing: 5) {
+                            VStack(alignment: .leading, spacing: 6) {
                                 Text(file.title)
                                 if let warning = file.warning {
                                     Label(warning, systemImage: "exclamationmark.triangle").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)

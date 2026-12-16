@@ -275,6 +275,7 @@ struct OnePasswordAllowView: View {
             case .failed(let why, _): failed(why)
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .onAppear { model.resume() }
         .onDisappear { model.stop() }

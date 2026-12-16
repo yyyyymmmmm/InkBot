@@ -110,6 +110,7 @@ struct VoiceSectionView: View {
                 } header: { InkBotSectionLabel { Text("Calls") } }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
@@ -374,6 +375,7 @@ struct VoiceConversationPage: View {
                 Text(VoiceSettingsCatalog.diagnosticsHint)
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
@@ -484,6 +486,7 @@ struct VoiceFieldsPage: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .inkBotMacListHeight()   // [mac] Stress test 2026-10-31 (#9 again): Speech to Text's empty state centred, not near the top
         #if targetEnvironment(macCatalyst)
@@ -670,6 +673,7 @@ struct ElevenLabsVoicePage: View {
                 }
             } }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .onAppear {
@@ -740,6 +744,7 @@ struct WordFixesPage: View {
                 }
             }
         }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)

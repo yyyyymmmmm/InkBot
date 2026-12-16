@@ -153,6 +153,7 @@ struct CapabilitiesHubView: View {
                     pluginUpdatesSection(app: app)
                 }
             }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList(settingsPage: settingsPage)
             #if targetEnvironment(macCatalyst)
             .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
