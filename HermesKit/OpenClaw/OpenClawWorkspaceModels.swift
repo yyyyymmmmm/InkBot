@@ -306,6 +306,7 @@ nonisolated struct OpenClawSessionRow: Identifiable, Equatable, Hashable, Sendab
     var colorHex: String?
     var createdAt: Double?
     var updatedAt: Double?
+    var exactUnreadMessageCount: Int? = nil
 
     var displayTitle: String {
         if isMain { return String(localized: "Home") }
@@ -553,7 +554,8 @@ nonisolated enum OpenClawWorkspaceParser {
                 iconName: RosterText.trimmed(row["icon"]),
                 colorHex: RosterText.trimmed(row["color"]),
                 createdAt: OpenClawTranslation.unixSeconds(row["createdAt"] ?? row["startedAt"]),
-                updatedAt: OpenClawTranslation.unixSeconds(row["lastInteractionAt"] ?? row["updatedAt"] ?? row["createdAt"])
+                updatedAt: OpenClawTranslation.unixSeconds(row["lastInteractionAt"] ?? row["updatedAt"] ?? row["createdAt"]),
+                exactUnreadMessageCount: ConversationUnreadBadge.positiveCount(row["unreadCount"])
             ))
         }
         return parsed

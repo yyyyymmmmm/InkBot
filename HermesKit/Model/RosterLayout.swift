@@ -176,7 +176,7 @@ nonisolated enum RosterBuilder {
                        needsInput: input.needsInput[profile.name], previewPrefix: parts.isFallback ? nil : parts.prefix,
                        presence: input.presence[profile.name].flatMap { $0.isEmpty ? nil : $0 },   // [presence]
                        waking: input.waking.contains(profile.name), attention: input.attention[profile.name],   // [botslist]
-                       step: input.steps[profile.name])   // [toolnow]
+                       step: input.steps[profile.name], unreadMessageCount: canonical?.unreadMessageCount)   // [toolnow]
         }
 
         var layout = RosterLayout()

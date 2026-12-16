@@ -4,6 +4,24 @@ import Testing
 
 /// Decoding real captured payloads (Tests/Fixtures) and the spec's real-gateway shape.
 @Suite struct RosterDecodeTests {
+    @Test func explicitUnreadCountsDoNotUseBooleanOrTranscriptTotals() throws {
+        let sidebar = try #require(SidebarSessionRow(json: [
+            "id": "s", "unread": true, "message_count": 45, "unread_message_count": 12
+        ]))
+        #expect(sidebar.unreadMessageCount == 12)
+        let manual = try #require(SidebarSessionRow(json: ["id": "m", "unread": true, "message_count": 45]))
+        #expect(manual.unreadMessageCount == nil)
+        let canonical = try #require(RosterSessionRef(json: ["id": "bot", "unread_message_count": 3]))
+        #expect(canonical.unreadMessageCount == 3)
+        #expect(ConversationUnreadBadge.positiveCount(.number(2.5)) == nil)
+        #expect(ConversationUnreadBadge.positiveCount(.number(-1)) == nil)
+        #expect(ConversationUnreadBadge.positiveCount(.bool(true)) == nil)
+        #expect(ConversationUnreadBadge.positiveCount(.string("3")) == nil)
+        #expect(ConversationUnreadBadge.label(unread: true, count: 101) == "99+")
+        #expect(ConversationUnreadBadge.label(unread: false, count: 12) == nil)
+        #expect(ConversationUnreadBadge.label(unread: true, count: nil) == nil)
+    }
+
     @Test func demoRosterDecodes() throws {
         let snapshot = try RosterSnapshot.decode(BotsFixture.json("demo-profiles-list"))
         #expect(snapshot.profiles.count == 9)

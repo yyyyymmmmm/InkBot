@@ -380,6 +380,7 @@ nonisolated struct Bot: Identifiable, Hashable, Sendable {
     /// [toolnow] Its Bot Chat's running step in a few words ("reading package.json", LiveSteps): the row's live line
     /// names it instead of "Working…". Display only.
     var step: String? = nil
+    var unreadMessageCount: Int? = nil
 }
 
 nonisolated struct SessionPRStatus: Hashable, Sendable {
@@ -526,6 +527,19 @@ nonisolated struct SessionPRItem: Hashable, Sendable {
     }
 }
 
+/// An explicit gateway count of unread user-visible received messages, never a transcript-row total.
+nonisolated enum ConversationUnreadBadge {
+    static func positiveCount(_ raw: JSONValue?) -> Int? {
+        guard case .number(let value)? = raw, let count = Int(exactly: value), count > 0 else { return nil }
+        return count
+    }
+
+    static func label(unread: Bool, count: Int?) -> String? {
+        guard unread, let count, count > 0 else { return nil }
+        return count > 99 ? "99+" : String(count)
+    }
+}
+
 nonisolated struct SessionSummary: Identifiable, Hashable, Sendable {
     var id: String                   // stored session id
     var profile: String
@@ -534,6 +548,7 @@ nonisolated struct SessionSummary: Identifiable, Hashable, Sendable {
     var lastActive: Date?
     var source: String?
     var unread: Bool
+    var unreadMessageCount: Int? = nil
     var isRunning: Bool
     /// Set only when the preview came from a current message with a known author.
     var previewFromUser = false

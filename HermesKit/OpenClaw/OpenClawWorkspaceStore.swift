@@ -568,7 +568,10 @@ final class OpenClawWorkspaceStore {
     }
 
     func markRead(_ key: String, unread: Bool) async {
-        mutateLocal(key) { $0.unreadCount = unread ? max(1, $0.unreadCount) : 0 }
+        mutateLocal(key) {
+            $0.unreadCount = unread ? max(1, $0.unreadCount) : 0
+            if !unread { $0.exactUnreadMessageCount = nil }
+        }
         _ = try? await client.call("sessions.patch", .object([
             "key": .string(key),
             "unread": .bool(unread),

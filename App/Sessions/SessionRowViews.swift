@@ -969,9 +969,20 @@ struct SessionRowView: View {
                 if !desk && session.unread {
                     VStack(alignment: .trailing, spacing: dp(3)) {
                         if let words = SessionRowWords.trailing(session, detail: detail, time: time) { trailingWords(words) }
-                        Circle().fill(Color.hqRed)
-                            .frame(width: dp(7), height: dp(7))
-                            .accessibilityHidden(true)
+                        if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
+                            Text(count)
+                                .font(Font.hq(.caption2, weight: .semibold))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, dp(5))
+                                .padding(.vertical, dp(2))
+                                .frame(minWidth: dp(17), minHeight: dp(17))
+                                .background(Color.hqRed, in: Capsule())
+                                .accessibilityLabel(String(localized: "Unread messages: \(count)"))
+                        } else {
+                            Circle().fill(Color.hqRed)
+                                .frame(width: dp(7), height: dp(7))
+                                .accessibilityHidden(true)
+                        }
                     }
                     .fixedSize(horizontal: true, vertical: false)
                 } else if let words = SessionRowWords.trailing(session, detail: detail, time: time) {

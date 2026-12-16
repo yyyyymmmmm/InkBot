@@ -45,7 +45,7 @@ nonisolated struct OpenClawManagedSession: Identifiable, Equatable, Sendable {
     var chat: SessionSummary {
         SessionSummary(id: row.key, profile: row.agentId, title: title, preview: row.preview,
                        lastActive: row.updatedAt.map(Date.init(timeIntervalSince1970:)), source: row.channelSource,
-                       unread: row.unreadCount > 0, isRunning: row.isRunning, pinned: row.isPinned,
+                       unread: row.unreadCount > 0, unreadMessageCount: row.exactUnreadMessageCount, isRunning: row.isRunning, pinned: row.isPinned,
                        archived: row.isArchived, cwd: row.workspacePath, isMainChat: row.isMain,
                        openClawZone: row.zone.rawValue, openClawGroupId: row.customGroupId,
                        openClawParentId: row.parentSessionKey)
