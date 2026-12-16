@@ -1806,7 +1806,9 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             let isCurrent = onBotChat && SessionStripRules.sameBot(bot?.id ?? "", screen?.session.profile ?? "")
             let working = bot?.isWorking == true
             let unread = bot?.unread == true && !isCurrent
-            var look = DrawerRowLook(title: primary?.name ?? String(localized: "Bot Chat"), detail: nil, detailColor: InkBotPalette.label2)
+            let time = ListTime.string(bot?.lastActive)
+            var look = DrawerRowLook(title: primary?.name ?? String(localized: "Bot Chat"), detail: nil,
+                                     detailColor: InkBotPalette.label2, time: time.isEmpty ? nil : time)
             look.current = isCurrent
             if let needs = bot?.needsInput {
                 look.detail = needs.statusText
@@ -2495,7 +2497,7 @@ private final class DrawerRowCell: UITableViewCell {
     fileprivate func fitTitleRow() {
         let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         titleRow.axis = large ? .vertical : .horizontal
-        titleRow.alignment = large ? .leading : .top
+        titleRow.alignment = large ? .fill : .top
         titleRow.spacing = large ? 2 : 8
         titleLabel.numberOfLines = large ? 2 : 1
         if let font = titleLabel.font { dotCenter.constant = -font.capHeight / 2 }

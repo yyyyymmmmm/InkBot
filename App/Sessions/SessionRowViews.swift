@@ -303,7 +303,7 @@ struct SessionRowView: View {
                     .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(large ? nil : 3)
                 if hasPrompt {
-                    Text([ownerName, displayTitle, detail.contains(.time) ? time : ""]
+                    Text([ownerName, displayTitle, desk && detail.contains(.time) ? time : ""]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
@@ -311,6 +311,7 @@ struct SessionRowView: View {
                 }
             }
             Spacer(minLength: 0)
+            if !desk { trailingText }
         }
         .padding(.vertical, dp(8))
         .padding(.horizontal, ProjectCard.gutter)
